@@ -1,0 +1,1477 @@
+// specgraph — the hand-written build system for the spec graph.
+//
+// spec/ is source, gen/ is a build artifact. This tool parses the spec graph,
+// reports which generated units are stale, runs the mechanical constraint
+// checks, stamps units with lock.json, and traces requirements <-> code/tests.
+//
+// Usage: node tools/specgraph.ts [--root <dir>] [--json] <command> [args]
+//   status              staleness of every unit + graph validation + build order
+//   check [id...]       constraint checks and tests (default: every unit in gen/)
+//   lock <id>           write gen/<id>/lock.json (only if `check <id>` passes)
+//   trace <REQ-ID|path[:line]>
+//
+// Zero runtime dependencies besides the `typescript` devDependency (compiler
+// API). Runs directly under Node 22 type stripping.
+
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import * as fs from 'node:fs';
+import { isBuiltin } from 'node:module';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+
+// ---------------------------------------------------------------------------
+// Constants
+
+const ID_SRC = '[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+';
+const ID_RE = new RegExp(`^${ID_SRC}$`);
+const ID_LIST_RE = new RegExp(`^(${ID_SRC}(?:\\s*,\\s*${ID_SRC})*)(.*)$`);
+const TEST_NAME_IDS_RE = new RegExp(`^(${ID_SRC}(?:, ${ID_SRC})*):`);
+const REQUIRED_SECTIONS = ['Contract', 'Requirements', 'Vectors', 'Decisions', 'Open questions'];
+const RANDOM_RE =
+  /^(randomBytes|randomUUID|randomInt|randomFill|randomFillSync|getRandomValues|webcrypto|pseudoRandomBytes|generateKey\w*|generatePrime\w*)$/;
+const GLOBAL_OBJECTS = /^(globalThis|global|self|window)\./;
+const NARROW_RE = /\/\/\s*narrow:/;
+const TS_DIRECTIVE_RE = /(\/\/|\/\*).*@ts-(ignore|expect-error|nocheck)\b/;
+const DEFAULT_ROOT = path.resolve(import.meta.dirname, '..');
+
+/** Requirement IDs this tool checks mechanically, and how. Others are reported as `manual`. */
+const MECHANISED: Record<string, string> = {
+  'BOUND-1': 'import specifiers',
+  'BOUND-2': 'index.ts exports vs contract declarations',
+  'BOUND-3': 'check/ imports of the unit',
+  'NODEPS-1': 'import specifiers',
+  'TS-1': 'tsc (compiler API) over the unit',
+  'TS-2': 'tsconfig erasableSyntaxOnly + .ts relative import extensions',
+  'TS-3': 'AST scan for any / as / <T> casts',
+  'DET-1': 'AST scan for Math.random, Date, performance, process.hrtime (ordering leakage not mechanised)',
+  'DET-2': 'AST scan for node:crypto random functions',
+  'NQ-1': 'presence of an NQ-1 test',
+  'TRACE-1': 'test names',
+  'TRACE-2': '// req: and // req-none: comments',
+  'TRACE-3': 'cited IDs exist',
+};
+
+// ---------------------------------------------------------------------------
+// Types
+
+export interface Issue {
+  file: string;
+  line: number;
+  message: string;
+}
+
+type FmValue = string | string[];
+
+interface Section {
+  name: string;
+  line: number; // 1-based line of the heading
+  start: number; // 0-based index of heading line
+  end: number; // 0-based exclusive end
+  text: string;
+}
+
+export interface Requirement {
+  id: string;
+  text: string;
+  file: string;
+  line: number;
+  owner: string;
+  ownerKind: 'behaviour' | 'constraint';
+}
+
+interface DocBase {
+  id: string;
+  file: string;
+  hash: string;
+  fm: Map<string, FmValue>;
+  sections: Section[];
+  requirements: Requirement[];
+}
+
+export interface BehaviourNode extends DocBase {
+  depends: string[];
+  contractHash: string;
+  contractLine: number;
+  contractNames: string[];
+  randomness: boolean;
+}
+
+export interface ConstraintNode extends DocBase {
+  scope: 'all' | string[];
+}
+
+export interface Spec {
+  root: string;
+  nodes: Map<string, BehaviourNode>;
+  constraints: Map<string, ConstraintNode>;
+  requirements: Map<string, Requirement>;
+  errors: Issue[];
+  warnings: Issue[];
+  order: string[];
+  units: string[];
+}
+
+export interface Lock {
+  id: string;
+  nodeHash: string;
+  deps: Record<string, string>;
+  constraints: Record<string, string>;
+  files: Record<string, string>;
+}
+
+export type StatusKind = 'missing' | 'stale-body' | 'stale-dep' | 'fresh';
+
+export interface UnitStatus {
+  id: string;
+  status: StatusKind;
+  reasons: string[];
+  staleDeps: string[];
+  notes: string[];
+}
+
+interface Finding {
+  file: string;
+  line: number;
+  message: string;
+}
+
+export interface ReqResult {
+  id: string;
+  constraint: string;
+  status: 'pass' | 'fail' | 'manual';
+  how: string;
+  findings: Finding[];
+}
+
+export interface TestRun {
+  ok: boolean;
+  files: string[];
+  tests: number;
+  pass: number;
+  fail: number;
+  output: string;
+  message: string;
+}
+
+export interface UnitCheck {
+  id: string;
+  ok: boolean;
+  results: ReqResult[];
+  tests: TestRun;
+  warnings: Finding[];
+}
+
+interface ImportRef {
+  spec: string | null;
+  line: number;
+}
+
+interface Citation {
+  kind: 'req' | 'req-none' | 'test' | 'skipped-test' | 'suite';
+  ids: string[];
+  line: number;
+  name: string;
+  note: string;
+}
+
+interface FileAnalysis {
+  abs: string;
+  rel: string;
+  inCheck: boolean;
+  isTest: boolean;
+  imports: ImportRef[];
+  findings: { req: string; line: number; message: string }[];
+  citations: Citation[];
+  warnings: { line: number; message: string }[];
+}
+
+// ---------------------------------------------------------------------------
+// Small helpers
+
+const sha256 = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex');
+
+const toPosix = (p: string): string => p.split(path.sep).join('/');
+
+const relTo = (root: string, abs: string): string => toPosix(path.relative(root, abs));
+
+const isInside = (target: string, dir: string): boolean => target === dir || target.startsWith(dir + path.sep);
+
+const splitLines = (text: string): string[] => text.split(/\r?\n/);
+
+function listFiles(dir: string): string[] {
+  const out: string[] = [];
+  const walk = (d: string): void => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => cmp(a.name, b.name))) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.isFile()) out.push(p);
+    }
+  };
+  if (fs.existsSync(dir)) walk(dir);
+  return out;
+}
+
+function cmp(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function unquote(s: string): string {
+  const t = s.trim();
+  if (t.length >= 2 && ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'")))) {
+    return t.slice(1, -1);
+  }
+  return t;
+}
+
+function pad(s: string, n: number): string {
+  return s.length >= n ? s : s + ' '.repeat(n - s.length);
+}
+
+function parseIdList(s: string): { ids: string[]; rest: string } {
+  const m = ID_LIST_RE.exec(s.trim());
+  if (!m) return { ids: [], rest: s.trim() };
+  return { ids: (m[1] ?? '').split(/\s*,\s*/), rest: (m[2] ?? '').trim() };
+}
+
+// ---------------------------------------------------------------------------
+// Spec parsing
+
+function parseFrontmatter(lines: string[], file: string, errors: Issue[]): { fm: Map<string, FmValue>; end: number } {
+  const fm = new Map<string, FmValue>();
+  if (lines[0]?.trim() !== '---') {
+    errors.push({ file, line: 1, message: 'missing frontmatter (file must start with ---)' });
+    return { fm, end: 0 };
+  }
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    if (line.trim() === '---') return { fm, end: i + 1 };
+    const stripped = line.replace(/(^|\s)#.*$/, '').trim();
+    if (stripped === '') continue;
+    const m = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/.exec(stripped);
+    if (!m) {
+      errors.push({ file, line: i + 1, message: `malformed frontmatter line: ${line.trim()}` });
+      continue;
+    }
+    const key = m[1] ?? '';
+    const raw = (m[2] ?? '').trim();
+    if (fm.has(key)) errors.push({ file, line: i + 1, message: `duplicate frontmatter key '${key}'` });
+    if (raw.startsWith('[')) {
+      if (!raw.endsWith(']')) {
+        errors.push({ file, line: i + 1, message: `unterminated list for '${key}'` });
+        continue;
+      }
+      const inner = raw.slice(1, -1).trim();
+      const items = inner === '' ? [] : inner.split(',').map(unquote);
+      if (items.some((x) => x === '')) errors.push({ file, line: i + 1, message: `empty list element in '${key}'` });
+      fm.set(key, items.filter((x) => x !== ''));
+    } else {
+      fm.set(key, unquote(raw));
+    }
+  }
+  errors.push({ file, line: 1, message: 'unterminated frontmatter (no closing ---)' });
+  return { fm, end: lines.length };
+}
+
+function parseSections(lines: string[], start: number): Section[] {
+  const out: Section[] = [];
+  let fence = false;
+  let cur: { name: string; start: number } | null = null;
+  const close = (end: number): void => {
+    if (!cur) return;
+    const text = lines.slice(cur.start, end).join('\n').trimEnd() + '\n';
+    out.push({ name: cur.name, line: cur.start + 1, start: cur.start, end, text });
+  };
+  for (let i = start; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    if (/^\s*(```|~~~)/.test(line)) {
+      fence = !fence;
+      continue;
+    }
+    if (fence) continue;
+    const m = /^##[ \t]+(.*\S)\s*$/.exec(line);
+    if (m) {
+      close(i);
+      cur = { name: (m[1] ?? '').replace(/\s+#+$/, ''), start: i };
+    }
+  }
+  close(lines.length);
+  return out;
+}
+
+function tsBlocks(lines: string[], start: number, end: number): { code: string; line: number }[] {
+  const out: { code: string; line: number }[] = [];
+  for (let i = start; i < end; i++) {
+    if (/^\s*```\s*(ts|typescript)\b/.test(lines[i] ?? '')) {
+      const body: string[] = [];
+      let j = i + 1;
+      while (j < end && !/^\s*```\s*$/.test(lines[j] ?? '')) body.push(lines[j++] ?? '');
+      out.push({ code: body.join('\n'), line: i + 2 });
+      i = j;
+    }
+  }
+  return out;
+}
+
+const indentOf = (s: string): number => (/^\s*/.exec(s)?.[0] ?? '').length;
+
+function extractRequirements(
+  lines: string[],
+  start: number,
+  end: number,
+  file: string,
+  owner: string,
+  ownerKind: 'behaviour' | 'constraint',
+  errors: Issue[],
+  warnings: Issue[],
+): Requirement[] {
+  const out: Requirement[] = [];
+  const strict = ownerKind === 'behaviour';
+  let fence = false;
+  for (let i = start; i < end; i++) {
+    const line = lines[i] ?? '';
+    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    if (fence) continue;
+    const bm = /^(\s*)[-*+]\s+(.*)$/.exec(line);
+    if (!bm) continue;
+    const indent = (bm[1] ?? '').length;
+    const content = bm[2] ?? '';
+    const idm = /^\*\*([^*]+)\*\*\s*(.*)$/.exec(content);
+    if (!idm) {
+      if (strict && indent === 0) warnings.push({ file, line: i + 1, message: 'Requirements bullet does not start with a **ID**' });
+      continue;
+    }
+    const id = (idm[1] ?? '').trim();
+    if (!ID_RE.test(id)) {
+      if (strict) errors.push({ file, line: i + 1, message: `'${id}' is not a valid requirement ID` });
+      continue;
+    }
+    const parts = [idm[2] ?? ''];
+    const bulletLine = i + 1;
+    let j = i + 1;
+    while (j < end) {
+      const l = lines[j] ?? '';
+      if (l.trim() === '') {
+        let k = j + 1;
+        while (k < end && (lines[k] ?? '').trim() === '') k++;
+        if (k < end && indentOf(lines[k] ?? '') > indent) {
+          j = k;
+          continue;
+        }
+        break;
+      }
+      if (indentOf(l) <= indent) break;
+      parts.push(l.trim());
+      j++;
+    }
+    i = j - 1;
+    out.push({ id, text: parts.join(' ').replace(/\s+/g, ' ').trim(), file, line: bulletLine, owner, ownerKind });
+  }
+  return out;
+}
+
+function collectBindingNames(name: ts.BindingName, out: string[]): void {
+  if (ts.isIdentifier(name)) out.push(name.text);
+  else for (const el of name.elements) if (!ts.isOmittedExpression(el)) collectBindingNames(el.name, out);
+}
+
+/** Names declared at top level of the contract's ```ts blocks. */
+export function contractNamesOf(code: string): { names: string[]; errors: string[] } {
+  const errors: string[] = [];
+  const diags = ts.transpileModule(code, {
+    reportDiagnostics: true,
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  }).diagnostics ?? [];
+  for (const d of diags) {
+    if (d.category === ts.DiagnosticCategory.Error) errors.push(ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+  }
+  const sf = ts.createSourceFile('contract.ts', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const names: string[] = [];
+  for (const st of sf.statements) {
+    const mods = ts.canHaveModifiers(st) ? (ts.getModifiers(st) ?? []) : [];
+    const isDefault = mods.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
+    if (ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) {
+      if (isDefault) names.push('default');
+      else if (st.name) names.push(st.name.text);
+    } else if (ts.isInterfaceDeclaration(st) || ts.isTypeAliasDeclaration(st) || ts.isEnumDeclaration(st)) {
+      names.push(isDefault ? 'default' : st.name.text);
+    } else if (ts.isModuleDeclaration(st)) {
+      if (ts.isIdentifier(st.name)) names.push(st.name.text);
+    } else if (ts.isVariableStatement(st)) {
+      for (const d of st.declarationList.declarations) collectBindingNames(d.name, names);
+    } else if (ts.isExportDeclaration(st)) {
+      if (st.exportClause && ts.isNamedExports(st.exportClause)) {
+        for (const el of st.exportClause.elements) names.push(el.name.text);
+      } else if (st.exportClause && ts.isNamespaceExport(st.exportClause)) {
+        names.push(st.exportClause.name.text);
+      } else {
+        errors.push('`export *` cannot be used in a contract (names must be listed)');
+      }
+    } else if (ts.isExportAssignment(st)) {
+      names.push('default');
+    } else if (ts.isImportDeclaration(st)) {
+      // imports of dependency types are not part of the exported surface
+    } else {
+      errors.push(`unsupported statement in contract: ${st.getText(sf).split('\n')[0] ?? ''}`);
+    }
+  }
+  return { names: [...new Set(names)].sort(cmp), errors };
+}
+
+function inScope(c: ConstraintNode, id: string): boolean {
+  return c.scope === 'all' || c.scope.includes(id);
+}
+
+export function loadSpec(root: string): Spec {
+  const errors: Issue[] = [];
+  const warnings: Issue[] = [];
+  const nodes = new Map<string, BehaviourNode>();
+  const constraints = new Map<string, ConstraintNode>();
+  const requirements = new Map<string, Requirement>();
+  const idOwner = new Map<string, string>();
+
+  const parseDoc = (abs: string, expectKind: 'behaviour' | 'constraint') => {
+    const file = relTo(root, abs);
+    const buf = fs.readFileSync(abs);
+    const lines = splitLines(buf.toString('utf8'));
+    const { fm, end } = parseFrontmatter(lines, file, errors);
+    const stem = path.basename(abs, '.md');
+    const idv = fm.get('id');
+    let id = stem;
+    if (typeof idv !== 'string' || idv === '') errors.push({ file, line: 1, message: "frontmatter has no 'id'" });
+    else {
+      id = idv;
+      if (id !== stem) errors.push({ file, line: 1, message: `id '${id}' does not match file name '${stem}.md'` });
+    }
+    const kind = fm.get('kind');
+    if (kind !== expectKind) errors.push({ file, line: 1, message: `kind must be '${expectKind}' (got ${JSON.stringify(kind ?? null)})` });
+    const prev = idOwner.get(id);
+    if (prev !== undefined) errors.push({ file, line: 1, message: `duplicate id '${id}' (also ${prev})` });
+    idOwner.set(id, file);
+    const sections = parseSections(lines, end);
+    return { id, file, hash: sha256(buf), fm, sections, lines, end, dup: prev !== undefined };
+  };
+
+  for (const abs of listFiles(path.join(root, 'spec', 'nodes')).filter((f) => f.endsWith('.md'))) {
+    const d = parseDoc(abs, 'behaviour');
+    const { file, fm, sections, lines } = d;
+    const seen = new Set<string>();
+    for (const s of sections) {
+      if (seen.has(s.name)) errors.push({ file, line: s.line, message: `duplicate section '## ${s.name}'` });
+      seen.add(s.name);
+    }
+    for (const req of REQUIRED_SECTIONS) {
+      if (!seen.has(req)) errors.push({ file, line: 1, message: `missing required section '## ${req}'` });
+    }
+    const dep = fm.get('depends');
+    let depends: string[] = [];
+    if (dep === undefined) errors.push({ file, line: 1, message: "frontmatter has no 'depends' (use depends: [])" });
+    else if (typeof dep === 'string') errors.push({ file, line: 1, message: "'depends' must be a list, e.g. [a, b]" });
+    else depends = dep;
+    if (new Set(depends).size !== depends.length) errors.push({ file, line: 1, message: "'depends' lists an id twice" });
+    const rnd = fm.get('randomness');
+    if (rnd !== undefined && rnd !== 'true' && rnd !== 'false') {
+      errors.push({ file, line: 1, message: "'randomness' must be true or false" });
+    }
+    const contract = sections.find((s) => s.name === 'Contract');
+    let contractNames: string[] = [];
+    if (contract) {
+      const blocks = tsBlocks(lines, contract.start, contract.end);
+      if (blocks.length === 0) errors.push({ file, line: contract.line, message: 'Contract has no ```ts block' });
+      const r = contractNamesOf(blocks.map((b) => b.code).join('\n'));
+      for (const e of r.errors) errors.push({ file, line: contract.line, message: `Contract: ${e}` });
+      contractNames = r.names;
+    }
+    const reqSec = sections.find((s) => s.name === 'Requirements');
+    const reqs = reqSec ? extractRequirements(lines, reqSec.start + 1, reqSec.end, file, d.id, 'behaviour', errors, warnings) : [];
+    if (reqSec && reqs.length === 0) warnings.push({ file, line: reqSec.line, message: 'Requirements section has no requirements' });
+    const node: BehaviourNode = {
+      id: d.id,
+      file,
+      hash: d.hash,
+      fm,
+      sections,
+      requirements: reqs,
+      depends,
+      contractHash: sha256(contract?.text ?? ''),
+      contractLine: contract?.line ?? 1,
+      contractNames,
+      randomness: rnd === 'true',
+    };
+    if (!d.dup) nodes.set(d.id, node);
+  }
+
+  for (const abs of listFiles(path.join(root, 'spec', 'constraints')).filter((f) => f.endsWith('.md'))) {
+    const d = parseDoc(abs, 'constraint');
+    const sc = d.fm.get('scope');
+    let scope: 'all' | string[] = 'all';
+    if (sc === undefined) errors.push({ file: d.file, line: 1, message: "frontmatter has no 'scope'" });
+    else if (typeof sc === 'string') {
+      if (sc !== 'all') errors.push({ file: d.file, line: 1, message: "'scope' must be 'all' or a list of node ids" });
+    } else scope = sc;
+    const reqs = extractRequirements(d.lines, d.end, d.lines.length, d.file, d.id, 'constraint', errors, warnings);
+    if (reqs.length === 0) warnings.push({ file: d.file, line: 1, message: 'constraint has no requirement bullets' });
+    if (!d.dup) constraints.set(d.id, { id: d.id, file: d.file, hash: d.hash, fm: d.fm, sections: d.sections, requirements: reqs, scope });
+  }
+
+  // Requirement IDs: unique across the whole spec.
+  for (const doc of [...nodes.values(), ...constraints.values()]) {
+    for (const r of doc.requirements) {
+      const prev = requirements.get(r.id);
+      if (prev) errors.push({ file: r.file, line: r.line, message: `duplicate requirement ID ${r.id} (also ${prev.file}:${prev.line})` });
+      else requirements.set(r.id, r);
+    }
+    if (doc.fm.get('kind') === 'behaviour') {
+      const prefix = doc.id.toUpperCase() + '-';
+      for (const r of doc.requirements) {
+        if (!r.id.startsWith(prefix)) warnings.push({ file: r.file, line: r.line, message: `${r.id} does not start with ${prefix}` });
+      }
+    }
+  }
+
+  // depends / scope references
+  for (const n of nodes.values()) {
+    for (const d of n.depends) {
+      if (!nodes.has(d)) {
+        const what = constraints.has(d) ? 'a constraint, not a behaviour node' : 'unknown';
+        errors.push({ file: n.file, line: 1, message: `depends on '${d}', which is ${what}` });
+      }
+    }
+  }
+  for (const c of constraints.values()) {
+    if (c.scope !== 'all') {
+      for (const s of c.scope) if (!nodes.has(s)) errors.push({ file: c.file, line: 1, message: `scope names unknown node '${s}'` });
+    }
+  }
+
+  // Cycles (DFS) and topological order (Kahn, ties broken by id).
+  const color = new Map<string, number>();
+  const stack: string[] = [];
+  const cycles = new Set<string>();
+  const dfs = (id: string): void => {
+    color.set(id, 1);
+    stack.push(id);
+    for (const d of [...(nodes.get(id)?.depends ?? [])].sort(cmp)) {
+      if (!nodes.has(d)) continue;
+      const c = color.get(d) ?? 0;
+      if (c === 1) {
+        const cyc = stack.slice(stack.indexOf(d));
+        const minAt = cyc.indexOf([...cyc].sort(cmp)[0] ?? d);
+        const rot = [...cyc.slice(minAt), ...cyc.slice(0, minAt)];
+        cycles.add([...rot, rot[0] ?? d].join(' -> '));
+      } else if (c === 0) dfs(d);
+    }
+    stack.pop();
+    color.set(id, 2);
+  };
+  for (const id of [...nodes.keys()].sort(cmp)) if ((color.get(id) ?? 0) === 0) dfs(id);
+  for (const c of [...cycles].sort(cmp)) {
+    const first = c.split(' -> ')[0] ?? '';
+    errors.push({ file: nodes.get(first)?.file ?? 'spec/nodes', line: 1, message: `dependency cycle: ${c}` });
+  }
+  const indeg = new Map<string, number>();
+  for (const n of nodes.values()) indeg.set(n.id, n.depends.filter((d) => nodes.has(d)).length);
+  const order: string[] = [];
+  let ready = [...indeg.entries()].filter(([, v]) => v === 0).map(([k]) => k).sort(cmp);
+  while (ready.length > 0) {
+    const id = ready.shift() ?? '';
+    order.push(id);
+    for (const n of nodes.values()) {
+      if (n.depends.includes(id)) {
+        const v = (indeg.get(n.id) ?? 0) - 1;
+        indeg.set(n.id, v);
+        if (v === 0) ready = [...ready, n.id].sort(cmp);
+      }
+    }
+  }
+
+  // Units on disk.
+  const genDir = path.join(root, 'gen');
+  const units: string[] = [];
+  if (fs.existsSync(genDir)) {
+    for (const e of fs.readdirSync(genDir, { withFileTypes: true }).sort((a, b) => cmp(a.name, b.name))) {
+      if (e.isDirectory()) {
+        units.push(e.name);
+        if (!nodes.has(e.name)) warnings.push({ file: `gen/${e.name}`, line: 0, message: `orphan unit: no spec/nodes/${e.name}.md` });
+      } else if (e.name !== '.gitkeep') {
+        warnings.push({ file: `gen/${e.name}`, line: 0, message: 'stray file in gen/ (not inside a unit)' });
+      }
+    }
+  }
+
+  return { root, nodes, constraints, requirements, errors, warnings, order, units };
+}
+
+// ---------------------------------------------------------------------------
+// Locks and status
+
+function unitDirOf(root: string, id: string): string {
+  return path.join(root, 'gen', id);
+}
+
+/** Unit files (absolute) keyed by unit-relative posix path, lock.json excluded. */
+function unitFiles(root: string, id: string): Map<string, string> {
+  const dir = unitDirOf(root, id);
+  const out = new Map<string, string>();
+  for (const abs of listFiles(dir)) {
+    const rel = relTo(dir, abs);
+    if (rel !== 'lock.json') out.set(rel, abs);
+  }
+  return out;
+}
+
+function isStringRecord(v: unknown): v is Record<string, string> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v) && Object.values(v).every((x) => typeof x === 'string');
+}
+
+export function readLock(root: string, id: string): Lock | null | 'invalid' {
+  const p = path.join(unitDirOf(root, id), 'lock.json');
+  if (!fs.existsSync(p)) return null;
+  let v: unknown;
+  try {
+    v = JSON.parse(fs.readFileSync(p, 'utf8'));
+  } catch {
+    return 'invalid';
+  }
+  if (typeof v !== 'object' || v === null) return 'invalid';
+  const o: Record<string, unknown> = { ...v };
+  const { id: lid, nodeHash, deps, constraints, files } = o;
+  if (typeof lid !== 'string' || typeof nodeHash !== 'string') return 'invalid';
+  if (!isStringRecord(deps) || !isStringRecord(constraints) || !isStringRecord(files)) return 'invalid';
+  return { id: lid, nodeHash, deps, constraints, files };
+}
+
+export function unitStatus(spec: Spec, node: BehaviourNode): UnitStatus {
+  const { root } = spec;
+  const res: UnitStatus = { id: node.id, status: 'fresh', reasons: [], staleDeps: [], notes: [] };
+  const dir = unitDirOf(root, node.id);
+  if (!fs.existsSync(dir)) return { ...res, status: 'missing', reasons: [`no gen/${node.id}/`] };
+  const lock = readLock(root, node.id);
+  if (lock === null) return { ...res, status: 'missing', reasons: ['no lock.json'] };
+  if (lock === 'invalid') return { ...res, status: 'missing', reasons: ['lock.json is unreadable'] };
+  const bodyChanged = lock.nodeHash !== node.hash;
+  if (bodyChanged) res.reasons.push('node changed since lock');
+  for (const d of node.depends) {
+    const dn = spec.nodes.get(d);
+    if (!dn) continue;
+    const rec = lock.deps[d];
+    if (rec === undefined) {
+      res.staleDeps.push(d);
+      res.reasons.push(`${d}: not recorded in lock`);
+    } else if (rec !== dn.contractHash) {
+      res.staleDeps.push(d);
+      res.reasons.push(`${d}: contract changed`);
+    }
+  }
+  res.status = bodyChanged ? 'stale-body' : res.staleDeps.length > 0 ? 'stale-dep' : 'fresh';
+  // Informational: hand edits and constraint changes since the lock.
+  const files = unitFiles(root, node.id);
+  const drift: string[] = [];
+  for (const [rel, abs] of files) {
+    const h = lock.files[rel];
+    if (h === undefined) drift.push(`${rel} (added)`);
+    else if (h !== sha256(fs.readFileSync(abs))) drift.push(`${rel} (modified)`);
+  }
+  for (const rel of Object.keys(lock.files)) if (!files.has(rel)) drift.push(`${rel} (removed)`);
+  if (drift.length > 0) res.notes.push(`files differ from lock: ${drift.sort(cmp).join(', ')}`);
+  for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
+    if (!inScope(c, node.id)) continue;
+    const rec = lock.constraints[c.id];
+    if (rec === undefined) res.notes.push(`constraint ${c.id} added since lock (run check)`);
+    else if (rec !== c.hash) res.notes.push(`constraint ${c.id} changed since lock (run check)`);
+  }
+  return res;
+}
+
+// ---------------------------------------------------------------------------
+// Source analysis
+
+function dottedName(n: ts.Expression): string | null {
+  if (ts.isIdentifier(n)) return n.text;
+  if (ts.isPropertyAccessExpression(n)) {
+    const l = dottedName(n.expression);
+    return l === null ? null : `${l}.${n.name.text}`;
+  }
+  if (ts.isElementAccessExpression(n) && ts.isStringLiteralLike(n.argumentExpression)) {
+    const l = dottedName(n.expression);
+    return l === null ? null : `${l}.${n.argumentExpression.text}`;
+  }
+  if (ts.isParenthesizedExpression(n)) return dottedName(n.expression);
+  return null;
+}
+
+function leftmostIdentifier(n: ts.Expression): string | null {
+  let cur: ts.Expression = n;
+  while (ts.isPropertyAccessExpression(cur) || ts.isElementAccessExpression(cur) || ts.isParenthesizedExpression(cur)) {
+    cur = cur.expression;
+  }
+  return ts.isIdentifier(cur) ? cur.text : null;
+}
+
+/** Identifier used as a property/member name rather than a reference. */
+function isNamePosition(id: ts.Identifier): boolean {
+  const p = id.parent;
+  if (ts.isPropertyAccessExpression(p)) return p.name === id;
+  if (ts.isQualifiedName(p)) return p.right === id;
+  if (
+    ts.isPropertyAssignment(p) ||
+    ts.isPropertyDeclaration(p) ||
+    ts.isPropertySignature(p) ||
+    ts.isMethodDeclaration(p) ||
+    ts.isMethodSignature(p) ||
+    ts.isGetAccessorDeclaration(p) ||
+    ts.isSetAccessorDeclaration(p) ||
+    ts.isEnumMember(p)
+  ) {
+    return p.name === id;
+  }
+  return false;
+}
+
+/** Identifier is only in a type position (cannot produce a runtime effect). */
+function isTypeOnly(id: ts.Node): boolean {
+  let cur: ts.Node = id;
+  while (cur.parent && !ts.isStatement(cur.parent)) {
+    const p: ts.Node = cur.parent;
+    if (ts.isExpressionWithTypeArguments(p) && ts.isHeritageClause(p.parent) && p.parent.token === ts.SyntaxKind.ExtendsKeyword) {
+      const owner = p.parent.parent;
+      if (ts.isClassDeclaration(owner) || ts.isClassExpression(owner)) return false;
+    }
+    if (ts.isTypeNode(p)) return true;
+    cur = p;
+  }
+  return ts.isTypeAliasDeclaration(cur.parent ?? cur) || ts.isInterfaceDeclaration(cur.parent ?? cur);
+}
+
+function testCallKind(call: ts.CallExpression): Citation['kind'] | null {
+  const c = call.expression;
+  if (ts.isIdentifier(c)) {
+    if (c.text === 'test' || c.text === 'it') return 'test';
+    if (c.text === 'describe' || c.text === 'suite') return 'suite';
+    return null;
+  }
+  if (ts.isPropertyAccessExpression(c)) {
+    const name = c.name.text;
+    const obj = c.expression;
+    if (ts.isIdentifier(obj) && ['test', 'it', 'describe', 'suite'].includes(obj.text)) {
+      const isSuite = obj.text === 'describe' || obj.text === 'suite';
+      if (name === 'skip' || name === 'todo') return isSuite ? 'suite' : 'skipped-test';
+      if (name === 'only') return isSuite ? 'suite' : 'test';
+      return null;
+    }
+    if ((name === 'test' || name === 'it') && call.arguments.length >= 2) return 'test';
+    if ((name === 'describe' || name === 'suite') && call.arguments.length >= 2) return 'suite';
+  }
+  return null;
+}
+
+function hasSkipOption(call: ts.CallExpression): boolean {
+  for (const a of call.arguments) {
+    if (!ts.isObjectLiteralExpression(a)) continue;
+    for (const p of a.properties) {
+      if (!ts.isPropertyAssignment(p) && !ts.isShorthandPropertyAssignment(p)) continue;
+      const n = p.name && ts.isIdentifier(p.name) ? p.name.text : '';
+      if (n !== 'skip' && n !== 'todo') continue;
+      if (ts.isPropertyAssignment(p) && p.initializer.kind === ts.SyntaxKind.FalseKeyword) continue;
+      return true;
+    }
+  }
+  return false;
+}
+
+export function analyzeFile(abs: string, rel: string, inCheck: boolean, opts: { detScan: boolean; randomness: boolean }): FileAnalysis {
+  const text = fs.readFileSync(abs, 'utf8');
+  const lines = splitLines(text);
+  const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const isTest = inCheck && abs.endsWith('.test.ts');
+  const fa: FileAnalysis = { abs, rel, inCheck, isTest, imports: [], findings: [], citations: [], warnings: [] };
+  const lineOf = (n: ts.Node): number => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
+  const seen = new Set<string>();
+  const find = (req: string, line: number, message: string): void => {
+    const k = `${req}\0${line}\0${message}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    fa.findings.push({ req, line, message });
+  };
+  const hasNarrow = (line: number): boolean => NARROW_RE.test(lines[line - 1] ?? '');
+  const cryptoLocals = new Set<string>(['crypto']);
+  const checkRandom = opts.detScan && !opts.randomness;
+  const isCryptoModule = (s: string): boolean => s === 'node:crypto' || s === 'crypto';
+
+  // Pre-pass: crypto imports.
+  for (const st of sf.statements) {
+    if (ts.isImportDeclaration(st) && ts.isStringLiteral(st.moduleSpecifier) && isCryptoModule(st.moduleSpecifier.text)) {
+      const cl = st.importClause;
+      if (cl?.name) cryptoLocals.add(cl.name.text);
+      const nb = cl?.namedBindings;
+      if (nb && ts.isNamespaceImport(nb)) cryptoLocals.add(nb.name.text);
+      if (nb && ts.isNamedImports(nb) && checkRandom) {
+        for (const el of nb.elements) {
+          const imported = (el.propertyName ?? el.name).text;
+          if (RANDOM_RE.test(imported)) {
+            find('DET-2', lineOf(el), `imports ${imported} from node:crypto, but the node does not declare randomness: true`);
+          }
+        }
+      }
+    }
+    if (ts.isExportDeclaration(st) && st.moduleSpecifier && ts.isStringLiteral(st.moduleSpecifier) && isCryptoModule(st.moduleSpecifier.text) && checkRandom) {
+      const ec = st.exportClause;
+      if (!ec) find('DET-2', lineOf(st), 're-exports all of node:crypto (includes random functions)');
+      else if (ts.isNamedExports(ec)) {
+        for (const el of ec.elements) {
+          const n = (el.propertyName ?? el.name).text;
+          if (RANDOM_RE.test(n)) find('DET-2', lineOf(el), `re-exports ${n} from node:crypto`);
+        }
+      }
+    }
+  }
+
+  const moduleText = (e: ts.Node | undefined): string | null =>
+    e !== undefined && ts.isStringLiteralLike(e) ? e.text : null;
+
+  const visit = (n: ts.Node): void => {
+    // Imports
+    if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier) {
+      fa.imports.push({ spec: moduleText(n.moduleSpecifier), line: lineOf(n) });
+    } else if (ts.isImportEqualsDeclaration(n) && ts.isExternalModuleReference(n.moduleReference)) {
+      fa.imports.push({ spec: moduleText(n.moduleReference.expression), line: lineOf(n) });
+    } else if (ts.isImportTypeNode(n)) {
+      const a = n.argument;
+      fa.imports.push({ spec: ts.isLiteralTypeNode(a) ? moduleText(a.literal) : null, line: lineOf(n) });
+    } else if (ts.isCallExpression(n)) {
+      const isImport = n.expression.kind === ts.SyntaxKind.ImportKeyword;
+      const isRequire = ts.isIdentifier(n.expression) && n.expression.text === 'require' && n.arguments.length === 1;
+      if (isImport || isRequire) {
+        const spec = moduleText(n.arguments[0]);
+        fa.imports.push({ spec, line: lineOf(n) });
+        if (checkRandom && spec !== null && isCryptoModule(spec)) {
+          find('DET-2', lineOf(n), 'dynamic import of node:crypto (random use cannot be ruled out)');
+        }
+      }
+      // Test names
+      if (isTest) {
+        let kind = testCallKind(n);
+        if (kind !== null) {
+          if (kind === 'test' && hasSkipOption(n)) kind = 'skipped-test';
+          const a0 = n.arguments[0];
+          let name: string | null = null;
+          if (a0 && ts.isStringLiteralLike(a0)) name = a0.text;
+          else if (a0 && ts.isTemplateExpression(a0)) name = a0.head.text;
+          const line = lineOf(n);
+          if (name === null) {
+            if (kind === 'test') fa.warnings.push({ line, message: 'test name is not a string literal; it cannot be traced' });
+          } else {
+            const m = TEST_NAME_IDS_RE.exec(name);
+            const ids = m ? (m[1] ?? '').split(', ') : [];
+            fa.citations.push({ kind, ids, line, name, note: '' });
+            if (ids.length === 0 && kind === 'test') {
+              fa.warnings.push({ line, message: `test name does not start with a requirement ID: '${name}'` });
+            }
+          }
+        }
+      }
+    }
+    // TS-3
+    if (n.kind === ts.SyntaxKind.AnyKeyword) find('TS-3', lineOf(n), '`any` type');
+    if (ts.isAsExpression(n) || ts.isTypeAssertionExpression(n)) {
+      const t = n.type;
+      const isConst = ts.isTypeReferenceNode(t) && ts.isIdentifier(t.typeName) && t.typeName.text === 'const';
+      if (!isConst) {
+        const tl = lineOf(t);
+        const el = lineOf(n);
+        if (!(hasNarrow(tl) || hasNarrow(tl - 1) || hasNarrow(el) || hasNarrow(el - 1))) {
+          find('TS-3', tl, `cast \`${ts.isAsExpression(n) ? 'as ' : '<'}${t.getText(sf)}${ts.isAsExpression(n) ? '' : '>'}\` without a // narrow: comment`);
+        }
+      }
+    }
+    // DET-1
+    if (opts.detScan) {
+      if (ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)) {
+        const d = dottedName(n);
+        if (d !== null) {
+          const norm = d.replace(GLOBAL_OBJECTS, '');
+          if (norm === 'Math.random' || norm === 'process.hrtime') find('DET-1', lineOf(n), `references ${norm}`);
+          else if (norm !== d && (norm === 'Date' || norm === 'performance')) find('DET-1', lineOf(n), `references ${norm}`);
+        }
+      }
+      if (ts.isIdentifier(n) && (n.text === 'Date' || n.text === 'performance') && !isNamePosition(n) && !isTypeOnly(n)) {
+        find('DET-1', lineOf(n), `references ${n.text}`);
+      }
+    }
+    // DET-2
+    if (checkRandom && ts.isPropertyAccessExpression(n) && RANDOM_RE.test(n.name.text)) {
+      const left = leftmostIdentifier(n.expression);
+      if (left !== null && cryptoLocals.has(left)) {
+        find('DET-2', lineOf(n), `calls crypto ${n.name.text}, but the node does not declare randomness: true`);
+      }
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+
+  // Comments: req, req-none, ts directives.
+  lines.forEach((l, i) => {
+    const line = i + 1;
+    if (TS_DIRECTIVE_RE.test(l)) find('TS-1', line, 'type-check suppression directive (@ts-ignore/@ts-expect-error/@ts-nocheck)');
+    const none = /\/\/\s*req-none:\s*(.*)$/.exec(l);
+    if (none) {
+      const { ids, rest } = parseIdList(none[1] ?? '');
+      const reason = rest.replace(/^[\s—–:-]+/, '').trim();
+      if (ids.length === 0) find('TRACE-3', line, `malformed // req-none: comment: ${l.trim()}`);
+      else if (reason === '') find('TRACE-2', line, `// req-none: ${ids.join(', ')} has no reason (expected '— <why>')`);
+      if (ids.length > 0) fa.citations.push({ kind: 'req-none', ids, line, name: '', note: reason });
+      return;
+    }
+    const req = /\/\/\s*req:\s*(.*)$/.exec(l);
+    if (req) {
+      const { ids } = parseIdList(req[1] ?? '');
+      if (ids.length === 0) find('TRACE-3', line, `malformed // req: comment: ${l.trim()}`);
+      else fa.citations.push({ kind: 'req', ids, line, name: '', note: '' });
+    }
+  });
+  fa.citations.sort((a, b) => a.line - b.line);
+  return fa;
+}
+
+function analyzeUnit(spec: Spec, id: string, detScan: boolean): FileAnalysis[] {
+  const node = spec.nodes.get(id);
+  const dir = unitDirOf(spec.root, id);
+  const checkDir = path.join(dir, 'check');
+  const out: FileAnalysis[] = [];
+  for (const abs of unitFiles(spec.root, id).values()) {
+    if (!abs.endsWith('.ts')) continue;
+    const inCheck = isInside(abs, checkDir);
+    out.push(analyzeFile(abs, relTo(spec.root, abs), inCheck, { detScan: detScan && !inCheck, randomness: node?.randomness ?? false }));
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Typecheck
+
+interface TypecheckResult {
+  program: ts.Program;
+  diags: { file: string | null; line: number; code: number; message: string }[];
+  configProblems: { req: string; message: string }[];
+}
+
+function typecheck(root: string, files: string[]): TypecheckResult {
+  const configProblems: { req: string; message: string }[] = [];
+  const configPath = path.join(root, 'tsconfig.json');
+  let options: ts.CompilerOptions = {
+    strict: true,
+    noUncheckedIndexedAccess: true,
+    exactOptionalPropertyTypes: true,
+    erasableSyntaxOnly: true,
+    verbatimModuleSyntax: true,
+    allowImportingTsExtensions: true,
+    module: ts.ModuleKind.NodeNext,
+    moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    target: ts.ScriptTarget.ES2023,
+    types: ['node'],
+    skipLibCheck: true,
+  };
+  if (!fs.existsSync(configPath)) {
+    configProblems.push({ req: 'TS-1', message: 'no tsconfig.json at the repository root' });
+  } else {
+    const cfg = ts.readConfigFile(configPath, (p) => ts.sys.readFile(p));
+    if (cfg.error) {
+      configProblems.push({ req: 'TS-1', message: `tsconfig.json: ${ts.flattenDiagnosticMessageText(cfg.error.messageText, '\n')}` });
+    } else {
+      const parsed = ts.parseJsonConfigFileContent(cfg.config, ts.sys, root, undefined, configPath);
+      for (const e of parsed.errors) {
+        if (e.code === 18003) continue; // "No inputs were found" — we supply root files ourselves
+        configProblems.push({ req: 'TS-1', message: `tsconfig.json: ${ts.flattenDiagnosticMessageText(e.messageText, '\n')}` });
+      }
+      options = parsed.options;
+    }
+  }
+  for (const k of ['strict', 'noUncheckedIndexedAccess', 'exactOptionalPropertyTypes'] as const) {
+    if (options[k] !== true) configProblems.push({ req: 'TS-1', message: `tsconfig.json does not enable ${k}` });
+  }
+  if (options.erasableSyntaxOnly !== true) configProblems.push({ req: 'TS-2', message: 'tsconfig.json does not enable erasableSyntaxOnly' });
+  const program = ts.createProgram({ rootNames: files, options: { ...options, noEmit: true } });
+  const diags: TypecheckResult['diags'] = [];
+  for (const d of ts.getPreEmitDiagnostics(program)) {
+    if (d.category !== ts.DiagnosticCategory.Error) continue;
+    const message = ts.flattenDiagnosticMessageText(d.messageText, '\n');
+    if (d.file) {
+      const line = d.start === undefined ? 1 : d.file.getLineAndCharacterOfPosition(d.start).line + 1;
+      diags.push({ file: path.resolve(d.file.fileName), line, code: d.code, message: `TS${d.code}: ${message}` });
+    } else {
+      diags.push({ file: null, line: 0, code: d.code, message: `TS${d.code}: ${message}` });
+    }
+  }
+  return { program, diags, configProblems };
+}
+
+// ---------------------------------------------------------------------------
+// Check
+
+function runTests(root: string, id: string): TestRun {
+  const files = [...unitFiles(root, id).entries()]
+    .filter(([rel]) => rel.startsWith('check/') && rel.endsWith('.test.ts'))
+    .map(([, abs]) => relTo(root, abs));
+  if (files.length === 0) return { ok: false, files, tests: 0, pass: 0, fail: 0, output: '', message: 'no check/*.test.ts files' };
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  delete env['NODE_TEST_CONTEXT'];
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files], {
+    cwd: root,
+    env,
+    encoding: 'utf8',
+    timeout: 10 * 60 * 1000,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const output = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+  const num = (k: string): number => Number(new RegExp(`^# ${k} (\\d+)$`, 'm').exec(output)?.[1] ?? '0');
+  const ok = r.status === 0;
+  const tests = num('tests');
+  const pass = num('pass');
+  const fail = num('fail') + num('cancelled');
+  const message = r.error ? `could not run tests: ${r.error.message}` : `${pass}/${tests} passed, ${fail} failed`;
+  return { ok, files, tests, pass, fail, output, message };
+}
+
+export function checkUnits(spec: Spec, ids: string[], runUnitTests = true): UnitCheck[] {
+  const { root } = spec;
+  const genDir = path.join(root, 'gen');
+  const tsFiles: string[] = [];
+  for (const id of ids) for (const abs of unitFiles(root, id).values()) if (abs.endsWith('.ts')) tsFiles.push(abs);
+  const tc = typecheck(root, tsFiles);
+  const checker = tc.program.getTypeChecker();
+  const out: UnitCheck[] = [];
+
+  for (const id of ids) {
+    const node = spec.nodes.get(id);
+    const dir = unitDirOf(root, id);
+    const checkDir = path.join(dir, 'check');
+    const indexAbs = path.join(dir, 'index.ts');
+    const findings = new Map<string, Finding[]>();
+    const warnings: Finding[] = [];
+    const add = (req: string, file: string, line: number, message: string): void => {
+      const arr = findings.get(req) ?? [];
+      arr.push({ file, line, message });
+      findings.set(req, arr);
+    };
+    if (!node) {
+      out.push({
+        id,
+        ok: false,
+        results: [{ id: 'graph', constraint: '-', status: 'fail', how: '', findings: [{ file: `gen/${id}`, line: 0, message: `no spec/nodes/${id}.md` }] }],
+        tests: { ok: false, files: [], tests: 0, pass: 0, fail: 0, output: '', message: 'not run' },
+        warnings,
+      });
+      continue;
+    }
+    const files = unitFiles(root, id);
+    const analyses = analyzeUnit(spec, id, true);
+
+    // Non-TS sources escape the typecheck.
+    for (const [rel] of files) {
+      if (/\.(m?js|cjs|mts|cts|tsx|jsx)$/.test(rel)) add('TS-1', `gen/${id}/${rel}`, 0, 'non-.ts source file is not type-checked');
+    }
+
+    // TS-1 / TS-2 from the compiler.
+    for (const p of tc.configProblems) add(p.req, 'tsconfig.json', 0, p.message);
+    for (const d of tc.diags) {
+      if (d.file === null) add('TS-1', '(global)', 0, d.message);
+      else if (isInside(d.file, dir)) add(d.code === 1294 ? 'TS-2' : 'TS-1', relTo(root, d.file), d.line, d.message);
+    }
+
+    // Per-file findings and imports.
+    for (const fa of analyses) {
+      for (const f of fa.findings) add(f.req, fa.rel, f.line, f.message);
+      for (const w of fa.warnings) warnings.push({ file: fa.rel, line: w.line, message: w.message });
+      for (const imp of fa.imports) {
+        if (imp.spec === null) {
+          add('BOUND-1', fa.rel, imp.line, 'non-literal module specifier cannot be verified');
+          continue;
+        }
+        const s = imp.spec;
+        if (s.startsWith('node:')) {
+          if (!isBuiltin(s)) add('NODEPS-1', fa.rel, imp.line, `'${s}' is not a Node built-in`);
+          continue;
+        }
+        if (s.startsWith('.') || s.startsWith('/') || s.startsWith('file:')) {
+          if (!s.endsWith('.ts') && !s.endsWith('.json')) add('TS-2', fa.rel, imp.line, `relative import '${s}' must carry the .ts extension`);
+          const target = s.startsWith('file:') ? fileURLToPath(s) : path.resolve(path.dirname(fa.abs), s);
+          if (isInside(target, dir)) {
+            if (fa.inCheck && !isInside(target, checkDir) && target !== indexAbs) {
+              add('BOUND-3', fa.rel, imp.line, `imports '${s}'; checks may import the unit only through gen/${id}/index.ts`);
+            }
+            continue;
+          }
+          const fromGen = path.relative(genDir, target);
+          if (!fromGen.startsWith('..') && !path.isAbsolute(fromGen) && fromGen !== '') {
+            const parts = fromGen.split(path.sep);
+            const dep = parts[0] ?? '';
+            if (!node.depends.includes(dep)) add('BOUND-1', fa.rel, imp.line, `imports gen/${dep}, which is not in depends`);
+            else if (parts.length !== 2 || parts[1] !== 'index.ts') {
+              add('BOUND-1', fa.rel, imp.line, `imports '${s}'; dependency ${dep} may be used only through gen/${dep}/index.ts`);
+            }
+            continue;
+          }
+          add('BOUND-1', fa.rel, imp.line, `imports '${s}', which is outside gen/`);
+          continue;
+        }
+        add('NODEPS-1', fa.rel, imp.line, isBuiltin(s) ? `built-in '${s}' must be imported as 'node:${s}'` : `imports npm package '${s}'`);
+        add('BOUND-1', fa.rel, imp.line, `'${s}' is not a unit file, a dependency's index.ts, or a node: built-in`);
+      }
+    }
+
+    // BOUND-2: exports of index.ts vs contract names.
+    const indexRel = `gen/${id}/index.ts`;
+    const sf = tc.program.getSourceFile(indexAbs);
+    if (!sf) add('BOUND-2', indexRel, 0, 'index.ts does not exist');
+    else {
+      const msym = checker.getSymbolAtLocation(sf);
+      const exported = new Map<string, ts.Symbol>();
+      for (const s of msym ? checker.getExportsOfModule(msym) : []) exported.set(s.name, s);
+      const want = new Set(node.contractNames);
+      for (const n of node.contractNames) {
+        if (!exported.has(n)) add('BOUND-2', node.file, node.contractLine, `contract name '${n}' is not exported from index.ts`);
+      }
+      for (const [n, s] of [...exported].sort((a, b) => cmp(a[0], b[0]))) {
+        if (want.has(n)) continue;
+        const decl = s.declarations?.[0];
+        const dsf = decl?.getSourceFile();
+        const where = decl && dsf ? { file: relTo(root, path.resolve(dsf.fileName)), line: dsf.getLineAndCharacterOfPosition(decl.getStart(dsf)).line + 1 } : { file: indexRel, line: 1 };
+        add('BOUND-2', where.file, where.line, `index.ts exports '${n}', which is not in the contract`);
+      }
+    }
+
+    // Traceability.
+    const implIds = new Set<string>();
+    const testIds = new Set<string>();
+    for (const fa of analyses) {
+      for (const c of fa.citations) {
+        for (const cid of c.ids) {
+          if (!spec.requirements.has(cid)) {
+            const what = c.kind === 'req' || c.kind === 'req-none' ? `// ${c.kind}:` : 'test name';
+            add('TRACE-3', fa.rel, c.line, `${what} cites ${cid}, which does not exist in the spec`);
+          }
+          if (c.kind === 'req' && !fa.inCheck) implIds.add(cid);
+          if (c.kind === 'req-none') {
+            if (fa.abs === indexAbs) implIds.add(cid);
+            else add('TRACE-2', fa.rel, c.line, `// req-none: must be in index.ts`);
+          }
+          if (c.kind === 'test') testIds.add(cid);
+        }
+      }
+    }
+    for (const r of node.requirements) {
+      if (!testIds.has(r.id)) add('TRACE-1', r.file, r.line, `no test in gen/${id}/check/ whose name starts with ${r.id}`);
+      if (!implIds.has(r.id)) add('TRACE-2', r.file, r.line, `no // req: ${r.id} in gen/${id}/ (outside check/) and no // req-none: in index.ts`);
+    }
+    if (!testIds.has('NQ-1')) add('NQ-1', `gen/${id}/check`, 0, 'no test whose name starts with NQ-1 (scaling test)');
+
+    // Assemble per constraint requirement.
+    const results: ReqResult[] = [];
+    for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
+      if (!inScope(c, id)) continue;
+      for (const r of c.requirements) {
+        const how = MECHANISED[r.id];
+        const f = (findings.get(r.id) ?? []).sort((a, b) => cmp(a.file, b.file) || a.line - b.line);
+        results.push(how === undefined
+          ? { id: r.id, constraint: c.id, status: 'manual', how: 'not mechanised', findings: [] }
+          : { id: r.id, constraint: c.id, status: f.length > 0 ? 'fail' : 'pass', how, findings: f });
+      }
+    }
+    const tests = runUnitTests ? runTests(root, id) : { ok: true, files: [], tests: 0, pass: 0, fail: 0, output: '', message: 'skipped' };
+    out.push({ id, ok: results.every((r) => r.status !== 'fail') && tests.ok, results, tests, warnings });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Trace
+
+interface TraceHit {
+  file: string;
+  line: number;
+  kind: Citation['kind'];
+  name: string;
+  note: string;
+  inCheck: boolean;
+}
+
+function allCitations(spec: Spec): { fa: FileAnalysis; c: Citation }[] {
+  const out: { fa: FileAnalysis; c: Citation }[] = [];
+  for (const id of spec.units) for (const fa of analyzeUnit(spec, id, false)) for (const c of fa.citations) out.push({ fa, c });
+  return out;
+}
+
+function traceId(spec: Spec, id: string) {
+  const req = spec.requirements.get(id) ?? null;
+  const impl: TraceHit[] = [];
+  const tests: TraceHit[] = [];
+  for (const { fa, c } of allCitations(spec)) {
+    if (!c.ids.includes(id)) continue;
+    const hit: TraceHit = { file: fa.rel, line: c.line, kind: c.kind, name: c.name, note: c.note, inCheck: fa.inCheck };
+    if (c.kind === 'req' || c.kind === 'req-none') impl.push(hit);
+    else tests.push(hit);
+  }
+  return { id, known: req !== null, requirement: req, impl, tests };
+}
+
+function tracePath(spec: Spec, arg: string, cwd: string) {
+  const m = /^(.*):(\d+)$/.exec(arg);
+  const p = m ? (m[1] ?? arg) : arg;
+  const line = m ? Number(m[2]) : null;
+  const candidates = [path.resolve(cwd, p), path.resolve(spec.root, p)];
+  const abs = candidates.find((c) => fs.existsSync(c) && fs.statSync(c).isFile());
+  if (abs === undefined) return null;
+  const rel = relTo(spec.root, abs);
+  type Cited = { id: string; lines: number[] };
+  const cited: Cited[] = [];
+  const cite = (id: string, l: number): void => {
+    const e = cited.find((x) => x.id === id);
+    if (e) e.lines.push(l);
+    else cited.push({ id, lines: [l] });
+  };
+  if (abs.endsWith('.md')) {
+    let reqs = [...spec.requirements.values()].filter((r) => r.file === rel);
+    if (line !== null) {
+      const before = reqs.filter((r) => r.line <= line);
+      const last = before[before.length - 1];
+      reqs = last ? [last] : [];
+    }
+    for (const r of reqs) cite(r.id, r.line);
+  } else {
+    const genDir = path.join(spec.root, 'gen');
+    const unit = isInside(abs, genDir) ? (path.relative(genDir, abs).split(path.sep)[0] ?? '') : '';
+    const inCheck = unit !== '' && isInside(abs, path.join(genDir, unit, 'check'));
+    const fa = analyzeFile(abs, rel, inCheck || abs.endsWith('.test.ts'), { detScan: false, randomness: false });
+    let cs = fa.citations;
+    if (line !== null) {
+      const before = cs.filter((c) => c.line <= line);
+      const last = before[before.length - 1];
+      if (!last) cs = [];
+      else if (last.kind === 'req' || last.kind === 'req-none') {
+        // the contiguous run of req comments ending at `last`
+        const run: Citation[] = [last];
+        let l = last.line - 1;
+        for (;;) {
+          const prev = before.find((c) => c.line === l && (c.kind === 'req' || c.kind === 'req-none'));
+          if (!prev) break;
+          run.unshift(prev);
+          l--;
+        }
+        cs = run;
+      } else cs = [last];
+    }
+    for (const c of cs) for (const id of c.ids) cite(id, c.line);
+  }
+  return {
+    file: rel,
+    line,
+    ids: cited.map((c) => {
+      const r = spec.requirements.get(c.id);
+      return { id: c.id, known: r !== undefined, text: r?.text ?? '', owner: r?.owner ?? '', where: r ? `${r.file}:${r.line}` : '', lines: c.lines };
+    }),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// CLI
+
+export interface RunResult {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+const USAGE = `usage: specgraph [--root <dir>] [--json] <command>
+  status                      unit staleness, graph validation, build order
+  check [id...]               constraint checks + unit tests (default: all units in gen/)
+  lock <id>                   write gen/<id>/lock.json if check <id> passes
+  trace <REQ-ID | path[:line]>`;
+
+function fmtIssue(kind: string, i: Issue): string {
+  return `${kind}: ${i.file}${i.line > 0 ? `:${i.line}` : ''}: ${i.message}`;
+}
+
+function fmtUnitCheck(u: UnitCheck, out: string[]): void {
+  out.push(`check gen/${u.id}/  ${u.ok ? 'OK' : 'FAILED'}`);
+  for (const r of u.results) {
+    const tag = r.status === 'fail' ? 'FAIL' : r.status === 'pass' ? 'pass' : 'manual';
+    out.push(`  ${pad(tag, 7)}${pad(r.id, 10)}${pad(r.constraint, 15)}${r.how}`);
+    for (const f of r.findings) out.push(`           ${f.file}${f.line > 0 ? `:${f.line}` : ''}  ${f.message}`);
+  }
+  out.push(`  ${pad(u.tests.ok ? 'pass' : 'FAIL', 7)}${pad('tests', 10)}${pad('node --test', 15)}${u.tests.message}`);
+  if (!u.tests.ok && u.tests.output !== '') {
+    const tail = u.tests.output.trimEnd().split('\n').slice(-40);
+    for (const l of tail) out.push(`           | ${l}`);
+  }
+  for (const w of u.warnings) out.push(`  warning: ${w.file}${w.line > 0 ? `:${w.line}` : ''}: ${w.message}`);
+}
+
+export function run(argv: string[], cwd: string = process.cwd()): RunResult {
+  const out: string[] = [];
+  const err: string[] = [];
+  let root = DEFAULT_ROOT;
+  let json = false;
+  const pos: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i] ?? '';
+    if (a === '--root') {
+      const v = argv[++i];
+      if (v === undefined) return { code: 2, stdout: '', stderr: `--root needs a directory\n${USAGE}\n` };
+      root = path.resolve(cwd, v);
+    } else if (a.startsWith('--root=')) root = path.resolve(cwd, a.slice(7));
+    else if (a === '--json') json = true;
+    else if (a === '-h' || a === '--help') return { code: 0, stdout: USAGE + '\n', stderr: '' };
+    else pos.push(a);
+  }
+  const [cmd, ...args] = pos;
+  const done = (code: number): RunResult => ({ code, stdout: out.length ? out.join('\n') + '\n' : '', stderr: err.length ? err.join('\n') + '\n' : '' });
+  if (cmd === undefined) return { code: 2, stdout: '', stderr: USAGE + '\n' };
+  if (!fs.existsSync(path.join(root, 'spec'))) return { code: 2, stdout: '', stderr: `no spec/ directory under ${root}\n` };
+  const spec = loadSpec(root);
+
+  if (cmd === 'status') {
+    if (args.length > 0) return { code: 2, stdout: '', stderr: USAGE + '\n' };
+    const ids = [...spec.nodes.keys()].sort(cmp);
+    const statuses = ids.flatMap((id) => {
+      const n = spec.nodes.get(id);
+      return n ? [unitStatus(spec, n)] : [];
+    });
+    if (json) {
+      out.push(JSON.stringify({
+        nodes: statuses.map((s) => {
+          const n = spec.nodes.get(s.id);
+          return { ...s, depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0 };
+        }),
+        constraints: [...spec.constraints.values()].map((c) => ({ id: c.id, scope: c.scope, hash: c.hash, requirements: c.requirements.map((r) => r.id) })),
+        order: spec.order,
+        units: spec.units,
+        errors: spec.errors,
+        warnings: spec.warnings,
+      }, null, 2));
+      return done(spec.errors.length > 0 ? 1 : 0);
+    }
+    const cons = [...spec.constraints.values()];
+    out.push(`constraints: ${cons.length} (${cons.map((c) => `${c.id}: ${c.requirements.map((r) => r.id).join(' ')}`).join('; ')})`);
+    if (statuses.length === 0) {
+      out.push('behaviour nodes: 0 — spec/nodes/ has no nodes, so there are no units to build.');
+    } else {
+      out.push(`behaviour nodes: ${statuses.length}`);
+      out.push('');
+      const w = Math.max(4, ...statuses.map((s) => s.id.length)) + 2;
+      out.push(`  ${pad('UNIT', w)}${pad('STATUS', 12)}DETAIL`);
+      for (const s of statuses) {
+        out.push(`  ${pad(s.id, w)}${pad(s.status, 12)}${s.reasons.join('; ')}`);
+        for (const note of s.notes) out.push(`  ${pad('', w)}${pad('', 12)}note: ${note}`);
+      }
+      const counts = (['missing', 'stale-body', 'stale-dep', 'fresh'] as const).map((k) => `${statuses.filter((s) => s.status === k).length} ${k}`);
+      out.push('');
+      out.push(`summary: ${counts.join(', ')}`);
+    }
+    out.push(`build order: ${spec.order.length > 0 ? spec.order.join(' -> ') : '(none)'}`);
+    const stale = new Set(statuses.filter((s) => s.status !== 'fresh').map((s) => s.id));
+    const todo = spec.order.filter((id) => stale.has(id));
+    if (todo.length > 0) out.push(`to (re)generate, in order: ${todo.join(', ')}`);
+    for (const w of spec.warnings) out.push(fmtIssue('warning', w));
+    for (const e of spec.errors) out.push(fmtIssue('error', e));
+    if (spec.errors.length > 0) out.push(`graph invalid: ${spec.errors.length} error(s)`);
+    return done(spec.errors.length > 0 ? 1 : 0);
+  }
+
+  if (cmd === 'check') {
+    const ids = args.length > 0 ? args : spec.units.filter((u) => spec.nodes.has(u));
+    const bad = ids.filter((id) => !spec.nodes.has(id) || !fs.existsSync(unitDirOf(root, id)));
+    const okIds = ids.filter((id) => !bad.includes(id));
+    const results = checkUnits(spec, okIds);
+    const ok = spec.errors.length === 0 && bad.length === 0 && results.every((u) => u.ok);
+    if (json) {
+      out.push(JSON.stringify({ ok, graphErrors: spec.errors, unknown: bad, units: results }, null, 2));
+      return done(ok ? 0 : 1);
+    }
+    for (const e of spec.errors) out.push(fmtIssue('error', e));
+    for (const id of bad) out.push(`error: ${spec.nodes.has(id) ? `gen/${id}/ does not exist` : `no behaviour node '${id}'`}`);
+    if (ids.length === 0) {
+      const missing = [...spec.nodes.keys()].filter((id) => !spec.units.includes(id));
+      out.push(`no units in gen/ to check${missing.length > 0 ? ` (not generated yet: ${missing.join(', ')})` : ''}.`);
+    }
+    for (const u of results) fmtUnitCheck(u, out);
+    const failed = results.filter((u) => !u.ok).map((u) => u.id);
+    out.push(`check: ${results.length} unit(s), ${failed.length} failed${failed.length ? ` (${failed.join(', ')})` : ''}${spec.errors.length ? `, ${spec.errors.length} graph error(s)` : ''}`);
+    return done(ok ? 0 : 1);
+  }
+
+  if (cmd === 'lock') {
+    const [id, ...rest] = args;
+    if (id === undefined || rest.length > 0) return { code: 2, stdout: '', stderr: 'usage: specgraph lock <id>\n' };
+    const node = spec.nodes.get(id);
+    if (!node) return { code: 1, stdout: '', stderr: `refusing to lock: no behaviour node '${id}'\n` };
+    if (!fs.existsSync(unitDirOf(root, id))) return { code: 1, stdout: '', stderr: `refusing to lock: gen/${id}/ does not exist\n` };
+    if (spec.errors.length > 0) {
+      for (const e of spec.errors) err.push(fmtIssue('error', e));
+      err.push(`refusing to lock ${id}: the spec graph is invalid`);
+      return done(1);
+    }
+    const [res] = checkUnits(spec, [id]);
+    if (!res || !res.ok) {
+      if (res) fmtUnitCheck(res, out);
+      err.push(`refusing to lock ${id}: check failed`);
+      return done(1);
+    }
+    const deps: Record<string, string> = {};
+    for (const d of [...node.depends].sort(cmp)) deps[d] = spec.nodes.get(d)?.contractHash ?? '';
+    const constraints: Record<string, string> = {};
+    for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) if (inScope(c, id)) constraints[c.id] = c.hash;
+    const files: Record<string, string> = {};
+    for (const [rel, abs] of [...unitFiles(root, id)].sort((a, b) => cmp(a[0], b[0]))) files[rel] = sha256(fs.readFileSync(abs));
+    const lock: Lock = { id, nodeHash: node.hash, deps, constraints, files };
+    fs.writeFileSync(path.join(unitDirOf(root, id), 'lock.json'), JSON.stringify(lock, null, 2) + '\n');
+    out.push(`locked gen/${id}/ (${Object.keys(files).length} files, ${res.tests.pass} tests passed)`);
+    return done(0);
+  }
+
+  if (cmd === 'trace') {
+    const [arg, ...rest] = args;
+    if (arg === undefined || rest.length > 0) return { code: 2, stdout: '', stderr: 'usage: specgraph trace <REQ-ID | path[:line]>\n' };
+    if (ID_RE.test(arg)) {
+      const t = traceId(spec, arg);
+      if (json) {
+        out.push(JSON.stringify(t, null, 2));
+        return done(t.known ? 0 : 1);
+      }
+      if (t.requirement) {
+        const r = t.requirement;
+        out.push(`${r.id}  (${r.ownerKind} ${r.owner}, ${r.file}:${r.line})`);
+        out.push(`  ${r.text}`);
+      } else {
+        out.push(`${arg}: not a requirement ID in the spec`);
+      }
+      out.push(`implementation (${t.impl.length}):`);
+      for (const h of t.impl) out.push(`  ${h.file}:${h.line}${h.kind === 'req-none' ? `  req-none — ${h.note}` : ''}${h.inCheck ? '  (in check/)' : ''}`);
+      out.push(`tests (${t.tests.length}):`);
+      for (const h of t.tests) out.push(`  ${h.file}:${h.line}  ${h.name}${h.kind !== 'test' ? `  (${h.kind})` : ''}`);
+      return done(t.known ? 0 : 1);
+    }
+    const t = tracePath(spec, arg, cwd);
+    if (t === null) return { code: 1, stdout: '', stderr: `no such requirement ID or file: ${arg}\n` };
+    if (json) {
+      out.push(JSON.stringify(t, null, 2));
+      return done(0);
+    }
+    out.push(`${t.file}${t.line !== null ? `:${t.line}` : ''}: ${t.ids.length} requirement ID(s)`);
+    for (const i of t.ids) {
+      out.push(`  ${i.id}  (line ${i.lines.join(', ')}; ${i.known ? `${i.owner}, ${i.where}` : 'NOT IN SPEC'})`);
+      if (i.known) out.push(`    ${i.text}`);
+    }
+    return done(t.ids.every((i) => i.known) ? 0 : 1);
+  }
+
+  return { code: 2, stdout: '', stderr: `unknown command '${cmd}'\n${USAGE}\n` };
+}
+
+const invokedPath = process.argv[1];
+if (invokedPath !== undefined && fs.existsSync(invokedPath) && fs.realpathSync(invokedPath) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  const r = run(process.argv.slice(2));
+  process.stdout.write(r.stdout);
+  process.stderr.write(r.stderr);
+  process.exitCode = r.code;
+}

@@ -1,0 +1,150 @@
+// Temp-dir fixture projects for the specgraph tests: a tiny spec + gen tree.
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { run, type RunResult } from '../specgraph.ts';
+
+export const REPO = path.resolve(import.meta.dirname, '..', '..');
+
+export interface Fixture {
+  root: string;
+  write(rel: string, content: string): void;
+  read(rel: string): string;
+  exists(rel: string): boolean;
+  rm(rel: string): void;
+  edit(rel: string, from: string, to: string): void;
+  run(...args: string[]): RunResult;
+  cleanup(): void;
+}
+
+const NODE_SECTIONS = `## Vectors
+- see tests
+
+## Decisions
+None.
+
+## Open questions
+None.
+`;
+
+export const ALPHA_MD = `---
+id: alpha
+kind: behaviour
+depends: []   # leaf
+upstream: [none]
+---
+# Alpha
+
+Adds numbers.
+
+## Contract
+\`\`\`ts
+export function add(a: number, b: number): number;
+export type Pair = readonly [number, number];
+\`\`\`
+\`add\` never throws.
+
+## Requirements
+- **ALPHA-ADD-1** \`add(a, b)\` returns the sum of a and b.
+- **ALPHA-ADD-2** \`add\` is commutative
+  for all finite inputs.
+
+${NODE_SECTIONS}`;
+
+export const BETA_MD = `---
+id: beta
+kind: behaviour
+depends: [alpha]
+upstream: []
+---
+# Beta
+
+Doubles numbers using alpha.
+
+## Contract
+\`\`\`ts
+export function double(x: number): number;
+\`\`\`
+
+## Requirements
+- **BETA-DBL-1** \`double(x)\` returns \`add(x, x)\`.
+
+${NODE_SECTIONS}`;
+
+export const GOOD_FILES: Record<string, string> = {
+  'spec/nodes/alpha.md': ALPHA_MD,
+  'spec/nodes/beta.md': BETA_MD,
+  'gen/alpha/index.ts': `export { add } from './add.ts';
+export type { Pair } from './types.ts';
+`,
+  'gen/alpha/types.ts': `export type Pair = readonly [number, number];
+`,
+  'gen/alpha/add.ts': `// req: ALPHA-ADD-1, ALPHA-ADD-2
+export function add(a: number, b: number): number {
+  return a + b;
+}
+`,
+  'gen/alpha/check/add.test.ts': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { add } from '../index.ts';
+
+test('ALPHA-ADD-1: adds', () => {
+  assert.equal(add(2, 3), 5);
+});
+
+test('ALPHA-ADD-2: commutes', () => {
+  assert.equal(add(2, 3), add(3, 2));
+});
+
+test('NQ-1: constant time', () => {
+  const t0 = performance.now();
+  add(1, 2);
+  assert.ok(performance.now() - t0 >= 0);
+});
+`,
+  'gen/beta/index.ts': `import { add } from '../alpha/index.ts';
+
+// req: BETA-DBL-1
+export function double(x: number): number {
+  return add(x, x);
+}
+`,
+  'gen/beta/check/double.test.ts': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { double } from '../index.ts';
+
+test('BETA-DBL-1, NQ-1: doubles', () => {
+  assert.equal(double(4), 8);
+});
+`,
+};
+
+/** Create a fixture project. `files` overrides/extends GOOD_FILES unless `bare` is set. */
+export function makeFixture(files: Record<string, string> = {}, opts: { bare?: boolean } = {}): Fixture {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'specgraph-'));
+  fs.cpSync(path.join(REPO, 'spec', 'constraints'), path.join(root, 'spec', 'constraints'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'spec', 'nodes'), { recursive: true });
+  fs.copyFileSync(path.join(REPO, 'tsconfig.json'), path.join(root, 'tsconfig.json'));
+  fs.writeFileSync(path.join(root, 'package.json'), '{ "private": true, "type": "module" }\n');
+  fs.symlinkSync(path.join(REPO, 'node_modules'), path.join(root, 'node_modules'), 'dir');
+  const f: Fixture = {
+    root,
+    write(rel, content) {
+      const p = path.join(root, rel);
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, content);
+    },
+    read: (rel) => fs.readFileSync(path.join(root, rel), 'utf8'),
+    exists: (rel) => fs.existsSync(path.join(root, rel)),
+    rm: (rel) => fs.rmSync(path.join(root, rel), { recursive: true, force: true }),
+    edit(rel, from, to) {
+      const s = f.read(rel);
+      if (!s.includes(from)) throw new Error(`fixture edit: '${from}' not in ${rel}`);
+      f.write(rel, s.replace(from, to));
+    },
+    run: (...args) => run(['--root', root, ...args]),
+    cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
+  };
+  for (const [rel, content] of Object.entries(opts.bare === true ? files : { ...GOOD_FILES, ...files })) f.write(rel, content);
+  return f;
+}
