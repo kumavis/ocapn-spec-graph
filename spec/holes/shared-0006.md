@@ -1,0 +1,40 @@
+---
+id: shared-0006
+kind: hole
+about: [LOC-TYPE-2, LOC-SYR-1, LOC-SYR-2, MSG-WALK-5, MSG-ENC-2, MSG-BYTES-2, SYRUP-HELP-3, SYRUP-HELP-4, SYRUP-OPT-3]
+found-by: implementer
+class: clarification
+status: open
+blocks: false
+evidence: []
+---
+# Dependants rely on syrup behaviour stated in its requirements, not its contract
+
+A node may use another only through its *contract*. Locators and messages
+each rely on syrup behaviour that appears only in syrup's Requirements, not in
+its Contract section.
+
+- **LOC-TYPE-2 / LOC-SYR-2.** The freshness of byte arrays inside a returned
+  Syrup value depends on `record(label, fields)` keeping the objects it is
+  given rather than re-wrapping them. Only SYRUP-HELP-4 says this ("a new
+  frozen array copy of `fields`"), and it is not in the contract.
+- **MSG-WALK-5.** It rebuilds structs with `struct(entries)` "not sorted, not
+  checked for duplicates". That is true only because SYRUP-HELP-3 says that
+  `struct` "neither sorts nor checks for duplicates". The contract says
+  neither. The distinguishing input is
+  `mapDescriptors(struct([['a', 1n], ['a', 2n]]), f)`: it returns two entries,
+  or `struct` throws `DUPLICATE_KEY`.
+- **`decodeOp` with both arguments invalid.** Is `decodeOp(5, null)` a
+  `TypeError` or a `RangeError`? Messages inherits the order (options first)
+  from SYRUP-OPT-3, but syrup's contract Throws rule does not fix it, and
+  messages does not restate it.
+
+## Resolution
+
+Move the relied-on facts into syrup's Contract prose: the helpers' copy, sort
+and duplicate behaviour, and "options are validated before `bytes`". This is a
+contract change, so it regenerates syrup's dependants. Each dependant then
+cites the contract sentence. Add a tool check that a dependant node cites only
+contract text. Add vectors:
+- in messages, `decodeOp(5, null)` → `RangeError`;
+- the O vector above, giving two entries.

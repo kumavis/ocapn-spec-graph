@@ -9,6 +9,8 @@
     "spec:status": "node tools/specgraph.ts status",
     "spec:lock": "node tools/specgraph.ts lock",
     "spec:trace": "node tools/specgraph.ts trace",
+    "spec:impact": "node tools/specgraph.ts impact",
+    "spec:holes": "node tools/specgraph.ts holes",
     "check": "node tools/specgraph.ts check",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test \"tools/check/**/*.test.ts\" \"gen/*/check/**/*.test.ts\"",

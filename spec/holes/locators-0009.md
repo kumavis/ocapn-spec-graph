@@ -1,0 +1,27 @@
+---
+id: locators-0009
+kind: hole
+about: [LOC-URIP-13]
+found-by: spec-author
+class: upstream-gap
+status: open
+blocks: false
+evidence: []
+---
+# Is a raw `+` in a hint value a space or a literal `+`?
+
+This is Q3 of the locators node (decision D11). Form encoding and the test
+suite treat a raw `+` in a hint as a space. Plain RFC 3986 treats it as a
+literal `+`. The upstream locator drafts do not say which.
+
+The input that tells the readings apart is vector N10,
+`ocapn://d.tcp?k=a+b`:
+- today it gives the hint `['k', 'a b']`, which formats back as `?k=a%20b`;
+- the literal reading gives `['k', 'a+b']`.
+
+The answer affects LOC-URIP-13 and vectors N10, N16 and M56.
+
+## Resolution
+
+The owner asks upstream and records a decision node that affects
+LOC-URIP-13. N10 is the distinguishing vector.

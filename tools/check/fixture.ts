@@ -148,3 +148,56 @@ export function makeFixture(files: Record<string, string> = {}, opts: { bare?: b
   for (const [rel, content] of Object.entries(opts.bare === true ? files : { ...GOOD_FILES, ...files })) f.write(rel, content);
   return f;
 }
+
+// Authored records and holes (spec/decisions, spec/upstream, spec/holes).
+
+const fmList = (xs: string[]): string => `[${xs.join(', ')}]`;
+
+export function decisionMd(id: string, o: { status?: string; affects?: string[]; sources?: string[]; title?: string; extra?: string; body?: string } = {}): string {
+  return `---
+id: ${id}
+kind: decision
+status: ${o.status ?? 'decided'}    # comment
+affects: ${fmList(o.affects ?? ['ALPHA-ADD-1'])}
+${o.sources ? `sources: ${fmList(o.sources)}\n` : ''}${o.extra ?? ''}---
+# ${o.title ?? `Decision ${id}`}
+
+${o.body ?? `## Decision
+We chose this.
+
+## Alternatives
+- That: would change ALPHA-ADD-1.
+`}`;
+}
+
+export function upstreamMd(id: string, o: { source?: string; section?: string; lines?: string; sha256?: string; affects?: string[]; extra?: string } = {}): string {
+  return `---
+id: ${id}
+kind: upstream
+source: ${o.source ?? 'up:docs/Spec.md'}
+section: ${o.section ?? 'op:deliver'}
+lines: ${o.lines ?? '2-3'}
+sha256: ${o.sha256 ?? '0'.repeat(64)}
+affects:
+  - ${(o.affects ?? ['BETA-DBL-1']).join('\n  - ')}
+${o.extra ?? ''}---
+One-line summary of ${id}.
+`;
+}
+
+export function holeMd(id: string, o: { about?: string[]; foundBy?: string; cls?: string; status?: string; blocks?: string; evidence?: string[]; title?: string; resolution?: boolean; extra?: string } = {}): string {
+  const status = o.status ?? 'open';
+  return `---
+id: ${id}
+kind: hole
+about: ${fmList(o.about ?? ['ALPHA-ADD-2'])}
+found-by: ${o.foundBy ?? 'adversary-code'}
+class: ${o.cls ?? 'clarification'}
+status: ${status}
+blocks: ${o.blocks ?? 'false'}
+${o.evidence ? `evidence: ${fmList(o.evidence)}\n` : ''}${o.extra ?? ''}---
+# ${o.title ?? `Hole ${id}`}
+
+What was found.
+${(o.resolution ?? status === 'resolved') ? '\n## Resolution\nClarified ALPHA-ADD-2.\n' : ''}`;
+}

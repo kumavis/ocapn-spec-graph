@@ -1,0 +1,33 @@
+---
+id: syrup-0004
+kind: hole
+about: [syrup, SYRUP-ENC-14]
+found-by: adversary-code
+class: contradiction
+status: open
+blocks: true
+evidence: []
+---
+# encode has no output-size limit, so "nothing else is thrown" cannot hold
+
+Pilot finding B5. The contract's **Throws** rule says that `encode`, called
+with any arguments, throws only `SyrupError` or (for bad options) `RangeError`,
+and that "Nothing else is thrown." But `encode` has no limit on output size, and
+`SyrupErrorCode` has no code for one. A small value with shared subvalues has
+an exponentially large encoding while staying within `maxDepth`. For example:
+`let v = true; for (let i = 0; i < 60; i++) v = [v, v];`. Its depth is 60, and
+its encoding is about 2^61 bytes. No implementation can return that, so it
+must either throw an allocation `RangeError` or exhaust memory, and the Throws
+rule cannot hold. (The pilot reported the gap. This exact input was not run.)
+
+## Resolution
+
+Option 1: add `EncodeOptions.maxOutputBytes` (integer 1..`Number.MAX_SAFE_INTEGER`,
+default 16777216, the same as `maxValueBytes`). When the output would exceed
+it, encode throws `LIMIT_SIZE` with `offset` undefined, before allocating
+more. Add an E vector: the input above throws `LIMIT_SIZE` in O(limit) time.
+
+Option 2: declare engine allocation failure outside the contract.
+
+Option 1 changes the contract and every dependant. The owner may want to choose
+between the two, and if so this hole also becomes a decision.

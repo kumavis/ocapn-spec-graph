@@ -5,10 +5,18 @@
 // checks, stamps units with lock.json, and traces requirements <-> code/tests.
 //
 // Usage: node tools/specgraph.ts [--root <dir>] [--json] <command> [args]
-//   status              staleness of every unit + graph validation + build order
-//   check [id...]       constraint checks and tests (default: every unit in gen/)
-//   lock <id>           write gen/<id>/lock.json (only if `check <id>` passes)
+//   status [--verbose]  staleness of every unit + graph validation + build order + authored records
+//   check [id...] [--allow-unlocked-changes]
+//                       constraint checks and tests (default: every unit in gen/); HAND-EDIT
+//                       fails a locked unit whose files differ from its lock.json
+//   lock <id>           write gen/<id>/lock.json (only if `check <id>` passes and no blocking hole is open)
 //   trace <REQ-ID|path[:line]>
+//   impact <id...>      blast radius of a decision / upstream / hole / requirement / node id
+//   holes [--owner] [--all]
+//   upstream-hash <repo>:<path> <a>-<b>
+//
+// spec/decisions, spec/upstream and spec/holes are validated but never hashed
+// into a lock: they are not normative for code.
 //
 // Zero runtime dependencies besides the `typescript` devDependency (compiler
 // API). Runs directly under Node 22 type stripping.
@@ -35,6 +43,13 @@ const GLOBAL_OBJECTS = /^(globalThis|global|self|window)\./;
 const NARROW_RE = /\/\/\s*narrow:/;
 const TS_DIRECTIVE_RE = /(\/\/|\/\*).*@ts-(ignore|expect-error|nocheck)\b/;
 const DEFAULT_ROOT = path.resolve(import.meta.dirname, '..');
+const DECISION_STATUSES = ['decided', 'default', 'open'];
+const HOLE_FOUND_BY = ['spec-author', 'tool-builder', 'implementer', 'checker', 'adversary-code', 'adversary-checks', 'differential'];
+/** In the order of the README table. */
+export const HOLE_CLASSES = ['contradiction', 'clarification', 'outside-contract', 'decision', 'upstream-gap', 'code-fault', 'check-gap'];
+/** Classes whose README "Blocks" column says yes. */
+const HOLE_CLASSES_BLOCKING = ['contradiction', 'code-fault'];
+const OWNER_CLASSES = ['decision', 'upstream-gap'];
 
 /** Requirement IDs this tool checks mechanically, and how. Others are reported as `manual`. */
 const MECHANISED: Record<string, string> = {
@@ -102,13 +117,59 @@ export interface ConstraintNode extends DocBase {
   scope: 'all' | string[];
 }
 
+/** An authored decision (spec/decisions/<id>.md). Not normative for code: never hashed into a lock. */
+export interface DecisionRecord {
+  id: string;
+  file: string;
+  title: string;
+  status: string;
+  affects: string[];
+  sources: string[];
+}
+
+/** One section of a pinned upstream document (spec/upstream/<id>.md). */
+export interface UpstreamRecord {
+  id: string;
+  file: string;
+  title: string;
+  source: string;
+  section: string;
+  lines: { from: number; to: number } | null;
+  sha256: string;
+  affects: string[];
+  /** ok: hash matches the clone; upstream-changed: it does not (or the cited text is gone); unchecked: no clone / invalid record. */
+  check: 'ok' | 'upstream-changed' | 'unchecked';
+  actual: string;
+  detail: string;
+}
+
+/** A finding against the spec, the code or the checks (spec/holes/<id>.md). */
+export interface HoleRecord {
+  id: string;
+  file: string;
+  title: string;
+  about: string[];
+  foundBy: string;
+  class: string;
+  status: string;
+  blocks: boolean;
+  evidence: string[];
+}
+
 export interface Spec {
   root: string;
   nodes: Map<string, BehaviourNode>;
   constraints: Map<string, ConstraintNode>;
   requirements: Map<string, Requirement>;
+  decisions: Map<string, DecisionRecord>;
+  upstream: Map<string, UpstreamRecord>;
+  holes: Map<string, HoleRecord>;
+  /** Behaviour-node requirement IDs that no decision or upstream record affects, per node. */
+  uncovered: Map<string, string[]>;
   errors: Issue[];
   warnings: Issue[];
+  /** One-line informational notes (e.g. upstream hashes not checked). */
+  notes: string[];
   order: string[];
   units: string[];
 }
@@ -445,7 +506,7 @@ export function loadSpec(root: string): Spec {
   const requirements = new Map<string, Requirement>();
   const idOwner = new Map<string, string>();
 
-  const parseDoc = (abs: string, expectKind: 'behaviour' | 'constraint') => {
+  const parseDoc = (abs: string, expectKind: string) => {
     const file = relTo(root, abs);
     const buf = fs.readFileSync(abs);
     const lines = splitLines(buf.toString('utf8'));
@@ -564,6 +625,205 @@ export function loadSpec(root: string): Spec {
     }
   }
 
+  // Authored records and holes.
+  const notes: string[] = [];
+  const decisions = new Map<string, DecisionRecord>();
+  const upstream = new Map<string, UpstreamRecord>();
+  const holes = new Map<string, HoleRecord>();
+  const recordDocs = (dir: string, kind: string) =>
+    listFiles(path.join(root, 'spec', dir))
+      .filter((f) => f.endsWith('.md') && !isInside(f, path.join(root, 'spec', 'holes', 'evidence')))
+      .map((abs) => {
+        const d = parseDoc(abs, kind);
+        const err = (message: string): void => {
+          errors.push({ file: d.file, line: 1, message });
+        };
+        const str = (key: string, required: boolean): string => {
+          const v = d.fm.get(key);
+          if (v === undefined || v === '' || (Array.isArray(v) && v.length === 0)) {
+            if (required) err(`frontmatter has no '${key}'`);
+            return '';
+          }
+          if (typeof v !== 'string') {
+            err(`'${key}' must be a single value, not a list`);
+            return '';
+          }
+          return v;
+        };
+        const list = (key: string, required: boolean): string[] => {
+          const v = d.fm.get(key);
+          if (v === undefined) {
+            if (required) err(`frontmatter has no '${key}'`);
+            return [];
+          }
+          if (typeof v === 'string') {
+            err(`'${key}' must be a list, e.g. [a, b]`);
+            return [];
+          }
+          if (required && v.length === 0) err(`'${key}' is empty`);
+          return v;
+        };
+        const oneOf = (key: string, allowed: string[]): string => {
+          const v = str(key, true);
+          if (v !== '' && !allowed.includes(v)) err(`'${key}' is '${v}'; must be one of ${allowed.join(' | ')}`);
+          return v;
+        };
+        const sectionNames = new Set(d.sections.map((x) => x.name));
+        const needSection = (name: string, why = ''): void => {
+          if (!sectionNames.has(name)) err(`missing required section '## ${name}'${why}`);
+        };
+        let title = '';
+        for (let i = d.end; i < d.lines.length; i++) {
+          const m = /^#[ \t]+(.*\S)\s*$/.exec(d.lines[i] ?? '');
+          if (m) {
+            title = m[1] ?? '';
+            break;
+          }
+        }
+        if (title === '' && kind === 'upstream') {
+          // The upstream format has a one-line summary instead of a title.
+          title = d.lines.slice(d.end).find((l) => l.trim() !== '')?.trim() ?? '';
+        } else if (title === '') err("no '# Title' heading");
+        return { d, title, str, list, oneOf, needSection, err };
+      });
+
+  for (const r of recordDocs('decisions', 'decision')) {
+    const rec: DecisionRecord = {
+      id: r.d.id,
+      file: r.d.file,
+      title: r.title,
+      status: r.oneOf('status', DECISION_STATUSES),
+      affects: r.list('affects', true),
+      sources: r.list('sources', false),
+    };
+    r.needSection('Decision');
+    r.needSection('Alternatives');
+    if (rec.status === 'default' || rec.status === 'open') {
+      warnings.push({ file: rec.file, line: 1, message: `decision ${rec.id} is '${rec.status}': awaiting the owner` });
+    }
+    if (!r.d.dup) decisions.set(rec.id, rec);
+  }
+
+  for (const r of recordDocs('upstream', 'upstream')) {
+    const source = r.str('source', true);
+    if (source !== '' && !/^[^:\s/][^:]*:.+$/.test(source)) r.err(`'source' must be <repo>:<path> (got '${source}')`);
+    const linesV = r.str('lines', true);
+    let lines: UpstreamRecord['lines'] = null;
+    const lm = /^(\d+)\s*-\s*(\d+)$/.exec(linesV);
+    if (linesV !== '') {
+      const from = Number(lm?.[1] ?? 0);
+      const to = Number(lm?.[2] ?? 0);
+      if (!lm || from < 1 || to < from) r.err(`'lines' must be <a>-<b> with 1 <= a <= b (got '${linesV}')`);
+      else lines = { from, to };
+    }
+    const hash = r.str('sha256', true);
+    if (hash !== '' && !/^[0-9a-f]{64}$/.test(hash)) r.err(`'sha256' must be 64 lowercase hex digits (run: specgraph upstream-hash ${source || '<repo>:<path>'} ${linesV || '<a>-<b>'})`);
+    const rec: UpstreamRecord = {
+      id: r.d.id,
+      file: r.d.file,
+      title: r.title,
+      source,
+      section: r.str('section', true),
+      lines,
+      sha256: hash,
+      affects: r.list('affects', true),
+      check: 'unchecked',
+      actual: '',
+      detail: '',
+    };
+    if (!r.d.dup) upstream.set(rec.id, rec);
+  }
+
+  for (const r of recordDocs('holes', 'hole')) {
+    const blocksV = r.oneOf('blocks', ['true', 'false']);
+    const rec: HoleRecord = {
+      id: r.d.id,
+      file: r.d.file,
+      title: r.title,
+      about: r.list('about', true),
+      foundBy: r.oneOf('found-by', HOLE_FOUND_BY),
+      class: r.oneOf('class', HOLE_CLASSES),
+      status: r.oneOf('status', ['open', 'resolved']),
+      blocks: blocksV === 'true',
+      evidence: r.list('evidence', false),
+    };
+    if (rec.status === 'resolved') r.needSection('Resolution', ' (the hole is resolved)');
+    for (const e of rec.evidence) {
+      if (!fs.existsSync(path.resolve(root, e))) r.err(`evidence '${e}' does not exist`);
+    }
+    if (rec.status === 'open' && !rec.blocks && HOLE_CLASSES_BLOCKING.includes(rec.class)) {
+      warnings.push({ file: rec.file, line: 1, message: `hole ${rec.id} is a ${rec.class} but has blocks: false (the README table says this class blocks)` });
+    }
+    if (!r.d.dup) holes.set(rec.id, rec);
+  }
+
+  // affects / about must name a requirement ID or a node / constraint id.
+  const refOk = (x: string): boolean => requirements.has(x) || nodes.has(x) || constraints.has(x);
+  for (const [key, recs] of [
+    ['affects', [...decisions.values(), ...upstream.values()]],
+    ['about', [...holes.values()]],
+  ] as const) {
+    for (const rec of recs) {
+      const refs = 'about' in rec ? rec.about : rec.affects;
+      for (const x of refs) {
+        if (!refOk(x)) errors.push({ file: rec.file, line: 1, message: `'${key}' names '${x}', which is neither a requirement ID nor a node id` });
+      }
+      if (new Set(refs).size !== refs.length) errors.push({ file: rec.file, line: 1, message: `'${key}' lists an entry twice` });
+    }
+  }
+  for (const dec of decisions.values()) {
+    for (const src of dec.sources) {
+      const m = /^upstream:(.+)$/.exec(src);
+      if (m && !upstream.has(m[1] ?? '')) warnings.push({ file: dec.file, line: 1, message: `source '${src}' names no spec/upstream/ record` });
+    }
+  }
+
+  // Upstream hashes, against the clones under .upstream/ when present.
+  const noClone = new Set<string>();
+  for (const u of upstream.values()) {
+    if (u.lines === null || u.source === '' || !/^[0-9a-f]{64}$/.test(u.sha256)) continue;
+    const colon = u.source.indexOf(':');
+    const repo = u.source.slice(0, colon);
+    const cloneDir = path.join(root, '.upstream', repo);
+    if (!fs.existsSync(cloneDir)) {
+      noClone.add(repo);
+      continue;
+    }
+    const h = upstreamHash(root, u.source, u.lines.from, u.lines.to);
+    if ('error' in h) {
+      u.check = 'upstream-changed';
+      u.detail = h.error;
+    } else if (h.hash !== u.sha256) {
+      u.check = 'upstream-changed';
+      u.actual = h.hash;
+      u.detail = `lines ${u.lines.from}-${u.lines.to} of ${u.source} no longer hash to the recorded sha256`;
+    } else u.check = 'ok';
+    if (u.check === 'upstream-changed') {
+      warnings.push({ file: u.file, line: 1, message: `upstream-changed: ${u.id}: ${u.detail}; affects ${u.affects.join(', ')}` });
+    }
+  }
+  if (noClone.size > 0) {
+    notes.push(`upstream hashes not checked for ${[...noClone].sort(cmp).join(', ')}: no clone in .upstream/ (run tools/fetch-upstream.sh)`);
+  }
+
+  // Coverage: every behaviour requirement should trace to a decision or an upstream record.
+  const covered = new Set<string>();
+  for (const rec of [...decisions.values(), ...upstream.values()]) {
+    for (const x of rec.affects) {
+      const n = nodes.get(x) ?? constraints.get(x);
+      if (n) for (const r of n.requirements) covered.add(r.id);
+      else covered.add(x);
+    }
+  }
+  const uncovered = new Map<string, string[]>();
+  for (const n of [...nodes.values()].sort((a, b) => cmp(a.id, b.id))) {
+    const ids = n.requirements.map((r) => r.id).filter((x) => !covered.has(x));
+    uncovered.set(n.id, ids);
+    if (ids.length > 0) {
+      warnings.push({ file: n.file, line: 0, message: `${ids.length} of ${n.requirements.length} requirements have no decision or upstream record affecting them (--verbose lists them)` });
+    }
+  }
+
   // Cycles (DFS) and topological order (Kahn, ties broken by id).
   const color = new Map<string, number>();
   const stack: string[] = [];
@@ -619,7 +879,36 @@ export function loadSpec(root: string): Spec {
     }
   }
 
-  return { root, nodes, constraints, requirements, errors, warnings, order, units };
+  return { root, nodes, constraints, requirements, decisions, upstream, holes, uncovered, errors, warnings, notes, order, units };
+}
+
+/**
+ * sha256 of lines from..to (1-based, inclusive) of `<root>/.upstream/<repo>/<path>`,
+ * the lines joined with "\n" (line terminators, \n or \r\n, not included).
+ */
+export function upstreamHash(root: string, source: string, from: number, to: number): { hash: string; text: string } | { error: string } {
+  const colon = source.indexOf(':');
+  if (colon <= 0) return { error: `source must be <repo>:<path> (got '${source}')` };
+  const repo = source.slice(0, colon);
+  const rel = source.slice(colon + 1);
+  const cloneDir = path.join(root, '.upstream', repo);
+  if (!fs.existsSync(cloneDir)) return { error: `no clone of ${repo} in .upstream/ (run tools/fetch-upstream.sh)` };
+  const abs = path.resolve(cloneDir, rel);
+  if (!isInside(abs, cloneDir)) return { error: `path '${rel}' leaves .upstream/${repo}/` };
+  if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) return { error: `${rel} does not exist in .upstream/${repo}/` };
+  const lines = splitLines(fs.readFileSync(abs, 'utf8'));
+  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  if (from < 1 || to < from) return { error: `bad line range ${from}-${to}` };
+  if (to > lines.length) return { error: `${rel} has only ${lines.length} lines (cited ${from}-${to})` };
+  const text = lines.slice(from - 1, to).join('\n');
+  return { hash: sha256(text), text };
+}
+
+/** Open holes with blocks: true whose `about` names the node or one of its requirement IDs. */
+export function blockingHoles(spec: Spec, nodeId: string): HoleRecord[] {
+  return [...spec.holes.values()]
+    .filter((h) => h.status === 'open' && h.blocks && h.about.some((a) => a === nodeId || (spec.requirements.get(a)?.ownerKind === 'behaviour' && spec.requirements.get(a)?.owner === nodeId)))
+    .sort((a, b) => cmp(a.id, b.id));
 }
 
 // ---------------------------------------------------------------------------
@@ -661,9 +950,24 @@ export function readLock(root: string, id: string): Lock | null | 'invalid' {
   return { id: lid, nodeHash, deps, constraints, files };
 }
 
+/** Unit files whose content differs from what the lock recorded (unit-relative paths, sorted). */
+export function lockDrift(root: string, id: string, lock: Lock): { file: string; change: 'added' | 'modified' | 'removed' }[] {
+  const files = unitFiles(root, id);
+  const drift: { file: string; change: 'added' | 'modified' | 'removed' }[] = [];
+  for (const [rel, abs] of files) {
+    const h = lock.files[rel];
+    if (h === undefined) drift.push({ file: rel, change: 'added' });
+    else if (h !== sha256(fs.readFileSync(abs))) drift.push({ file: rel, change: 'modified' });
+  }
+  for (const rel of Object.keys(lock.files)) if (!files.has(rel)) drift.push({ file: rel, change: 'removed' });
+  return drift.sort((a, b) => cmp(a.file, b.file));
+}
+
 export function unitStatus(spec: Spec, node: BehaviourNode): UnitStatus {
   const { root } = spec;
   const res: UnitStatus = { id: node.id, status: 'fresh', reasons: [], staleDeps: [], notes: [] };
+  const blocking = blockingHoles(spec, node.id);
+  if (blocking.length > 0) res.notes.push(`cannot be locked while blocking hole(s) are open: ${blocking.map((h) => h.id).join(', ')}`);
   const dir = unitDirOf(root, node.id);
   if (!fs.existsSync(dir)) return { ...res, status: 'missing', reasons: [`no gen/${node.id}/`] };
   const lock = readLock(root, node.id);
@@ -685,15 +989,8 @@ export function unitStatus(spec: Spec, node: BehaviourNode): UnitStatus {
   }
   res.status = bodyChanged ? 'stale-body' : res.staleDeps.length > 0 ? 'stale-dep' : 'fresh';
   // Informational: hand edits and constraint changes since the lock.
-  const files = unitFiles(root, node.id);
-  const drift: string[] = [];
-  for (const [rel, abs] of files) {
-    const h = lock.files[rel];
-    if (h === undefined) drift.push(`${rel} (added)`);
-    else if (h !== sha256(fs.readFileSync(abs))) drift.push(`${rel} (modified)`);
-  }
-  for (const rel of Object.keys(lock.files)) if (!files.has(rel)) drift.push(`${rel} (removed)`);
-  if (drift.length > 0) res.notes.push(`files differ from lock: ${drift.sort(cmp).join(', ')}`);
+  const drift = lockDrift(root, node.id, lock);
+  if (drift.length > 0) res.notes.push(`files differ from lock: ${drift.map((d) => `${d.file} (${d.change})`).join(', ')}`);
   for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
     if (!inScope(c, node.id)) continue;
     const rec = lock.constraints[c.id];
@@ -1052,7 +1349,11 @@ function runTests(root: string, id: string): TestRun {
   return { ok, files, tests, pass, fail, output, message };
 }
 
-export function checkUnits(spec: Spec, ids: string[], runUnitTests = true): UnitCheck[] {
+/**
+ * `handEdits`: a unit with a lock.json whose files differ from it fails with a
+ * HAND-EDIT row (code is never fixed by hand). Off for `lock` and while regenerating.
+ */
+export function checkUnits(spec: Spec, ids: string[], runUnitTests = true, opts: { handEdits?: boolean } = {}): UnitCheck[] {
   const { root } = spec;
   const genDir = path.join(root, 'gen');
   const tsFiles: string[] = [];
@@ -1187,6 +1488,23 @@ export function checkUnits(spec: Spec, ids: string[], runUnitTests = true): Unit
 
     // Assemble per constraint requirement.
     const results: ReqResult[] = [];
+    if (opts.handEdits === true) {
+      const lock = readLock(root, id);
+      if (lock === 'invalid') {
+        results.push({ id: 'HAND-EDIT', constraint: '-', status: 'fail', how: 'lock.json is unreadable', findings: [{ file: `gen/${id}/lock.json`, line: 0, message: 'not a lock written by specgraph lock' }] });
+      } else if (lock !== null) {
+        const drift = lockDrift(root, id, lock);
+        if (drift.length > 0) {
+          results.push({
+            id: 'HAND-EDIT',
+            constraint: '-',
+            status: 'fail',
+            how: 'files differ from lock.json (code is never fixed by hand; --allow-unlocked-changes while regenerating)',
+            findings: drift.map((d) => ({ file: `gen/${id}/${d.file}`, line: 0, message: d.change })),
+          });
+        }
+      }
+    }
     for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
       if (!inScope(c, id)) continue;
       for (const r of c.requirements) {
@@ -1293,6 +1611,103 @@ function tracePath(spec: Spec, arg: string, cwd: string) {
 }
 
 // ---------------------------------------------------------------------------
+// Impact
+
+export interface ImpactUnit {
+  id: string;
+  kind: 'behaviour' | 'constraint';
+  total: number;
+  fraction: number;
+  requirements: { id: string; text: string; where: string }[];
+  tests: TraceHit[];
+  code: TraceHit[];
+}
+
+export interface Impact {
+  inputs: { arg: string; kind: string; requirements: string[] }[];
+  unknown: string[];
+  units: ImpactUnit[];
+  dependents: { id: string; via: string[] }[];
+  totals: { units: number; requirements: number; tests: number; code: number; dependents: number };
+}
+
+/** Requirement IDs named by an `affects` / `about` entry (a requirement ID, or a node / constraint id = all of its requirements). */
+function expandRef(spec: Spec, x: string): string[] {
+  if (spec.requirements.has(x)) return [x];
+  const doc = spec.nodes.get(x) ?? spec.constraints.get(x);
+  return doc ? doc.requirements.map((r) => r.id) : [];
+}
+
+export function impact(spec: Spec, args: string[]): Impact {
+  const inputs: Impact['inputs'] = [];
+  const unknown: string[] = [];
+  for (const arg of args) {
+    let kind = '';
+    let refs: string[] = [];
+    const dec = spec.decisions.get(arg);
+    const up = spec.upstream.get(arg);
+    const hole = spec.holes.get(arg);
+    if (dec) [kind, refs] = ['decision', dec.affects];
+    else if (up) [kind, refs] = ['upstream', up.affects];
+    else if (hole) [kind, refs] = ['hole', hole.about];
+    else if (spec.requirements.has(arg)) [kind, refs] = ['requirement', [arg]];
+    else if (spec.nodes.has(arg)) [kind, refs] = ['node', [arg]];
+    else if (spec.constraints.has(arg)) [kind, refs] = ['constraint', [arg]];
+    else {
+      unknown.push(arg);
+      continue;
+    }
+    inputs.push({ arg, kind, requirements: [...new Set(refs.flatMap((x) => expandRef(spec, x)))].sort(cmp) });
+  }
+  const touched = new Set(inputs.flatMap((i) => i.requirements));
+  const groups = new Map<string, ImpactUnit>();
+  const groupOf = (r: Requirement): ImpactUnit => {
+    let g = groups.get(r.owner);
+    if (!g) {
+      const doc = r.ownerKind === 'behaviour' ? spec.nodes.get(r.owner) : spec.constraints.get(r.owner);
+      g = { id: r.owner, kind: r.ownerKind, total: doc?.requirements.length ?? 0, fraction: 0, requirements: [], tests: [], code: [] };
+      groups.set(r.owner, g);
+    }
+    return g;
+  };
+  for (const id of [...touched].sort(cmp)) {
+    const r = spec.requirements.get(id);
+    if (r) groupOf(r).requirements.push({ id, text: r.text, where: `${r.file}:${r.line}` });
+  }
+  const allTests = new Set<string>();
+  const allCode = new Set<string>();
+  for (const { fa, c } of allCitations(spec)) {
+    const owners = new Set<ImpactUnit>();
+    for (const cid of c.ids) {
+      const r = touched.has(cid) ? spec.requirements.get(cid) : undefined;
+      if (r) owners.add(groupOf(r));
+    }
+    if (owners.size === 0) continue;
+    const isCode = c.kind === 'req' || c.kind === 'req-none';
+    if (isCode && fa.inCheck) continue;
+    const hit: TraceHit = { file: fa.rel, line: c.line, kind: c.kind, name: c.name, note: c.note, inCheck: fa.inCheck };
+    (isCode ? allCode : allTests).add(`${hit.file}:${hit.line}`);
+    for (const g of owners) (isCode ? g.code : g.tests).push(hit);
+  }
+  const units = [...groups.values()].sort((a, b) => cmp(a.kind, b.kind) || cmp(a.id, b.id));
+  for (const g of units) g.fraction = g.total === 0 ? 0 : g.requirements.length / g.total;
+  const touchedUnits = new Set(units.filter((g) => g.kind === 'behaviour').map((g) => g.id));
+  const dependents: Impact['dependents'] = [];
+  for (const n of [...spec.nodes.values()].sort((a, b) => cmp(a.id, b.id))) {
+    if (touchedUnits.has(n.id)) continue;
+    const via = n.depends.filter((d) => touchedUnits.has(d)).sort(cmp);
+    if (via.length > 0) dependents.push({ id: n.id, via });
+  }
+  return {
+    inputs,
+    unknown,
+    units,
+    dependents,
+    totals: { units: units.length, requirements: touched.size, tests: allTests.size, code: allCode.size, dependents: dependents.length },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // CLI
 
 export interface RunResult {
@@ -1302,10 +1717,30 @@ export interface RunResult {
 }
 
 const USAGE = `usage: specgraph [--root <dir>] [--json] <command>
-  status                      unit staleness, graph validation, build order
-  check [id...]               constraint checks + unit tests (default: all units in gen/)
-  lock <id>                   write gen/<id>/lock.json if check <id> passes
-  trace <REQ-ID | path[:line]>`;
+  status [--verbose]          unit staleness, graph validation, build order, authored records
+  check [id...] [--allow-unlocked-changes]
+                              constraint checks + unit tests (default: all units in gen/);
+                              a locked unit whose files differ from lock.json fails (HAND-EDIT)
+  lock <id>                   write gen/<id>/lock.json if check <id> passes and no blocking hole is open
+  trace <REQ-ID | path[:line]>
+  impact <id...>              blast radius of a decision / upstream / hole / requirement / node id
+  holes [--owner] [--all]     open holes by class (--all: resolved too; --owner: what needs the owner)
+  upstream-hash <repo>:<path> <a>-<b>
+                              sha256 of lines a..b of .upstream/<repo>/<path>, for spec/upstream/ records`;
+
+/** Flags a command accepts (besides the global --root / --json). */
+const COMMAND_FLAGS: Record<string, string[]> = {
+  status: ['--verbose'],
+  check: ['--allow-unlocked-changes'],
+  holes: ['--owner', '--all'],
+};
+
+const firstLine = (s: string, n = 100): string => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+
+function countBy(items: string[], order: string[]): string {
+  const parts = order.map((k) => [k, items.filter((x) => x === k).length] as const).filter(([, n]) => n > 0);
+  return parts.map(([k, n]) => `${n} ${k}`).join(', ');
+}
 
 function fmtIssue(kind: string, i: Issue): string {
   return `${kind}: ${i.file}${i.line > 0 ? `:${i.line}` : ''}: ${i.message}`;
@@ -1333,6 +1768,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   let root = DEFAULT_ROOT;
   let json = false;
   const pos: string[] = [];
+  const flags = new Set<string>();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? '';
     if (a === '--root') {
@@ -1342,9 +1778,12 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     } else if (a.startsWith('--root=')) root = path.resolve(cwd, a.slice(7));
     else if (a === '--json') json = true;
     else if (a === '-h' || a === '--help') return { code: 0, stdout: USAGE + '\n', stderr: '' };
+    else if (a.startsWith('--')) flags.add(a);
     else pos.push(a);
   }
   const [cmd, ...args] = pos;
+  const badFlags = [...flags].filter((f) => !(COMMAND_FLAGS[cmd ?? ''] ?? []).includes(f));
+  if (badFlags.length > 0) return { code: 2, stdout: '', stderr: `unknown option ${badFlags.join(', ')} for '${cmd ?? ''}'\n${USAGE}\n` };
   const done = (code: number): RunResult => ({ code, stdout: out.length ? out.join('\n') + '\n' : '', stderr: err.length ? err.join('\n') + '\n' : '' });
   if (cmd === undefined) return { code: 2, stdout: '', stderr: USAGE + '\n' };
   if (!fs.existsSync(path.join(root, 'spec'))) return { code: 2, stdout: '', stderr: `no spec/ directory under ${root}\n` };
@@ -1361,13 +1800,18 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       out.push(JSON.stringify({
         nodes: statuses.map((s) => {
           const n = spec.nodes.get(s.id);
-          return { ...s, depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0 };
+          return { ...s, depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0, requirementIds: n?.requirements.map((r) => r.id) ?? [] };
         }),
         constraints: [...spec.constraints.values()].map((c) => ({ id: c.id, scope: c.scope, hash: c.hash, requirements: c.requirements.map((r) => r.id) })),
         order: spec.order,
         units: spec.units,
+        decisions: [...spec.decisions.values()],
+        upstream: [...spec.upstream.values()],
+        holes: [...spec.holes.values()],
+        uncovered: Object.fromEntries(spec.uncovered),
         errors: spec.errors,
         warnings: spec.warnings,
+        notes: spec.notes,
       }, null, 2));
       return done(spec.errors.length > 0 ? 1 : 0);
     }
@@ -1388,11 +1832,26 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       out.push('');
       out.push(`summary: ${counts.join(', ')}`);
     }
+    // Authored records and holes: one compact block.
+    const decs = [...spec.decisions.values()];
+    const ups = [...spec.upstream.values()];
+    const openHoles = [...spec.holes.values()].filter((h) => h.status === 'open');
+    const changed = ups.filter((u) => u.check === 'upstream-changed').length;
+    const unchecked = ups.filter((u) => u.check === 'unchecked').length;
+    out.push(`decisions: ${decs.length}${decs.length > 0 ? ` (${countBy(decs.map((d) => d.status), DECISION_STATUSES)})` : ''}`);
+    out.push(`upstream records: ${ups.length}${ups.length > 0 ? ` (${changed} changed${unchecked > 0 ? `, ${unchecked} not checked` : ''})` : ''}`);
+    out.push(`holes: ${openHoles.length} open${openHoles.length > 0 ? ` (${countBy(openHoles.map((h) => h.class), HOLE_CLASSES)}), ${openHoles.filter((h) => h.blocks).length} blocking` : ''}; ${spec.holes.size - openHoles.length} resolved`);
+    for (const n of spec.notes) out.push(`note: ${n}`);
     out.push(`build order: ${spec.order.length > 0 ? spec.order.join(' -> ') : '(none)'}`);
     const stale = new Set(statuses.filter((s) => s.status !== 'fresh').map((s) => s.id));
     const todo = spec.order.filter((id) => stale.has(id));
     if (todo.length > 0) out.push(`to (re)generate, in order: ${todo.join(', ')}`);
-    for (const w of spec.warnings) out.push(fmtIssue('warning', w));
+    for (const w of spec.warnings) {
+      out.push(fmtIssue('warning', w));
+      const node = [...spec.nodes.values()].find((n) => n.file === w.file && w.line === 0);
+      const ids = node ? (spec.uncovered.get(node.id) ?? []) : [];
+      if (flags.has('--verbose') && ids.length > 0 && w.message.includes('have no decision or upstream record')) out.push(`  ${ids.join(' ')}`);
+    }
     for (const e of spec.errors) out.push(fmtIssue('error', e));
     if (spec.errors.length > 0) out.push(`graph invalid: ${spec.errors.length} error(s)`);
     return done(spec.errors.length > 0 ? 1 : 0);
@@ -1402,7 +1861,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const ids = args.length > 0 ? args : spec.units.filter((u) => spec.nodes.has(u));
     const bad = ids.filter((id) => !spec.nodes.has(id) || !fs.existsSync(unitDirOf(root, id)));
     const okIds = ids.filter((id) => !bad.includes(id));
-    const results = checkUnits(spec, okIds);
+    const results = checkUnits(spec, okIds, true, { handEdits: !flags.has('--allow-unlocked-changes') });
     const ok = spec.errors.length === 0 && bad.length === 0 && results.every((u) => u.ok);
     if (json) {
       out.push(JSON.stringify({ ok, graphErrors: spec.errors, unknown: bad, units: results }, null, 2));
@@ -1429,6 +1888,12 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     if (spec.errors.length > 0) {
       for (const e of spec.errors) err.push(fmtIssue('error', e));
       err.push(`refusing to lock ${id}: the spec graph is invalid`);
+      return done(1);
+    }
+    const blocking = blockingHoles(spec, id);
+    if (blocking.length > 0) {
+      for (const h of blocking) err.push(`  ${h.id}  ${h.class}  ${h.title}  (${h.file})`);
+      err.push(`refusing to lock ${id}: blocking hole(s) open: ${blocking.map((h) => h.id).join(', ')}`);
       return done(1);
     }
     const [res] = checkUnits(spec, [id]);
@@ -1483,6 +1948,102 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       if (i.known) out.push(`    ${i.text}`);
     }
     return done(t.ids.every((i) => i.known) ? 0 : 1);
+  }
+
+  if (cmd === 'impact') {
+    if (args.length === 0) return { code: 2, stdout: '', stderr: 'usage: specgraph impact <decision | upstream | hole | REQ-ID | node id>...\n' };
+    const im = impact(spec, args);
+    if (json) {
+      out.push(JSON.stringify(im, null, 2));
+      return done(im.unknown.length > 0 ? 1 : 0);
+    }
+    for (const u of im.unknown) err.push(`impact: '${u}' is not a decision, upstream record, hole, requirement ID or node id`);
+    for (const i of im.inputs) out.push(`${i.arg} (${i.kind}): ${i.requirements.length} requirement(s)`);
+    for (const g of im.units) {
+      out.push('');
+      const pct = `${Math.round(g.fraction * 100)}%`;
+      if (g.kind === 'behaviour') out.push(`unit ${g.id} — ${g.requirements.length} of ${g.total} requirements (${pct})`);
+      else {
+        const c = spec.constraints.get(g.id);
+        const scope = c === undefined ? '' : c.scope === 'all' ? 'all units' : c.scope.join(', ');
+        out.push(`constraint ${g.id} — ${g.requirements.length} of ${g.total} requirements (${pct}); in scope: ${scope}`);
+      }
+      out.push('  requirements:');
+      for (const r of g.requirements) out.push(`    ${r.id}  ${firstLine(r.text)}`);
+      out.push(`  checks to regenerate (${g.tests.length}):`);
+      for (const h of g.tests) out.push(`    ${h.file}:${h.line}  ${h.name}${h.kind !== 'test' ? `  (${h.kind})` : ''}`);
+      out.push(`  code that would be re-checked, regenerated if a check fails (${g.code.length}):`);
+      for (const h of g.code) out.push(`    ${h.file}:${h.line}${h.kind === 'req-none' ? `  req-none — ${h.note}` : ''}`);
+    }
+    if (im.dependents.length > 0) {
+      out.push('');
+      out.push('dependents — only affected if the Contract section changes:');
+      for (const d of im.dependents) out.push(`  ${d.id}  (depends on ${d.via.join(', ')})`);
+    }
+    out.push('');
+    const t = im.totals;
+    out.push(`totals: ${t.units} unit(s), ${t.requirements} requirement(s), ${t.tests} test(s), ${t.code} code location(s); ${t.dependents} dependent unit(s)`);
+    if (im.units.length > 0) out.push(`touched: ${im.units.map((g) => `${g.id} ${g.requirements.length}/${g.total} (${Math.round(g.fraction * 100)}%)`).join(', ')}`);
+    return done(im.unknown.length > 0 ? 1 : 0);
+  }
+
+  if (cmd === 'holes') {
+    if (args.length > 0) return { code: 2, stdout: '', stderr: 'usage: specgraph holes [--owner] [--all]\n' };
+    const owner = flags.has('--owner');
+    const all = flags.has('--all');
+    const classes = owner ? OWNER_CLASSES : HOLE_CLASSES;
+    const reqCount = (h: HoleRecord): number => new Set(h.about.flatMap((x) => expandRef(spec, x))).size;
+    const shown = [...spec.holes.values()]
+      .filter((h) => (all || h.status === 'open') && classes.includes(h.class))
+      .sort((a, b) => HOLE_CLASSES.indexOf(a.class) - HOLE_CLASSES.indexOf(b.class) || cmp(a.status, b.status) || cmp(a.id, b.id));
+    const awaiting = owner ? [...spec.decisions.values()].filter((d) => d.status === 'default' || d.status === 'open').sort((a, b) => cmp(a.status, b.status) || cmp(a.id, b.id)) : [];
+    if (json) {
+      out.push(JSON.stringify({
+        holes: shown.map((h) => (owner ? { ...h, requirements: reqCount(h) } : h)),
+        ...(owner ? { decisionsAwaitingOwner: awaiting.map((d) => ({ ...d, requirements: new Set(d.affects.flatMap((x) => expandRef(spec, x))).size })) } : {}),
+        errors: spec.errors,
+      }, null, 2));
+      return done(0);
+    }
+    const open = shown.filter((h) => h.status === 'open');
+    out.push(`${owner ? 'holes that need the owner' : 'holes'}: ${open.length} open${all ? `, ${shown.length - open.length} resolved` : ''}, ${open.filter((h) => h.blocks).length} blocking`);
+    for (const cls of classes) {
+      const hs = shown.filter((h) => h.class === cls);
+      if (hs.length === 0) continue;
+      out.push('');
+      out.push(`${cls} (${hs.length})`);
+      const w = Math.max(...hs.map((h) => h.id.length)) + 2;
+      const aw = Math.min(40, Math.max(...hs.map((h) => h.about.join(', ').length))) + 2;
+      for (const h of hs) {
+        const flag = h.status === 'resolved' ? 'resolved' : h.blocks ? 'BLOCKS' : '-';
+        const n = owner ? `${pad(`${reqCount(h)} req`, 9)}` : '';
+        out.push(`  ${pad(h.id, w)}${pad(firstLine(h.about.join(', '), 40), aw)}${pad(flag, 10)}${n}${h.title}`);
+      }
+    }
+    if (owner) {
+      out.push('');
+      out.push(`Decisions awaiting the owner (${awaiting.length})`);
+      const w = Math.max(0, ...awaiting.map((d) => d.id.length)) + 2;
+      for (const d of awaiting) {
+        const n = new Set(d.affects.flatMap((x) => expandRef(spec, x))).size;
+        out.push(`  ${pad(d.id, w)}${pad(d.status, 9)}${pad(`${n} req`, 9)}${d.title}`);
+      }
+    }
+    if (spec.errors.length > 0) out.push(`note: the spec graph has ${spec.errors.length} error(s); see specgraph status`);
+    return done(0);
+  }
+
+  if (cmd === 'upstream-hash') {
+    const [source, range, ...rest] = args;
+    const m = /^(\d+)-(\d+)$/.exec(range ?? '');
+    if (source === undefined || !m || rest.length > 0) return { code: 2, stdout: '', stderr: 'usage: specgraph upstream-hash <repo>:<path> <a>-<b>\n' };
+    const from = Number(m[1]);
+    const to = Number(m[2]);
+    const h = upstreamHash(root, source, from, to);
+    if ('error' in h) return { code: 1, stdout: '', stderr: `upstream-hash: ${h.error}\n` };
+    if (json) out.push(JSON.stringify({ source, lines: `${from}-${to}`, sha256: h.hash, first: splitLines(h.text)[0] ?? '' }, null, 2));
+    else out.push(h.hash);
+    return done(0);
   }
 
   return { code: 2, stdout: '', stderr: `unknown command '${cmd}'\n${USAGE}\n` };

@@ -1,0 +1,37 @@
+---
+id: messages-0001
+kind: hole
+about: [messages, MSG-ENC-1, MSG-FRAME-1, MSG-FRAME-2]
+found-by: implementer
+class: contradiction
+status: open
+blocks: true
+evidence: []
+---
+# "Nothing this unit emits is rejected by its own decoders" cannot hold
+
+The contract's **Typed inputs** prose promises that "nothing this unit emits
+is rejected by its own decoders". Two cases break it.
+
+- **Frame size.** `frame()` applies no size limit (MSG-FRAME-1), but the frame
+  decoder's `maxFrameBytes` defaults to 16 MiB. So `frame(op)` for an
+  `op:deliver` whose `args` hold a 17 MiB byte array succeeds, and pushing
+  its output into `createFrameDecoder()` throws `FRAME_TOO_LARGE`.
+- **Depth of `args`.** `args` is never validated (MSG-ENC-2). `encodeOp`
+  fails when `args` nests about 126 levels deep (the op record and the `args`
+  list use up two of `encode`'s 128 levels), while decoding accepts 128.
+  The two depth limits are not stated in terms of each other.
+
+The promise holds for typed fields only, so the contract states something
+that cannot be met for every input. Found by the generation-1 implementer.
+
+## Resolution
+
+Restate the prose: "the typed fields this unit emits are accepted by its own
+decoders. The size of a frame and the contents of `args` are not checked on
+encode." State the encode depth: `args` may nest at most `maxDepth − 2`
+levels below the op record. Add two O vectors:
+- `createFrameDecoder().push(frame(op with a 16777217-byte args element))`
+  → `FRAME_TOO_LARGE`;
+- `encodeOp` of an `op:deliver` whose `args` nest 127 lists → `SYRUP` with
+  cause `LIMIT_DEPTH`.

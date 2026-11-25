@@ -1,0 +1,26 @@
+---
+id: messages-0005
+kind: hole
+about: [MSG-REC-1, MSG-CONST-1, MSG-SIG-2]
+found-by: spec-author
+class: upstream-gap
+status: open
+blocks: false
+evidence: []
+---
+# Which crypto-version string does op:start-session carry?
+
+This is Q2 of the messages node (an owner decision, starred). CapTP:499 and
+CapTP:521 give different `crypto-version` strings. This node accepts both on
+decode and emits one, which is the interoperable reading of an upstream
+document that contradicts itself.
+
+The vectors that tell the readings apart are OP1–OP3 (the emitted string)
+and a start-session carrying the other string, which is accepted today.
+
+## Resolution
+
+The owner asks upstream which string is meant. If it settles on one, record a
+decision node that affects MSG-REC-1 (the set of versions), MSG-CONST-1 and
+MSG-SIG-2 (the emitted string). Then OP1–OP3, SG1, SG2 and SV5 change, and
+decoding the other string becomes an `UNSUPPORTED_VERSION` vector.
