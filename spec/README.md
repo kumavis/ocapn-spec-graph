@@ -31,6 +31,83 @@ Invalidation:
 | A constraint added or tightened | only the in-scope units that fail its check |
 | A constraint loosened or removed | nothing |
 
+## Authored nodes
+
+Behaviour nodes are derived text: an agent wrote them from the inputs below.
+The inputs are **authored nodes**. They are the only places a human decision
+or an external fact enters the graph, and each carries `affects` edges to what
+was derived from it. `npm run spec:impact -- <id>` follows those edges.
+
+**Decision** (`spec/decisions/<id>.md`) — one choice between legitimate
+alternatives.
+
+```
+---
+id: swiss-num-bytes
+kind: decision
+status: decided        # decided: the owner chose | default: chosen by the PM, awaiting the owner | open: unanswered
+affects: [LOC-VAL-6, MSG-REC-1]     # requirement IDs; a bare node id means the whole node
+sources: [upstream:locators-sturdyref, divergences#47]
+---
+# Title
+## Decision
+## Alternatives      (each with what would change)
+```
+
+**Upstream** (`spec/upstream/<id>.md`) — one section of a pinned external
+document.
+
+```
+---
+id: captp-op-deliver
+kind: upstream
+source: ocapn:draft-specifications/CapTP Specification.md
+section: op:deliver            # heading text at the pinned commit
+lines: 578-671
+sha256: <hash of those lines>  # changes when upstream changes
+affects: [MSG-REC-1, MSG-REC-2]
+---
+One-line summary.
+```
+
+## Holes
+
+A **hole** (`spec/holes/<id>.md`) is a finding against the spec, the code or
+the checks. Holes are not normative and never invalidate a unit.
+
+```
+---
+id: syrup-0007
+kind: hole
+about: [SYRUP-STREAM-6]        # requirement IDs or node ids
+found-by: adversary-code       # spec-author | tool-builder | implementer | checker | adversary-code | adversary-checks | differential
+class: contradiction           # see table
+status: open                   # open | resolved
+blocks: false                  # true: the unit may not be locked while this is open
+evidence: [spec/holes/evidence/syrup/x.test.ts]
+---
+# Title
+What was found: the readings and the input that tells them apart, or the
+failing test / surviving mutant.
+## Resolution      (proposed while open; what was done once resolved, with the
+                    requirement IDs, vectors or decision it produced)
+```
+
+| Class | Meaning | Resolved by | Blocks |
+|---|---|---|---|
+| `contradiction` | requirements disagree, or one cannot be met | agent, reviewed | yes |
+| `clarification` | intent is clear, text is not | agent | no |
+| `outside-contract` | nobody may depend on it | agent, by declaring it | no |
+| `decision` | two legitimate behaviours a caller could care about | the owner → a decision node | no, unless security-relevant |
+| `upstream-gap` | the upstream documents do not say | the owner → a decision node | no |
+| `code-fault` | code violates a clear requirement | regenerate | yes |
+| `check-gap` | a faulty implementation passes the checks | a new check | no |
+
+Rules: a resolved hole adds a vector or check that tells the readings apart; a
+hole seen in two nodes is lifted into a constraint; resolved holes stay, so a
+requirement can be traced to why it exists. `npm run spec:holes` lists the
+open ones; `--owner` lists only those that need the owner.
+
 ## Behaviour node format
 
 Frontmatter is `key: value` lines; a list is either inline (`[a, b]`) or a

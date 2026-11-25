@@ -1,0 +1,127 @@
+id	file:line	mutation	class	requirement	killing test
+m0011	parser.ts:273	"<=" -> "<"	a		
+m0023	parser.ts:281	">=" -> ">"	a		
+m0024	parser.ts:353	">=" -> ">"	a		
+m0058	parser.ts:12	"8" -> "9"	a		
+m0065	parser.ts:17	"3" -> "4"	a		
+m0070	parser.ts:21	"2" -> "3"	a		
+m0075	parser.ts:73	"0" -> "1"	a		
+m0076	parser.ts:75	"0" -> "1"	a		
+m0077	parser.ts:81	"0" -> "1"	a		
+m0078	parser.ts:103	"1" -> "2"	a		
+m0100	parser.ts:184	"1" -> "0"	a		
+m0123	parser.ts:207	"0" -> "1"	a		
+m0124	parser.ts:207	"1" -> "2"	a		
+m0125	parser.ts:207	"1" -> "0"	a		
+m0126	parser.ts:207	"1" -> "2"	a		
+m0127	parser.ts:207	"1" -> "0"	a		
+m0167	parser.ts:273	"15" -> "16"	a		
+m0168	parser.ts:273	"15" -> "14"	a		
+m0174	parser.ts:281	"17" -> "18"	a		
+m0212	parser.ts:353	"0" -> "1"	a		
+m0250	parser.ts:154	"!top.inValue" -> "true"	a		
+m0286	parser.ts:273	"d <= 15" -> "true"	a		
+m0287	parser.ts:273	"d <= 15" -> "false"	a		
+m0314	parser.ts:353	"top.prevStart >= 0" -> "true"	a		
+m0369	parser.ts:184	" + 1" -> ""	a		
+m0385	decode.ts:119	"<" -> "<="	a		
+m0386	decode.ts:88	"<=" -> "<"	a		
+m0387	decode.ts:116	"<=" -> "<"	a		
+m0388	decode.ts:118	"<=" -> "<"	a		
+m0389	decode.ts:97	">" -> ">="	a		
+m0390	decode.ts:116	">" -> ">="	a		
+m0391	decode.ts:118	">" -> ">="	a		
+m0397	decode.ts:45	"64" -> "65"	a		
+m0398	decode.ts:45	"64" -> "63"	a		
+m0402	decode.ts:97	"2" -> "3"	a		
+m0403	decode.ts:97	"2" -> "1"	a		
+m0404	decode.ts:97	"2" -> "3"	a		
+m0407	decode.ts:116	"4" -> "5"	a		
+m0409	decode.ts:118	"4" -> "5"	a		
+m0410	decode.ts:118	"4" -> "3"	a		
+m0411	decode.ts:118	"1" -> "2"	a		
+m0426	decode.ts:74	"e instanceof SyrupError" -> "true"	a		
+m0429	decode.ts:86	"add === 0" -> "false"	a		
+m0431	decode.ts:88	"p.len + add <= cap" -> "false"	a		
+m0433	decode.ts:98	"newCap === cap" -> "false"	a		
+m0434	decode.ts:116	"cap <= MIN_CAPACITY || live * 4 > cap" -> "true"	c	SYRUP-STREAM-6	killtests/SYRUP-STREAM-6.memory-follows-pending.test.ts
+m0436	decode.ts:119	"newCap < MIN_CAPACITY" -> "true"	c	SYRUP-STREAM-1, SYRUP-STREAM-5, Contract Throws (RangeError escapes push)	killtests/SYRUP-STREAM-1.SYRUP-STREAM-5.large-value-then-long-partial.test.ts
+m0437	decode.ts:119	"newCap < MIN_CAPACITY" -> "false"	a		
+m0440	decode.ts:118	"newCap > MIN_CAPACITY && live * 4 <= newCap" -> "false"	c	SYRUP-STREAM-6	killtests/SYRUP-STREAM-6.memory-follows-pending.test.ts
+m0447	decode.ts:86	delete guard: if (add === 0) return;	a		
+m0451	encode.ts:21	"<" -> "<="	a		
+m0458	encode.ts:128	"<" -> "<="	a		
+m0459	encode.ts:133	"<" -> "<="	a		
+m0460	encode.ts:147	"<" -> "<="	a		
+m0466	encode.ts:19	"<=" -> "<"	a		
+m0469	encode.ts:136	">" -> ">="	a		
+m0474	encode.ts:66	">=" -> ">"	c	SYRUP-ENC-7	killtests/SYRUP-ENC-7.surrogate-boundaries.test.ts
+m0498	encode.ts:10	"8" -> "9"	a		
+m0500	encode.ts:14	"64" -> "65"	a		
+m0501	encode.ts:14	"64" -> "63"	a		
+m0503	encode.ts:20	"2" -> "3"	a		
+m0504	encode.ts:20	"2" -> "1"	a		
+m0505	encode.ts:21	"2" -> "3"	a		
+m0508	encode.ts:28	"1" -> "2"	a		
+m0514	encode.ts:65	"0xd800" -> "0xd7ff"	c	SYRUP-ENC-7	killtests/SYRUP-ENC-7.surrogate-boundaries.test.ts
+m0515	encode.ts:65	"0xdfff" -> "0xe000"	c	SYRUP-ENC-7	killtests/SYRUP-ENC-7.surrogate-boundaries.test.ts
+m0517	encode.ts:66	"0xdc00" -> "0xdc01"	c	SYRUP-ENC-7	killtests/SYRUP-ENC-7.surrogate-boundaries.test.ts
+m0523	encode.ts:67	"0" -> "1"	a		
+m0525	encode.ts:68	"0xdc00" -> "0xdbff"	c	SYRUP-ENC-7	killtests/SYRUP-ENC-7.surrogate-boundaries.test.ts
+m0526	encode.ts:68	"0xdfff" -> "0xe000"	c	SYRUP-ENC-7	killtests/SYRUP-ENC-7.surrogate-boundaries.test.ts
+m0531	encode.ts:91	"8" -> "9"	a		
+m0549	encode.ts:131	"3" -> "4"	a		
+m0551	encode.ts:131	"1" -> "2"	a		
+m0557	encode.ts:131	"1" -> "2"	a		
+m0559	encode.ts:133	"0" -> "1"	a		
+m0646	encode.ts:66	"c >= 0xdc00" -> "false"	c	SYRUP-ENC-7	killtests/SYRUP-ENC-7.surrogate-boundaries.test.ts
+m0653	encode.ts:135	"i !== x" -> "true"	a		
+m0655	encode.ts:136	"x > 0" -> "true"	a		
+m0659	encode.ts:143	"!inOrder" -> "true"	a		
+m0691	encode.ts:212	"kind === 'record'" -> "true"	c	SYRUP-ENC-13	killtests/SYRUP-ENC-13.unrecognised-kind-with-record-shape.test.ts
+m0720	encode.ts:66	delete guard: if (c >= 0xdc00) return false; // lone trail surrogate	c	SYRUP-ENC-7	killtests/SYRUP-ENC-7.surrogate-boundaries.test.ts
+m0749	helpers.ts:18	"<" -> "<="	a		
+m0751	helpers.ts:22	"<" -> "<="	a		
+m0752	helpers.ts:25	"<" -> "<="	a		
+m0772	helpers.ts:6	"1" -> "2"	a		
+m0773	helpers.ts:6	"1" -> "0"	a		
+m0774	helpers.ts:6	"0" -> "1"	a		
+m0775	helpers.ts:6	"1" -> "2"	a		
+m0776	helpers.ts:6	"1" -> "0"	a		
+m0779	helpers.ts:15	"1" -> "2"	a		
+m0780	helpers.ts:15	"1" -> "0"	a		
+m0781	helpers.ts:15	"0" -> "1"	a		
+m0782	helpers.ts:15	"1" -> "2"	a		
+m0783	helpers.ts:15	"1" -> "0"	a		
+S022	parser.ts:194	DEC-2 float size check moved to after... before availability but at next run (same)	a		
+S033	parser.ts:318	NaN test on the decoded number, re-encoded (engine may canonicalise)	a		
+S041	decode.ts:94	stream never drops consumed bytes when growing (memory O(|S|))	a		
+S042	decode.ts:78	stream never shrinks its buffer (memory O(max value), not O(pending))	c	SYRUP-STREAM-6	killtests/SYRUP-STREAM-6.memory-follows-pending.test.ts
+S048	decode.ts:79	empty push result is one shared frozen array	b	known: Pending correction STREAM-2 (empty-array identity unpinned)	
+S049	decode.ts:86	stream keeps a reference to a chunk (zero-copy) when its buffer is empty	c	SYRUP-STREAM-4	killtests/SYRUP-STREAM-4.large-first-chunk.test.ts
+S055	decode.ts:88	stream compacts/copies on every push (quadratic for one long value)	a		
+S058	decode.ts:51	no-op bookkeeping (equivalent control)	a		
+S065	parser.ts:337	decoders peek the byte after the value (unchecked; unobservable)	a		
+S067	decode.ts:36	decodePrefix ignores inherited option properties	c	SYRUP-OPT-2	killtests/SYRUP-OPT-2.decodePrefix-inherited.test.ts
+S082	encode.ts:131	encode sorts by key+value bytes (keys are self-delimiting: equivalent?)	a		
+S093	encode.ts:214	inherited record fields ignored	c	SYRUP-ENC-13	killtests/SYRUP-ENC-13.inherited-record-and-views.test.ts
+S094	encode.ts:241	inherited record label ignored	c	SYRUP-ENC-13	killtests/SYRUP-ENC-13.inherited-record-and-views.test.ts
+S096	encode.ts:192	non-Uint8Array typed arrays / DataView never reach the kind branches	c	SYRUP-ENC-13	killtests/SYRUP-ENC-13.inherited-record-and-views.test.ts
+S107	encode.ts:44	finish via slice (equivalent)	a		
+S120	parser.ts:296	decoded byte array = view.slice() (a Buffer sharing memory when input is a Buffer)	c	SYRUP-TYPE-4, SYRUP-TYPE-2	killtests/SYRUP-TYPE-4.SYRUP-TYPE-2.buffer-input.test.ts
+S122	parser.ts:296	decoded byte array has the input subclass (Buffer)	c	SYRUP-TYPE-2, SYRUP-TYPE-4	killtests/SYRUP-TYPE-4.SYRUP-TYPE-2.buffer-input.test.ts
+S134	helpers.ts:7	compareBytes via whole buffer with offsets (equivalent)	a		
+S140	parser.ts:366	entry pair via slice (equivalent)	a		
+S141	parser.ts:366	entry pair built back to front (equivalent)	a		
+S143	parser.ts:229	LEADING_ZERO without i===r+1 (equivalent)	a		
+S144	parser.ts:241	NEGATIVE_ZERO without i===r+1 (equivalent)	a		
+S145	parser.ts:256	payload buffer preallocated from declared length when <= 16 MiB (LIM-3)	c	SYRUP-LIM-3	killtests/SYRUP-LIM-3.default-limit-no-preallocation.test.ts
+S164	options.ts:43	-0 not normalised (equivalent?)	a		
+S170	options.ts:40	typeof number test dropped (equivalent: Number.isInteger)	a		
+S171	options.ts:40	isSafeInteger (equivalent within ranges)	a		
+S173	options.ts:48	array options get a different default depth	c	SYRUP-OPT-1	killtests/SYRUP-OPT-1.array-options-defaults.test.ts
+S182	helpers.ts:38	struct helper copies pair by slice (equivalent for 2-element pairs)	a		
+S187	helpers.ts:41	struct helper sort no-op (equivalent)	a		
+S190	types.ts:60	SyrupError name not set (Error)	b	known: Pending correction ERR-1 (own vs inherited name unpinned)	
+S191	types.ts:64	message truncated	c	SYRUP-ERR-1	killtests/SYRUP-ERR-1.message.test.ts
+S192	helpers.ts:48	record helper copies via iterator (equivalent)	a		
