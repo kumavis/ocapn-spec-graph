@@ -42,6 +42,7 @@ id: syrup
 kind: behaviour
 depends: []                 # node ids; only their contracts may be used
 upstream: [ocapn:draft-specifications/Notation.md]   # repo:path, see upstream.md
+prefix: SYRUP               # optional; requirement-ID prefix, default is the id upper-cased
 randomness: false           # optional; true lets the unit call node:crypto random functions (DET-2)
 ---
 # Title

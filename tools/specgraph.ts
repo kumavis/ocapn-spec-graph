@@ -537,7 +537,8 @@ export function loadSpec(root: string): Spec {
       else requirements.set(r.id, r);
     }
     if (doc.fm.get('kind') === 'behaviour') {
-      const prefix = doc.id.toUpperCase() + '-';
+      const fmPrefix = doc.fm.get('prefix');
+      const prefix = (typeof fmPrefix === 'string' && fmPrefix !== '' ? fmPrefix : doc.id.toUpperCase()) + '-';
       for (const r of doc.requirements) {
         if (!r.id.startsWith(prefix)) warnings.push({ file: r.file, line: r.line, message: `${r.id} does not start with ${prefix}` });
       }
