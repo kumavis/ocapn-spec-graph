@@ -13,4 +13,9 @@ check: source-scan
   the node's contract says order is significant.
 - **DET-2** Randomness and time, where a node needs them, arrive through the
   contract as injected parameters. Only a node whose contract names it as a
-  source of randomness may call `node:crypto` random functions.
+  source of randomness, and whose frontmatter says `randomness: true`, may call
+  `node:crypto` (or global `crypto`) random or key-generation functions.
+
+Scope note: files under `check/` are exempt from DET-1 and DET-2 so scaling
+tests can read a clock; they must still be reproducible (fixed seeds).
+The insertion-order clause of DET-1 is not mechanically checked.

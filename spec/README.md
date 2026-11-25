@@ -32,12 +32,17 @@ Invalidation:
 
 ## Behaviour node format
 
+Frontmatter is `key: value` lines; a list is either inline (`[a, b]`) or a
+block of `  - item` lines; `#` starts a comment. Section headings must be
+spelled exactly as below. Subheadings (`###`) are allowed inside any section.
+
 ```
 ---
 id: syrup
 kind: behaviour
 depends: []                 # node ids; only their contracts may be used
-upstream: [Notation.md]     # where this was derived from (see upstream.md)
+upstream: [ocapn:draft-specifications/Notation.md]   # repo:path, see upstream.md
+randomness: false           # optional; true lets the unit call node:crypto random functions (DET-2)
 ---
 # Title
 

@@ -123,3 +123,16 @@ test('status: CLI entry point runs under plain node with --root', () => {
     f.cleanup();
   }
 });
+
+test('status: frontmatter accepts inline lists, YAML block lists and # comments', () => {
+  const f = makeFixture();
+  try {
+    f.edit('spec/nodes/beta.md', 'depends: [alpha]\nupstream: []', 'depends:   # block form\n  - alpha\nupstream:\n  - a.md\n  - b.md');
+    const s = JSON.parse(f.run('status', '--json').stdout);
+    assert.deepEqual(s.errors, []);
+    assert.deepEqual(s.nodes[1].depends, ['alpha']);
+    assert.deepEqual(s.order, ['alpha', 'beta']);
+  } finally {
+    f.cleanup();
+  }
+});

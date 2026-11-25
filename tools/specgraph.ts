@@ -244,11 +244,22 @@ function parseFrontmatter(lines: string[], file: string, errors: Issue[]): { fm:
     errors.push({ file, line: 1, message: 'missing frontmatter (file must start with ---)' });
     return { fm, end: 0 };
   }
+  let lastKey: string | null = null;
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i] ?? '';
     if (line.trim() === '---') return { fm, end: i + 1 };
     const stripped = line.replace(/(^|\s)#.*$/, '').trim();
     if (stripped === '') continue;
+    // YAML-style block list item belonging to the preceding `key:` with an empty value.
+    const item = /^-\s+(.*)$/.exec(stripped);
+    if (item && /^\s/.test(line) && lastKey !== null) {
+      const prev = fm.get(lastKey);
+      const arr = Array.isArray(prev) ? prev : [];
+      arr.push(unquote(item[1] ?? ''));
+      fm.set(lastKey, arr);
+      continue;
+    }
+    lastKey = null;
     const m = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/.exec(stripped);
     if (!m) {
       errors.push({ file, line: i + 1, message: `malformed frontmatter line: ${line.trim()}` });
@@ -266,6 +277,9 @@ function parseFrontmatter(lines: string[], file: string, errors: Issue[]): { fm:
       const items = inner === '' ? [] : inner.split(',').map(unquote);
       if (items.some((x) => x === '')) errors.push({ file, line: i + 1, message: `empty list element in '${key}'` });
       fm.set(key, items.filter((x) => x !== ''));
+    } else if (raw === '') {
+      fm.set(key, []); // `key:` alone starts a block list (or is an empty list)
+      lastKey = key;
     } else {
       fm.set(key, unquote(raw));
     }
