@@ -157,33 +157,70 @@ export declare function isRecord(value: SyrupValue): value is SyrupRecord;
 
 Observable behaviour that the types do not show:
 
-- **Throws.** Every failure of `encode`, `decode`, `decodePrefix` and
-  `SyrupStreamDecoder.push` that depends on the value or the bytes is a
-  `SyrupError`. Its `code` identifies the failure class, and `message` is not
-  part of the contract. An invalid options object throws `RangeError`
+- **Throws.** This rule covers `encode`, `decode`, `decodePrefix`,
+  `createStreamDecoder` and `SyrupStreamDecoder.push`, called with *any*
+  arguments, whatever their runtime types. Every failure that depends on the
+  value or the bytes is a `SyrupError` (`instanceof SyrupError` and
+  `instanceof Error`). Its `code` identifies the failure class, and `message`
+  is not part of the contract. An invalid options argument throws `RangeError`
   (SYRUP-OPT-2). A `bytes` or `chunk` argument that is not a `Uint8Array`
-  throws `TypeError` (SYRUP-OPT-3). Nothing else is thrown. In particular, a
-  stack overflow (`RangeError: Maximum call stack size exceeded`) never escapes
-  for any input allowed by the limits (SYRUP-LIM-5).
+  throws `TypeError` (SYRUP-OPT-3), except on a failed stream decoder
+  (SYRUP-STREAM-3). Nothing else is thrown. In particular, a stack overflow
+  (`RangeError: Maximum call stack size exceeded`) never escapes for any input
+  allowed by the limits (SYRUP-LIM-5). The messages of `RangeError` and
+  `TypeError` are not part of the contract either.
+- **Outside the contract.** Behaviour is unspecified, and checks must not
+  exercise it, for:
+  - calling `compareBytes`, `symbol`, `struct`, `record`, `isSymbol`,
+    `isList`, `isStruct`, `isRecord` or the `SyrupError` constructor with
+    arguments that violate their TypeScript parameter types (for example
+    `isStruct({ kind: 'struct' })` through `unknown`, or `compareBytes` on a
+    non-`Uint8Array`);
+  - values or options with accessor properties (getters) or `Proxy` objects
+    whose reads throw, have side effects, or return different results on
+    repeated reads, and how many times each property is read;
+  - `Uint8Array`s whose `ArrayBuffer` is detached.
+  The rule above ("nothing else is thrown") applies to everything else.
 - **Incomplete input.** `decodePrefix` reports input that is valid so far but
   unfinished by *returning* `{ status: 'incomplete' }`, never by throwing.
-  `decode` reports the same situation by throwing `TRUNCATED`.
+  `decode` reports the same situation by throwing `TRUNCATED`. Each result
+  object `decodePrefix` returns is frozen, has prototype `Object.prototype`,
+  and has exactly the own enumerable properties shown in its type
+  (SYRUP-PREFIX-1, SYRUP-PREFIX-2).
+- **Views.** A `bytes` or `chunk` argument means exactly the bytes in the view,
+  from `byteOffset` for `byteLength` bytes. Offsets are relative to the start
+  of the view (SYRUP-ERR-3).
 - **Mutation and aliasing.** No function mutates its arguments. Each
   `Uint8Array` returned by `encode` or found in a decoded value is a plain
   `Uint8Array`, never a `Buffer` or other subclass. It owns its `ArrayBuffer`
   exclusively (`byteOffset === 0` and `byteLength === buffer.byteLength`) and
   shares no memory with any input. Every container a decoder produces, and
   every object the `symbol`, `struct` and `record` helpers return, is frozen
-  (SYRUP-TYPE-3).
-- **Resources.** For fixed options, time and memory are O(n) in the bytes
-  examined or produced. A struct adds O(k log k) key comparisons for k entries
-  when encoding. There is one stated exception to NQ-1: converting a single
-  d-digit integer between decimal and `bigint` costs whatever the platform's
-  `BigInt` conversion costs. When decoding, d ≤ `maxIntegerDigits`.
-  `decodePrefix` costs O(bytes examined), never O(`bytes.length`). A stream
-  decoder costs O(total bytes + number of `push` calls) over its whole
-  lifetime, whatever the chunking. Recursion depth is bounded by `maxDepth`
-  (NQ-2).
+  (SYRUP-TYPE-3). The objects returned by `symbol`, `struct` and `record`
+  have prototype `Object.prototype`, and their inner arrays
+  `Array.prototype` (SYRUP-HELP-2 to SYRUP-HELP-4).
+- **Resources.** This is the bound NQ-1 is measured against. Let n be the
+  number of bytes examined (decoding) or produced (encoding).
+  - One key comparison costs O(length of the shorter key).
+  - Encoding a struct with k entries costs O(n log k) in its encoded size n
+    (sorting its encoded keys). A struct key that itself contains structs is
+    re-compared, and may be re-copied, once per enclosing struct level. So
+    `encode` costs O(n · min(depth, maxDepth) · log n) in the worst case, where
+    depth is the value's container depth. For fixed options this is
+    O(n log n).
+  - Decoding compares each key with at most two neighbours, and a byte nested
+    inside keys at several struct levels takes part in one comparison per
+    level. So decoding costs O(n · min(depth, maxDepth)) time in the worst
+    case, which is O(n) for fixed options. `decodePrefix` costs O(bytes
+    examined), never O(`bytes.length`).
+  - A stream decoder costs O(|S| + number of `push` calls) over its whole
+    lifetime, whatever the chunking, where |S| is the total bytes pushed.
+  - Memory is O(n) in the same terms. A decoder never allocates a payload
+    ahead of its bytes arriving (SYRUP-LIM-3).
+  - There is one stated exception to all of the above: converting a single
+    d-digit integer between decimal and `bigint` costs whatever the platform's
+    `BigInt` conversion costs. When decoding, d ≤ `maxIntegerDigits`.
+  - Recursion depth is bounded by `maxDepth` (NQ-2).
 - **Determinism.** Output depends only on the arguments. The order of struct
   entries given to `encode` never affects its output.
 
@@ -205,7 +242,9 @@ Observable behaviour that the types do not show:
   A decoded integer is never a `number`, and a decoded float64 is never a
   `bigint`.
 - **SYRUP-TYPE-2** Each decoded object has exactly the following own
-  enumerable properties and prototype:
+  enumerable properties, created in the order listed (so `Object.keys`
+  returns them in that order), and prototype. The same holds for the objects
+  returned by `symbol`, `struct` and `record`:
   - symbol: `kind`, `name`; prototype `Object.prototype`.
   - struct: `kind`, `entries`; prototype `Object.prototype`.
   - record: `kind`, `label`, `fields`; prototype `Object.prototype`.
@@ -268,33 +307,56 @@ Observable behaviour that the types do not show:
   4. `typeof` is `string`;
   5. `instanceof Uint8Array`;
   6. `Array.isArray` → list;
-  7. a non-null object whose `kind` is `'symbol'` → symbol, valid only if
+  7. an object whose `kind === 'symbol'` → symbol, valid only if
      `typeof name === 'string'`;
-  8. a non-null object whose `kind` is `'struct'` → struct, valid only if
-     `entries` satisfies `Array.isArray` and every element satisfies
-     `Array.isArray` with `length === 2`;
-  9. a non-null object whose `kind` is `'record'` → record, valid only if
-     `fields` satisfies `Array.isArray` (`label` is validated as a value).
-  Anything else throws `INVALID_VALUE`, as does a branch-7, 8 or 9 object that
-  fails its validity condition. That includes `undefined`, `null`, a function,
-  a JS `symbol`, a boxed primitive, a plain object without a recognised
-  `kind`, a `Map`, an `Int8Array`, a `Uint8ClampedArray`, a `DataView`, and an
-  array hole (read as `undefined`).
-- **SYRUP-ENC-14** The container depth of a value is the number of lists,
-  structs and records on the path from the top-level value to it, counting
-  itself if it is a container. `encode` throws `LIMIT_DEPTH` if any container
+  8. an object whose `kind === 'struct'` → struct, valid only if
+     `entries` satisfies `Array.isArray` and every element `entries[i]`
+     (0 ≤ i < `entries.length`) satisfies `Array.isArray` with
+     `length === 2`;
+  9. an object whose `kind === 'record'` → record, valid only if
+     `fields` satisfies `Array.isArray` (`label` is validated as a value when
+     it is walked).
+  Here "an object" means `typeof v === 'object' && v !== null`, so a function
+  never reaches branches 7–9. `kind`, `name`, `entries`, `label`, `fields`,
+  `length` and array elements are read by ordinary property access, so
+  inherited properties count. List elements are `v[i]` for
+  0 ≤ i < `v.length`, an entry's key is `pair[0]` and its value `pair[1]`.
+  Because the branches are tried in order, a `Uint8Array` or an array is never
+  treated as a symbol, struct or record, whatever its `kind`. Any other object
+  (a `Map`, a boxed primitive, an object with an inherited `kind`, …) that has
+  a recognised `kind` and passes the validity condition *is* encoded as that
+  type. Anything else throws `INVALID_VALUE`, as does a branch-7, 8 or 9
+  object that fails its validity condition. That includes `undefined`, `null`,
+  every function (whatever its properties), a JS `symbol`, and, when they have
+  no recognised `kind`, a boxed primitive, a plain object, a `Map`, an
+  `Int8Array`, a `Uint8ClampedArray` and a `DataView`. An array hole reads as
+  `undefined` and so throws `INVALID_VALUE`.
+- **SYRUP-ENC-14** The children of a list are its elements, of a struct its
+  keys and values, and of a record its label and fields. The container depth
+  of a value is the number of lists, structs and records on the path of
+  children from the top-level value to it, counting itself if it is a
+  container. `encode` throws `LIMIT_DEPTH` if any container
   has depth greater than `maxDepth`. With `maxDepth: 0`, no container can be
   encoded. A cyclic value throws `LIMIT_DEPTH` and never loops or overflows
   the stack.
 - **SYRUP-ENC-15** If a value has several faults, `encode` reports the first
-  one met in a depth-first, left-to-right walk of the input as given:
-  - a list's elements are walked in index order;
-  - a record's label is walked, then its fields in order;
-  - a struct's entries are walked in `entries` order, key before value;
-  - a container's `LIMIT_DEPTH` fires on reaching it, before its children are
-    walked;
-  - a struct's `DUPLICATE_KEY` is checked only after all its entries have been
-    walked without error.
+  one met in a depth-first, left-to-right walk of the input as given. On
+  reaching a value, the walk does, in this order:
+  1. its branch and validity condition (SYRUP-ENC-13). For a struct this
+     covers the whole `entries` array: every element must be a 2-element
+     array before any key is walked. Failure → `INVALID_VALUE`;
+  2. for a container, the depth check (SYRUP-ENC-14) → `LIMIT_DEPTH`;
+  3. for a string or symbol, the well-formedness check (SYRUP-ENC-7) →
+     `LONE_SURROGATE`;
+  4. for a container, its children are walked: a list's elements in index
+     order; a record's label, then its fields in order; a struct's entries in
+     `entries` order, key before value;
+  5. for a struct, once all its children have been walked without error and
+     before anything after the struct is walked, the duplicate check
+     (SYRUP-ENC-12) → `DUPLICATE_KEY`.
+  So `{ kind: 'struct', entries: [["a", "\uD800"], [1n]] }` throws
+  `INVALID_VALUE`, not `LONE_SURROGATE`, and `[{ kind: 'struct' }]` with
+  `maxDepth: 1` throws `INVALID_VALUE`, not `LIMIT_DEPTH`.
 - **SYRUP-ENC-16** `encode` returns a new plain `Uint8Array`, as in
   SYRUP-TYPE-4.
 
@@ -313,6 +375,13 @@ The top-level value starts at index `s`. For `decode` and `decodePrefix`,
      returns `{ status: 'incomplete' }`; a stream decoder waits for more
      input.
   Every check described below runs only after that byte has been read.
+  Check 1 runs as soon as the algorithm needs byte `i`, whether or not that
+  byte exists. So an unfinished value (for example an unclosed container)
+  whose first M bytes are all present throws `LIMIT_SIZE` with offset `s + M`
+  instead of being exhausted: `decode(hex('5b313a61'), { maxValueBytes: 4 })`
+  (`[1:a`) throws `LIMIT_SIZE` at offset 4, not `TRUNCATED`, `decodePrefix`
+  throws the same instead of returning `incomplete`, and a stream decoder
+  throws it from the `push` that delivers byte `s + M − 1`.
 - **SYRUP-DEC-2** **Fixed-size and length-prefixed payloads.** Once the decoder
   knows that a value's encoding must extend to index `e` (exclusive), it checks
   `e − s > M` before checking whether those bytes are available. If the check
@@ -366,6 +435,12 @@ The top-level value starts at index `s`. For `decode` and `decodePrefix`,
   the 8 bytes are not exactly `7f f8 00 00 00 00 00 00`, the decoder throws
   `NON_CANONICAL_NAN` with offset `p`. Every other bit pattern, including -0,
   ±Infinity and subnormals, decodes to the `number` with exactly those bits.
+  The test is on the 8 input bytes themselves, not on the decoded JS
+  `number`. JS engines may canonicalise NaN payloads when a float is read
+  (for example through `DataView.getFloat64`), so reading the number and then
+  checking or re-encoding it cannot detect a non-canonical NaN. Exactly one
+  NaN pattern is accepted. Any difference in any bit, including the sign bit
+  and the lowest mantissa bit, is rejected.
 - **SYRUP-DEC-9** **No whitespace.** No byte is skipped anywhere. Whitespace
   before, between or after tokens is handled like any other unexpected byte:
   `UNEXPECTED_BYTE` where a value or a closer may begin (SYRUP-DEC-3,
@@ -405,55 +480,94 @@ The top-level value starts at index `s`. For `decode` and `decodePrefix`,
   `s = 0`. If the value ends at index `e < bytes.length`, it throws
   `TRAILING_BYTES` with offset `e`. Errors inside the value take precedence,
   since they are found first. An empty buffer throws `TRUNCATED` with offset 0.
+  The trailing-bytes test is not a byte read in the sense of SYRUP-DEC-1, so
+  it never throws `LIMIT_SIZE`. For example, `decode(hex('7474'),
+  { maxValueBytes: 1 })` throws `TRAILING_BYTES` at offset 1.
 - **SYRUP-DEC-17** **Round trip.** For every `b` that `decode` accepts,
   `encode(decode(b))` is byte-identical to `b`. For every `v` that `encode`
-  accepts, `decode(encode(v))` equals `v` under `node:assert`
-  `deepStrictEqual`, with three normalisations:
+  accepts, `decode(encode(v))` equals `v`. This holds when `v`'s depth and
+  size are within the decode limits used. The normative equality here is
+  re-encoding: `a` equals `b` iff `compareBytes(encode(a), encode(b)) === 0`
+  (as in D13). For shallow values this gives the same verdict as
+  `node:assert` `deepStrictEqual` after three normalisations of `v`:
   - struct entries are in canonical order;
   - every `Uint8Array` is plain, not a subclass;
-  - every container is a fresh frozen copy.
-  This holds when `v`'s depth and size are within the decode limits used.
+  - every container, symbol, struct and record is a fresh frozen plain copy.
+  `deepStrictEqual` recurses and overflows the stack on values about 1000
+  levels deep, so checks compare deep values by re-encoding.
 
 ### decodePrefix
 
 - **SYRUP-PREFIX-1** `decodePrefix(bytes)` runs the algorithm with `s = 0`. If
   the value completes at index `e`, it returns
   `{ status: 'ok', value, consumed: e }` and ignores bytes from `e` on,
-  whatever they are.
+  whatever they are. Every result object (`ok` or `incomplete`) is a new
+  frozen object with prototype `Object.prototype` and exactly the own
+  enumerable properties of its type, in this order: `status`, `value`,
+  `consumed` for `ok`; only `status` for `incomplete`.
 - **SYRUP-PREFIX-2** If the input is exhausted (SYRUP-DEC-1) before the value
   completes and no check has thrown, `decodePrefix` returns
   `{ status: 'incomplete' }`. The empty buffer gives `incomplete`.
 - **SYRUP-PREFIX-3** `decodePrefix` never throws `TRUNCATED` or
   `TRAILING_BYTES`.
-- **SYRUP-PREFIX-4** `decodePrefix` reads no byte at an index ≥ `consumed`, or,
-  when it throws, beyond the error's offset. Its running time does not depend
-  on `bytes.length − consumed`.
+- **SYRUP-PREFIX-4** `decodePrefix` reads no byte at an index ≥ `consumed`.
+  When it throws, it reads no byte beyond the *trigger index* T of the error:
+  the index of the byte (or of the last byte of the payload) whose reading
+  raised it. That is:
+  - `LIMIT_SIZE` from SYRUP-DEC-1 check 1: T = `s + M − 1` (byte `s + M` is
+    never read);
+  - `INVALID_UTF8`: the last payload byte, T = t + L, where `t` is the
+    terminator's index;
+  - `NON_CANONICAL_NAN`: T = p + 8;
+  - `UNSORTED_KEYS` and `DUPLICATE_KEY`: the last byte of the key, T = j − 1;
+  - every other error, including `LIMIT_SIZE` from SYRUP-DEC-2: the byte just
+    read whose check raised it. For `LEADING_ZERO` and `NEGATIVE_ZERO` this is
+    byte r + 1. For `LIMIT_DIGITS`, `UNEXPECTED_BYTE`, `UNSUPPORTED_TYPE`,
+    `LIMIT_DEPTH`, `STRUCT_MISSING_VALUE` and `RECORD_MISSING_LABEL` it is
+    the error's offset. For SYRUP-DEC-2's `LIMIT_SIZE` it is the `D` or the
+    length terminator.
+  Testable form: if `decodePrefix(b)` throws an error with trigger index T,
+  then `decodePrefix(b.subarray(0, T + 1))` throws the same `code` and
+  `offset`. Its running time does not depend on `bytes.length − consumed`, or,
+  when it throws, on `bytes.length − T`.
 
 ### Stream decoder
 
 - **SYRUP-STREAM-1** `createStreamDecoder(options)` returns a decoder whose
-  input is the concatenation S of all chunks passed to successful `push`
-  calls. Its output is the sequence of values v₁, v₂, … that repeated
+  input is the concatenation S of the chunks of every `push` call that did
+  not throw `TypeError`, up to and including the first call that throws a
+  `SyrupError`. A call that throws `TypeError` contributes nothing to S. The
+  decoder's output is the sequence of values v₁, v₂, … that repeated
   `decodePrefix` would produce: v₁ from S starting at 0, v₂ starting at v₁'s
-  end, and so on. Each value's `s` is its absolute start index in S.
+  end, and so on. Each value's `s` is its absolute start index in S. Each
+  value's limits (`M`, `D`, `K`) apply afresh from its own `s`.
 - **SYRUP-STREAM-2** Each `push(chunk)` returns, in order, exactly the values
   that the bytes received so far complete and that earlier calls have not
-  returned, as a new frozen array. It returns an empty array if there are none, including for an
-  empty chunk. The values, and the indices at which values complete, do not
+  returned, as a new frozen array. It returns an empty (frozen) array if there
+  are none, including for an empty chunk. The values, and the indices at which values complete, do not
   depend on how S is split into chunks.
-- **SYRUP-STREAM-3** If the bytes received so far contain a fault, the `push`
-  call that brings the faulting byte (or that triggers the SYRUP-DEC-2 size
-  check) throws the `SyrupError` that `decodePrefix` would throw on S from the
-  failing value's start. Its `offset` is absolute in S. Its code and offset
-  do not depend on how S was split into chunks. That call returns no values, even values completed earlier in the same chunk. After that, the
-  decoder is failed: every later `push` throws the identical error object
-  (`===`) without examining its chunk.
+- **SYRUP-STREAM-3** The `push` call that fails is the first call after which
+  `decodePrefix`, applied to S from the failing value's start, would throw.
+  That is the call that brings the faulting byte, or the one after which the
+  SYRUP-DEC-2 size check fails, or the one that delivers byte `s + M − 1` of
+  an unfinished value (SYRUP-DEC-1). It throws the `SyrupError` that
+  `decodePrefix` would throw there, with its `offset` made absolute in S. Its
+  code and offset do not depend on how S was split into chunks. That call
+  returns no values, even values completed earlier in the same chunk. After
+  that, the decoder is failed: every later `push` throws the identical error
+  object (`===`) first, whatever its argument, without examining it. This
+  includes an argument that is not a `Uint8Array`, which gets the stored
+  error, not `TypeError`. On a decoder that has not failed, a `push` whose
+  argument is not a `Uint8Array` throws `TypeError` (SYRUP-OPT-3). It does
+  not fail the decoder, and leaves `pending` and all decoder state unchanged,
+  so later pushes behave as if that call had not been made.
 - **SYRUP-STREAM-4** `push` does not keep a reference to `chunk`. Mutating a
   chunk after `push` returns does not affect the decoder or any value it
   produces later.
 - **SYRUP-STREAM-5** `pending` is the number of bytes of S, as of the last
-  successful `push`, that lie after the end of the last completed value (0
-  before any `push`). A failed `push` leaves `pending` unchanged.
+  `push` that returned, that lie after the end of the last completed value (0
+  before any `push`). A `push` that throws, whether a `SyrupError` or a
+  `TypeError`, leaves `pending` unchanged.
   `pending > 0` therefore means that a partial value is buffered. A caller
   closing the stream treats that case as truncation.
 - **SYRUP-STREAM-6** The total time of all `push` calls on one decoder is
@@ -469,9 +583,15 @@ The top-level value starts at index `s`. For `decode` and `decodePrefix`,
   successfully. The first byte at relative index M, or a payload extending
   past it, throws `LIMIT_SIZE` with offset `s + M` (SYRUP-DEC-1,
   SYRUP-DEC-2).
-- **SYRUP-LIM-3** A length prefix never causes an allocation larger than
-  min(L, M) bytes, plus O(1). A length beyond the limit throws `LIMIT_SIZE`
-  before any payload is buffered.
+- **SYRUP-LIM-3** Payload buffers are never allocated ahead of the bytes
+  arriving. The memory a decoder holds for an incomplete value is O(bytes of
+  it received so far), whatever length L any prefix declares. A length beyond
+  the limit throws `LIMIT_SIZE` before any payload is buffered (SYRUP-DEC-2).
+  For example, with `maxValueBytes: Number.MAX_SAFE_INTEGER`, the 16-byte
+  input `999999999999999:` (L = 10^15 − 1, so e − s = 10^15 + 15 ≤ M) makes
+  `decodePrefix` return `incomplete`, makes `decode` throw `TRUNCATED` at
+  offset 16, and leaves a stream decoder with `pending` 16, and none of them
+  throws anything else (no `RangeError` from an attempted allocation).
 - **SYRUP-LIM-4** `maxIntegerDigits` bounds every digit run, so it also bounds
   length prefixes. With `maxIntegerDigits: 2`, the input `100:` throws
   `LIMIT_DIGITS` with offset 2.
@@ -482,30 +602,45 @@ The top-level value starts at index `s`. For `decode` and `decodePrefix`,
 - **SYRUP-OPT-1** An omitted options argument, an omitted property, or a
   property whose value is `undefined` all mean the default.
 - **SYRUP-OPT-2** `decode`, `decodePrefix`, `createStreamDecoder` and `encode`
-  validate options before doing anything else. A property that is present and
-  not `undefined`, but is not a `number` that is an integer in its documented
-  range, throws `RangeError`. The ranges are:
+  validate options before doing anything else. An options argument is valid
+  iff it is `undefined` or `typeof options === 'object' && options !== null`.
+  Arrays and boxed primitives qualify. Anything else, including `null`, `5`,
+  a string and a function, throws `RangeError`. Each option is read from a
+  valid options object by ordinary property access, so inherited properties
+  count. A property value that is not `undefined`, but is not a `number` for
+  which `Number.isInteger` is true and which lies in its documented range,
+  throws `RangeError`. The ranges are:
   - `maxDepth` 0–1000;
   - `maxIntegerDigits` 1–100000;
   - `maxValueBytes` 1–`Number.MAX_SAFE_INTEGER`.
-  An options argument that is neither `undefined` nor a non-null object (for
-  example `null` or `5`) also throws `RangeError`. Unknown properties are
-  ignored. `createStreamDecoder` throws at creation.
+  `-0` is accepted and means 0 where 0 is in range (`maxDepth`). A `bigint`,
+  a numeric string, `NaN` and ±`Infinity` are rejected. Unknown properties
+  are ignored. `encode` reads only `maxDepth`, so it ignores
+  `maxIntegerDigits` and `maxValueBytes` whatever their values.
+  `createStreamDecoder` validates and reads its options once, at creation,
+  and throws there. Mutating an options object after the call that read it
+  has no effect.
 - **SYRUP-OPT-3** If the `bytes` or `chunk` argument is not `instanceof
-  Uint8Array`, the call throws `TypeError` (after options validation).
+  Uint8Array`, the call throws `TypeError` (after options validation). A
+  `Buffer` or any other subclass is accepted. The exception is a failed stream
+  decoder, which throws its stored error instead (SYRUP-STREAM-3).
 
 ### Errors
 
 - **SYRUP-ERR-1** `SyrupError` is a subclass of `Error`. Its `name` is
-  `'SyrupError'`. Its `code` and `offset` are the constructor arguments, with
-  `offset` `undefined` when omitted.
+  `'SyrupError'`. Its `code`, `message` and `offset` are the constructor
+  arguments, with `offset` `undefined` when omitted. Whether `offset` is an
+  own property when it is `undefined` is not specified; checks test
+  `e.offset === undefined`.
 - **SYRUP-ERR-2** Each decoding failure throws exactly the code named in
   SYRUP-DEC-1 to SYRUP-DEC-16. When an input has several faults, the reported
   one is the first the algorithm meets reading left to right; at a single byte,
   checks run in the order listed.
 - **SYRUP-ERR-3** A decoding error's `offset` is the index named for it in the
   requirement that raises it. That index is relative to the start of `bytes`
-  for `decode` and `decodePrefix`, and absolute in S for a stream decoder.
+  (index 0 is the view's first byte, at its `byteOffset`) for `decode` and
+  `decodePrefix`, and absolute in S for a stream decoder. It is always a
+  non-negative integer `number`.
   `LIMIT_SIZE`'s offset `s + M` may be ≥ the number of bytes available.
 - **SYRUP-ERR-4** Encoding errors have `offset === undefined`.
 
@@ -517,20 +652,29 @@ The top-level value starts at index `s`. For `decode` and `decodePrefix`,
   other, the shorter returns -1 (and the longer 1). If the views are equal, it
   returns 0. Only the bytes within each view's `byteOffset`/`byteLength` are
   considered.
-- **SYRUP-HELP-2** `symbol(name)` returns a frozen `{ kind: 'symbol', name }`
-  and does not validate `name`; `encode` does.
-- **SYRUP-HELP-3** `struct(entries)` returns a frozen
-  `{ kind: 'struct', entries }`. Its `entries` is a new frozen array of new
-  frozen 2-element arrays, in the given order. It neither sorts nor checks for
-  duplicates.
-- **SYRUP-HELP-4** `record(label, fields)` returns a frozen
-  `{ kind: 'record', label, fields }`. Its `fields` is a new frozen array copy
-  of `fields`, or an empty frozen array when `fields` is omitted.
-- **SYRUP-HELP-5** `isList(v)` is `Array.isArray(v)`. `isSymbol(v, name?)`,
-  `isStruct(v)` and `isRecord(v)` return true iff `v` is a non-null object,
-  not an array, not a `Uint8Array`, and has `kind` equal to `'symbol'`,
-  `'struct'` or `'record'` respectively. `isSymbol` with a `name` argument
-  also requires `v.name === name`. None of these validates nested contents.
+- **SYRUP-HELP-2** `symbol(name)` returns a new frozen object with prototype
+  `Object.prototype` and exactly the own enumerable properties `kind`
+  (`'symbol'`) and `name`. It does not validate `name` (for example, a lone
+  surrogate is kept); `encode` does.
+- **SYRUP-HELP-3** `struct(entries)` returns a new frozen object with
+  prototype `Object.prototype` and exactly the own enumerable properties
+  `kind` (`'struct'`) and `entries`. Its `entries` is a new frozen array of
+  new frozen 2-element arrays `[e[0], e[1]]`, one per given entry `e`, in the
+  given order. All of these arrays have prototype `Array.prototype`. It
+  neither sorts nor checks for duplicates.
+- **SYRUP-HELP-4** `record(label, fields)` returns a new frozen object with
+  prototype `Object.prototype` and exactly the own enumerable properties
+  `kind` (`'record'`), `label` and `fields`. Its `fields` is a new frozen
+  array copy of `fields` with prototype `Array.prototype`. When `fields` is
+  omitted or `undefined`, it is a new empty frozen array.
+- **SYRUP-HELP-5** For every `SyrupValue` `v`: `isList(v)` is
+  `Array.isArray(v)`. `isSymbol(v, name?)`, `isStruct(v)` and `isRecord(v)`
+  return true iff `typeof v === 'object'`, `v` is not an array and not
+  `instanceof Uint8Array`, and `v.kind` is `'symbol'`, `'struct'` or
+  `'record'` respectively. `isSymbol` with a `name` argument also requires
+  `v.name === name`. `isSymbol(v, undefined)` behaves exactly as if `name`
+  were omitted. None of these validates nested contents. Arguments that are
+  not `SyrupValue`s are outside the contract (see the Contract prose).
 
 ## Vectors
 
@@ -542,8 +686,16 @@ Notation for the value column:
   payload), e.g. `new DataView(hex('7ff8000000000001').buffer).getFloat64(0)`.
 
 Byte columns are hex, and an ASCII rendering is given where it helps. Every
-value in tables V and E was cross-checked with the reference Python encoder
-(`ocapn-test-suite/contrib/syrup.py`).
+vector is self-contained: all bytes and values are written out in this node,
+and no vector needs a file or anything else outside it. Upstream names below
+only record provenance. Every value in tables V and E was cross-checked with
+the reference Python encoder (`ocapn-test-suite/contrib/syrup.py`). Every
+expected code and offset in tables M and P was checked against a direct
+transcription of SYRUP-DEC-1 to SYRUP-DEC-16.
+
+"Through `unknown`" means the argument is cast so that it type-checks. Such a
+call is still inside the contract for `encode`, `decode`, `decodePrefix`,
+`createStreamDecoder` and `push`, which accept any runtime argument.
 
 ### V — valid: `decode(bytes)` deep-equals value and `encode(value)` equals bytes
 
@@ -607,7 +759,8 @@ negative int < bytes < record < float < list < `f` < `t` < struct, and the
 length prefix sorts before content (V40, V41). V44 shows that +0 and -0 are
 distinct keys.
 
-V53 is a zoo without sets, adapted from `syrup/test-data/zoo.bin` (198 bytes):
+V53 (198 bytes) is a zoo without sets. It was adapted from upstream
+`syrup/test-data/zoo.bin`, and its full bytes are given here:
 
 ```
 hex: 3c333a7a6f6f313922546865204772616e64204d656e6167657269655b7b332761676531322b3427656174735b343a6d696365343a66697368363a6b6962626c655d34276e616d653722546162617468613627616c6976653f743627776569676874444020666666666666372773706563696573333a6361747d7b332761676531322d3427656174735b5d34276e616d6536224361737065723627616c6976653f66362777656967687444c041400000000000372773706563696573353a67686f73747d5d3e
@@ -647,6 +800,20 @@ value: record(hex('7a6f6f'), ["The Grand Menagerie", [
 | E23 | `const a: SyrupValue[] = []; a.push(a); encode(a)` | throws `LIMIT_DEPTH` |
 | E24 | `encode(x, { maxDepth: 1000 })`, x = 1000 nested empty lists | `'5b'.repeat(1000) + '5d'.repeat(1000)` |
 | E25 | `[-0, 0n, 0]` | `5b448000000000000000302b4400000000000000005d` |
+| E26 | `{ kind: 'struct', entries: [["a", "\uD800"], [1n]] }` (through `unknown`) | throws `INVALID_VALUE` (whole `entries` shape before any key, SYRUP-ENC-15) |
+| E27 | `encode([{ kind: 'struct' }], { maxDepth: 1 })` (through `unknown`) | throws `INVALID_VALUE` (shape before depth) |
+| E28 | `encode({ kind: 'struct' }, { maxDepth: 0 })` (through `unknown`) | throws `INVALID_VALUE` |
+| E29 | `encode([[undefined]], { maxDepth: 1 })` (through `unknown`) | throws `LIMIT_DEPTH` (the inner list's depth check comes before its children) |
+| E30 | `Object.assign(() => 1, { kind: 'symbol', name: 'a' })` (through `unknown`) | throws `INVALID_VALUE` (a function is never an object here) |
+| E31 | `Object.assign(new Map(), { kind: 'symbol', name: 'a' })` (through `unknown`) | `312761` (`1'a`) |
+| E32 | `Object.create(symbol('a'))` (through `unknown`; `kind` and `name` inherited) | `312761` |
+| E33 | `Object.assign([1n], { kind: 'symbol', name: 'a' })` (through `unknown`) | `5b312b5d` (array branch first) |
+| E34 | `Object.assign(hex('01'), { kind: 'symbol', name: 'a' })` (through `unknown`) | `313a01` (`Uint8Array` branch first) |
+| E35 | `Object.assign(new Number(1), { kind: 'record', label: 1n, fields: [] })` (through `unknown`) | `3c312b3e` (`<1+>`) |
+| E36 | `{ kind: 'struct', entries: [ , ["a", 1n]] }` (hole in `entries`, through `unknown`) | throws `INVALID_VALUE` |
+| E37 | `[struct([["a", 1n], ["a", 2n]]), undefined]` (through `unknown`) | throws `DUPLICATE_KEY` (checked when the struct's walk ends, before the next element) |
+| E38 | `encode(record("\uD800", [[]]), { maxDepth: 1 })` | throws `LONE_SURROGATE` (label walked before fields) |
+| E39 | `struct([[1n, "\uD800"], [1n, 2n]])` | throws `LONE_SURROGATE` (children before `DUPLICATE_KEY`) |
 
 ### M — malformed: `decode(bytes, options)` throws `SyrupError` with this code and offset
 
@@ -699,7 +866,7 @@ value: record(hex('7a6f6f'), ["The Grand Menagerie", [
 | M45 | `463f800000` | single float 1.0 | | `UNSUPPORTED_TYPE` | 0 |
 | M46 | `2324` | `#$` empty set | | `UNSUPPORTED_TYPE` | 0 |
 | M47 | `5b23312b245d` | `[#1+$]` | | `UNSUPPORTED_TYPE` | 1 |
-| M48 | contents of `syrup/test-data/zoo.bin` (290 bytes, has sets) | | | `UNSUPPORTED_TYPE` | 44 |
+| M48 | 290 bytes, given in full below the table (upstream zoo with sets) | | | `UNSUPPORTED_TYPE` | 44 |
 | M49 | `'5b'.repeat(129) + '5d'.repeat(129)` | | | `LIMIT_DEPTH` | 128 |
 | M50 | `5b5d` | `[]` | `{ maxDepth: 0 }` | `LIMIT_DEPTH` | 0 |
 | M51 | `5b5b5d5d` | `[[]]` | `{ maxDepth: 1 }` | `LIMIT_DEPTH` | 1 |
@@ -711,9 +878,42 @@ value: record(hex('7a6f6f'), ["The Grand Menagerie", [
 | M57 | `44` | `D` alone | `{ maxValueBytes: 8 }` | `LIMIT_SIZE` | 8 |
 | M58 | `31363737373231373a` | `16777217:` (no payload) | | `LIMIT_SIZE` | 16777216 |
 | M59 | `31313131312b` | `11111+` | `{ maxValueBytes: 3 }` | `LIMIT_SIZE` | 3 |
+| M60 | `5b313a61` | `[1:a` unclosed, exactly M bytes (SYRUP-DEC-1) | `{ maxValueBytes: 4 }` | `LIMIT_SIZE` | 4 |
+| M61 | `7474` | `tt` (trailing test is not a read, SYRUP-DEC-16) | `{ maxValueBytes: 1 }` | `TRAILING_BYTES` | 1 |
+| M62 | `3939393939393939393939393939393a` | `999999999999999:` (SYRUP-LIM-3) | `{ maxValueBytes: Number.MAX_SAFE_INTEGER }` | `TRUNCATED` | 16 |
+| M63 | `447ffc000000000000` | NaN, extra bit in float byte 2 | | `NON_CANONICAL_NAN` | 0 |
+| M64 | `447ff9000000000000` | NaN, low bit of float byte 2 | | `NON_CANONICAL_NAN` | 0 |
+| M65 | `447ff8080000000000` | NaN, bit in float byte 3 | | `NON_CANONICAL_NAN` | 0 |
+| M66 | `447ff8000800000000` | NaN, bit in float byte 4 | | `NON_CANONICAL_NAN` | 0 |
+| M67 | `447ff8000008000000` | NaN, bit in float byte 5 | | `NON_CANONICAL_NAN` | 0 |
+| M68 | `447ff8000000080000` | NaN, bit in float byte 6 | | `NON_CANONICAL_NAN` | 0 |
+| M69 | `447ff8000000000800` | NaN, bit in float byte 7 | | `NON_CANONICAL_NAN` | 0 |
+| M70 | `447ff8000000000008` | NaN, bit in float byte 8 | | `NON_CANONICAL_NAN` | 0 |
+| M71 | `44fff0000000000001` | negative signalling NaN | | `NON_CANONICAL_NAN` | 0 |
+| M72 | `44fff8000000000001` | negative NaN with payload | | `NON_CANONICAL_NAN` | 0 |
+| M73 | `447fffffffffffffff` | all mantissa bits set | | `NON_CANONICAL_NAN` | 0 |
+| M74 | `44ffffffffffffffff` | all ones | | `NON_CANONICAL_NAN` | 0 |
+| M75 | `5b447ff80000000000085d` | nested, low bit only | | `NON_CANONICAL_NAN` | 1 |
+
+"Float byte k" counts the 8 bytes after `D` from 1. Together with M21 (byte 8,
+bit 0), M22 (sign bit) and M23 (signalling, `7ff0…01`), M63–M75 cover a set
+bit in each of float bytes 2 to 8 and the sign. They fail any implementation
+that tests the decoded `number` instead of the input bytes (SYRUP-DEC-8).
+
+M48's bytes (290 bytes; the first `#`, which opens a set, is at index 44):
+
+```
+3c333a7a6f6f313922546865204772616e64204d656e6167657269655b7b332761676531322b34276561747323343a66697368343a6d696365363a6b6962626c652434276e616d653722546162617468613627616c6976653f743627776569676874444020666666666666372773706563696573333a6361747d7b3327616765362b34276561747323373a62616e616e6173373a696e73656374732434276e616d65362247656f7267653627616c6976653f6636277765696768744440313d70a3d70a3d372773706563696573363a6d6f6e6b65797d7b332761676531322d342765617473232434276e616d6536224361737065723627616c6976653f66362777656967687444c041400000000000372773706563696573353a67686f73747d5d3e
+```
+
+In ASCII it begins `<3:zoo19"The Grand Menagerie[{3'age12+4'eats#4:fish…`.
+Everything before index 44 is valid: a record, a bytes label, a string, a
+list, a struct, the key `3'age`, the value `12+`, and the key `4'eats`, which
+sorts after `3'age`.
 
 The same bytes decode successfully when the limit is one larger: M56 with
 `maxValueBytes: 6` gives `[1n, 2n]`, and M51 with `maxDepth: 2` gives `[[]]`.
+M60 with `maxValueBytes: 5` throws `TRUNCATED` at offset 4.
 
 ### P — `decodePrefix(bytes, options)`
 
@@ -741,6 +941,20 @@ The same bytes decode successfully when the limit is one larger: M56 with
 | P20 | `2074` | | throws `UNEXPECTED_BYTE` @0 |
 | P21 | `74` | `{ maxValueBytes: 1 }` | ok `true`, consumed 1 |
 | P22 | `31` | `{ maxValueBytes: 1 }` | throws `LIMIT_SIZE` @1 |
+| P23 | `5b313a61` (`[1:a`) | `{ maxValueBytes: 4 }` | throws `LIMIT_SIZE` @4 (not `incomplete`) |
+| P24 | `3939393939393939393939393939393a` (`999999999999999:`) | `{ maxValueBytes: Number.MAX_SAFE_INTEGER }` | `incomplete` |
+| P25 | `447ff800000000000178` (NaN payload, then `x`) | | throws `NON_CANONICAL_NAN` @0 |
+| P26 | `3122c378` (`1"` c3 `x`) | | throws `INVALID_UTF8` @0 |
+| P27 | `7b312261312b312261` (`{1"a1+1"a`) | | throws `DUPLICATE_KEY` @6 |
+
+Each `ok` and `incomplete` result above is also checked for the shape in
+SYRUP-PREFIX-1: frozen, prototype `Object.prototype`, and own keys exactly
+`status`, `value`, `consumed` (for `ok`) or `status` (for `incomplete`).
+SYRUP-PREFIX-4's testable form: P25 has trigger index 8 and P26 has 2. The
+same error is thrown on `subarray(0, T + 1)` (compare M21 and P12). P27's key
+ends at index 8, which is also its trigger index. For every throwing vector in
+tables M and P, a check may compare `decodePrefix(b)` with
+`decodePrefix(b.subarray(0, T + 1))`, with T derived as SYRUP-PREFIX-4 says.
 
 ### S — stream decoder (`createStreamDecoder(options)`, chunks as ASCII or hex)
 
@@ -755,35 +969,80 @@ The same bytes decode successfully when the limit is one larger: M56 with
 | S7 | `{ maxValueBytes: 4 }` | `t`, `5"he` | `[true]`, throws `LIMIT_SIZE` @5 | 0, 0 |
 | S8 | | empty chunk, `t` | `[]`, `[true]` | 0, 0 |
 | S9 | | `[`, `]` | `[]`, `[[]]` | 1, 0 |
+| S10 | | `1`, the string `'+'` (through `unknown`), `+` | `[]`, throws `TypeError` (decoder not failed), `[1n]` | 1, 1, 0 |
+| S11 | | `x`, `null` (through `unknown`), `t` | throws `UNEXPECTED_BYTE` @0, throws the same object (not `TypeError`), throws the same object | 0, 0, 0 |
+| S12 | `{ maxValueBytes: 4 }` | `[1:`, `a` | `[]`, throws `LIMIT_SIZE` @4 | 3, 3 |
+| S13 | `{ maxValueBytes: 4 }` | `t`, `[1:a` | `[true]`, throws `LIMIT_SIZE` @5 | 0, 0 |
+| S14 | `{ maxValueBytes: Number.MAX_SAFE_INTEGER }` | `999999999999999:`, `ab` | `[]`, `[]` | 16, 18 |
+| S15 | `{ maxDepth: 1 }` (options object `o`; after creation set `o.maxDepth = 0`) | `[]` | `[[]]` | 0 |
 
 ### C — `compareBytes`
 
-| a (hex) | b (hex) | result |
+The rows were unnumbered before. IDs C1–C7 were assigned in order, and the
+rows are unchanged.
+
+| # | a (hex) | b (hex) | result |
+|---|---|---|---|
+| C1 | `` | `` | 0 |
+| C2 | `01` | `02` | -1 |
+| C3 | `02` | `01` | 1 |
+| C4 | `01` | `0100` | -1 |
+| C5 | `0100` | `01` | 1 |
+| C6 | `ff` | `0000` | 1 |
+| C7 | `hex('000102').subarray(1)` | `0102` | 0 |
+| C8 | `80` | `7f` | 1 (unsigned) |
+
+### H — helpers
+
+| # | expression | result |
 |---|---|---|
-| `` | `` | 0 |
-| `01` | `02` | -1 |
-| `02` | `01` | 1 |
-| `01` | `0100` | -1 |
-| `0100` | `01` | 1 |
-| `ff` | `0000` | 1 |
-| `hex('000102').subarray(1)` | `0102` | 0 |
+| H1 | `isSymbol(symbol('a'))`, `isSymbol(symbol('a'), 'a')`, `isSymbol(symbol('a'), undefined)` | `true` each |
+| H2 | `isSymbol(symbol('a'), 'b')`, `isSymbol('a')`, `isSymbol(hex('00'))`, `isSymbol(struct([]))` | `false` each |
+| H3 | `isList([])`, `isStruct(struct([]))`, `isRecord(record(1n))` | `true` each |
+| H4 | `isList(hex('00'))`, `isStruct([])`, `isRecord(symbol('record'))`, `isStruct(1n)` | `false` each |
+| H5 | `Object.getPrototypeOf(x)` for `x` = `symbol('a')`, `struct([])`, `record(1n)` | `Object.prototype` |
+| H6 | `Object.keys(symbol('a'))`, `Object.keys(struct([]))`, `Object.keys(record(1n))` | `['kind', 'name']`, `['kind', 'entries']`, `['kind', 'label', 'fields']` (in this order) |
+| H7 | `const p = ["a", 1n] as const; const s = struct([p]);` | `s.entries[0] !== p`, `Object.isFrozen(s.entries[0])`, `Object.getPrototypeOf(s.entries[0]) === Array.prototype`, `s.entries[0][0] === "a"` |
+| H8 | `record(1n).fields`, `record(1n, undefined).fields` | a frozen empty array each |
+| H9 | `const f = [1n]; const r = record(0n, f); f.push(2n);` | `r.fields` is `[1n]` and `r.fields !== f` |
+| H10 | `symbol('\uD800').name` | `'\uD800'` (not validated) |
+| H11 | `new SyrupError('TRUNCATED', 'm', 3)` | `name` `'SyrupError'`, `code` `'TRUNCATED'`, `message` `'m'`, `offset` 3, `instanceof Error` |
+| H12 | `new SyrupError('INVALID_VALUE', 'm').offset` | `undefined` |
 
 ### O — options and argument validation
 
-| call | result |
-|---|---|
-| `decode(hex('74'), { maxDepth: -1 })`, `{ maxDepth: 1001 }`, `{ maxDepth: 1.5 }`, `{ maxDepth: NaN }` | `RangeError` |
-| `decode(hex('74'), { maxIntegerDigits: 0 })`, `{ maxValueBytes: 0 }`, `{ maxValueBytes: 2 ** 53 }` | `RangeError` |
-| `decode(hex('74'), { maxDepth: '5' })` (through `unknown`) | `RangeError` |
-| `createStreamDecoder({ maxDepth: -1 })` | `RangeError` at creation |
-| `encode(1n, { maxDepth: 1001 })` | `RangeError` |
-| `decode(new Uint8Array(0), { maxDepth: -1 })` | `RangeError` (options validated before the input) |
-| `decode([0x74])` (through `unknown`) | `TypeError` |
-| `decode(Buffer.from('t'))` | `true` |
-| `decode(hex('74'), { maxDepth: 1000, maxIntegerDigits: 100000, maxValueBytes: Number.MAX_SAFE_INTEGER })` | `true` |
-| `decode(hex('74'), { maxDepth: undefined })` (through `unknown`) | `true` |
-| `decode(hex('74'), null)` (through `unknown`) | `RangeError` |
-| `decode(hex('74'), { unknownOption: 1 })` (through `unknown`) | `true` |
+The rows were unnumbered before. IDs O1–O12 were assigned in order, and the
+rows are unchanged.
+
+| # | call | result |
+|---|---|---|
+| O1 | `decode(hex('74'), { maxDepth: -1 })`, `{ maxDepth: 1001 }`, `{ maxDepth: 1.5 }`, `{ maxDepth: NaN }` | `RangeError` |
+| O2 | `decode(hex('74'), { maxIntegerDigits: 0 })`, `{ maxValueBytes: 0 }`, `{ maxValueBytes: 2 ** 53 }` | `RangeError` |
+| O3 | `decode(hex('74'), { maxDepth: '5' })` (through `unknown`) | `RangeError` |
+| O4 | `createStreamDecoder({ maxDepth: -1 })` | `RangeError` at creation |
+| O5 | `encode(1n, { maxDepth: 1001 })` | `RangeError` |
+| O6 | `decode(new Uint8Array(0), { maxDepth: -1 })` | `RangeError` (options validated before the input) |
+| O7 | `decode([0x74])` (through `unknown`) | `TypeError` |
+| O8 | `decode(Buffer.from('t'))` | `true` |
+| O9 | `decode(hex('74'), { maxDepth: 1000, maxIntegerDigits: 100000, maxValueBytes: Number.MAX_SAFE_INTEGER })` | `true` |
+| O10 | `decode(hex('74'), { maxDepth: undefined })` (through `unknown`) | `true` |
+| O11 | `decode(hex('74'), null)` (through `unknown`) | `RangeError` |
+| O12 | `decode(hex('74'), { unknownOption: 1 })` (through `unknown`) | `true` |
+| O13 | `decode(hex('74'), [])` (through `unknown`) | `true` (an array is an options object) |
+| O14 | `decode(hex('74'), () => ({}))`, `decode(hex('74'), 'x')`, `decode(hex('74'), 5)` (each through `unknown`) | `RangeError` |
+| O15 | `decode(hex('5b5d'), { maxDepth: -0 })` | throws `SyrupError` `LIMIT_DEPTH` @0 (`-0` means 0) |
+| O16 | `decode(hex('74'), Object.create({ maxDepth: -1 }))` | `RangeError` (inherited property counts) |
+| O17 | `decode(hex('5b5d'), Object.create({ maxDepth: 0 }))` | throws `SyrupError` `LIMIT_DEPTH` @0 |
+| O18 | `decode(hex('74'), { maxDepth: 5n })`, `{ maxDepth: Infinity }`, `{ maxValueBytes: -0 }` (through `unknown`) | `RangeError` |
+| O19 | `encode(1n, { maxValueBytes: 0, maxIntegerDigits: 0 })` (through `unknown`) | `312b` (DecodeOptions-only names ignored) |
+| O20 | `encode(undefined, { maxDepth: -1 })` (through `unknown`) | `RangeError` (options before value) |
+| O21 | `encode(1n, null)`, `createStreamDecoder(5)` (through `unknown`) | `RangeError` |
+| O22 | `createStreamDecoder().push([0x74])` (through `unknown`) | `TypeError` |
+| O23 | `decodePrefix([0x74])` (through `unknown`) | `TypeError` |
+| O24 | `decode(hex('747474').subarray(1, 2))` | `true` (only the view's bytes) |
+| O25 | `decode(hex('00787400').subarray(1, 3))` | throws `UNEXPECTED_BYTE` @0 (offset relative to the view) |
+| O26 | `decodePrefix(hex('0074312b').subarray(1))` | ok `true`, consumed 1 |
+| O27 | `const o = { maxDepth: 1 }; const r = decode(hex('5b5d'), o); o.maxDepth = 0;` then `decode(hex('5b5d'), o)` | `r` is `[]`, then throws `LIMIT_DEPTH` @0 (options read per call) |
 
 ## Decisions
 
@@ -884,6 +1143,36 @@ The same bytes decode successfully when the limit is one larger: M56 with
 - **D14: Helpers do not validate.** `symbol`, `struct` and `record` only build
   frozen values. All validation happens in `encode`, in one place, so there is
   one rule for what counts as valid.
+- **D15: `encode` checks shape, then depth, then children.** A container's
+  own shape (SYRUP-ENC-13) is checked before its depth, and a struct's whole
+  `entries` array is checked before any key (SYRUP-ENC-15). A malformed object
+  is a caller bug whatever its depth, so it is reported first. Checking the
+  shape up front also lets an implementation sort keys with a single
+  validated pass.
+- **D16: Duck typing for symbol, struct and record.** `encode` recognises them
+  by `kind` through ordinary property reads (SYRUP-ENC-13), not by prototype
+  or by having been built by a helper. Later nodes and callers can then
+  build values as object literals. Functions are excluded so that a callable
+  is never sent as data. Branch order makes `Uint8Array` and arrays win over
+  a stray `kind` property.
+- **D17: Where the contract stops.** `encode`, the decoders and `push`
+  validate any runtime argument, because they face remote input or data from
+  later nodes. The helpers, `compareBytes` and the `SyrupError` constructor
+  are trusted, typed building blocks, and their behaviour on ill-typed
+  arguments is left unspecified so that implementations need not pay for
+  checks. Getters, `Proxy` objects and detached buffers are excluded because
+  their behaviour depends on how many reads an implementation makes.
+- **D18: `LIMIT_SIZE` is eager, and allocation follows arrival.** The size
+  check runs as soon as byte `s + M` is needed (SYRUP-DEC-1), not when it
+  arrives, so a stream peer cannot park an unfinished value of exactly M
+  bytes, and `pending` stays below M (SYRUP-STREAM-6). A payload is never
+  allocated from its declared length alone (SYRUP-LIM-3), so a large but
+  allowed length cannot force a large allocation, and an allocation failure
+  never surfaces as a `RangeError`.
+- **D19: A non-`Uint8Array` chunk does not fail a stream.** The `TypeError` is
+  a local programming error, not a protocol fault, so the decoder keeps its
+  state (SYRUP-STREAM-3). Once a decoder has failed, the stored error takes
+  precedence, so a failed connection always reports the protocol fault.
 
 ## Open questions
 
@@ -898,7 +1187,7 @@ The same bytes decode successfully when the limit is one larger: M56 with
 - **Q2: NaN strictness.** Should non-canonical NaNs be accepted on decode and
   collapsed to `NaN`, as Model.md's "any concrete NaN representation may
   validly round trip" suggests (D5)? This affects SYRUP-DEC-8, SYRUP-DEC-17
-  and vectors M21–M24.
+  and vectors M21–M24, M63–M75 and P25.
 - **Q3: Limit defaults.** Are 128 / 1024 / 16 MiB acceptable defaults for
   interop with other OCapN implementations, none of which document limits?
   This affects SYRUP-LIM-1 and vectors V51, V52, M49, M52, M53, M58 and P17.
