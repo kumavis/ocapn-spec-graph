@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 604" width="920" height="604" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<style>
+  .bg{fill:#fbfaf7} .ink{fill:#1d1c1a} .mute{fill:#6b6862} .box{fill:#fff;stroke:#cfcbc2}
+  .edge{stroke:#6b6862;fill:none} .arrow{fill:#6b6862} .side{fill:#f1eee7;stroke:#cfcbc2}
+  .fresh{fill:#2f7d4f} .missing{fill:#9a968d} .stale{fill:#b3541e} .chip{fill:#e9e5db}
+  @media (prefers-color-scheme: dark){
+    .bg{fill:#17161a} .ink{fill:#ecebe6} .mute{fill:#a09d95} .box{fill:#211f25;stroke:#45424b}
+    .edge{stroke:#a09d95} .arrow{fill:#a09d95} .side{fill:#1d1b21;stroke:#45424b}
+    .fresh{fill:#58b47e} .missing{fill:#7d7a83} .stale{fill:#e08a55} .chip{fill:#302d36}
+  }
+</style>
+<rect class="bg" width="920" height="604"/>
+<text class="ink" x="32" y="30" font-size="18" font-weight="600">Spec graph</text>
+<text class="mute" x="32" y="50" font-size="12">Each box is a behaviour node and the unit generated from it. An arrow points to a node whose contract is used.</text>
+<path class="edge" stroke-width="1.4" d="M147,244 C147,209.5 282,209.5 282,175"/>
+<path class="arrow" d="M282,168 l-5,9 l10,0 z"/>
+<path class="edge" stroke-width="1.4" d="M417,244 C417,209.5 282,209.5 282,175"/>
+<path class="arrow" d="M282,168 l-5,9 l10,0 z"/>
+<path class="edge" stroke-width="1.4" d="M282,424 C282,299.5 282,299.5 282,175"/>
+<path class="arrow" d="M282,168 l-5,9 l10,0 z"/>
+<path class="edge" stroke-width="1.4" d="M282,424 C282,389.5 417,389.5 417,355"/>
+<path class="arrow" d="M417,348 l-5,9 l10,0 z"/>
+<path class="edge" stroke-width="1.4" d="M282,424 C282,389.5 147,389.5 147,355"/>
+<path class="arrow" d="M147,348 l-5,9 l10,0 z"/>
+<g>
+<rect class="box" x="32" y="244" width="230" height="104" rx="8"/>
+<rect class="fresh" x="32" y="244" width="6" height="104" rx="3"/>
+<text class="ink" x="52" y="272" font-size="16" font-weight="600">crypto</text>
+<circle class="fresh" cx="57" cy="289" r="4.5"/>
+<text class="mute" x="68" y="293" font-size="12">locked</text>
+<text class="ink" x="52" y="316" font-size="12">36 requirements · 859 spec lines</text>
+<text class="mute" x="52" y="334" font-size="12">361 code lines · 3089 check lines</text>
+</g>
+<g>
+<rect class="box" x="302" y="244" width="230" height="104" rx="8"/>
+<rect class="fresh" x="302" y="244" width="6" height="104" rx="3"/>
+<text class="ink" x="322" y="272" font-size="16" font-weight="600">locators</text>
+<circle class="fresh" cx="327" cy="289" r="4.5"/>
+<text class="mute" x="338" y="293" font-size="12">locked</text>
+<text class="ink" x="322" y="316" font-size="12">54 requirements · 1029 spec lines</text>
+<text class="mute" x="322" y="334" font-size="12">622 code lines · 3211 check lines</text>
+</g>
+<g>
+<rect class="box" x="167" y="424" width="230" height="104" rx="8"/>
+<rect class="missing" x="167" y="424" width="6" height="104" rx="3"/>
+<text class="ink" x="187" y="452" font-size="16" font-weight="600">messages</text>
+<circle class="missing" cx="192" cy="469" r="4.5"/>
+<text class="mute" x="203" y="473" font-size="12">generated, checks not yet passed</text>
+<text class="ink" x="187" y="496" font-size="12">37 requirements · 1136 spec lines</text>
+<text class="mute" x="187" y="514" font-size="12">1037 code lines · 3459 check lines</text>
+</g>
+<g>
+<rect class="box" x="167" y="64" width="230" height="104" rx="8"/>
+<rect class="fresh" x="167" y="64" width="6" height="104" rx="3"/>
+<text class="ink" x="187" y="92" font-size="16" font-weight="600">syrup</text>
+<circle class="fresh" cx="192" cy="109" r="4.5"/>
+<text class="mute" x="203" y="113" font-size="12">locked</text>
+<text class="ink" x="187" y="136" font-size="12">65 requirements · 1223 spec lines</text>
+<text class="mute" x="187" y="154" font-size="12">1005 code lines · 4278 check lines</text>
+</g>
+<path class="edge" stroke-width="1.4" stroke-dasharray="4 4" d="M576,72 h-16 v448 h16"/>
+<rect class="side" x="588" y="64" width="300" height="332" rx="8"/>
+<text class="ink" x="604" y="88" font-size="13" font-weight="600">Constraint nodes</text>
+<text class="mute" x="604" y="104" font-size="11">Own no code. Checked against every unit in scope.</text>
+<rect class="chip" x="600" y="116" width="276" height="38" rx="6"/>
+<text class="ink" x="610" y="132" font-size="12" font-weight="600">boundaries</text>
+<text class="mute" x="866" y="132" font-size="11" text-anchor="end">scope: all</text>
+<text class="mute" x="610" y="147" font-size="11">BOUND-1  BOUND-2  BOUND-3</text>
+<rect class="chip" x="600" y="162" width="276" height="38" rx="6"/>
+<text class="ink" x="610" y="178" font-size="12" font-weight="600">deterministic</text>
+<text class="mute" x="866" y="178" font-size="11" text-anchor="end">scope: all</text>
+<text class="mute" x="610" y="193" font-size="11">DET-1  DET-2</text>
+<rect class="chip" x="600" y="208" width="276" height="38" rx="6"/>
+<text class="ink" x="610" y="224" font-size="12" font-weight="600">no-deps</text>
+<text class="mute" x="866" y="224" font-size="11" text-anchor="end">scope: all</text>
+<text class="mute" x="610" y="239" font-size="11">NODEPS-1</text>
+<rect class="chip" x="600" y="254" width="276" height="38" rx="6"/>
+<text class="ink" x="610" y="270" font-size="12" font-weight="600">non-quadratic</text>
+<text class="mute" x="866" y="270" font-size="11" text-anchor="end">scope: all</text>
+<text class="mute" x="610" y="285" font-size="11">NQ-1  NQ-2</text>
+<rect class="chip" x="600" y="300" width="276" height="38" rx="6"/>
+<text class="ink" x="610" y="316" font-size="12" font-weight="600">traceability</text>
+<text class="mute" x="866" y="316" font-size="11" text-anchor="end">scope: all</text>
+<text class="mute" x="610" y="331" font-size="11">TRACE-1  TRACE-2  TRACE-3</text>
+<rect class="chip" x="600" y="346" width="276" height="38" rx="6"/>
+<text class="ink" x="610" y="362" font-size="12" font-weight="600">typescript</text>
+<text class="mute" x="866" y="362" font-size="11" text-anchor="end">scope: all</text>
+<text class="mute" x="610" y="377" font-size="11">TS-1  TS-2  TS-3</text>
+<circle class="fresh" cx="37" cy="554" r="4.5"/><text class="mute" x="48" y="558" font-size="11">locked: checks pass against current spec</text>
+<circle class="stale" cx="311" cy="554" r="4.5"/><text class="mute" x="322" y="558" font-size="11">stale: regenerate</text>
+<circle class="missing" cx="444.7" cy="554" r="4.5"/><text class="mute" x="455.7" y="558" font-size="11">not generated, or not yet locked</text>
+</svg>
