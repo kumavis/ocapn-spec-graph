@@ -1134,3 +1134,33 @@ at the pinned commit; "item n" is an entry of `spec/upstream-divergences.md`.
 - **Q6: Frame size default.** Is 16 MiB right for interop (no upstream
   limit)? Affects the `maxFrameBytes` default (Contract, MSG-OPT-1) and
   vectors FR20, FR21.
+
+### Pending corrections (found by generation 1; apply at the next revision)
+
+Defects in this node, not owner decisions. Parked here so the locked unit
+stays fresh.
+
+- **Contract "Typed inputs" overstates:** "nothing this unit emits is rejected
+  by its own decoders" holds for typed fields only. `frame()` has no size
+  limit while the frame decoder defaults to 16 MiB, and `args` is never
+  validated. Restate it, and state how deep `args` may nest on encode
+  (encode fails near 126 levels; decode accepts 128).
+- **MSG-FRAME-5:** "results do not depend on how S is split" conflicts with
+  "discarding operations completed earlier in the same chunk". Restate as
+  per-frame results, the failing byte and its code.
+- **MSG-ERR-1:** unpinned whether `name` and `code` are own enumerable
+  properties (same gap in every node); "identical objects" for `cause` is not
+  observable — say class and code.
+- **MSG-TYPE-1:** "the one peerFromSyrup returns" is only testable as deep
+  equality.
+- **MSG-FRAME-4:** passing `maxValueBytes: maxFrameBytes` to decode is not
+  observable. **MSG-FRAME-7:** allocation rule is only testable heuristically.
+- **MSG-WALK-5:** say whether `fn` receives extra arguments or a `this`; and
+  the "not checked for duplicates" behaviour relies on syrup's `struct()` not
+  rejecting duplicate keys, which syrup's contract does not state.
+- **`decodeOp` with both arguments invalid:** TypeError vs RangeError order is
+  inherited from syrup and not pinned here.
+- **MSG-REC-2 / MSG-TYPE-2:** kind checks on typed values (non-string reason,
+  non-number position) are left open.
+- **Vectors:** the SV table sits under the "SG — signatures" heading; give it
+  its own heading.
