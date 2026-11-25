@@ -152,6 +152,13 @@ test('SYRUP-ENC-13: other branch details (boxed primitives, DataView, functions,
   const r3 = encodeU({ kind: 'struct', entries: [pair] });
   assert.ok(r3 instanceof Uint8Array);
   assert.equal(toHex(r3), toHex(utf8('{1"a5+}')));
+  // list elements are read as v[i]: an inherited index counts
+  const list: unknown[] = [1n];
+  list.length = 2;
+  Object.setPrototypeOf(list, Object.assign(Object.create(Array.prototype), { 1: 2n }));
+  const r6 = encodeU(list);
+  assert.ok(r6 instanceof Uint8Array);
+  assert.equal(toHex(r6), toHex(utf8('[1+2+]')));
   // a record with extra properties and a struct literal with extra properties are fine
   const r4 = encodeU({ kind: 'record', label: 1n, fields: [], extra: 'x' });
   assert.ok(r4 instanceof Uint8Array);
@@ -227,7 +234,9 @@ test('SYRUP-ENC-15: walk order: shape before depth before well-formedness; key b
     [['\uD800', undefined], undefined, 'LONE_SURROGATE'],
     [[[[]], '\uD800'], { maxDepth: 2 }, 'LIMIT_DEPTH'],
     // struct shape (whole entries array) before depth
-    [[{ kind: 'struct', entries: [['a', 1n], [1n]] }], { maxDepth: 0 }, 'INVALID_VALUE'],
+    [[{ kind: 'struct', entries: [['a', 1n], [1n]] }], { maxDepth: 1 }, 'INVALID_VALUE'],
+    // ... but the enclosing list's own depth check comes before its children are walked
+    [[{ kind: 'struct', entries: [['a', 1n], [1n]] }], { maxDepth: 0 }, 'LIMIT_DEPTH'],
     // duplicate check only after all children are walked
     [{ kind: 'struct', entries: [['a', 1n], ['a', 2n], ['b', undefined]] }, undefined, 'INVALID_VALUE'],
     [{ kind: 'struct', entries: [['a', 1n], ['a', 2n], ['b', '\uD800']] }, undefined, 'LONE_SURROGATE'],

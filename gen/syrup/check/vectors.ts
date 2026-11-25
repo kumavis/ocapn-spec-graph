@@ -202,7 +202,14 @@ export const E: readonly EVector[] = [
   { id: 'E27', values: () => [[{ kind: 'struct' }]], options: { maxDepth: 1 }, expect: { code: 'INVALID_VALUE' } },
   { id: 'E28', values: () => [{ kind: 'struct' }], options: { maxDepth: 0 }, expect: { code: 'INVALID_VALUE' } },
   { id: 'E29', values: () => [[[undefined]]], options: { maxDepth: 1 }, expect: { code: 'LIMIT_DEPTH' } },
-  { id: 'E30', values: () => [Object.assign(() => 1, { kind: 'symbol', name: 'a' })], expect: { code: 'INVALID_VALUE' } },
+  // E30 as written (`Object.assign(() => 1, { kind: 'symbol', name: 'a' })`) throws TypeError in JS itself:
+  // a function's own `name` is read-only. The intended value (a function with kind 'symbol' and name 'a')
+  // is built with defineProperty instead. Reported as a vector defect.
+  {
+    id: 'E30',
+    values: () => [Object.defineProperty(Object.assign(() => 1, { kind: 'symbol' }), 'name', { value: 'a', enumerable: true })],
+    expect: { code: 'INVALID_VALUE' },
+  },
   { id: 'E31', values: () => [Object.assign(new Map(), { kind: 'symbol', name: 'a' })], expect: { bytes: '312761' } },
   { id: 'E32', values: () => [Object.create(symbol('a'))], expect: { bytes: '312761' } },
   { id: 'E33', values: () => [Object.assign([1n], { kind: 'symbol', name: 'a' })], expect: { bytes: '5b312b5d' } },

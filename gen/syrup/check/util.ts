@@ -205,7 +205,8 @@ function refEncodeInto(v: SyrupValue, w: Writer): void {
 
 type Tagged = Exclude<SyrupValue, boolean | bigint | number | string | Uint8Array | readonly SyrupValue[]>;
 function isKind<K extends Tagged['kind']>(v: SyrupValue, k: K): v is Extract<Tagged, { kind: K }> {
-  return typeof v === 'object' && !Array.isArray(v) && !(v instanceof Uint8Array) && v.kind === k;
+  if (typeof v !== 'object' || v instanceof Uint8Array || Array.isArray(v)) return false;
+  return Reflect.get(v, 'kind') === k;
 }
 
 export function refEncode(v: SyrupValue): Uint8Array {
@@ -260,8 +261,9 @@ export function assertDecodedShape(v: unknown, inputBuffers: readonly ArrayBuffe
     const p = top.path;
     const t = typeof x;
     if (t === 'boolean' || t === 'bigint' || t === 'number' || t === 'string') continue;
-    assert.equal(t, 'object', `${p}: decoded value has a SyrupValue type`);
-    assert.ok(x !== null, `${p}: not null`);
+    if (typeof x !== 'object' || x === null) {
+      assert.fail(`${p}: decoded value has a SyrupValue type (got ${t})`);
+    }
     if (x instanceof Uint8Array) {
       assert.equal(Object.getPrototypeOf(x), Uint8Array.prototype, `${p}: plain Uint8Array`);
       assert.equal(x.byteOffset, 0, `${p}: byteOffset 0`);
@@ -381,7 +383,9 @@ export class Prng {
     return this.u32() / 0x100000000 < p;
   }
   pick<T>(xs: readonly T[]): T {
-    return xs[this.int(xs.length)] ?? assert.fail('pick from empty');
+    const i = this.int(xs.length);
+    for (const [j, x] of xs.entries()) if (j === i) return x;
+    return assert.fail('pick from empty');
   }
   bytes(n: number): Uint8Array {
     const b = new Uint8Array(n);
