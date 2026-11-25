@@ -413,11 +413,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--reach); out
     : (UCOL[n.unit] || 'var(--con)');
 
   function layered(ns) {
-    const X = { upstream: 0, decision: 240, req: 540, unit: 680, constraint: 680, hole: 900 };
+    const X = { upstream: 0, decision: 430, req: 900, unit: 1090, constraint: 1090, hole: 1500 };
     const uo = order.concat(D.constraints.map((c) => c.id));
     const reqs = ns.filter((n) => n.kind === 'req').sort((a, b) => uo.indexOf(a.unit) - uo.indexOf(b.unit) || a.idx - b.idx);
     let y = 0, prev = null;
-    for (const n of reqs) { if (prev !== null && prev !== n.unit) y += 30; n.lx = X.req; n.ly = y; y += 10; prev = n.unit; }
+    for (const n of reqs) { if (prev !== null && prev !== n.unit) y += 26; n.lx = X.req; n.ly = y; y += 6.5; prev = n.unit; }
     const H = y;
     for (const n of ns) if (n.kind === 'unit' || n.kind === 'constraint') { n.lx = X.unit; n.ly = d3.mean(reqs.filter((r) => r.unit === n.id), (r) => r.ly) || 0; }
     for (const kind of ['upstream', 'decision', 'hole']) {
