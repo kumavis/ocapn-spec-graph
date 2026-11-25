@@ -89,6 +89,22 @@ the spec** (the node, the contracts of its `depends`, the constraints). When
 they disagree, that is a spec ambiguity: the spec is clarified and both are
 regenerated.
 
+### Adversarial review
+
+After implementation and checks first pass, fresh agents that see everything
+(spec, code, checks) attack the unit. A finding counts only with mechanical
+evidence:
+
+| Target | Evidence | Outcome |
+|---|---|---|
+| Code violates a requirement | a failing test citing the requirement | test joins the checks; affected code regenerates |
+| Checks miss a fault | a mutant of the code that the suite passes | a new check citing the requirement |
+| Spec leaves behaviour unpinned | two readings + an input that tells them apart | spec is clarified |
+
+A test that asserts behaviour no requirement states is not a finding against
+the code; it is a spec gap. The loop repeats with fresh reviewers until a
+round finds nothing, then the unit is locked.
+
 Traceability, in both directions:
 
 - every test name starts with the requirement ID(s) it checks:
