@@ -308,11 +308,14 @@ export function timeMin(fn: () => void, reps: number, runs = 7): number {
 export function assertScales(fn: (size: number) => () => void, n: number, reps: number, label: string): void {
   const small = fn(n);
   const large = fn(8 * n);
+  // Calibrate so the small run takes long enough to time reliably.
+  let k = reps;
+  while (k < 1 << 20 && timeMin(small, k, 2) < 3) k *= 2;
   let ratio = Infinity;
   // Retry a few times to filter scheduler noise; the bound itself is not relaxed.
   for (let attempt = 0; attempt < 3 && ratio >= 24; attempt++) {
-    const ts = Math.max(timeMin(small, reps), 0.05);
-    const tl = timeMin(large, reps);
+    const ts = timeMin(small, k);
+    const tl = timeMin(large, k);
     ratio = tl / ts;
   }
   assert.ok(ratio < 24, `${label}: time ratio 8n/n = ${ratio.toFixed(2)} (must be < 24)`);
