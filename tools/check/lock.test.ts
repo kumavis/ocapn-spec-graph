@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import test from 'node:test';
+import { loadSpec, readLock } from '../specgraph.ts';
+import { makeFixture } from './fixture.ts';
+
+const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
+
+test('lock: writes node, dependency-contract, constraint and file hashes', () => {
+  const f = makeFixture();
+  try {
+    const r = f.run('lock', 'beta');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /locked gen\/beta\//);
+    const lock = readLock(f.root, 'beta');
+    assert.ok(lock !== null && lock !== 'invalid');
+    const spec = loadSpec(f.root);
+    assert.equal(lock.id, 'beta');
+    assert.equal(lock.nodeHash, sha(f.read('spec/nodes/beta.md')));
+    assert.deepEqual(lock.deps, { alpha: spec.nodes.get('alpha')?.contractHash });
+    assert.deepEqual(Object.keys(lock.constraints), ['boundaries', 'deterministic', 'no-deps', 'non-quadratic', 'traceability', 'typescript']);
+    assert.equal(lock.constraints['typescript'], sha(f.read('spec/constraints/typescript.md')));
+    assert.deepEqual(lock.files, {
+      'check/double.test.ts': sha(f.read('gen/beta/check/double.test.ts')),
+      'index.ts': sha(f.read('gen/beta/index.ts')),
+    });
+    // The contract hash covers exactly the ## Contract section.
+    const alpha = f.read('spec/nodes/alpha.md');
+    const contract = alpha.slice(alpha.indexOf('## Contract'), alpha.indexOf('## Requirements')).trimEnd() + '\n';
+    assert.equal(lock.deps['alpha'], sha(contract));
+    // Re-locking is stable and lock.json is never hashed into itself.
+    const before = f.read('gen/beta/lock.json');
+    assert.equal(f.run('lock', 'beta').code, 0);
+    assert.equal(f.read('gen/beta/lock.json'), before);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('lock: refuses when check fails, and writes nothing', () => {
+  const f = makeFixture();
+  try {
+    f.edit('gen/alpha/add.ts', 'return a + b;', 'return (a + b) as number;');
+    const r = f.run('lock', 'alpha');
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /refusing to lock alpha: check failed/);
+    assert.match(r.stdout, /FAIL {3}TS-3/);
+    assert.equal(f.exists('gen/alpha/lock.json'), false);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('lock: refuses when unit tests fail', () => {
+  const f = makeFixture();
+  try {
+    f.edit('gen/alpha/add.ts', 'return a + b;', 'return a - b;');
+    const r = f.run('lock', 'alpha');
+    assert.equal(r.code, 1);
+    assert.match(r.stdout, /FAIL {3}tests/);
+    assert.equal(f.exists('gen/alpha/lock.json'), false);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('lock: refuses unknown nodes, missing units and an invalid graph', () => {
+  const f = makeFixture();
+  try {
+    assert.match(f.run('lock', 'gamma').stderr, /no behaviour node 'gamma'/);
+    f.rm('gen/beta');
+    assert.match(f.run('lock', 'beta').stderr, /gen\/beta\/ does not exist/);
+    f.edit('spec/nodes/beta.md', 'depends: [alpha]', 'depends: [alpha, nope]');
+    const r = f.run('lock', 'alpha');
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /spec graph is invalid/);
+    assert.equal(f.exists('gen/alpha/lock.json'), false);
+    assert.equal(f.run('lock').code, 2);
+  } finally {
+    f.cleanup();
+  }
+});

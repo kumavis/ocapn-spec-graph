@@ -1301,8 +1301,9 @@ function fmtUnitCheck(u: UnitCheck, out: string[]): void {
   }
   out.push(`  ${pad(u.tests.ok ? 'pass' : 'FAIL', 7)}${pad('tests', 10)}${pad('node --test', 15)}${u.tests.message}`);
   if (!u.tests.ok && u.tests.output !== '') {
-    const tail = u.tests.output.trimEnd().split('\n').slice(-40);
-    for (const l of tail) out.push(`           | ${l}`);
+    const all = u.tests.output.trimEnd().split('\n');
+    for (const l of all.filter((x) => /^\s*not ok /.test(x))) out.push(`           ${l.trim()}`);
+    for (const l of all.slice(-40)) out.push(`           | ${l}`);
   }
   for (const w of u.warnings) out.push(`  warning: ${w.file}${w.line > 0 ? `:${w.line}` : ''}: ${w.message}`);
 }

@@ -122,9 +122,9 @@ const cases: { name: string; unit: string; failing: string[]; match?: RegExp; fi
     mutate: (f) => f.edit('gen/alpha/index.ts', "'./types.ts'", "'./types.js'"),
   },
   {
-    name: 'TS-3: any, as, and <T> casts',
+    name: 'TS-3: any, as, and <T> casts (<T> is also non-erasable: TS-2)',
     unit: 'alpha',
-    failing: ['TS-3'],
+    failing: ['TS-3', 'TS-2'],
     match: /bad\.ts:1 `any` type[\s\S]*bad\.ts:2 cast `as string`[\s\S]*bad\.ts:3 cast `<string>`/,
     files: { 'gen/alpha/bad.ts': `export const a: any = 1;\nexport const b = (1 as unknown) as string;\nexport const c = <string>(<unknown>1);\n` },
   },
@@ -259,7 +259,7 @@ test('check: failing unit tests fail the check (CLI), with output', () => {
     const r = f.run('check', 'alpha');
     assert.equal(r.code, 1, r.stdout);
     assert.match(r.stdout, /FAIL {3}tests .*2\/3 passed, 1 failed/);
-    assert.match(r.stdout, /\| not ok 1 - ALPHA-ADD-1: adds/);
+    assert.match(r.stdout, /^ {11}not ok 1 - ALPHA-ADD-1: adds$/m);
     const j = JSON.parse(f.run('check', 'alpha', '--json').stdout);
     assert.equal(j.ok, false);
     assert.equal(j.units[0].tests.fail, 1);
