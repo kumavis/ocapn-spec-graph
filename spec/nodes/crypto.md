@@ -831,3 +831,29 @@ the arguments) and returns `hex(h)`. `seedR1` is R1's seed.
   BigInt arithmetic or by comparing against the 8 known small-order
   encodings. Mixed-order keys would need a full scalar multiplication by L.
   A change affects CRYPTO-VER-1 and CRYPTO-VER-2, and vectors P1–P5.
+
+### Pending corrections (found by generation 1; apply at the next revision)
+
+Defects in this node, not owner decisions. Parked here so the locked unit
+stays fresh.
+
+- **CRYPTO-ERR-1:** unpinned whether `name` and `code` are own enumerable
+  properties. (Same gap in `syrup` and `locators`; settle once for all nodes.)
+- **CRYPTO-PRIV-2:** unpinned whether `Symbol.toStringTag` is a getter or a
+  data property, whether `PrivateKey` and its prototype are frozen, and the
+  constructor's `length`.
+- **`toJSON` with a non-genuine receiver:** say explicitly that it throws
+  `PRIVATE_KEY_EXPORT` for any `this`.
+- **CRYPTO-KEY-3:** silent on non-enumerable own properties of a `KeyPair`.
+- **CRYPTO-PRIV-4:** exact `util.inspect` output is pinned for two forms only;
+  other options are covered only by "no seed bytes appear".
+- **Throws rule:** an object that passes `instanceof Uint8Array` without being
+  a real typed array is neither covered nor declared outside the contract.
+- **CRYPTO-RAND-1:** list `Infinity`, `undefined` and symbols explicitly.
+- **Intro:** "every function except `systemRandom` is deterministic given its
+  arguments" contradicts the defaulted `generateKeyPair()` / `generateGiftId()`;
+  the Contract and CRYPTO-DET-1 have it right.
+- **Not observable within the contract:** CRYPTO-DET-1 (no clock, only
+  `systemRandom` reads randomness), CRYPTO-RAND-2 ordering, CRYPTO-RAND-3
+  "copy immediately", CRYPTO-VER-3 "platform throws → false". Either restate
+  them in observable terms or mark them as design rules outside Requirements.

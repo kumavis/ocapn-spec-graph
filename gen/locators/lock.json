@@ -1,0 +1,35 @@
+{
+  "id": "locators",
+  "nodeHash": "c94bdc67d25fdf87a66eefc95ef299380353092fad9f5121e9c033e7e5abb084",
+  "deps": {
+    "syrup": "427de684d198dee5ae68dc18c8a0f73a5ea64a4d423be26fabfbe4680a403471"
+  },
+  "constraints": {
+    "boundaries": "06e007dbfcc0685df131512d2de6556b86fda98f7049d6dc346013ded52005f7",
+    "deterministic": "4a17ecb85968bdd8d7bf4a60e9c37885f7acc90c4cf31de0ee57995b86ebbeaf",
+    "no-deps": "69d4519d5cd46c218fda14b71caf7864ef4e2a8b4438851413a58e1ffb5a82f4",
+    "non-quadratic": "932085b834e4e9b3b555d56cbc16d1c98b5fe78f873041a0111bd8864d3ebb24",
+    "traceability": "03fbd6dbef82c663a3f8d45912597c02f34423ee369f67d5da72726ece974ca7",
+    "typescript": "6a578c11a812d162a51f1f96405505969f3c9faa978a8b63b05f3fb6664066e2"
+  },
+  "files": {
+    "check/fuzz.test.ts": "cee7def245fcef62c0ba4efdd79f33a932e4a17291ba5a95d423244b8fb3addd",
+    "check/helpers.ts": "848d48d29841fffd8a94a8a8bb77e4b7fd7f9334697d0108552c4af51d24db9f",
+    "check/oracle.test.ts": "9a91a8c556400002cd2fb111e13a7ce740f1cbdf0662f5e7ea546aa1891322cf",
+    "check/property.test.ts": "1a5e5fbb31c4cf87789b20d12a7d55e4e7c92f1a3c163c959a80bb85e7a9f212",
+    "check/ref.ts": "fa9f0dde048838cf0becc4b84dbaba4053d936d5091ea193f582f54f72e3cf7a",
+    "check/requirements.test.ts": "bb85844bd9057d08490bdc2a658589b978a15199ee917a72de7a87e4cd77248e",
+    "check/scaling.test.ts": "78ac2e3978fe9460e0c60f747dbc96b5d4d759b314a865c7fc27ef1e5f9b974e",
+    "check/tables.test.ts": "b421acc1c8cfe0be08b76bbb3ec5acfe18dc788a24363e3f891e2dd2b5bd1102",
+    "check/vectors.test.ts": "97a19b18dd661fb84a90e64872b3a45bb7eb888b1079bcdc157655f86c5ac34e",
+    "check/vectors.ts": "6e0a240e4e6d51779fa27362375b71629d27a630c9cda47b610edd9c2402777c",
+    "errors.ts": "87048c8669b956de0c3461f1545047a0fe30323e181c7fdbeb671ea39cf21b00",
+    "identity.ts": "55beb477e8434f0f3a43b11d1c50ac4cb883886a3163ba7806dcc3d07d0579b9",
+    "index.ts": "0e40ad57ecef4f3f47e637b0a1b2cae7e0dd57e7622785c4d558914df28d2d20",
+    "syrup-form.ts": "1f44c971113f72cc71fe2eef8119ee8b0e3a18f50645d65c34fc859112b94a04",
+    "text.ts": "849083d2f5ee260f99dfad7e4d7570c3df117f033a44ad6b43bd216e0e89aba3",
+    "types.ts": "84a6ffcddefa808d3ffa878dbb3d55d7eee72a156df1014fcb21c4705ef8c0c0",
+    "uri.ts": "214451becbd70d933d6ff07bb8fbe990c5ce1b95a988741783d7a8de8ea8150c",
+    "validate.ts": "5d03cd039295ba9e4e999b291f42dd39560f41816710c71a07cd5e98fda4a236"
+  }
+}

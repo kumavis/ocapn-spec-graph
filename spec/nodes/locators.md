@@ -1002,3 +1002,28 @@ the JS string literal shown. `·` marks a vector chosen to pin check order
   parameters that are not hints (application "intents"). Today every query
   parameter is a hint (LOC-URIP-13). A separate namespace would change
   LOC-URIP-13 and LOC-URIF-2.
+
+### Pending corrections (found by generation 1; apply at the next revision)
+
+Defects in this node, not owner decisions. Parked here so the locked unit
+stays fresh.
+
+- **LOC-ERR-1/2:** unpinned whether `name` and `code` are own enumerable
+  properties. (Same gap in `syrup` and `crypto`; settle once for all nodes.)
+- **LOC-VAL-8:** the properties read are listed as one set for both kinds; say
+  whether a top-level `transport` on a sturdyref object is ignored.
+- **LOC-SYR-2:** says "new plain Uint8Array" for the Syrup swiss field but,
+  unlike LOC-TYPE-2, not `byteOffset === 0` / owns its buffer.
+- **LOC-TYPE-3:** the prototype of each `[key, value]` hint entry is unstated.
+- **LOC-TYPE-2:** freshness of byte arrays inside returned Syrup values relies
+  on the syrup `record` helper keeping the object it is given, which syrup's
+  contract implies but does not state.
+- **Syrup contract vs vectors:** syrup's type comment says strings "must be
+  well-formed Unicode", but F22 and C9 pass lone surrogates. State that
+  ill-formed strings inside a SyrupValue are inside this node's contract.
+- **Vector formatting:** K7's expected cell holds several code spans and M1's
+  input is prose ("the empty string"); make every cell one literal.
+- **LOC-LIM-2:** "TOO_MANY_HINTS without reading any struct entry" is only
+  observable by timing; restate in observable terms.
+- **NQ-2 stand-in:** add a requirement that a value nested 100,000 deep yields
+  `WRONG_LABEL`/`NOT_RECORD`, not a stack overflow (the checks already do this).

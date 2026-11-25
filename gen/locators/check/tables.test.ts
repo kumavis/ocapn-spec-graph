@@ -154,12 +154,14 @@ const C: readonly CRow[] = [
 ];
 
 for (const row of C) {
-  test(`${row.ids}: ${row.id} ${row.expect === 'ok' ? 'succeeds' : 'throws ' + row.expect}`, () => {
-    if (row.expect === 'ok') {
-      const v = row.call();
-      assert.notEqual(v, undefined);
-    } else assertCode(row.call, row.expect, row.id);
-  });
+  if (row.expect === 'ok') {
+    test(`LOC-VAL-7: ${row.id} [${row.ids}] succeeds`, () => {
+      assert.notEqual(row.call(), undefined);
+    });
+  } else {
+    const code = row.expect;
+    test(`LOC-ERR-1: ${row.id} [${row.ids}] throws ${code}`, () => assertCode(row.call, code, row.id));
+  }
 }
 
 test('LOC-CTOR-1, LOC-TYPE-1: C1/C10/C12/C17/C21 successful results are normal forms', () => {

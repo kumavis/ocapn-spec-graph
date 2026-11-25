@@ -28,40 +28,52 @@ function implBuild(loc: Locator): Locator {
 
 for (const row of U) {
   const sturdy = row.loc.kind === 'sturdyref';
-  const fmt = sturdy ? 'LOC-URIF-3' : 'LOC-URIF-2';
-  test(`LOC-URIP-15, ${sturdy ? 'LOC-URIP-11' : 'LOC-URIP-10'}: ${row.id} (a) parseUri deep-equals the locator`, () => {
+  const a = (): void => {
     const got = parseUri(row.uri);
     assert.deepStrictEqual(got, row.loc);
     assertLocatorShape(got);
-  });
-  test(`${fmt}, LOC-URIF-1: ${row.id} (b) formatUri(locator) === uri`, () => {
+  };
+  const b = (): void => {
     assert.equal(formatUri(row.loc), row.uri);
     assert.equal(formatUri(implBuild(row.loc)), row.uri);
-  });
-  test(`LOC-SYR-3, ${sturdy ? 'LOC-SYR-2' : 'LOC-SYR-1'}: ${row.id} (c) toHex(encode(locatorToSyrup(locator)))`, () => {
+  };
+  const c = (): void => {
     assert.equal(toHex(encode(locatorToSyrup(row.loc))), row.syrup);
     assert.equal(toHex(encode(locatorToSyrup(implBuild(row.loc)))), row.syrup);
     const direct = row.loc.kind === 'peer' ? peerToSyrup(row.loc) : sturdyRefToSyrup(row.loc);
     assert.equal(toHex(encode(direct)), row.syrup);
-  });
-  test(`LOC-SYR-7, ${sturdy ? 'LOC-SYR-6' : 'LOC-SYR-4'}: ${row.id} (d) locatorFromSyrup(decode(hex(syrup)))`, () => {
+  };
+  const d = (): void => {
     const v = decode(hex(row.syrup));
     const got = locatorFromSyrup(v);
     assert.deepStrictEqual(got, row.loc);
     assertLocatorShape(got);
     const direct = sturdy ? sturdyRefFromSyrup(v) : peerFromSyrup(v);
     assert.deepStrictEqual(direct, row.loc);
-  });
-  test(`${sturdy ? 'LOC-CTOR-3' : 'LOC-CTOR-1'}: ${row.id} the constructor expression gives the locator`, () => {
+  };
+  const e = (): void => {
     const built = implBuild(row.loc);
     assert.deepStrictEqual(built, row.loc);
     assertLocatorShape(built);
-  });
+  };
+  if (sturdy) {
+    test(`LOC-URIP-15, LOC-URIP-11: ${row.id} (a) parseUri deep-equals the locator`, a);
+    test(`LOC-URIF-3, LOC-URIF-1: ${row.id} (b) formatUri(locator) === uri`, b);
+    test(`LOC-SYR-3, LOC-SYR-2: ${row.id} (c) toHex(encode(locatorToSyrup(locator)))`, c);
+    test(`LOC-SYR-7, LOC-SYR-6: ${row.id} (d) locatorFromSyrup(decode(hex(syrup)))`, d);
+    test(`LOC-CTOR-3: ${row.id} the constructor expression gives the locator`, e);
+  } else {
+    test(`LOC-URIP-15, LOC-URIP-10: ${row.id} (a) parseUri deep-equals the locator`, a);
+    test(`LOC-URIF-2, LOC-URIF-1: ${row.id} (b) formatUri(locator) === uri`, b);
+    test(`LOC-SYR-3, LOC-SYR-1: ${row.id} (c) toHex(encode(locatorToSyrup(locator)))`, c);
+    test(`LOC-SYR-7, LOC-SYR-4: ${row.id} (d) locatorFromSyrup(decode(hex(syrup)))`, d);
+    test(`LOC-CTOR-1: ${row.id} the constructor expression gives the locator`, e);
+  }
   test(`LOC-RT-2: ${row.id} decode → locatorFromSyrup → locatorToSyrup → encode is byte-identical`, () => {
-    const b = hex(row.syrup);
-    assert.equal(toHex(encode(locatorToSyrup(locatorFromSyrup(decode(b))))), row.syrup);
-    if (sturdy) assert.equal(toHex(encode(sturdyRefToSyrup(sturdyRefFromSyrup(decode(b))))), row.syrup);
-    else assert.equal(toHex(encode(peerToSyrup(peerFromSyrup(decode(b))))), row.syrup);
+    const bytes = hex(row.syrup);
+    assert.equal(toHex(encode(locatorToSyrup(locatorFromSyrup(decode(bytes))))), row.syrup);
+    if (sturdy) assert.equal(toHex(encode(sturdyRefToSyrup(sturdyRefFromSyrup(decode(bytes))))), row.syrup);
+    else assert.equal(toHex(encode(peerToSyrup(peerFromSyrup(decode(bytes))))), row.syrup);
   });
 }
 
@@ -84,7 +96,7 @@ for (const row of N) {
 // ---------- M: malformed URIs ----------
 
 for (const row of M) {
-  test(`${mIds(row)}: ${row.id}${row.pin === true ? ' ·' : ''} parseUri(${JSON.stringify(row.input)}) throws ${row.code}`, () => {
+  test(`LOC-ERR-1: ${row.id}${row.pin === true ? ' ·' : ''} [${mIds(row)}] parseUri(${JSON.stringify(row.input)}) throws ${row.code}`, () => {
     assertCode(() => parseUri(row.input), row.code, row.id);
   });
 }
@@ -98,7 +110,7 @@ function callFrom(row: FRow): unknown {
 }
 
 for (const row of F) {
-  test(`${fIds(row)}: ${row.id} ${row.fn}FromSyrup throws ${row.code}`, () => {
+  test(`LOC-ERR-1: ${row.id} [${fIds(row)}] ${row.fn}FromSyrup throws ${row.code}`, () => {
     assertCode(() => callFrom(row), row.code, row.id);
   });
 }
@@ -106,7 +118,8 @@ for (const row of F) {
 // ---------- L: URI limits ----------
 
 for (const row of L) {
-  test(`${row.ids}: ${row.id} (input length ${row.input.length}) ${row.expect === 'ok' ? 'succeeds' : 'throws ' + row.expect}`, () => {
+  const name = `${row.id} [${row.ids}] (input length ${row.input.length}) ${row.expect === 'ok' ? 'succeeds' : 'throws ' + row.expect}`;
+  const body = (): void => {
     if (row.expect === 'ok') {
       const got = parseUri(row.input);
       assertLocatorShape(got);
@@ -117,7 +130,9 @@ for (const row of L) {
     } else {
       assertCode(() => parseUri(row.input), row.expect, row.id);
     }
-  });
+  };
+  if (row.expect === 'ok') test(`LOC-URIP-15: ${name}`, body);
+  else test(`LOC-ERR-1: ${name}`, body);
 }
 
 test('LOC-URIP-1, LOC-LIM-1: L1/L2 input lengths are 131073 and 131072', () => {
