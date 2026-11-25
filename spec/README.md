@@ -26,6 +26,7 @@ Invalidation:
 | Change | What regenerates |
 |---|---|
 | A node's body (requirements, vectors, decisions) | that node's unit |
+| A node's `## Open questions` section | nothing (it is not normative) |
 | A node's `## Contract` section | that unit and every unit that depends on it |
 | A constraint added or tightened | only the in-scope units that fail its check |
 | A constraint loosened or removed | nothing |

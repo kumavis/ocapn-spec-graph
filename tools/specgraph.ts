@@ -500,10 +500,14 @@ export function loadSpec(root: string): Spec {
     const reqSec = sections.find((s) => s.name === 'Requirements');
     const reqs = reqSec ? extractRequirements(lines, reqSec.start + 1, reqSec.end, file, d.id, 'behaviour', errors, warnings) : [];
     if (reqSec && reqs.length === 0) warnings.push({ file, line: reqSec.line, message: 'Requirements section has no requirements' });
+    // The node hash covers the normative text only: "Open questions" is a
+    // work list for the spec owner, and editing it must not invalidate the unit.
+    const oq = sections.find((s) => s.name === 'Open questions');
+    const normative = oq ? [...lines.slice(0, oq.start), ...lines.slice(oq.end)] : lines;
     const node: BehaviourNode = {
       id: d.id,
       file,
-      hash: d.hash,
+      hash: oq ? sha256(normative.join('\n').trimEnd()) : d.hash,
       fm,
       sections,
       requirements: reqs,

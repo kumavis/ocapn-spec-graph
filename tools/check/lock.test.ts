@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
@@ -16,7 +18,15 @@ test('lock: writes node, dependency-contract, constraint and file hashes', () =>
     assert.ok(lock !== null && lock !== 'invalid');
     const spec = loadSpec(f.root);
     assert.equal(lock.id, 'beta');
-    assert.equal(lock.nodeHash, sha(f.read('spec/nodes/beta.md')));
+    assert.equal(lock.nodeHash, spec.nodes.get('beta')?.hash);
+    // Open questions are not normative: editing them leaves the hash alone.
+    const nodeText = f.read('spec/nodes/beta.md');
+    assert.ok(nodeText.includes('## Open questions'));
+    writeFileSync(join(f.root, 'spec/nodes/beta.md'), nodeText.replace('## Open questions', '## Open questions\n\n- A new question.'));
+    assert.equal(loadSpec(f.root).nodes.get('beta')?.hash, lock.nodeHash);
+    writeFileSync(join(f.root, 'spec/nodes/beta.md'), nodeText.replace('## Requirements', '## Requirements\n\nChanged.'));
+    assert.notEqual(loadSpec(f.root).nodes.get('beta')?.hash, lock.nodeHash);
+    writeFileSync(join(f.root, 'spec/nodes/beta.md'), nodeText);
     assert.deepEqual(lock.deps, { alpha: spec.nodes.get('alpha')?.contractHash });
     assert.deepEqual(Object.keys(lock.constraints), ['boundaries', 'deterministic', 'no-deps', 'non-quadratic', 'traceability', 'typescript']);
     assert.equal(lock.constraints['typescript'], sha(f.read('spec/constraints/typescript.md')));

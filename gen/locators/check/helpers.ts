@@ -86,13 +86,13 @@ export function sameOutcome<T>(actual: Outcome<T>, expected: Outcome<T>, label: 
 
 export function assertHintsShape(h: Hints, label: string): void {
   if (h === false) return;
-  assert.ok(Array.isArray(h), `${label}: hints is false or an array`);
+  assert.equal(Array.isArray(h), true, `${label}: hints is false or an array`);
   assert.ok(Object.isFrozen(h), `${label}: hints frozen`);
   assert.equal(Object.getPrototypeOf(h), Array.prototype, `${label}: hints prototype`);
   for (let i = 0; i < h.length; i++) {
     assert.ok(Object.hasOwn(h, i), `${label}: hints has a hole at ${i}`);
-    const e = h[i]!;
-    assert.ok(Array.isArray(e), `${label}: entry is an array`);
+    const e: HintEntry = h[i]!;
+    assert.equal(Array.isArray(e), true, `${label}: entry is an array`);
     assert.ok(Object.isFrozen(e), `${label}: entry frozen`);
     assert.equal(e.length, 2, `${label}: entry length`);
     assert.equal(typeof e[0], 'string');

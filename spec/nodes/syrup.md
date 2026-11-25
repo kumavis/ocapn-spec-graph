@@ -1191,3 +1191,33 @@ rows are unchanged.
 - **Q3: Limit defaults.** Are 128 / 1024 / 16 MiB acceptable defaults for
   interop with other OCapN implementations, none of which document limits?
   This affects SYRUP-LIM-1 and vectors V51, V52, M49, M52, M53, M58 and P17.
+
+### Pending corrections (found by generation 2; apply at the next revision)
+
+These are defects in this node, not owner decisions. They are parked here so
+the locked unit stays fresh; applying them changes normative text and
+regenerates the unit.
+
+- **E30 cannot be constructed as written.** `Object.assign(() => 1, { kind:
+  'symbol', name: 'a' })` throws in JS because a function's own `name` is
+  read-only. Rewrite with `Object.defineProperty`, or use a function carrying
+  `{ kind: 'struct', entries: [] }`. Affects SYRUP-ENC-13 vectors only.
+- **E18 calls the `struct` helper with an ill-typed argument**, which the
+  contract prose puts outside the contract. Build the value as an object
+  literal instead.
+- **SYRUP-STREAM-2** does not say whether an empty result must be a new array
+  on each call.
+- **SYRUP-ERR-3 / SYRUP-DEC-1:** the `LIMIT_SIZE` offset `s + M` can exceed
+  `Number.MAX_SAFE_INTEGER` on a long stream when M is near it. Cap M lower or
+  bound the offset.
+- **SYRUP-ERR-1, SyrupStreamDecoder:** unpinned whether `name`, `code`,
+  `offset` are own enumerable properties, and whether `pending` is an own
+  property or a prototype getter.
+- **SYRUP-ENC-7** defines well-formedness by `String.prototype.isWellFormed`,
+  which the `es2023` lib in tsconfig does not type. Define it by surrogate
+  pairing instead.
+- **Contract "Resources":** reordering a struct re-copies its whole content,
+  values included, once per enclosing reordered level; the prose mentions keys
+  only. The stated overall bound still holds.
+- **M-table trigger indices for LIMIT_SIZE** depend on whether DEC-1 or DEC-2
+  raised it; state the trigger per vector (M55–M60, P17, P22, P23).
