@@ -1,92 +1,520 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 604" width="920" height="604" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2286 688" width="2286" height="688" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
 <style>
   .bg{fill:#fbfaf7} .ink{fill:#1d1c1a} .mute{fill:#6b6862} .box{fill:#fff;stroke:#cfcbc2}
   .edge{stroke:#6b6862;fill:none} .arrow{fill:#6b6862} .side{fill:#f1eee7;stroke:#cfcbc2}
   .fresh{fill:#2f7d4f} .missing{fill:#9a968d} .stale{fill:#b3541e} .chip{fill:#e9e5db}
+  .decided{fill:#2f7d4f} .default{fill:#c08a12} .open{fill:#b3541e}
+  .dedge{stroke:#4f6fa8;fill:none;opacity:.45} .bundle{stroke:#4f6fa8;fill:none;opacity:.8} .dlabel{fill:#4f6fa8}
+  .warn{fill:#b3541e}
   @media (prefers-color-scheme: dark){
     .bg{fill:#17161a} .ink{fill:#ecebe6} .mute{fill:#a09d95} .box{fill:#211f25;stroke:#45424b}
     .edge{stroke:#a09d95} .arrow{fill:#a09d95} .side{fill:#1d1b21;stroke:#45424b}
     .fresh{fill:#58b47e} .missing{fill:#7d7a83} .stale{fill:#e08a55} .chip{fill:#302d36}
+    .decided{fill:#58b47e} .default{fill:#e2b440} .open{fill:#e08a55}
+    .dedge{stroke:#8eaee6} .bundle{stroke:#8eaee6} .dlabel{fill:#8eaee6} .warn{fill:#e08a55}
   }
 </style>
-<rect class="bg" width="920" height="604"/>
+<rect class="bg" width="2286" height="688"/>
 <text class="ink" x="32" y="30" font-size="18" font-weight="600">Spec graph</text>
-<text class="mute" x="32" y="50" font-size="12">Each box is a behaviour node and the unit generated from it. An arrow points to a node whose contract is used.</text>
-<path class="edge" stroke-width="1.4" d="M147,244 C147,209.5 282,209.5 282,175"/>
-<path class="arrow" d="M282,168 l-5,9 l10,0 z"/>
-<path class="edge" stroke-width="1.4" d="M417,244 C417,209.5 282,209.5 282,175"/>
-<path class="arrow" d="M282,168 l-5,9 l10,0 z"/>
-<path class="edge" stroke-width="1.4" d="M282,424 C282,299.5 282,299.5 282,175"/>
-<path class="arrow" d="M282,168 l-5,9 l10,0 z"/>
-<path class="edge" stroke-width="1.4" d="M282,424 C282,389.5 417,389.5 417,355"/>
-<path class="arrow" d="M417,348 l-5,9 l10,0 z"/>
-<path class="edge" stroke-width="1.4" d="M282,424 C282,389.5 147,389.5 147,355"/>
-<path class="arrow" d="M147,348 l-5,9 l10,0 z"/>
+<text class="mute" x="32" y="50" font-size="12">Each box is a behaviour node and the unit generated from it. An arrow points to a node whose contract is used. Blue lines: decisions, bundled per unit they affect.</text>
+<path class="dedge" stroke-width="0.9" d="M272,157 C822,157 822,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M272,179 C822,179 822,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M272,201 C822,201 822,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M272,223 C822,223 822,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M272,245 C822,245 822,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M272,267 C822,267 822,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M272,289 C822,289 822,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M272,311 C822,311 822,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M272,333 C822,333 822,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M272,355 C822,355 822,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M272,377 C822,377 822,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M272,421 C822,421 822,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M272,421 C822,421 822,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M272,443 C822,443 822,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M272,443 C822,443 822,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M272,443 C822,443 822,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M272,443 C822,443 822,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M272,465 C822,465 822,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M272,465 C822,465 822,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M526,157 C949,157 949,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M526,157 C949,157 949,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M526,157 C949,157 949,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M526,157 C949,157 949,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M526,179 C949,179 949,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M526,179 C949,179 949,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M526,179 C949,179 949,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M526,179 C949,179 949,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M526,201 C949,201 949,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M526,223 C949,223 949,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M526,245 C949,245 949,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M526,245 C949,245 949,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M526,245 C949,245 949,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M526,245 C949,245 949,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M526,267 C949,267 949,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M526,267 C949,267 949,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M526,267 C949,267 949,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M526,267 C949,267 949,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M526,289 C949,289 949,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M526,311 C949,311 949,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M526,333 C949,333 949,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M526,355 C949,355 949,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M526,377 C949,377 949,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M526,399 C949,399 949,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M526,421 C949,421 949,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M526,443 C949,443 949,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M526,443 C949,443 949,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M526,465 C949,465 949,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M780,157 C1076,157 1076,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M780,179 C1076,179 1076,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M780,201 C1076,201 1076,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M780,223 C1076,223 1076,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M780,223 C1076,223 1076,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M780,245 C1076,245 1076,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M780,267 C1076,267 1076,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M780,289 C1076,289 1076,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M780,311 C1076,311 1076,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M780,333 C1076,333 1076,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M780,355 C1076,355 1076,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M780,377 C1076,377 1076,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M780,399 C1076,399 1076,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M780,421 C1076,421 1076,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M780,443 C1076,443 1076,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M780,465 C1076,465 1076,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1034,179 C1203,179 1203,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1034,179 C1203,179 1203,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M1034,179 C1203,179 1203,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M1034,201 C1203,201 1203,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1034,201 C1203,201 1203,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M1034,201 C1203,201 1203,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M1034,201 C1203,201 1203,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M1034,223 C1203,223 1203,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M1034,245 C1203,245 1203,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1034,245 C1203,245 1203,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M1034,245 C1203,245 1203,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M1034,267 C1203,267 1203,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M1034,289 C1203,289 1203,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M1034,289 C1203,289 1203,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M1034,311 C1203,311 1203,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1034,311 C1203,311 1203,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M1034,333 C1203,333 1203,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M1034,355 C1203,355 1203,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1034,355 C1203,355 1203,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M1034,355 C1203,355 1203,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M1034,355 C1203,355 1203,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M1034,377 C1203,377 1203,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1034,377 C1203,377 1203,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M1034,399 C1203,399 1203,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M1034,421 C1203,421 1203,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M1034,443 C1203,443 1203,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1034,465 C1203,465 1203,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1034,465 C1203,465 1203,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M1288,157 C1330,157 1330,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1288,179 C1330,179 1330,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1288,201 C1330,201 1330,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1288,223 C1330,223 1330,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1288,223 C1330,223 1330,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M1288,245 C1330,245 1330,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1288,267 C1330,267 1330,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1288,289 C1330,289 1330,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1288,311 C1330,311 1330,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M1288,333 C1330,333 1330,90 1372,90"/>
+<path class="dedge" stroke-width="0.9" d="M1288,333 C1330,333 1330,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M1288,333 C1330,333 1330,282 1372,282"/>
+<path class="dedge" stroke-width="0.9" d="M1288,333 C1330,333 1330,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M1288,355 C1330,355 1330,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M1288,377 C1330,377 1330,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M1288,399 C1330,399 1330,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M1288,421 C1330,421 1330,268 1372,268"/>
+<path class="dedge" stroke-width="0.9" d="M1288,421 C1330,421 1330,474 1372,474"/>
+<path class="dedge" stroke-width="0.9" d="M1288,421 C1330,421 1330,90 1372,90"/>
+<path class="bundle" stroke-width="5.0" d="M1372,282 H1408 Q1416,282 1416,290 V296"/>
+<text class="dlabel" x="1422" y="279" font-size="10">21 decisions</text>
+<path class="bundle" stroke-width="5.0" d="M1372,268 H1678 Q1686,268 1686,276 V296"/>
+<text class="dlabel" x="1692" y="265" font-size="10">29 decisions</text>
+<path class="bundle" stroke-width="5.0" d="M1372,474 H1543 Q1551,474 1551,482 V488"/>
+<text class="dlabel" x="1557" y="471" font-size="10">35 decisions</text>
+<path class="bundle" stroke-width="5.0" d="M1372,90 H1543 Q1551,90 1551,98 V104"/>
+<text class="dlabel" x="1557" y="87" font-size="10">25 decisions</text>
+<path class="edge" stroke-width="1.4" d="M1513,296 C1513,265.5 1648,265.5 1648,235"/>
+<path class="arrow" d="M1648,228 l-5,9 l10,0 z"/>
+<path class="edge" stroke-width="1.4" d="M1783,296 C1783,265.5 1648,265.5 1648,235"/>
+<path class="arrow" d="M1648,228 l-5,9 l10,0 z"/>
+<path class="edge" stroke-width="1.4" d="M1648,488 C1648,361.5 1648,361.5 1648,235"/>
+<path class="arrow" d="M1648,228 l-5,9 l10,0 z"/>
+<path class="edge" stroke-width="1.4" d="M1648,488 C1648,457.5 1783,457.5 1783,427"/>
+<path class="arrow" d="M1783,420 l-5,9 l10,0 z"/>
+<path class="edge" stroke-width="1.4" d="M1648,488 C1648,457.5 1513,457.5 1513,427"/>
+<path class="arrow" d="M1513,420 l-5,9 l10,0 z"/>
 <g>
-<rect class="box" x="32" y="244" width="230" height="104" rx="8"/>
-<rect class="fresh" x="32" y="244" width="6" height="104" rx="3"/>
-<text class="ink" x="52" y="272" font-size="16" font-weight="600">crypto</text>
-<circle class="fresh" cx="57" cy="289" r="4.5"/>
-<text class="mute" x="68" y="293" font-size="12">locked</text>
-<text class="ink" x="52" y="316" font-size="12">36 requirements · 859 spec lines</text>
-<text class="mute" x="52" y="334" font-size="12">361 code lines · 3089 check lines</text>
+<rect class="box" x="1398" y="296" width="230" height="104" rx="8"/>
+<rect class="fresh" x="1398" y="296" width="6" height="104" rx="3"/>
+<text class="ink" x="1418" y="324" font-size="16" font-weight="600">crypto</text>
+<circle class="fresh" cx="1423" cy="341" r="4.5"/>
+<text class="mute" x="1434" y="345" font-size="12">locked</text>
+<text class="ink" x="1418" y="368" font-size="12">36 requirements · 859 spec lines</text>
+<text class="mute" x="1418" y="386" font-size="12">361 code lines · 3089 check lines</text>
 </g>
+<text class="mute" x="1406" y="414" font-size="11">13 open holes (<tspan class="mute">0 blocking</tspan>)</text>
 <g>
-<rect class="box" x="302" y="244" width="230" height="104" rx="8"/>
-<rect class="fresh" x="302" y="244" width="6" height="104" rx="3"/>
-<text class="ink" x="322" y="272" font-size="16" font-weight="600">locators</text>
-<circle class="fresh" cx="327" cy="289" r="4.5"/>
-<text class="mute" x="338" y="293" font-size="12">locked</text>
-<text class="ink" x="322" y="316" font-size="12">54 requirements · 1029 spec lines</text>
-<text class="mute" x="322" y="334" font-size="12">622 code lines · 3211 check lines</text>
+<rect class="box" x="1668" y="296" width="230" height="104" rx="8"/>
+<rect class="fresh" x="1668" y="296" width="6" height="104" rx="3"/>
+<text class="ink" x="1688" y="324" font-size="16" font-weight="600">locators</text>
+<circle class="fresh" cx="1693" cy="341" r="4.5"/>
+<text class="mute" x="1704" y="345" font-size="12">locked</text>
+<text class="ink" x="1688" y="368" font-size="12">54 requirements · 1029 spec lines</text>
+<text class="mute" x="1688" y="386" font-size="12">622 code lines · 3211 check lines</text>
 </g>
+<text class="mute" x="1676" y="414" font-size="11">18 open holes (<tspan class="mute">0 blocking</tspan>)</text>
 <g>
-<rect class="box" x="167" y="424" width="230" height="104" rx="8"/>
-<rect class="fresh" x="167" y="424" width="6" height="104" rx="3"/>
-<text class="ink" x="187" y="452" font-size="16" font-weight="600">messages</text>
-<circle class="fresh" cx="192" cy="469" r="4.5"/>
-<text class="mute" x="203" y="473" font-size="12">locked</text>
-<text class="ink" x="187" y="496" font-size="12">37 requirements · 1166 spec lines</text>
-<text class="mute" x="187" y="514" font-size="12">1037 code lines · 3459 check lines</text>
+<rect class="box" x="1533" y="488" width="230" height="104" rx="8"/>
+<rect class="fresh" x="1533" y="488" width="6" height="104" rx="3"/>
+<text class="ink" x="1553" y="516" font-size="16" font-weight="600">messages</text>
+<circle class="fresh" cx="1558" cy="533" r="4.5"/>
+<text class="mute" x="1569" y="537" font-size="12">locked</text>
+<text class="ink" x="1553" y="560" font-size="12">37 requirements · 1166 spec lines</text>
+<text class="mute" x="1553" y="578" font-size="12">1037 code lines · 3459 check lines</text>
 </g>
+<text class="mute" x="1541" y="606" font-size="11">17 open holes (<tspan class="warn">2 blocking</tspan>)</text>
 <g>
-<rect class="box" x="167" y="64" width="230" height="104" rx="8"/>
-<rect class="fresh" x="167" y="64" width="6" height="104" rx="3"/>
-<text class="ink" x="187" y="92" font-size="16" font-weight="600">syrup</text>
-<circle class="fresh" cx="192" cy="109" r="4.5"/>
-<text class="mute" x="203" y="113" font-size="12">locked</text>
-<text class="ink" x="187" y="136" font-size="12">65 requirements · 1223 spec lines</text>
-<text class="mute" x="187" y="154" font-size="12">1005 code lines · 4278 check lines</text>
+<rect class="box" x="1533" y="104" width="230" height="104" rx="8"/>
+<rect class="fresh" x="1533" y="104" width="6" height="104" rx="3"/>
+<text class="ink" x="1553" y="132" font-size="16" font-weight="600">syrup</text>
+<circle class="fresh" cx="1558" cy="149" r="4.5"/>
+<text class="mute" x="1569" y="153" font-size="12">locked</text>
+<text class="ink" x="1553" y="176" font-size="12">65 requirements · 1223 spec lines</text>
+<text class="mute" x="1553" y="194" font-size="12">1005 code lines · 4278 check lines</text>
 </g>
-<path class="edge" stroke-width="1.4" stroke-dasharray="4 4" d="M576,72 h-16 v448 h16"/>
-<rect class="side" x="588" y="64" width="300" height="332" rx="8"/>
-<text class="ink" x="604" y="88" font-size="13" font-weight="600">Constraint nodes</text>
-<text class="mute" x="604" y="104" font-size="11">Own no code. Checked against every unit in scope.</text>
-<rect class="chip" x="600" y="116" width="276" height="38" rx="6"/>
-<text class="ink" x="610" y="132" font-size="12" font-weight="600">boundaries</text>
-<text class="mute" x="866" y="132" font-size="11" text-anchor="end">scope: all</text>
-<text class="mute" x="610" y="147" font-size="11">BOUND-1  BOUND-2  BOUND-3</text>
-<rect class="chip" x="600" y="162" width="276" height="38" rx="6"/>
-<text class="ink" x="610" y="178" font-size="12" font-weight="600">deterministic</text>
-<text class="mute" x="866" y="178" font-size="11" text-anchor="end">scope: all</text>
-<text class="mute" x="610" y="193" font-size="11">DET-1  DET-2</text>
-<rect class="chip" x="600" y="208" width="276" height="38" rx="6"/>
-<text class="ink" x="610" y="224" font-size="12" font-weight="600">no-deps</text>
-<text class="mute" x="866" y="224" font-size="11" text-anchor="end">scope: all</text>
-<text class="mute" x="610" y="239" font-size="11">NODEPS-1</text>
-<rect class="chip" x="600" y="254" width="276" height="38" rx="6"/>
-<text class="ink" x="610" y="270" font-size="12" font-weight="600">non-quadratic</text>
-<text class="mute" x="866" y="270" font-size="11" text-anchor="end">scope: all</text>
-<text class="mute" x="610" y="285" font-size="11">NQ-1  NQ-2</text>
-<rect class="chip" x="600" y="300" width="276" height="38" rx="6"/>
-<text class="ink" x="610" y="316" font-size="12" font-weight="600">traceability</text>
-<text class="mute" x="866" y="316" font-size="11" text-anchor="end">scope: all</text>
-<text class="mute" x="610" y="331" font-size="11">TRACE-1  TRACE-2  TRACE-3</text>
-<rect class="chip" x="600" y="346" width="276" height="38" rx="6"/>
-<text class="ink" x="610" y="362" font-size="12" font-weight="600">typescript</text>
-<text class="mute" x="866" y="362" font-size="11" text-anchor="end">scope: all</text>
-<text class="mute" x="610" y="377" font-size="11">TS-1  TS-2  TS-3</text>
-<circle class="fresh" cx="37" cy="554" r="4.5"/><text class="mute" x="48" y="558" font-size="11">locked: checks pass against current spec</text>
-<circle class="stale" cx="311" cy="554" r="4.5"/><text class="mute" x="322" y="558" font-size="11">stale: regenerate</text>
-<circle class="missing" cx="444.7" cy="554" r="4.5"/><text class="mute" x="455.7" y="558" font-size="11">not generated, or not yet locked</text>
+<text class="mute" x="1541" y="222" font-size="11">33 open holes (<tspan class="warn">6 blocking</tspan>)</text>
+<rect class="side" x="32" y="104" width="1256" height="432" rx="8"/>
+<text class="ink" x="48" y="128" font-size="13" font-weight="600">Decisions</text>
+<text class="mute" x="1272" y="128" font-size="11" text-anchor="end">4 decided · 69 default · 0 open</text>
+<g><title>abort-reason-string (default) affects messages</title><rect class="chip" x="42" y="148" width="220" height="18" rx="4"/>
+<circle class="default" cx="53" cy="157" r="4"/>
+<text class="ink" x="63" y="161" font-size="11">abort-reason-string</text>
+<text class="mute" x="256" y="161" font-size="10" text-anchor="end">1 req</text></g>
+<g><title>accept-small-order-keys (default) affects crypto</title><rect class="chip" x="42" y="170" width="220" height="18" rx="4"/>
+<circle class="default" cx="53" cy="179" r="4"/>
+<text class="ink" x="63" y="183" font-size="11">accept-small-order-keys</text>
+<text class="mute" x="256" y="183" font-size="10" text-anchor="end">2 req</text></g>
+<g><title>all-query-params-are-hints (default) affects locators</title><rect class="chip" x="42" y="192" width="220" height="18" rx="4"/>
+<circle class="default" cx="53" cy="201" r="4"/>
+<text class="ink" x="63" y="205" font-size="11">all-query-params-are-hints</text>
+<text class="mute" x="256" y="205" font-size="10" text-anchor="end">2 req</text></g>
+<g><title>args-stay-raw (default) affects messages</title><rect class="chip" x="42" y="214" width="220" height="18" rx="4"/>
+<circle class="default" cx="53" cy="223" r="4"/>
+<text class="ink" x="63" y="227" font-size="11">args-stay-raw</text>
+<text class="mute" x="256" y="227" font-size="10" text-anchor="end">4 req</text></g>
+<g><title>canonical-nan-encoding (default) affects syrup</title><rect class="chip" x="42" y="236" width="220" height="18" rx="4"/>
+<circle class="default" cx="53" cy="245" r="4"/>
+<text class="ink" x="63" y="249" font-size="11">canonical-nan-encoding</text>
+<text class="mute" x="256" y="249" font-size="10" text-anchor="end">2 req</text></g>
+<g><title>codec-shape-not-policy (default) affects messages</title><rect class="chip" x="42" y="258" width="220" height="18" rx="4"/>
+<circle class="default" cx="53" cy="267" r="4"/>
+<text class="ink" x="63" y="271" font-size="11">codec-shape-not-policy</text>
+<text class="mute" x="256" y="271" font-size="10" text-anchor="end">5 req</text></g>
+<g><title>crypto-version-strings (default) affects messages</title><rect class="chip" x="42" y="280" width="220" height="18" rx="4"/>
+<circle class="default" cx="53" cy="289" r="4"/>
+<text class="ink" x="63" y="293" font-size="11">crypto-version-strings</text>
+<text class="mute" x="256" y="293" font-size="10" text-anchor="end">4 req</text></g>
+<g><title>crypto-wrong-length-throws (default) affects crypto</title><rect class="chip" x="42" y="302" width="220" height="18" rx="4"/>
+<circle class="default" cx="53" cy="311" r="4"/>
+<text class="ink" x="63" y="315" font-size="11">crypto-wrong-length-throws</text>
+<text class="mute" x="256" y="315" font-size="10" text-anchor="end">7 req</text></g>
+<g><title>descriptor-traversal (default) affects messages</title><rect class="chip" x="42" y="324" width="220" height="18" rx="4"/>
+<circle class="default" cx="53" cy="333" r="4"/>
+<text class="ink" x="63" y="337" font-size="11">descriptor-traversal</text>
+<text class="mute" x="256" y="337" font-size="10" text-anchor="end">6 req</text></g>
+<g><title>designator-any-nonempty-string (default) affects locators</title><rect class="chip" x="42" y="346" width="220" height="18" rx="4"/>
+<circle class="default" cx="53" cy="355" r="4"/>
+<text class="ink" x="63" y="359" font-size="11">designator-any-nonempty-s…</text>
+<text class="mute" x="256" y="359" font-size="10" text-anchor="end">4 req</text></g>
+<g><title>empty-gift-id-allowed (default) affects messages</title><rect class="chip" x="42" y="368" width="220" height="18" rx="4"/>
+<circle class="default" cx="53" cy="377" r="4"/>
+<text class="ink" x="63" y="381" font-size="11">empty-gift-id-allowed</text>
+<text class="mute" x="256" y="381" font-size="10" text-anchor="end">1 req</text></g>
+<g><title>endo-pass-style-runtime (decided) affects no unit</title><rect class="chip" x="42" y="390" width="220" height="18" rx="4"/>
+<circle class="decided" cx="53" cy="399" r="4"/>
+<text class="ink" x="63" y="403" font-size="11">endo-pass-style-runtime</text>
+<text class="mute" x="256" y="403" font-size="10" text-anchor="end">1 req</text></g>
+<g><title>equality-by-canonical-encoding (default) affects crypto, syrup</title><rect class="chip" x="42" y="412" width="220" height="18" rx="4"/>
+<circle class="default" cx="53" cy="421" r="4"/>
+<text class="ink" x="63" y="425" font-size="11">equality-by-canonical-enc…</text>
+<text class="mute" x="256" y="425" font-size="10" text-anchor="end">4 req</text></g>
+<g><title>error-classes-and-codes (default) affects crypto, locators, messages, syrup</title><rect class="chip" x="42" y="434" width="220" height="18" rx="4"/>
+<circle class="default" cx="53" cy="443" r="4"/>
+<text class="ink" x="63" y="447" font-size="11">error-classes-and-codes</text>
+<text class="mute" x="256" y="447" font-size="10" text-anchor="end">9 req</text></g>
+<g><title>exact-record-shapes (default) affects locators, messages</title><rect class="chip" x="42" y="456" width="220" height="18" rx="4"/>
+<circle class="default" cx="53" cy="465" r="4"/>
+<text class="ink" x="63" y="469" font-size="11">exact-record-shapes</text>
+<text class="mute" x="256" y="469" font-size="10" text-anchor="end">7 req</text></g>
+<g><title>fixed-check-order (default) affects crypto, locators, messages, syrup</title><rect class="chip" x="296" y="148" width="220" height="18" rx="4"/>
+<circle class="default" cx="307" cy="157" r="4"/>
+<text class="ink" x="317" y="161" font-size="11">fixed-check-order</text>
+<text class="mute" x="510" y="161" font-size="10" text-anchor="end">13 req</text></g>
+<g><title>follow-nov-2026-drafts (decided) affects crypto, locators, messages, syrup</title><rect class="chip" x="296" y="170" width="220" height="18" rx="4"/>
+<circle class="decided" cx="307" cy="179" r="4"/>
+<text class="ink" x="317" y="183" font-size="11">follow-nov-2026-drafts</text>
+<text class="mute" x="510" y="183" font-size="10" text-anchor="end">13 req</text></g>
+<g><title>frame-as-syrup-bytearray (default) affects messages</title><rect class="chip" x="296" y="192" width="220" height="18" rx="4"/>
+<circle class="default" cx="307" cy="201" r="4"/>
+<text class="ink" x="317" y="205" font-size="11">frame-as-syrup-bytearray</text>
+<text class="mute" x="510" y="205" font-size="10" text-anchor="end">5 req</text></g>
+<g><title>frame-size-default (default) affects messages</title><rect class="chip" x="296" y="214" width="220" height="18" rx="4"/>
+<circle class="default" cx="307" cy="223" r="4"/>
+<text class="ink" x="317" y="227" font-size="11">frame-size-default</text>
+<text class="mute" x="510" y="227" font-size="10" text-anchor="end">3 req</text></g>
+<g><title>fresh-byte-arrays (default) affects crypto, locators, messages, syrup</title><rect class="chip" x="296" y="236" width="220" height="18" rx="4"/>
+<circle class="default" cx="307" cy="245" r="4"/>
+<text class="ink" x="317" y="249" font-size="11">fresh-byte-arrays</text>
+<text class="mute" x="510" y="249" font-size="10" text-anchor="end">17 req</text></g>
+<g><title>frozen-returned-values (default) affects crypto, locators, messages, syrup</title><rect class="chip" x="296" y="258" width="220" height="18" rx="4"/>
+<circle class="default" cx="307" cy="267" r="4"/>
+<text class="ink" x="317" y="271" font-size="11">frozen-returned-values</text>
+<text class="mute" x="510" y="271" font-size="10" text-anchor="end">11 req</text></g>
+<g><title>gc-ops-plural-equal-lists (default) affects messages</title><rect class="chip" x="296" y="280" width="220" height="18" rx="4"/>
+<circle class="default" cx="307" cy="289" r="4"/>
+<text class="ink" x="317" y="293" font-size="11">gc-ops-plural-equal-lists</text>
+<text class="mute" x="510" y="293" font-size="10" text-anchor="end">4 req</text></g>
+<g><title>gift-id-length-range (default) affects messages</title><rect class="chip" x="296" y="302" width="220" height="18" rx="4"/>
+<circle class="default" cx="307" cy="311" r="4"/>
+<text class="ink" x="317" y="315" font-size="11">gift-id-length-range</text>
+<text class="mute" x="510" y="315" font-size="10" text-anchor="end">2 req</text></g>
+<g><title>hints-false-and-empty-distinct (default) affects locators</title><rect class="chip" x="296" y="324" width="220" height="18" rx="4"/>
+<circle class="default" cx="307" cy="333" r="4"/>
+<text class="ink" x="317" y="337" font-size="11">hints-false-and-empty-dis…</text>
+<text class="mute" x="510" y="337" font-size="10" text-anchor="end">8 req</text></g>
+<g><title>hints-sorted-entry-array (default) affects locators</title><rect class="chip" x="296" y="346" width="220" height="18" rx="4"/>
+<circle class="default" cx="307" cy="355" r="4"/>
+<text class="ink" x="317" y="359" font-size="11">hints-sorted-entry-array</text>
+<text class="mute" x="510" y="359" font-size="10" text-anchor="end">8 req</text></g>
+<g><title>hints-string-to-string (default) affects locators</title><rect class="chip" x="296" y="368" width="220" height="18" rx="4"/>
+<circle class="default" cx="307" cy="377" r="4"/>
+<text class="ink" x="317" y="381" font-size="11">hints-string-to-string</text>
+<text class="mute" x="510" y="381" font-size="10" text-anchor="end">5 req</text></g>
+<g><title>injected-randomness (default) affects crypto</title><rect class="chip" x="296" y="390" width="220" height="18" rx="4"/>
+<circle class="default" cx="307" cy="399" r="4"/>
+<text class="ink" x="317" y="403" font-size="11">injected-randomness</text>
+<text class="mute" x="510" y="403" font-size="10" text-anchor="end">6 req</text></g>
+<g><title>location-sig-my-location (default) affects messages</title><rect class="chip" x="296" y="412" width="220" height="18" rx="4"/>
+<circle class="default" cx="307" cy="421" r="4"/>
+<text class="ink" x="317" y="425" font-size="11">location-sig-my-location</text>
+<text class="mute" x="510" y="425" font-size="10" text-anchor="end">3 req</text></g>
+<g><title>locations-are-peer-locators (default) affects locators, messages</title><rect class="chip" x="296" y="434" width="220" height="18" rx="4"/>
+<circle class="default" cx="307" cy="443" r="4"/>
+<text class="ink" x="317" y="447" font-size="11">locations-are-peer-locato…</text>
+<text class="mute" x="510" y="447" font-size="10" text-anchor="end">3 req</text></g>
+<g><title>locator-limits (default) affects locators</title><rect class="chip" x="296" y="456" width="220" height="18" rx="4"/>
+<circle class="default" cx="307" cy="465" r="4"/>
+<text class="ink" x="317" y="469" font-size="11">locator-limits</text>
+<text class="mute" x="510" y="469" font-size="10" text-anchor="end">12 req</text></g>
+<g><title>locator-passable-extension (default) affects locators</title><rect class="chip" x="550" y="148" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="157" r="4"/>
+<text class="ink" x="571" y="161" font-size="11">locator-passable-extension</text>
+<text class="mute" x="764" y="161" font-size="10" text-anchor="end">1 req</text></g>
+<g><title>locator-uri-grammar (default) affects locators</title><rect class="chip" x="550" y="170" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="179" r="4"/>
+<text class="ink" x="571" y="183" font-size="11">locator-uri-grammar</text>
+<text class="mute" x="764" y="183" font-size="10" text-anchor="end">13 req</text></g>
+<g><title>no-legacy-shape-decoding (default) affects messages</title><rect class="chip" x="550" y="192" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="201" r="4"/>
+<text class="ink" x="571" y="205" font-size="11">no-legacy-shape-decoding</text>
+<text class="mute" x="764" y="205" font-size="10" text-anchor="end">4 req</text></g>
+<g><title>no-test-suite-profile (default) affects crypto, messages</title><rect class="chip" x="550" y="214" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="223" r="4"/>
+<text class="ink" x="571" y="227" font-size="11">no-test-suite-profile</text>
+<text class="mute" x="764" y="227" font-size="10" text-anchor="end">6 req</text></g>
+<g><title>nonempty-hint-keys (default) affects locators</title><rect class="chip" x="550" y="236" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="245" r="4"/>
+<text class="ink" x="571" y="249" font-size="11">nonempty-hint-keys</text>
+<text class="mute" x="764" y="249" font-size="10" text-anchor="end">2 req</text></g>
+<g><title>nonempty-swiss-num (default) affects locators</title><rect class="chip" x="550" y="258" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="267" r="4"/>
+<text class="ink" x="571" y="271" font-size="11">nonempty-swiss-num</text>
+<text class="mute" x="764" y="271" font-size="10" text-anchor="end">2 req</text></g>
+<g><title>ocapn-peer-field-order (default) affects locators</title><rect class="chip" x="550" y="280" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="289" r="4"/>
+<text class="ink" x="571" y="293" font-size="11">ocapn-peer-field-order</text>
+<text class="mute" x="764" y="293" font-size="10" text-anchor="end">3 req</text></g>
+<g><title>only-handoffs-signed (default) affects messages</title><rect class="chip" x="550" y="302" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="311" r="4"/>
+<text class="ink" x="571" y="315" font-size="11">only-handoffs-signed</text>
+<text class="mute" x="764" y="315" font-size="10" text-anchor="end">4 req</text></g>
+<g><title>opaque-private-key (default) affects crypto</title><rect class="chip" x="550" y="324" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="333" r="4"/>
+<text class="ink" x="571" y="337" font-size="11">opaque-private-key</text>
+<text class="mute" x="764" y="337" font-size="10" text-anchor="end">10 req</text></g>
+<g><title>peer-key-canonical-uri (default) affects locators</title><rect class="chip" x="550" y="346" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="355" r="4"/>
+<text class="ink" x="571" y="359" font-size="11">peer-key-canonical-uri</text>
+<text class="mute" x="764" y="359" font-size="10" text-anchor="end">2 req</text></g>
+<g><title>positions-allow-zero (default) affects messages</title><rect class="chip" x="550" y="368" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="377" r="4"/>
+<text class="ink" x="571" y="381" font-size="11">positions-allow-zero</text>
+<text class="mute" x="764" y="381" font-size="10" text-anchor="end">2 req</text></g>
+<g><title>positions-safe-integer-numbers (default) affects messages</title><rect class="chip" x="550" y="390" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="399" r="4"/>
+<text class="ink" x="571" y="403" font-size="11">positions-safe-integer-nu…</text>
+<text class="mute" x="764" y="403" font-size="10" text-anchor="end">4 req</text></g>
+<g><title>public-id-preimage-syrup (default) affects crypto</title><rect class="chip" x="550" y="412" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="421" r="4"/>
+<text class="ink" x="571" y="425" font-size="11">public-id-preimage-syrup</text>
+<text class="mute" x="764" y="425" font-size="10" text-anchor="end">1 req</text></g>
+<g><title>query-plus-is-space (default) affects locators</title><rect class="chip" x="550" y="434" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="443" r="4"/>
+<text class="ink" x="571" y="447" font-size="11">query-plus-is-space</text>
+<text class="mute" x="764" y="447" font-size="10" text-anchor="end">2 req</text></g>
+<g><title>record-label-any-value (default) affects syrup</title><rect class="chip" x="550" y="456" width="220" height="18" rx="4"/>
+<circle class="default" cx="561" cy="465" r="4"/>
+<text class="ink" x="571" y="469" font-size="11">record-label-any-value</text>
+<text class="mute" x="764" y="469" font-size="10" text-anchor="end">4 req</text></g>
+<g><title>regenerate-from-spec (decided) affects no unit</title><rect class="chip" x="804" y="148" width="220" height="18" rx="4"/>
+<circle class="decided" cx="815" cy="157" r="4"/>
+<text class="ink" x="825" y="161" font-size="11">regenerate-from-spec</text>
+<text class="mute" x="1018" y="161" font-size="10" text-anchor="end">2 req</text></g>
+<g><title>reject-noncanonical-nan (default) affects crypto, messages, syrup</title><rect class="chip" x="804" y="170" width="220" height="18" rx="4"/>
+<circle class="default" cx="815" cy="179" r="4"/>
+<text class="ink" x="825" y="183" font-size="11">reject-noncanonical-nan</text>
+<text class="mute" x="1018" y="183" font-size="10" text-anchor="end">6 req</text></g>
+<g><title>reject-syrup-whitespace (default) affects crypto, locators, messages, syrup</title><rect class="chip" x="804" y="192" width="220" height="18" rx="4"/>
+<circle class="default" cx="815" cy="201" r="4"/>
+<text class="ink" x="825" y="205" font-size="11">reject-syrup-whitespace</text>
+<text class="mute" x="1018" y="205" font-size="10" text-anchor="end">11 req</text></g>
+<g><title>reject-zero-wire-delta (default) affects messages</title><rect class="chip" x="804" y="214" width="220" height="18" rx="4"/>
+<circle class="default" cx="815" cy="223" r="4"/>
+<text class="ink" x="825" y="227" font-size="11">reject-zero-wire-delta</text>
+<text class="mute" x="1018" y="227" font-size="10" text-anchor="end">2 req</text></g>
+<g><title>runtime-argument-checks (default) affects crypto, messages, syrup</title><rect class="chip" x="804" y="236" width="220" height="18" rx="4"/>
+<circle class="default" cx="815" cy="245" r="4"/>
+<text class="ink" x="825" y="249" font-size="11">runtime-argument-checks</text>
+<text class="mute" x="1018" y="249" font-size="10" text-anchor="end">14 req</text></g>
+<g><title>session-id-construction (default) affects crypto</title><rect class="chip" x="804" y="258" width="220" height="18" rx="4"/>
+<circle class="default" cx="815" cy="267" r="4"/>
+<text class="ink" x="825" y="271" font-size="11">session-id-construction</text>
+<text class="mute" x="1018" y="271" font-size="10" text-anchor="end">2 req</text></g>
+<g><title>sign-canonical-encoding (default) affects crypto, messages</title><rect class="chip" x="804" y="280" width="220" height="18" rx="4"/>
+<circle class="default" cx="815" cy="289" r="4"/>
+<text class="ink" x="825" y="293" font-size="11">sign-canonical-encoding</text>
+<text class="mute" x="1018" y="293" font-size="10" text-anchor="end">7 req</text></g>
+<g><title>stream-failure-semantics (default) affects messages, syrup</title><rect class="chip" x="804" y="302" width="220" height="18" rx="4"/>
+<circle class="default" cx="815" cy="311" r="4"/>
+<text class="ink" x="825" y="315" font-size="11">stream-failure-semantics</text>
+<text class="mute" x="1018" y="315" font-size="10" text-anchor="end">5 req</text></g>
+<g><title>strict-rfc8032-verification (default) affects crypto</title><rect class="chip" x="804" y="324" width="220" height="18" rx="4"/>
+<circle class="default" cx="815" cy="333" r="4"/>
+<text class="ink" x="825" y="337" font-size="11">strict-rfc8032-verificati…</text>
+<text class="mute" x="1018" y="337" font-size="10" text-anchor="end">2 req</text></g>
+<g><title>strict-syrup-decoding (default) affects crypto, locators, messages, syrup</title><rect class="chip" x="804" y="346" width="220" height="18" rx="4"/>
+<circle class="default" cx="815" cy="355" r="4"/>
+<text class="ink" x="825" y="359" font-size="11">strict-syrup-decoding</text>
+<text class="mute" x="1018" y="359" font-size="10" text-anchor="end">13 req</text></g>
+<g><title>strict-unicode-text (default) affects locators, syrup</title><rect class="chip" x="804" y="368" width="220" height="18" rx="4"/>
+<circle class="default" cx="815" cy="377" r="4"/>
+<text class="ink" x="825" y="381" font-size="11">strict-unicode-text</text>
+<text class="mute" x="1018" y="381" font-size="10" text-anchor="end">8 req</text></g>
+<g><title>swiss-num-bytes (default) affects locators</title><rect class="chip" x="804" y="390" width="220" height="18" rx="4"/>
+<circle class="default" cx="815" cy="399" r="4"/>
+<text class="ink" x="825" y="403" font-size="11">swiss-num-bytes</text>
+<text class="mute" x="1018" y="403" font-size="10" text-anchor="end">7 req</text></g>
+<g><title>swiss-uri-percent-encoding (default) affects locators</title><rect class="chip" x="804" y="412" width="220" height="18" rx="4"/>
+<circle class="default" cx="815" cy="421" r="4"/>
+<text class="ink" x="825" y="425" font-size="11">swiss-uri-percent-encoding</text>
+<text class="mute" x="1018" y="425" font-size="10" text-anchor="end">5 req</text></g>
+<g><title>syrup-any-struct-key (default) affects syrup</title><rect class="chip" x="804" y="434" width="220" height="18" rx="4"/>
+<circle class="default" cx="815" cy="443" r="4"/>
+<text class="ink" x="825" y="447" font-size="11">syrup-any-struct-key</text>
+<text class="mute" x="1018" y="447" font-size="10" text-anchor="end">3 req</text></g>
+<g><title>syrup-duck-typed-values (default) affects crypto, syrup</title><rect class="chip" x="804" y="456" width="220" height="18" rx="4"/>
+<circle class="default" cx="815" cy="465" r="4"/>
+<text class="ink" x="825" y="469" font-size="11">syrup-duck-typed-values</text>
+<text class="mute" x="1018" y="469" font-size="10" text-anchor="end">3 req</text></g>
+<g><title>syrup-eager-size-limit (default) affects syrup</title><rect class="chip" x="1058" y="148" width="220" height="18" rx="4"/>
+<circle class="default" cx="1069" cy="157" r="4"/>
+<text class="ink" x="1079" y="161" font-size="11">syrup-eager-size-limit</text>
+<text class="mute" x="1272" y="161" font-size="10" text-anchor="end">7 req</text></g>
+<g><title>syrup-helpers-do-not-validate (default) affects syrup</title><rect class="chip" x="1058" y="170" width="220" height="18" rx="4"/>
+<circle class="default" cx="1069" cy="179" r="4"/>
+<text class="ink" x="1079" y="183" font-size="11">syrup-helpers-do-not-vali…</text>
+<text class="mute" x="1272" y="183" font-size="10" text-anchor="end">3 req</text></g>
+<g><title>syrup-incremental-decoders (default) affects syrup</title><rect class="chip" x="1058" y="192" width="220" height="18" rx="4"/>
+<circle class="default" cx="1069" cy="201" r="4"/>
+<text class="ink" x="1079" y="205" font-size="11">syrup-incremental-decoders</text>
+<text class="mute" x="1272" y="205" font-size="10" text-anchor="end">9 req</text></g>
+<g><title>syrup-limit-defaults (default) affects messages, syrup</title><rect class="chip" x="1058" y="214" width="220" height="18" rx="4"/>
+<circle class="default" cx="1069" cy="223" r="4"/>
+<text class="ink" x="1079" y="227" font-size="11">syrup-limit-defaults</text>
+<text class="mute" x="1272" y="227" font-size="10" text-anchor="end">4 req</text></g>
+<g><title>syrup-limits (default) affects syrup</title><rect class="chip" x="1058" y="236" width="220" height="18" rx="4"/>
+<circle class="default" cx="1069" cy="245" r="4"/>
+<text class="ink" x="1079" y="249" font-size="11">syrup-limits</text>
+<text class="mute" x="1272" y="249" font-size="10" text-anchor="end">5 req</text></g>
+<g><title>syrup-ocapn-subset-only (default) affects syrup</title><rect class="chip" x="1058" y="258" width="220" height="18" rx="4"/>
+<circle class="default" cx="1069" cy="267" r="4"/>
+<text class="ink" x="1079" y="271" font-size="11">syrup-ocapn-subset-only</text>
+<text class="mute" x="1272" y="271" font-size="10" text-anchor="end">4 req</text></g>
+<g><title>syrup-value-representation (default) affects syrup</title><rect class="chip" x="1058" y="280" width="220" height="18" rx="4"/>
+<circle class="default" cx="1069" cy="289" r="4"/>
+<text class="ink" x="1079" y="293" font-size="11">syrup-value-representation</text>
+<text class="mute" x="1272" y="293" font-size="10" text-anchor="end">10 req</text></g>
+<g><title>transport-charset (default) affects locators</title><rect class="chip" x="1058" y="302" width="220" height="18" rx="4"/>
+<circle class="default" cx="1069" cy="311" r="4"/>
+<text class="ink" x="1079" y="315" font-size="11">transport-charset</text>
+<text class="mute" x="1272" y="315" font-size="10" text-anchor="end">5 req</text></g>
+<g><title>typescript-implementation (decided) affects crypto, locators, messages, syrup</title><rect class="chip" x="1058" y="324" width="220" height="18" rx="4"/>
+<circle class="decided" cx="1069" cy="333" r="4"/>
+<text class="ink" x="1079" y="337" font-size="11">typescript-implementation</text>
+<text class="mute" x="1272" y="337" font-size="10" text-anchor="end">193 req</text></g>
+<g><title>unattested-passable-encodings (default) affects messages</title><rect class="chip" x="1058" y="346" width="220" height="18" rx="4"/>
+<circle class="default" cx="1069" cy="355" r="4"/>
+<text class="ink" x="1079" y="359" font-size="11">unattested-passable-encod…</text>
+<text class="mute" x="1272" y="359" font-size="10" text-anchor="end">1 req</text></g>
+<g><title>unknown-label-codes (default) affects messages</title><rect class="chip" x="1058" y="368" width="220" height="18" rx="4"/>
+<circle class="default" cx="1069" cy="377" r="4"/>
+<text class="ink" x="1079" y="381" font-size="11">unknown-label-codes</text>
+<text class="mute" x="1272" y="381" font-size="10" text-anchor="end">3 req</text></g>
+<g><title>uri-empty-hints-form (default) affects locators</title><rect class="chip" x="1058" y="390" width="220" height="18" rx="4"/>
+<circle class="default" cx="1069" cy="399" r="4"/>
+<text class="ink" x="1079" y="403" font-size="11">uri-empty-hints-form</text>
+<text class="mute" x="1272" y="403" font-size="10" text-anchor="end">5 req</text></g>
+<g><title>validate-at-every-entry-point (default) affects locators, messages, syrup</title><rect class="chip" x="1058" y="412" width="220" height="18" rx="4"/>
+<circle class="default" cx="1069" cy="421" r="4"/>
+<text class="ink" x="1079" y="425" font-size="11">validate-at-every-entry-p…</text>
+<text class="mute" x="1272" y="425" font-size="10" text-anchor="end">10 req</text></g>
+<line class="edge" stroke-width="0.6" x1="44" x2="1276" y1="488" y2="488"/>
+<text class="ink" x="48" y="508" font-size="12" font-weight="600">Upstream records: 79</text>
+<text class="mute" x="48" y="525" font-size="11">0 changed · 79 unchecked (no clone)</text>
+<path class="edge" stroke-width="1.4" stroke-dasharray="4 4" d="M1942,112 h-16 v472 h16"/>
+<rect class="side" x="1954" y="104" width="300" height="332" rx="8"/>
+<text class="ink" x="1970" y="128" font-size="13" font-weight="600">Constraint nodes</text>
+<text class="mute" x="1970" y="144" font-size="11">Own no code. Checked against every unit in scope.</text>
+<rect class="chip" x="1966" y="156" width="276" height="38" rx="6"/>
+<text class="ink" x="1976" y="172" font-size="12" font-weight="600">boundaries</text>
+<text class="mute" x="2232" y="172" font-size="11" text-anchor="end">scope: all</text>
+<text class="mute" x="1976" y="187" font-size="11">BOUND-1  BOUND-2  BOUND-3</text>
+<rect class="chip" x="1966" y="202" width="276" height="38" rx="6"/>
+<text class="ink" x="1976" y="218" font-size="12" font-weight="600">deterministic</text>
+<text class="mute" x="2232" y="218" font-size="11" text-anchor="end">scope: all</text>
+<text class="mute" x="1976" y="233" font-size="11">DET-1  DET-2</text>
+<rect class="chip" x="1966" y="248" width="276" height="38" rx="6"/>
+<text class="ink" x="1976" y="264" font-size="12" font-weight="600">no-deps</text>
+<text class="mute" x="2232" y="264" font-size="11" text-anchor="end">scope: all</text>
+<text class="mute" x="1976" y="279" font-size="11">NODEPS-1</text>
+<rect class="chip" x="1966" y="294" width="276" height="38" rx="6"/>
+<text class="ink" x="1976" y="310" font-size="12" font-weight="600">non-quadratic</text>
+<text class="mute" x="2232" y="310" font-size="11" text-anchor="end">scope: all</text>
+<text class="mute" x="1976" y="325" font-size="11">NQ-1  NQ-2</text>
+<rect class="chip" x="1966" y="340" width="276" height="38" rx="6"/>
+<text class="ink" x="1976" y="356" font-size="12" font-weight="600">traceability</text>
+<text class="mute" x="2232" y="356" font-size="11" text-anchor="end">scope: all</text>
+<text class="mute" x="1976" y="371" font-size="11">TRACE-1  TRACE-2  TRACE-3</text>
+<rect class="chip" x="1966" y="386" width="276" height="38" rx="6"/>
+<text class="ink" x="1976" y="402" font-size="12" font-weight="600">typescript</text>
+<text class="mute" x="2232" y="402" font-size="11" text-anchor="end">scope: all</text>
+<text class="mute" x="1976" y="417" font-size="11">TS-1  TS-2  TS-3</text>
+<circle class="fresh" cx="37" cy="638" r="4.5"/><text class="mute" x="48" y="642" font-size="11">locked: checks pass against current spec</text>
+<circle class="stale" cx="311" cy="638" r="4.5"/><text class="mute" x="322" y="642" font-size="11">stale: regenerate</text>
+<circle class="missing" cx="444.7" cy="638" r="4.5"/><text class="mute" x="455.7" y="642" font-size="11">not generated, or not yet locked</text>
+<circle class="decided" cx="669.9" cy="638" r="4.5"/><text class="mute" x="680.9" y="642" font-size="11">decision: owner chose</text>
+<circle class="default" cx="828" cy="638" r="4.5"/><text class="mute" x="839" y="642" font-size="11">decision: default, awaiting owner</text>
+<circle class="open" cx="1059.3" cy="638" r="4.5"/><text class="mute" x="1070.3" y="642" font-size="11">decision: open</text>
 </svg>

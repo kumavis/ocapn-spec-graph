@@ -1,0 +1,21 @@
+---
+id: only-handoffs-signed
+kind: decision
+status: default
+affects: [MSG-REC-1, MSG-DEC-2, MSG-ENC-1, MSG-SIG-4]
+sources: [upstream:captp-desc-sig-envelope, upstream:captp-desc-handoff-give, upstream:captp-desc-handoff-receive, messages#D12]
+---
+# A sig-envelope may only hold a handoff-give or handoff-receive
+
+## Decision
+
+CapTP says the signed field is a "captp-object" but only ever envelopes gives
+and receives, and a receive's `signed-give` must envelope a give; restricting
+the set keeps descriptor nesting constant (at most 5 records), so parsing needs
+no depth limit. Chosen by the messages author (D12).
+
+## Alternatives
+
+- **Any CapTP object inside an envelope**: MSG-REC-1 (*A*), MSG-DEC-2,
+  MSG-ENC-1 and MSG-SIG-4 change, and descriptor parsing needs a depth limit.
+  Not chosen.

@@ -1,0 +1,20 @@
+---
+id: uri-empty-hints-form
+kind: decision
+status: default
+affects: [LOC-URIF-2, LOC-URIF-4, LOC-URIP-12, LOC-URIP-13, LOC-RT-3]
+sources: [upstream:locators-peer-uri, locators#D4, locators#Q4]
+---
+# The URI form cannot express {} hints
+
+## Decision
+
+`formatUri` writes `false` and `[]` hints the same way (no `?`), a bare `?`
+parses as `false`, and the URI round trip loses only this. URIs are not signed,
+so nothing breaks. Chosen by the locators author (D4).
+
+## Alternatives
+
+- **A trailing `?` marks `{}`**: LOC-URIF-2, LOC-URIF-4, LOC-URIP-12/13 and
+  LOC-RT-3 change; vectors N3, N21, S1, S2, C39, K12 change. Not chosen: an
+  invisible distinction no other implementation makes.

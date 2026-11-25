@@ -1,0 +1,22 @@
+---
+id: syrup-any-struct-key
+kind: decision
+status: default
+affects: [SYRUP-ENC-12, SYRUP-ENC-13, SYRUP-DEC-14]
+sources: [upstream:notation-struct, upstream:model-struct, upstream:syrup-dictionaries, syrup#D1, divergences#2]
+---
+# The Syrup codec accepts any value as a struct key
+
+## Decision
+
+The codec encodes and decodes structs with keys of any type; String-only keys
+are enforced by the layers above (locator hints, future model layer). Chosen by
+the PM (item 2) to satisfy both Notation.md (any key) and Model.md (String
+keys).
+
+## Alternatives
+
+- **String keys only in the codec**: SYRUP-ENC-13 (struct validity) and
+  SYRUP-DEC-14 (key position) gain a type check, and SYRUP-ENC-12's NaN and
+  0/-0 key examples disappear; vector V42 becomes invalid. Not chosen: the
+  CapTP surrounding data may use any key (Notation.md).

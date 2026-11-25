@@ -1,0 +1,20 @@
+---
+id: query-plus-is-space
+kind: decision
+status: default
+affects: [LOC-URIP-8, LOC-URIP-13]
+sources: [upstream:ts-ocapn-peer, locators#D11, locators#Q3, divergences#46]
+---
+# A raw + in the query is a space
+
+## Decision
+
+The query follows `application/x-www-form-urlencoded` (as the test suite's
+`parse_qsl` and WHATWG do) for hand-written hint strings; `+` keeps its literal
+meaning in the designator and swiss segment, and output always writes
+`%20`/`%2B`. Chosen by the PM (item 46) and the locators author (D11).
+
+## Alternatives
+
+- **Literal `+` (plain RFC 3986)**: LOC-URIP-13 and the plusIsSpace parameter
+  of LOC-URIP-8 change; vectors N10, N16, M56 flip. Not chosen.
