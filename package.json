@@ -14,7 +14,8 @@
     "check": "node tools/specgraph.ts check",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test \"tools/check/**/*.test.ts\" \"gen/*/check/**/*.test.ts\"",
-    "spec:graph": "node tools/specgraph-svg.ts"
+    "spec:graph": "node tools/specgraph-svg.ts",
+    "spec:explorer": "node tools/specgraph-explorer.ts"
   },
   "devDependencies": {
     "@types/node": "~22.20.5",

@@ -1,0 +1,333 @@
+<title>OCapN Spec Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: three working columns. Inputs (what a person or upstream decided) on the
+   left, the requirement matrix per unit in the middle, the selected item's reach on
+   the right. Selecting anything lights up what it touches. Stacks to one column. */
+:root {
+  --bg: #f3f5f7; --surface: #ffffff; --sunk: #e9edf1; --ink: #17212b; --mute: #5b6976;
+  --line: #d5dbe2; --reach: #0b7a75; --reach-bg: #d8efed; --pick: #17212b; --pick-ink: #ffffff;
+  --ok: #2c7a4b; --wait: #b17414; --bad: #c2372b; --bad-bg: #f8e1de;
+  --sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --display: 'Space Grotesk', Inter, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171c; --surface: #1a2128; --sunk: #232c35; --ink: #e6ebf0; --mute: #97a4b1;
+  --line: #34404c; --reach: #4fc4bd; --reach-bg: #153f3d; --pick: #e6ebf0; --pick-ink: #12171c;
+  --ok: #62c08a; --wait: #e0a94a; --bad: #f0796d; --bad-bg: #4a211d; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171c; --surface: #1a2128; --sunk: #232c35; --ink: #e6ebf0; --mute: #97a4b1;
+  --line: #34404c; --reach: #4fc4bd; --reach-bg: #153f3d; --pick: #e6ebf0; --pick-ink: #12171c;
+  --ok: #62c08a; --wait: #e0a94a; --bad: #f0796d; --bad-bg: #4a211d; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.45;
+  padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+* { box-sizing: border-box; }
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; margin-bottom: 16px; }
+h1 { font-family: var(--display); font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+.sub { color: var(--mute); max-width: 70ch; }
+.cols { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr) minmax(260px, 360px); gap: 16px; align-items: start; }
+@media (max-width: 1080px) { .cols { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); } .detail { grid-column: 1 / -1; position: static !important; max-height: none !important; } }
+@media (max-width: 700px) { .cols { grid-template-columns: minmax(0, 1fr); } .inputs { position: static !important; max-height: 60vh !important; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.inputs, .detail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); max-height: calc(100vh - 24px); display: flex; flex-direction: column; }
+h2 { font-family: var(--display); font-size: 13px; font-weight: 600; margin: 0; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); }
+
+/* inputs */
+.tabs { display: flex; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 4px 8px; font: 500 13px var(--sans); color: var(--mute); cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.tabs button span { font: 400 11px var(--mono); margin-left: 4px; }
+.tools { display: flex; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); align-items: center; }
+.tools input[type="search"] { flex: 1; min-width: 0; font: 13px var(--sans); padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+.tools label { font-size: 12px; color: var(--mute); white-space: nowrap; display: flex; gap: 4px; align-items: center; }
+.list { overflow-y: auto; padding: 4px 0 8px; min-height: 120px; }
+.group { font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); padding: 10px 12px 4px; }
+.item { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; text-align: left; background: none; border: 0; padding: 5px 12px; cursor: pointer; color: var(--ink); font: 12.5px var(--mono); }
+.item:hover { background: var(--sunk); }
+.item .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .n { font-size: 11px; color: var(--mute); }
+.item.rel { background: var(--reach-bg); }
+.item.sel { background: var(--pick); color: var(--pick-ink); }
+.item.sel .n { color: var(--pick-ink); opacity: 0.75; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mute); }
+.dot.decided, .dot.fresh { background: var(--ok); } .dot.default { background: var(--wait); } .dot.open, .dot.blocks { background: var(--bad); }
+.dot.up { border-radius: 2px; background: var(--mute); } .dot.hole { background: none; border: 2px solid var(--mute); } .dot.hole.blocks { border-color: var(--bad); background: var(--bad); }
+
+/* matrix */
+.matrix { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.unit { padding: 12px 14px 14px; }
+.unit.whole { border-color: var(--reach); box-shadow: inset 0 0 0 1px var(--reach); }
+.uhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+.uname { font: 600 16px var(--display); display: flex; align-items: center; gap: 8px; }
+.umeta { color: var(--mute); font-size: 12px; }
+.ureach { margin-left: auto; font: 500 12px var(--mono); color: var(--reach); }
+.udep { font-size: 12px; color: var(--wait); width: 100%; }
+.topics { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 10px; align-items: start; }
+.topic { font: 500 11px var(--mono); color: var(--mute); padding-top: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { position: relative; min-width: 28px; height: 24px; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); font: 12px var(--mono); cursor: pointer; }
+.chip:hover { border-color: var(--ink); }
+.chip.reach { background: var(--reach-bg); border-color: var(--reach); color: var(--ink); font-weight: 600; }
+.chip.sel { background: var(--pick); border-color: var(--pick); color: var(--pick-ink); font-weight: 600; }
+.chip.dim { opacity: 0.38; }
+.chip .h { position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--wait); border: 1px solid var(--surface); }
+.chip .h.b { background: var(--bad); }
+.chip.orphan { border-style: dashed; }
+.constraints .topics { grid-template-columns: max-content minmax(0, 1fr); }
+
+/* detail */
+.detail .body { overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.kind { font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); display: flex; gap: 8px; align-items: center; }
+.pill { font: 500 11px var(--mono); padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; text-transform: none; letter-spacing: 0; }
+.pill.decided { color: var(--ok); } .pill.default { color: var(--wait); } .pill.open, .pill.blocks { color: var(--bad); }
+.did { font: 600 14px var(--mono); word-break: break-word; }
+.dtitle { font-size: 14px; text-wrap: balance; }
+.detail p { margin: 0; }
+.rtext { font-size: 13px; max-height: 15em; overflow-y: auto; padding: 8px 10px; background: var(--bg); border-radius: 6px; }
+.rtext code, .dtitle code { font: 12px var(--mono); background: var(--sunk); padding: 0 3px; border-radius: 3px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.stat { background: var(--bg); border-radius: 6px; padding: 6px 8px; }
+.stat b { display: block; font: 600 17px var(--mono); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 11px; color: var(--mute); }
+.sec h3 { font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); margin: 0 0 5px; }
+.links { display: flex; flex-wrap: wrap; gap: 4px; }
+.link { font: 12px var(--mono); padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); cursor: pointer; }
+.link:hover { border-color: var(--ink); }
+.files { font: 11.5px var(--mono); color: var(--mute); display: flex; flex-direction: column; gap: 1px; word-break: break-all; }
+.empty { color: var(--mute); }
+.empty ul { margin: 6px 0 0; padding-left: 18px; } .empty li { margin: 3px 0; }
+.note { font-size: 12px; color: var(--mute); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--reach); outline-offset: 1px; }
+.clear { background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); font: 12px var(--sans); padding: 3px 9px; cursor: pointer; align-self: flex-start; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--mute); margin-top: 14px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 16px; height: 12px; border-radius: 3px; border: 1px solid var(--line); background: var(--bg); position: relative; }
+.sw.reach { background: var(--reach-bg); border-color: var(--reach); } .sw.sel { background: var(--pick); border-color: var(--pick); }
+</style>
+
+<header class="top">
+  <h1>OCapN Spec Explorer</h1>
+  <div class="sub" id="summary">Loading the spec graph…</div>
+</header>
+
+<div class="cols">
+  <section class="panel inputs" aria-label="Authored inputs and holes">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-decisions" data-tab="decisions" aria-selected="true">Decisions<span></span></button>
+      <button role="tab" id="tab-upstream" data-tab="upstream" aria-selected="false">Upstream<span></span></button>
+      <button role="tab" id="tab-holes" data-tab="holes" aria-selected="false">Holes<span></span></button>
+    </div>
+    <div class="tools">
+      <input type="search" id="filter" placeholder="Filter by id or title" aria-label="Filter the list">
+      <label><input type="checkbox" id="only-related"> related only</label>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section class="matrix" id="matrix" aria-label="Units and their requirements"></section>
+
+  <aside class="panel detail" aria-label="Selection">
+    <div class="body" id="detail"></div>
+  </aside>
+</div>
+
+<div class="legend">
+  <span><i class="sw sel"></i> selected</span>
+  <span><i class="sw reach"></i> reached by the selection</span>
+  <span><i class="dot decided"></i> decided by the owner</span>
+  <span><i class="dot default"></i> default, awaiting the owner / open hole</span>
+  <span><i class="dot open"></i> blocking hole</span>
+  <span><i class="sw" style="border-style:dashed"></i> requirement with no recorded origin</span>
+</div>
+
+<script>
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const md = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+
+  let D;
+  try { D = await (await fetch('explorer-data.json')).json(); }
+  catch (e) { $('summary').textContent = 'Could not load explorer-data.json.'; return; }
+
+  // ---- indexes ----
+  const req = new Map(D.requirements.map((r) => [r.id, r]));
+  const unitIds = D.units.map((u) => u.id);
+  const order = ['syrup', 'crypto', 'locators', 'messages'].filter((u) => unitIds.includes(u)).concat(unitIds.filter((u) => !['syrup', 'crypto', 'locators', 'messages'].includes(u)));
+  const kinds = { decisions: 'decision', upstream: 'upstream', holes: 'hole' };
+  const items = new Map();   // "kind:id" -> record
+  for (const k of Object.keys(kinds)) for (const x of D[k]) items.set(kinds[k] + ':' + x.id, Object.assign({ kind: kinds[k] }, x));
+  const into = new Map();    // requirement id -> [item keys]
+  const wholeInto = new Map(); // unit/constraint id -> [item keys]
+  for (const [key, x] of items) {
+    for (const r of x.reqs) (into.get(r) || into.set(r, []).get(r)).push(key);
+    for (const w of x.wholes) (wholeInto.get(w) || wholeInto.set(w, []).get(w)).push(key);
+  }
+  const openHolesOn = (r) => (into.get(r) || []).map((k) => items.get(k)).filter((x) => x.kind === 'hole' && x.status === 'open');
+  const hasOrigin = (r) => (into.get(r.id) || []).some((k) => !k.startsWith('hole:')) || (wholeInto.get(r.unit) || []).some((k) => !k.startsWith('hole:'));
+
+  const blocking = D.holes.filter((h) => h.blocks && h.status === 'open').length;
+  const nReq = D.requirements.filter((r) => unitIds.includes(r.unit)).length;
+  $('summary').textContent = `${D.units.length} units, ${nReq} requirements. ${D.decisions.length} decisions (${D.decisions.filter((d) => d.status === 'decided').length} decided by the owner), ${D.upstream.length} upstream sections, ${D.holes.length} holes (${blocking} blocking). Select anything to see what it reaches.`;
+  for (const k of Object.keys(kinds)) document.querySelector(`#tab-${k} span`).textContent = D[k].length;
+
+  // ---- state ----
+  let tab = 'decisions';
+  let sel = null;            // "decision:id" | "upstream:id" | "hole:id" | "req:ID"
+  try { const t = localStorage.getItem('spec-explorer-tab'); if (t && kinds[t]) tab = t; } catch (e) {}
+
+  const reach = () => {       // what the current selection touches
+    const out = { reqs: new Set(), wholes: new Set(), related: new Set() };
+    if (!sel) return out;
+    if (sel.startsWith('req:')) {
+      const r = req.get(sel.slice(4));
+      for (const k of into.get(r.id) || []) out.related.add(k);
+      for (const k of wholeInto.get(r.unit) || []) out.related.add(k);
+    } else {
+      const x = items.get(sel);
+      x.reqs.forEach((r) => out.reqs.add(r));
+      x.wholes.forEach((w) => out.wholes.add(w));
+    }
+    return out;
+  };
+
+  // ---- matrix ----
+  function drawMatrix() {
+    const R = reach();
+    const touched = new Set([...R.reqs].map((r) => req.get(r).unit).concat([...R.wholes]));
+    const groups = order.map((id) => ({ id, unit: D.units.find((u) => u.id === id), cls: '' }))
+      .concat([{ id: 'constraints', cls: 'constraints' }]);
+    $('matrix').innerHTML = groups.map((g) => {
+      const isC = g.id === 'constraints';
+      const rs = isC ? D.constraints.flatMap((c) => c.reqs.map((id) => req.get(id))) : D.requirements.filter((r) => r.unit === g.id);
+      const topics = new Map();
+      for (const r of rs) {
+        const m = /^(.*)-(\d+)$/.exec(r.id);
+        const topic = isC ? r.unit : m[1].split('-').slice(1).join('-');
+        (topics.get(topic) || topics.set(topic, []).get(topic)).push([r, m ? m[2] : r.id]);
+      }
+      const nReach = rs.filter((r) => R.reqs.has(r.id)).length;
+      const whole = !isC && R.wholes.has(g.id);
+      const depOn = !isC && !touched.has(g.id) ? g.unit.depends.filter((d) => touched.has(d)) : [];
+      const holes = isC ? [] : D.holes.filter((h) => h.status === 'open' && (h.wholes.includes(g.id) || h.reqs.some((r) => req.get(r).unit === g.id)));
+      const head = isC
+        ? `<div class="uname">Constraints</div><div class="umeta">own no code · checked against every unit</div>`
+        : `<div class="uname"><i class="dot ${g.unit.status === 'fresh' ? 'fresh' : 'open'}"></i>${esc(g.id)}</div>
+           <div class="umeta">${rs.length} requirements · ${g.unit.depends.length ? 'uses ' + g.unit.depends.join(', ') : 'uses nothing'} · ${holes.length} open holes touch it${holes.some((h) => h.blocks) ? ` (${holes.filter((h) => h.blocks).length} blocking)` : ''}</div>`;
+      const reachTxt = whole ? 'whole unit' : nReach ? `${nReach} of ${rs.length} reached` : '';
+      return `<div class="panel unit ${g.cls} ${whole ? 'whole' : ''}">
+        <div class="uhead">${head}<div class="ureach">${reachTxt}</div>
+          ${depOn.length ? `<div class="udep">Uses ${depOn.join(', ')}: re-checked only if that contract changes.</div>` : ''}</div>
+        <div class="topics">${[...topics].map(([t, list]) => `<div class="topic">${esc(t)}</div><div class="chips">${list.map(([r, n]) => {
+          const hs = openHolesOn(r.id);
+          const c = ['chip'];
+          if (sel === 'req:' + r.id) c.push('sel');
+          else if (R.reqs.has(r.id) || (isC ? R.wholes.has(r.unit) : false)) c.push('reach');
+          else if (sel && !sel.startsWith('req:') && !whole) c.push('dim');
+          if (!isC && !hasOrigin(r)) c.push('orphan');
+          return `<button class="${c.join(' ')}" data-req="${esc(r.id)}" title="${esc(r.id)}">${esc(isC ? r.id.split('-').pop() : n)}${hs.length ? `<i class="h ${hs.some((h) => h.blocks) ? 'b' : ''}"></i>` : ''}</button>`;
+        }).join('')}</div>`).join('')}</div></div>`;
+    }).join('');
+  }
+
+  // ---- list ----
+  const count = (x) => x.reqs.length + (x.wholes.length ? ` + ${x.wholes.length} whole` : '');
+  function drawList() {
+    const R = reach();
+    const q = $('filter').value.trim().toLowerCase();
+    const only = $('only-related').checked && sel && sel.startsWith('req:');
+    for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+    let rows = D[tab].map((x) => ({ x, key: kinds[tab] + ':' + x.id }))
+      .filter(({ x }) => !q || x.id.toLowerCase().includes(q) || x.title.toLowerCase().includes(q))
+      .filter(({ key }) => !only || R.related.has(key));
+    const groupOf = tab === 'decisions' ? (x) => ({ decided: 'Decided by the owner', default: 'Defaults awaiting the owner', open: 'Open' }[x.status])
+      : tab === 'upstream' ? (x) => x.source.replace(/^.*\//, '').replace(/^([^:]*):/, '$1: ')
+      : (x) => x.cls.replace('-', ' ');
+    const rank = tab === 'decisions' ? ['Decided by the owner', 'Defaults awaiting the owner', 'Open']
+      : tab === 'holes' ? ['code fault', 'contradiction', 'decision', 'upstream gap', 'check gap', 'clarification', 'outside contract'] : null;
+    const byGroup = new Map();
+    for (const row of rows) { const g = groupOf(row.x); (byGroup.get(g) || byGroup.set(g, []).get(g)).push(row); }
+    const names = [...byGroup.keys()].sort((a, b) => rank ? rank.indexOf(a) - rank.indexOf(b) : a.localeCompare(b));
+    $('list').innerHTML = names.map((g) => `<div class="group">${esc(g)} · ${byGroup.get(g).length}</div>` + byGroup.get(g).map(({ x, key }) => {
+      const dot = tab === 'decisions' ? x.status : tab === 'upstream' ? 'up' : 'hole' + (x.blocks ? ' blocks' : '');
+      return `<button class="item ${sel === key ? 'sel' : R.related.has(key) ? 'rel' : ''}" data-key="${esc(key)}" title="${esc(x.title)}"><i class="dot ${dot}"></i><span class="t">${esc(x.id)}</span><span class="n">${count(x)}</span></button>`;
+    }).join('')).join('') || `<div class="group">Nothing matches</div>`;
+    const relCount = Object.keys(kinds).map((k) => [...R.related].filter((key) => key.startsWith(kinds[k] + ':')).length);
+    Object.keys(kinds).forEach((k, i) => { document.querySelector(`#tab-${k} span`).textContent = sel && sel.startsWith('req:') ? `${relCount[i]}/${D[k].length}` : D[k].length; });
+  }
+
+  // ---- detail ----
+  const linkReq = (id) => `<button class="link" data-req="${esc(id)}">${esc(id)}</button>`;
+  const linkItem = (key) => { const x = items.get(key); return `<button class="link" data-key="${esc(key)}" title="${esc(x.title)}">${esc(x.id)}</button>`; };
+  const files = (list, label) => !list.length ? '' : `<div class="sec"><h3>${label} · ${list.length}</h3><div class="files">${list.slice(0, 8).map(esc).join('<br>')}${list.length > 8 ? `<br>+ ${list.length - 8} more` : ''}</div></div>`;
+  function drawDetail() {
+    const el = $('detail');
+    if (!sel) {
+      el.innerHTML = `<div class="empty"><h2>Nothing selected</h2><ul>
+        <li>Pick a <b>decision</b> to see every requirement that would change if it flipped.</li>
+        <li>Pick an <b>upstream section</b> to see what was derived from it.</li>
+        <li>Pick a <b>hole</b> to see what it is about.</li>
+        <li>Pick a <b>requirement</b> (a numbered cell) to see where it came from, and the tests and code that cite it.</li></ul></div>`;
+      return;
+    }
+    if (sel.startsWith('req:')) {
+      const r = req.get(sel.slice(4));
+      const keys = [...new Set((into.get(r.id) || []).concat(wholeInto.get(r.unit) || []))];
+      const sec = (kind, label) => { const ks = keys.filter((k) => k.startsWith(kind + ':')); return ks.length ? `<div class="sec"><h3>${label} · ${ks.length}</h3><div class="links">${ks.map(linkItem).join('')}</div></div>` : ''; };
+      const none = !keys.some((k) => !k.startsWith('hole:'));
+      el.innerHTML = `<button class="clear" data-clear>Clear selection</button>
+        <div class="kind">Requirement · ${esc(r.unit)}</div><div class="did">${esc(r.id)}</div>
+        <div class="rtext">${md(r.text)}</div>
+        ${none ? `<p class="note">No decision or upstream section is recorded as the origin of this requirement.</p>` : ''}
+        ${sec('decision', 'Decisions behind it')}${sec('upstream', 'Upstream sections behind it')}${sec('hole', 'Holes about it')}
+        ${files(r.tests, 'Tests citing it')}${files(r.code, 'Code citing it')}`;
+      return;
+    }
+    const x = items.get(sel);
+    const byUnit = new Map();
+    for (const id of x.reqs) { const u = req.get(id).unit; (byUnit.get(u) || byUnit.set(u, []).get(u)).push(id); }
+    const tests = new Set(), code = new Set();
+    for (const id of x.reqs) { req.get(id).tests.forEach((t) => tests.add(t)); req.get(id).code.forEach((t) => code.add(t)); }
+    const pill = x.kind === 'decision' ? `<span class="pill ${x.status}">${x.status}</span>`
+      : x.kind === 'hole' ? `<span class="pill ${x.blocks ? 'blocks' : 'default'}">${esc(x.cls)}${x.blocks ? ' · blocking' : ''}</span>` : '';
+    const meta = x.kind === 'upstream' ? `<p class="note">${esc(x.source)} · “${esc(x.section)}” · lines ${esc(x.lines)}</p>`
+      : x.kind === 'hole' ? `<p class="note">Found by ${esc(x.foundBy)} · ${esc(x.status)}</p>`
+      : x.sources && x.sources.length ? `<p class="note">Sources: ${x.sources.map(esc).join(', ')}</p>` : '';
+    const verb = x.kind === 'decision' ? 'Would change if this flipped' : x.kind === 'upstream' ? 'Derived from this section' : 'Is about';
+    el.innerHTML = `<button class="clear" data-clear>Clear selection</button>
+      <div class="kind">${x.kind === 'upstream' ? 'Upstream section' : x.kind} ${pill}</div><div class="did">${esc(x.id)}</div>
+      <div class="dtitle">${md(x.title)}</div>${meta}
+      <div class="stats"><div class="stat"><b>${byUnit.size + x.wholes.filter((w) => !byUnit.has(w)).length}</b><span>units</span></div><div class="stat"><b>${x.reqs.length}</b><span>requirements</span></div><div class="stat"><b>${tests.size}</b><span>tests</span></div><div class="stat"><b>${code.size}</b><span>code sites</span></div></div>
+      ${x.wholes.length ? `<div class="sec"><h3>Applies to as a whole</h3><div class="links">${x.wholes.map((w) => `<span class="link" style="cursor:default">${esc(w)}</span>`).join('')}</div></div>` : ''}
+      ${[...byUnit].map(([u, ids]) => `<div class="sec"><h3>${verb} · ${esc(u)} · ${ids.length}</h3><div class="links">${ids.map(linkReq).join('')}</div></div>`).join('')}
+      ${x.kind === 'hole' ? '' : `<p class="note">Tests are the checks to regenerate; code sites are re-checked and regenerated only if a check fails.</p>`}`;
+  }
+
+  function draw() { drawMatrix(); drawList(); drawDetail(); }
+  function select(key) {
+    sel = sel === key ? null : key;
+    if (sel && !sel.startsWith('req:')) { const k = sel.split(':')[0]; tab = Object.keys(kinds).find((t) => kinds[t] === k); }
+    try { localStorage.setItem('spec-explorer-tab', tab); } catch (e) {}
+    draw();
+    if (sel && !sel.startsWith('req:')) { const b = document.querySelector('.item.sel'); if (b) b.scrollIntoView({ block: 'nearest' }); }
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-req],[data-key],[data-tab],[data-clear]');
+    if (!t) return;
+    if (t.dataset.req) select('req:' + t.dataset.req);
+    else if (t.dataset.key) select(t.dataset.key);
+    else if (t.dataset.tab) { tab = t.dataset.tab; try { localStorage.setItem('spec-explorer-tab', tab); } catch (e2) {} drawList(); }
+    else { sel = null; draw(); }
+  });
+  $('filter').addEventListener('input', drawList);
+  $('only-related').addEventListener('change', drawList);
+
+  // Open on a real query so the first frame shows what the page does.
+  sel = items.has('decision:reject-syrup-whitespace') ? 'decision:reject-syrup-whitespace' : null;
+  if (sel) tab = 'decisions';
+  draw();
+})();
+</script>
