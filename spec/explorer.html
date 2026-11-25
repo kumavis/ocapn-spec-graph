@@ -9,6 +9,7 @@
   --bg: #f3f5f7; --surface: #ffffff; --sunk: #e9edf1; --ink: #17212b; --mute: #5b6976;
   --line: #d5dbe2; --reach: #0b7a75; --reach-bg: #d8efed; --pick: #17212b; --pick-ink: #ffffff;
   --ok: #2c7a4b; --wait: #b17414; --bad: #c2372b; --bad-bg: #f8e1de;
+  --u1: #257de0; --u2: #f47230; --u3: #00b894; --u4: #f2a600; --con: #87919c;
   --sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --display: 'Space Grotesk', Inter, system-ui, sans-serif;
@@ -16,11 +17,44 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #12171c; --surface: #1a2128; --sunk: #232c35; --ink: #e6ebf0; --mute: #97a4b1;
   --line: #34404c; --reach: #4fc4bd; --reach-bg: #153f3d; --pick: #e6ebf0; --pick-ink: #12171c;
-  --ok: #62c08a; --wait: #e0a94a; --bad: #f0796d; --bad-bg: #4a211d; color-scheme: dark } }
+  --ok: #62c08a; --wait: #e0a94a; --bad: #f0796d; --bad-bg: #4a211d;
+  --u1: #338ced; --u2: #e76624; --u3: #00a888; --u4: #d28e05; --con: #7b8792; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #12171c; --surface: #1a2128; --sunk: #232c35; --ink: #e6ebf0; --mute: #97a4b1;
   --line: #34404c; --reach: #4fc4bd; --reach-bg: #153f3d; --pick: #e6ebf0; --pick-ink: #12171c;
-  --ok: #62c08a; --wait: #e0a94a; --bad: #f0796d; --bad-bg: #4a211d; color-scheme: dark }
+  --ok: #62c08a; --wait: #e0a94a; --bad: #f0796d; --bad-bg: #4a211d;
+  --u1: #338ced; --u2: #e76624; --u3: #00a888; --u4: #d28e05; --con: #7b8792; color-scheme: dark }
+
+/* graph view */
+.mid { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.viewbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--surface); }
+.seg button { background: none; border: 0; padding: 5px 12px; font: 500 13px var(--sans); color: var(--mute); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--pick); color: var(--pick-ink); }
+.gtools { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 12.5px; color: var(--mute); }
+.gtools label { display: inline-flex; gap: 4px; align-items: center; }
+.gwrap { position: relative; height: min(78vh, 780px); min-height: 420px; overflow: hidden; }
+#graph { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#graph:active { cursor: grabbing; }
+.lk { stroke: var(--mute); stroke-opacity: 0.22; stroke-width: 1; fill: none; }
+.lk.member { stroke-opacity: 0.16; }
+.lk.dep { stroke: var(--ink); stroke-opacity: 0.55; stroke-width: 2.5; }
+.lk.on { stroke: var(--ink); stroke-opacity: 0.8; stroke-width: 1.4; }
+.lk.dep.on { stroke-width: 3; }
+.lk.off { stroke-opacity: 0.04; }
+.nd { cursor: pointer; }
+.nd path { stroke: var(--surface); stroke-width: 1.5; }
+.nd.sel path { stroke: var(--ink); stroke-width: 2.5; }
+.nd.off { opacity: 0.13; }
+.nd text { font: 600 12px var(--sans); fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; pointer-events: none; }
+.nd.small text { font: 500 10.5px var(--mono); }
+.nd.unit, .nd.constraint { cursor: default; }
+.tip { position: absolute; pointer-events: none; max-width: 280px; background: var(--pick); color: var(--pick-ink); border-radius: 6px; padding: 6px 9px; font-size: 12px; line-height: 1.35; z-index: 2; }
+.tip b { font: 600 12px var(--mono); display: block; }
+.glegend { position: absolute; left: 10px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 11.5px; color: var(--mute); background: color-mix(in srgb, var(--surface) 88%, transparent); padding: 4px 8px; border-radius: 6px; max-width: calc(100% - 20px); }
+.glegend span { display: inline-flex; align-items: center; gap: 5px; }
+.glegend svg { width: 12px; height: 12px; }
+.ghint { position: absolute; right: 10px; top: 8px; font-size: 11.5px; color: var(--mute); }
 
 body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.45;
   padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -127,7 +161,31 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--reach); out
     <div class="list" id="list"></div>
   </section>
 
-  <section class="matrix" id="matrix" aria-label="Units and their requirements"></section>
+  <div class="mid">
+    <div class="viewbar">
+      <div class="seg" aria-label="View">
+        <button data-view="graph" aria-pressed="true">Graph</button>
+        <button data-view="matrix" aria-pressed="false">Matrix</button>
+      </div>
+      <div class="gtools" id="gtools">
+        <div class="seg" aria-label="Layout">
+          <button data-layout="force" aria-pressed="true">Force</button>
+          <button data-layout="layered" aria-pressed="false">Layered</button>
+        </div>
+        <label><input type="checkbox" id="show-decision" checked> decisions</label>
+        <label><input type="checkbox" id="show-upstream" checked> upstream</label>
+        <label><input type="checkbox" id="show-hole" checked> holes</label>
+        <button class="clear" id="fit" style="align-self:center">Fit</button>
+      </div>
+    </div>
+    <div class="panel gwrap" id="gwrap">
+      <svg id="graph" role="img" aria-label="Spec graph: units, requirements, decisions, upstream sections and holes"></svg>
+      <div class="ghint">drag to pan · scroll to zoom · click a node</div>
+      <div class="tip" id="tip" hidden></div>
+      <div class="glegend" id="glegend"></div>
+    </div>
+    <section class="matrix" id="matrix" aria-label="Units and their requirements" hidden></section>
+  </div>
 
   <aside class="panel detail" aria-label="Selection">
     <div class="body" id="detail"></div>
@@ -143,6 +201,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--reach); out
   <span><i class="sw" style="border-style:dashed"></i> requirement with no recorded origin</span>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script>
 (async function () {
   const $ = (id) => document.getElementById(id);
@@ -306,7 +365,181 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--reach); out
       ${x.kind === 'hole' ? '' : `<p class="note">Tests are the checks to regenerate; code sites are re-checked and regenerated only if a check fails.</p>`}`;
   }
 
-  function draw() { drawMatrix(); drawList(); drawDetail(); }
+  // ---- graph ----
+  // Nodes: units, constraints, requirements, decisions, upstream sections, holes.
+  // Edges: requirement -> its unit; unit -> unit it uses; authored node or hole -> what it affects.
+  const UCOL = { syrup: 'var(--u1)', crypto: 'var(--u2)', locators: 'var(--u3)', messages: 'var(--u4)' };
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let view = 'graph', layout = 'force';
+  const show = { decision: true, upstream: true, hole: true };
+  try { const v = localStorage.getItem('spec-explorer-view'); if (v === 'graph' || v === 'matrix') view = v;
+        const l = localStorage.getItem('spec-explorer-layout'); if (l === 'force' || l === 'layered') layout = l; } catch (e) {}
+  let G = null;
+
+  function buildGraph() {
+    const nodes = [], links = [], byKey = new Map();
+    const add = (n) => { n.targets = []; nodes.push(n); byKey.set(n.key, n); return n; };
+    for (const u of D.units) add({ key: 'unit:' + u.id, kind: 'unit', id: u.id, unit: u.id, title: 'Unit' + (u.depends.length ? ', uses ' + u.depends.join(', ') : '') });
+    for (const c of D.constraints) add({ key: 'unit:' + c.id, kind: 'constraint', id: c.id, unit: c.id, title: 'Constraint: checked against every unit' });
+    D.requirements.forEach((r, i) => {
+      add({ key: 'req:' + r.id, kind: 'req', id: r.id, unit: r.unit, idx: i, title: r.text.replace(/[*`]/g, '').slice(0, 150) + (r.text.length > 150 ? '…' : '') });
+      links.push({ s: 'req:' + r.id, t: 'unit:' + r.unit, kind: 'member' });
+    });
+    for (const u of D.units) for (const d of u.depends) links.push({ s: 'unit:' + u.id, t: 'unit:' + d, kind: 'dep' });
+    for (const [key, x] of items) {
+      const n = add({ key, kind: x.kind, id: x.id, title: x.title, status: x.status, blocks: x.blocks });
+      for (const r of x.reqs) { links.push({ s: key, t: 'req:' + r, kind: x.kind }); n.targets.push('req:' + r); }
+      for (const w of x.wholes) { links.push({ s: key, t: 'unit:' + w, kind: x.kind }); n.targets.push('unit:' + w); }
+    }
+    const svg = d3.select('#graph');
+    const rootG = svg.append('g');
+    const zoom = d3.zoom().scaleExtent([0.08, 6]).on('zoom', (e) => rootG.attr('transform', e.transform));
+    svg.call(zoom).on('dblclick.zoom', null);
+    return { nodes, links, byKey, svg, rootG, zoom, linkG: rootG.append('g'), nodeG: rootG.append('g'), sim: null, vis: null };
+  }
+
+  const shape = (n) => {
+    const S = d3.symbol();
+    if (n.kind === 'unit') return S.type(d3.symbolCircle).size(1100)();
+    if (n.kind === 'constraint') return S.type(d3.symbolCircle).size(420)();
+    if (n.kind === 'decision') return S.type(d3.symbolDiamond).size(95)();
+    if (n.kind === 'upstream') return S.type(d3.symbolSquare).size(60)();
+    if (n.kind === 'hole') return S.type(d3.symbolTriangle).size(80)();
+    return S.type(d3.symbolCircle).size(46)();
+  };
+  const fill = (n) => n.kind === 'decision' ? (n.status === 'decided' ? 'var(--ok)' : n.status === 'default' ? 'var(--wait)' : 'var(--bad)')
+    : n.kind === 'upstream' ? 'var(--mute)'
+    : n.kind === 'hole' ? (n.blocks ? 'var(--bad)' : 'var(--surface)')
+    : (UCOL[n.unit] || 'var(--con)');
+
+  function layered(ns) {
+    const X = { upstream: 0, decision: 240, req: 540, unit: 680, constraint: 680, hole: 900 };
+    const uo = order.concat(D.constraints.map((c) => c.id));
+    const reqs = ns.filter((n) => n.kind === 'req').sort((a, b) => uo.indexOf(a.unit) - uo.indexOf(b.unit) || a.idx - b.idx);
+    let y = 0, prev = null;
+    for (const n of reqs) { if (prev !== null && prev !== n.unit) y += 30; n.lx = X.req; n.ly = y; y += 10; prev = n.unit; }
+    const H = y;
+    for (const n of ns) if (n.kind === 'unit' || n.kind === 'constraint') { n.lx = X.unit; n.ly = d3.mean(reqs.filter((r) => r.unit === n.id), (r) => r.ly) || 0; }
+    for (const kind of ['upstream', 'decision', 'hole']) {
+      const col = ns.filter((n) => n.kind === kind);
+      for (const n of col) { const ts = n.targets.map((k) => G.byKey.get(k)).filter((t) => t && t.ly !== undefined); n.b = ts.length ? d3.mean(ts, (t) => t.ly) : H / 2; }
+      col.sort((a, b) => a.b - b.b);            // barycentre order keeps edges short and reduces crossings
+      const gap = Math.min(24, H / Math.max(1, col.length));
+      let last = -Infinity;
+      for (const n of col) { n.ly = Math.max(n.b, last + gap); last = n.ly; n.lx = X[kind]; }
+      let next = Math.max(H, 0) + gap;
+      for (let i = col.length - 1; i >= 0; i--) { col[i].ly = Math.min(col[i].ly, next - gap); next = col[i].ly; }
+    }
+  }
+
+  function place(animate) {
+    const pos = (n) => layout === 'layered' ? [n.lx, n.ly] : [n.x, n.y];
+    const nd = G.nodeG.selectAll('g.nd'), lk = G.linkG.selectAll('line');
+    const t = animate && !still ? d3.transition().duration(650) : null;
+    (t ? nd.transition(t) : nd).attr('transform', (n) => `translate(${pos(n)})`);
+    (t ? lk.transition(t) : lk).attr('x1', (l) => pos(l.source)[0]).attr('y1', (l) => pos(l.source)[1]).attr('x2', (l) => pos(l.target)[0]).attr('y2', (l) => pos(l.target)[1]);
+  }
+
+  function fit(animate) {
+    const ns = G.vis.nodes; if (!ns.length) return;
+    const pos = (n) => layout === 'layered' ? [n.lx, n.ly] : [n.x, n.y];
+    const xs = ns.map((n) => pos(n)[0]), ys = ns.map((n) => pos(n)[1]);
+    const x0 = Math.min(...xs) - 40, x1 = Math.max(...xs) + 40, y0 = Math.min(...ys) - 40, y1 = Math.max(...ys) + 40;
+    const box = $('gwrap').getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const k = Math.min(box.width / (x1 - x0), box.height / (y1 - y0), 2.2);
+    const tr = d3.zoomIdentity.translate(box.width / 2 - k * (x0 + x1) / 2, box.height / 2 - k * (y0 + y1) / 2).scale(k);
+    (animate && !still ? G.svg.transition().duration(650) : G.svg).call(G.zoom.transform, tr);
+  }
+
+  function renderGraph(refit) {
+    if (!G) G = buildGraph();
+    const ok = (n) => show[n.kind] !== false;
+    const nodes = G.nodes.filter(ok);
+    const links = G.links.map((l) => ({ source: G.byKey.get(l.s), target: G.byKey.get(l.t), kind: l.kind })).filter((l) => l.source && l.target && ok(l.source) && ok(l.target));
+    G.vis = { nodes, links };
+    if (G.sim) G.sim.stop();
+    const fresh = nodes.some((n) => n.x === undefined);
+    G.sim = d3.forceSimulation(nodes)
+      .force('link', d3.forceLink(links).distance((l) => l.kind === 'member' ? 34 : l.kind === 'dep' ? 240 : 78).strength((l) => l.kind === 'member' ? 0.9 : l.kind === 'dep' ? 0.25 : 0.12))
+      .force('charge', d3.forceManyBody().strength((n) => n.kind === 'unit' ? -700 : n.kind === 'constraint' ? -260 : -42).distanceMax(600))
+      .force('collide', d3.forceCollide((n) => n.kind === 'unit' ? 26 : n.kind === 'constraint' ? 16 : 7))
+      .force('x', d3.forceX(0).strength(0.035)).force('y', d3.forceY(0).strength(0.045))
+      .stop();
+    G.sim.alpha(fresh ? 1 : 0.5);
+    for (let i = 0; i < (fresh ? 320 : 140); i++) G.sim.tick();   // settle before the first frame
+    layered(nodes);
+
+    G.linkG.selectAll('line').data(links).join('line').attr('class', (l) => 'lk ' + l.kind);
+    const nd = G.nodeG.selectAll('g.nd').data(nodes, (n) => n.key).join((enter) => {
+      const g = enter.append('g');
+      g.append('path');
+      g.filter((n) => n.kind === 'unit' || n.kind === 'constraint').append('text').attr('text-anchor', 'middle').attr('dy', (n) => n.kind === 'unit' ? 34 : 24).text((n) => n.id);
+      g.filter((n) => n.kind !== 'unit' && n.kind !== 'constraint').append('text').attr('class', 'lbl').attr('x', 9).attr('dy', 4);
+      return g;
+    });
+    nd.attr('class', (n) => 'nd ' + n.kind + (n.kind === 'unit' || n.kind === 'constraint' ? '' : ' small'));
+    nd.select('path').attr('d', shape).attr('fill', fill)
+      .style('stroke', (n) => n.kind === 'hole' && !n.blocks ? 'var(--wait)' : null).style('stroke-width', (n) => n.kind === 'hole' && !n.blocks ? 2 : null);
+    const tip = $('tip');
+    nd.on('click', (e, n) => { if (n.kind !== 'unit' && n.kind !== 'constraint') select(n.key); })
+      .on('mousemove', (e, n) => {
+        const box = $('gwrap').getBoundingClientRect();
+        tip.innerHTML = `<b>${esc(n.id)}</b>${esc(n.title || '')}`; tip.hidden = false;
+        const x = e.clientX - box.left + 14, yy = e.clientY - box.top + 14;
+        tip.style.left = Math.min(x, box.width - 290) + 'px'; tip.style.top = Math.min(yy, box.height - 90) + 'px';
+      })
+      .on('mouseleave', () => { tip.hidden = true; });
+    nd.call(d3.drag()
+      .on('start', (e, n) => { if (layout !== 'force') return; G.sim.alphaTarget(0.25).restart(); n.fx = n.x; n.fy = n.y; })
+      .on('drag', (e, n) => { if (layout !== 'force') return; n.fx = e.x; n.fy = e.y; })
+      .on('end', (e, n) => { if (layout !== 'force') return; G.sim.alphaTarget(0); n.fx = null; n.fy = null; }));
+    G.sim.on('tick', () => { if (layout === 'force') place(false); });
+    place(false);
+    highlight();
+    if (refit) fit(false);
+  }
+
+  function highlight() {
+    if (!G || !G.vis) return;
+    const H = new Set();
+    if (sel) {
+      H.add(sel);
+      if (sel.startsWith('req:')) {
+        const r = req.get(sel.slice(4)); H.add('unit:' + r.unit);
+        for (const k of reach().related) H.add(k);
+      } else {
+        const x = items.get(sel);
+        for (const r of x.reqs) { H.add('req:' + r); H.add('unit:' + req.get(r).unit); }
+        for (const w of x.wholes) H.add('unit:' + w);
+      }
+    }
+    G.nodeG.selectAll('g.nd').classed('off', (n) => sel !== null && !H.has(n.key)).classed('sel', (n) => n.key === sel)
+      .select('text.lbl').text((n) => n.key === sel ? n.id : '');
+    G.linkG.selectAll('line').classed('on', (l) => sel !== null && H.has(l.source.key) && H.has(l.target.key) && (l.kind !== 'dep'))
+      .classed('off', (l) => sel !== null && !(H.has(l.source.key) && H.has(l.target.key)));
+  }
+
+  const sym = (type, size, f, extra) => `<svg viewBox="-7 -7 14 14"><path d="${d3.symbol().type(type).size(size)()}" fill="${f}" ${extra || ''}/></svg>`;
+  $('glegend').innerHTML = order.map((u) => `<span>${sym(d3.symbolCircle, 60, UCOL[u] || 'var(--con)')}${esc(u)}</span>`).join('')
+    + `<span>${sym(d3.symbolCircle, 60, 'var(--con)')}constraint</span>`
+    + `<span>${sym(d3.symbolDiamond, 55, 'var(--ok)')}${sym(d3.symbolDiamond, 55, 'var(--wait)')}decision: decided / default</span>`
+    + `<span>${sym(d3.symbolSquare, 55, 'var(--mute)')}upstream section</span>`
+    + `<span>${sym(d3.symbolTriangle, 45, 'var(--surface)', 'stroke="var(--wait)" stroke-width="2"')}${sym(d3.symbolTriangle, 55, 'var(--bad)')}hole: open / blocking</span>`
+    + `<span>small dot = requirement, big = unit</span>`;
+
+  function syncView() {
+    for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === view));
+    for (const b of document.querySelectorAll('[data-layout]')) b.setAttribute('aria-pressed', String(b.dataset.layout === layout));
+    $('gwrap').hidden = view !== 'graph'; $('gtools').hidden = view !== 'graph'; $('matrix').hidden = view !== 'matrix';
+  }
+  function draw() {
+    syncView();
+    if (view === 'graph') { if (!G || !G.vis) renderGraph(true); else highlight(); } else drawMatrix();
+    drawList(); drawDetail();
+  }
+  for (const k of Object.keys(show)) $('show-' + k).addEventListener('change', (e) => { show[k] = e.target.checked; renderGraph(true); });
+  $('fit').addEventListener('click', () => fit(true));
   function select(key) {
     sel = sel === key ? null : key;
     if (sel && !sel.startsWith('req:')) { const k = sel.split(':')[0]; tab = Object.keys(kinds).find((t) => kinds[t] === k); }
@@ -315,9 +548,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--reach); out
     if (sel && !sel.startsWith('req:')) { const b = document.querySelector('.item.sel'); if (b) b.scrollIntoView({ block: 'nearest' }); }
   }
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-req],[data-key],[data-tab],[data-clear]');
+    const t = e.target.closest('[data-req],[data-key],[data-tab],[data-clear],[data-view],[data-layout]');
     if (!t) return;
-    if (t.dataset.req) select('req:' + t.dataset.req);
+    if (t.dataset.view) { view = t.dataset.view; try { localStorage.setItem('spec-explorer-view', view); } catch (e2) {} draw(); if (view === 'graph') fit(false); }
+    else if (t.dataset.layout) { layout = t.dataset.layout; try { localStorage.setItem('spec-explorer-layout', layout); } catch (e2) {} syncView(); if (layout === 'layered') G.sim.stop(); place(true); fit(true); }
+    else if (t.dataset.req) select('req:' + t.dataset.req);
     else if (t.dataset.key) select(t.dataset.key);
     else if (t.dataset.tab) { tab = t.dataset.tab; try { localStorage.setItem('spec-explorer-tab', tab); } catch (e2) {} drawList(); }
     else { sel = null; draw(); }
