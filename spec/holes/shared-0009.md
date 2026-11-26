@@ -4,7 +4,7 @@ kind: hole
 about: [syrup, locators, crypto, messages]
 found-by: spec-author
 class: decision
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -40,3 +40,5 @@ list as "in particular: …", and add the trace-tool rule that a check whose
 test name cites no requirement is flagged. Each closed hole is then resolved
 by citing the decision. No vector is needed, because the check is that no
 test asserts the closed behaviour.
+
+Resolved (2026-11-26) by decision `closed-world-contracts`: this hole itself: the rule is adopted is outside the contract. Nothing is pinned; checks must not assert it. No vector is added, since there is no reading to tell apart.

@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-OPT-3, SYRUP-ENC-8, SYRUP-ENC-13, CRYPTO-OUT-2, MSG-FRAME-5, MSG-BYTES-2, syrup, crypto]
 found-by: adversary-code
 class: outside-contract
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/SYRUP-OPT-3.subclass-subarray.test.ts]
 ---
@@ -48,3 +48,5 @@ So A2's test joins the checks and the code regenerates: an outside-contract
 declaration that turns the existing finding into a code-fault. The
 alternative is to put overridden methods outside the contract too, in which
 case A2's test is dropped.
+
+Resolved (2026-11-26) by decision `closed-world-contracts`: how input typed arrays are read, overridden methods, imitation typed arrays is outside the contract. Nothing is pinned; checks must not assert it. No vector is added, since there is no reading to tell apart.

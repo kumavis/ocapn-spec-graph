@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-STREAM-2, MSG-FRAME-5, MSG-WALK-5, CRYPTO-PRIV-3]
 found-by: adversary-code
 class: outside-contract
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -41,3 +41,5 @@ Adopt a shared convention:
 Add vectors:
 - an O vector, `mapDescriptors` with the callback above → `[undefined, 2]`;
 - a K vector, `PrivateKey.prototype.toJSON.call({})` → `PRIVATE_KEY_EXPORT`.
+
+Resolved (2026-11-26) by decision `closed-world-contracts`: receivers and callback call shapes (the `toJSON` rule for private keys stays pinned in crypto) is outside the contract. Nothing is pinned; checks must not assert it. No vector is added, since there is no reading to tell apart.

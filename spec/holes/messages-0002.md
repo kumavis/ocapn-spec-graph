@@ -4,7 +4,7 @@ kind: hole
 about: [MSG-REC-2, MSG-TYPE-2, MSG-ENC-1]
 found-by: implementer
 class: outside-contract
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -27,3 +27,5 @@ This is an instance of the closed-world rule (shared-0009). Under the
 declaration, no vector distinguishes the readings. Instead, add a check-side
 rule: checks must not pass such values, and the trace tool may flag a vector
 that does.
+
+Resolved (2026-11-26) by decision `closed-world-contracts`: typed values of the wrong JS kind is outside the contract. Nothing is pinned; checks must not assert it. No vector is added, since there is no reading to tell apart.

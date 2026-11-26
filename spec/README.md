@@ -155,8 +155,12 @@ that would change.
 ```
 
 Requirements must be precise enough that two independent implementations agree
-on every observable behaviour a caller could depend on. Anything a caller could
-depend on that is not stated is a spec gap.
+on every behaviour the node promises. **Closed world:** what a node's Contract
+and Requirements do not state is outside the contract; callers must not depend
+on it and checks must not assert it (decision `closed-world-contracts`).
+Arguments are assumed to be genuine values of their declared types. A node says
+"outside the contract" explicitly only where a reader would otherwise assume a
+promise.
 
 ## Generated unit layout
 
@@ -182,7 +186,7 @@ evidence:
 |---|---|---|
 | Code violates a requirement | a failing test citing the requirement | test joins the checks; affected code regenerates |
 | Checks miss a fault | a mutant of the code that the suite passes | a new check citing the requirement |
-| Spec leaves behaviour unpinned | two readings + an input that tells them apart | spec is clarified |
+| Spec leaves behaviour unpinned, and a caller could reasonably depend on it | two readings + an input that tells them apart | the owner pins it or leaves it outside the contract |
 
 A test that asserts behaviour no requirement states is not a finding against
 the code; it is a spec gap. The loop repeats with fresh reviewers until a

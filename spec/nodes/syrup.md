@@ -933,7 +933,9 @@ Byte columns are hex, and an ASCII rendering is given where it helps. Every
 vector is self-contained: all bytes and values are written out in this node,
 and no vector needs a file or anything else outside it. Upstream names below
 only record provenance. Every byte string in tables V and E was cross-checked
-with the reference Python encoder (`ocapn-test-suite/contrib/syrup.py`). Every
+with the reference Python encoder (`ocapn-test-suite/contrib/syrup.py`),
+except E3 and E4: that encoder keeps a NaN's payload, and canonicalising it is
+our rule (D5). Every
 expected code, offset and trigger index in tables M, P and S was checked
 against a direct transcription of SYRUP-DEC-1 to SYRUP-DEC-16 and
 SYRUP-STREAM-1 to SYRUP-STREAM-9.
@@ -1103,10 +1105,13 @@ Every `throws` row throws a `SyrupError` with `offset === undefined`
 | E74 | `let v: SyrupValue = true; for (let i = 0; i < 60; i++) v = [v, v];` then `encode(v, { maxOutputBytes: 2 ** 20 })` | throws `LIMIT_SIZE` |
 | E75 | `let w: SyrupValue = true; for (let i = 0; i < 10; i++) w = [w, w];` then `encode(w, { maxOutputBytes: 3070 })`, and `encode(w, { maxOutputBytes: 3069 })` | the 3070 bytes b₁₀, where b₀ = `74` and bₖ = `5b` + bₖ₋₁ + bₖ₋₁ + `5d`; then throws `LIMIT_SIZE` |
 | E76 | `encode(Symbol.for("@@a"))`, `encode(symbol(""))` | `3327404061`, `3027` |
+| E77 | `encode(new Uint8Array(268435447))` (default limit) | throws `LIMIT_SIZE` (the encoding would be 268435457 bytes) |
+| E78 | `encode(new Uint8Array(268435446))` (default limit) | exactly 268435456 bytes: `3236383433353434363a` (`268435446:`) followed by 268435446 bytes 0x00 |
 
 E74's value has depth 60 and an encoding of 3 · 2^60 − 2 bytes; E75's has
-3 · 2^10 − 2 = 3070. The same value as E74 with the default limit also throws
-`LIMIT_SIZE` (table R, R6).
+3 · 2^10 − 2 = 3070. With the default limit, E74's value also throws
+`LIMIT_SIZE`, but only after about 2^28 steps, so checks do not run it; E77
+and E78 sit on either side of the default `maxOutputBytes` instead.
 
 ### M — malformed: `decode(bytes, options)` throws `SyrupError` with this code and offset
 
@@ -1342,7 +1347,7 @@ These are checked as the Resources prose says. Unless a row says otherwise,
 | R3 | 10 default decoders each pushed `ascii('8388608:')`, 8388608 bytes 0x00, `ascii('x')`: each delivers 1 value, throws `UNEXPECTED_BYTE` @8388616 and leaves `pending` 1. 10 more each pushed `ascii('[8388608:')`, 8388608 bytes 0x00, `ascii('x')`: each delivers nothing, throws `UNEXPECTED_BYTE` @8388617 and leaves `pending` 8388618. | the same, with all 20 failed decoders alive | < 32 MiB (SYRUP-STREAM-6: a failed decoder retains no buffer, whatever its `pending`; keeping the failing chunk would hold at least 160 MiB) |
 | R4 | One value of n bytes (a byte array `${n − k}:` + payload, where k is the prefix length) pushed one byte per push, for n and 8n. | NQ-1 time ratio | below 24 (SYRUP-STREAM-6) |
 | R5 | `encode` of a chain of 64 nested structs, each `struct([["b", inner], ["a", "y"]])` (entries given out of canonical order), the innermost `inner` being a string of n bytes, for n and 8n. | NQ-1 time ratio | below 24 (Resources: copies once per level) |
-| R6 | E74's value with `maxOutputBytes` 2^20 and with 2^23; and once with the default limit. | NQ-1 time ratio for the first two; for the default limit, only that it throws `LIMIT_SIZE` (no `RangeError`, no other error). The default-limit run walks about 2^28 values and may take seconds; give it a generous timeout. | below 24 (SYRUP-ENC-17: O(L) whatever the output size) |
+| R6 | E74's value with `maxOutputBytes` 2^20 and with 2^23. Both throw `LIMIT_SIZE`. | NQ-1 time ratio | below 24 (SYRUP-ENC-17: O(L) whatever the output size) |
 | R7 | `decodePrefix` of `74` followed by m bytes 0x00, for m = 2^20 and 2^23. | time ratio | below 4 (SYRUP-PREFIX-4: time does not depend on `bytes.length − consumed`) |
 
 ### C — `compareBytes`
@@ -1430,7 +1435,7 @@ These are checked as the Resources prose says. Unless a row says otherwise,
 | O36 | `createStreamDecoder()`, `createStreamDecoder(undefined)`, `createStreamDecoder({})`, `createStreamDecoder(null)`, `createStreamDecoder('f')` (each through `unknown`) | `TypeError` (`onValue` is not a function) |
 | O37 | `createStreamDecoder('f', 5)`, `createStreamDecoder(undefined, null)` (through `unknown`) | `RangeError` (options validated before `onValue`) |
 | O38 | each of `decode(b1)`, the `value` of `decodePrefix(b2)`, element 0 of `decode(b3)`, and the value delivered by `createStreamDecoder(f).push(b4)`, where `b1 = Buffer.from('3:abc')`, `b2 = Buffer.from('3:abcXYZ')`, `b3 = Buffer.from('[3:abc]')`, `b4 = Buffer.from('3:abc')` | `hex('616263')`, with `Object.getPrototypeOf(v) === Uint8Array.prototype`, `v.byteOffset === 0`, `v.byteLength === v.buffer.byteLength`, `v.buffer !== input.buffer`, and unchanged after `input.fill(0x7a)` |
-| O39 | `class Sub extends Uint8Array { override subarray(): Uint8Array { return new Uint8Array([0x5a]); } override slice(): Uint8Array { return new Uint8Array([0x5a]); } }`: `decode(Sub.from([0x31, 0x3a, 0x41]))`, `decode(Sub.from([0x31, 0x22, 0x41]))`, `decodePrefix(Sub.from([0x31, 0x3a, 0x41, 0x74]))`, `encode(Sub.from([0x41]))`, and the value delivered by `createStreamDecoder(f).push(Sub.from([0x31, 0x3a, 0x41]))` | `hex('41')` (a plain `Uint8Array`); `'A'`; ok `hex('41')`, consumed 3; `313a41`; `hex('41')` (SYRUP-OPT-4) |
+| O39 | `class Sub extends Uint8Array { override subarray() { return new Uint8Array([0x5a]); } override slice() { return new Uint8Array([0x5a]); } }`: `decode(Sub.from([0x31, 0x3a, 0x41]))`, `decode(Sub.from([0x31, 0x22, 0x41]))`, `decodePrefix(Sub.from([0x31, 0x3a, 0x41, 0x74]))`, `encode(Sub.from([0x41]))`, and the value delivered by `createStreamDecoder(f).push(Sub.from([0x31, 0x3a, 0x41]))` | `hex('41')` (a plain `Uint8Array`); `'A'`; ok `hex('41')`, consumed 3; `313a41`; `hex('41')` (SYRUP-OPT-4) |
 | O40 | `class Strict extends Uint8Array { override subarray(): never { throw new Error('no'); } override slice(): never { throw new Error('no'); } override set(): never { throw new Error('no'); } }`: `decode(Strict.from([0x31, 0x22, 0x41]))`, `decode(Strict.from([0x31, 0x3a, 0x41]))`, `encode(Strict.from([0x41]))` | `'A'`; `hex('41')`; `313a41` (no method of the argument is called) |
 
 In table O, `f` is any function, for example `() => {}`.

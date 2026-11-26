@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-STREAM-2]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/mutation-survivors.tsv]
 ---
@@ -29,3 +29,5 @@ call, including when it is empty"). The pending-corrections list says only
 Restate SYRUP-STREAM-2 as "a new frozen array on every call, including when it
 is empty", which matches MSG-FRAME-5. Add an S vector: two pushes of empty
 chunks return arrays that are not `===`. That vector kills S048.
+
+Resolved (2026-11-26) by decision `closed-world-contracts`: identity of an empty result array is outside the contract. Nothing is pinned; checks must not assert it. No vector is added, since there is no reading to tell apart.

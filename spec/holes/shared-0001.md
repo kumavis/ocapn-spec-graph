@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-ERR-1, LOC-ERR-1, LOC-ERR-2, CRYPTO-ERR-1, MSG-ERR-1, SYRUP-STREAM-5, MSG-FRAME-6]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/mutation-survivors.tsv]
 ---
@@ -39,3 +39,5 @@ Lift this into a shared convention, a new constraint (for example
 The check: `Object.getOwnPropertyDescriptor` assertions for each error class,
 and `Object.keys(e)` deep-equal to `['code']` (`['code', 'offset']` for
 syrup). This also kills S190.
+
+Resolved (2026-11-26) by decision `closed-world-contracts`: where an error's `name`/`code`/`offset` and a decoder's `pending` live is outside the contract. Nothing is pinned; checks must not assert it. No vector is added, since there is no reading to tell apart.

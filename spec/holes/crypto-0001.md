@@ -4,7 +4,7 @@ kind: hole
 about: [CRYPTO-PRIV-2]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -33,3 +33,5 @@ Extend CRYPTO-PRIV-2:
 
 Add a K vector asserting the three descriptors. The alternative is to declare
 all three outside the contract, which shared-0009 would do by default.
+
+Resolved (2026-11-26) by decision `closed-world-contracts`: reflective shape of `PrivateKey` beyond what CRYPTO-PRIV-* state is outside the contract. Nothing is pinned; checks must not assert it. No vector is added, since there is no reading to tell apart.

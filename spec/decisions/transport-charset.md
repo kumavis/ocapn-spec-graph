@@ -1,7 +1,7 @@
 ---
 id: transport-charset
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-VAL-1, LOC-URIP-7, LOC-URIF-2, LOC-ID-2, LOC-LIM-1]
 sources: [upstream:locators-peer-syrup, upstream:netlayers-onion, upstream:ts-testing-only-tcp, locators#D8, locators#Q2]
 ---
@@ -35,3 +35,5 @@ case-sensitive map key to pick a netlayer (packages/ocapn/src/client/index.js:23
 
 Endo-verdict: silent
 Endo-change: none
+
+Ruling (2026-11-26, owner): By the owner's principle (no strictness the drafts do not ask for; every value must round-trip): the transport is any symbol name that does not contain `.`, as the draft says; no lower-case-only rule. Characters that cannot appear raw in a URI host are percent-encoded so the name round-trips. This reverses the working choice; the locators node still restricts it.

@@ -4,7 +4,7 @@ kind: hole
 about: [LOC-TYPE-3]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -28,3 +28,5 @@ Attributed to the implementer (the source does not say).
 Add to LOC-TYPE-3: "each element has prototype `Array.prototype` and no
 holes." Add a check on a hint entry from each of `parseUri`, `peerFromSyrup`
 and `peerLocator`.
+
+Resolved (2026-11-26) by decision `closed-world-contracts`: prototype of a hint entry is outside the contract. Nothing is pinned; checks must not assert it. No vector is added, since there is no reading to tell apart.

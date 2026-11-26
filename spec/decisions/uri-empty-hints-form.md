@@ -1,7 +1,7 @@
 ---
 id: uri-empty-hints-form
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-URIF-2, LOC-URIF-4, LOC-URIP-12, LOC-URIP-13, LOC-RT-3]
 sources: [upstream:locators-peer-uri, locators#D4, locators#Q4]
 ---
@@ -29,3 +29,5 @@ formatting: `false` and `{}` hints both produce no `?`
 
 Endo-verdict: silent
 Endo-change: none
+
+Ruling (2026-11-26, owner): By the owner's principle (no strictness the drafts do not ask for; every value must round-trip): an empty hints struct `{}` is written with a trailing `?` and a bare `?` parses to `{}`, so `false` and `{}` both round-trip through the URI. This reverses the working choice; the locators node still collapses them.
