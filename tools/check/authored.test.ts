@@ -107,14 +107,14 @@ test('authored: a resolved hole with a Resolution section is valid', () => {
 test('authored: warnings for default/open decisions, blocks mismatch, unknown upstream source', () => {
   withFixture(
     {
-      'spec/decisions/d1.md': decisionMd('d1', { status: 'default' }),
+      'spec/decisions/d1.md': decisionMd('d1', { status: 'needs-owner' }),
       'spec/decisions/d2.md': decisionMd('d2', { status: 'open', sources: ['upstream:nope'] }),
       'spec/holes/h.md': holeMd('h', { cls: 'contradiction', blocks: 'false' }),
     },
     (f) => {
       const r = f.run('status');
       assert.equal(r.code, 0, r.stdout);
-      assert.match(r.stdout, /warning: spec\/decisions\/d1\.md:1: decision d1 is 'default': awaiting the owner/);
+      assert.match(r.stdout, /warning: spec\/decisions\/d1\.md:1: decision d1 is 'needs-owner': awaiting the owner/);
       assert.match(r.stdout, /warning: spec\/decisions\/d2\.md:1: decision d2 is 'open': awaiting the owner/);
       assert.match(r.stdout, /warning: .*d2\.md:1: source 'upstream:nope' names no spec\/upstream\/ record/);
       assert.match(r.stdout, /hole h is a contradiction but has blocks: false/);
@@ -140,7 +140,7 @@ test('authored: uncovered requirements are one warning per node; --verbose lists
 test('authored: status prints one compact block of record counts', () => {
   withFixture(
     {
-      'spec/decisions/d1.md': decisionMd('d1', { status: 'default' }),
+      'spec/decisions/d1.md': decisionMd('d1', { status: 'needs-owner' }),
       'spec/decisions/d2.md': decisionMd('d2', { status: 'open' }),
       'spec/holes/h2.md': holeMd('h2', { cls: 'code-fault', blocks: 'true' }),
       'spec/holes/h3.md': holeMd('h3', { status: 'resolved' }),
@@ -291,7 +291,7 @@ test('holes: open by class in table order; --all; --owner with requirement count
       'spec/holes/a-gap.md': holeMd('a-gap', { cls: 'check-gap', about: ['ALPHA-ADD-1'] }),
       'spec/holes/own-1.md': holeMd('own-1', { cls: 'decision', about: ['alpha'], title: 'Pick one' }),
       'spec/holes/own-2.md': holeMd('own-2', { cls: 'upstream-gap', about: ['BETA-DBL-1'], status: 'resolved' }),
-      'spec/decisions/d1.md': decisionMd('d1', { status: 'default', title: 'Chosen by the PM' }),
+      'spec/decisions/d1.md': decisionMd('d1', { status: 'needs-owner', title: 'Chosen by the PM' }),
       'spec/decisions/d2.md': decisionMd('d2', { status: 'open', affects: ['alpha', 'BETA-DBL-1'] }),
     },
     (f) => {
@@ -312,7 +312,7 @@ test('holes: open by class in table order; --all; --owner with requirement count
       assert.match(r.stdout, /^holes that need the owner: 1 open, 0 blocking$/m);
       assert.match(r.stdout, /decision \(1\)\n {2}own-1 +alpha +- +2 req +Pick one/);
       assert.doesNotMatch(r.stdout, /z-contra|a-gap|alpha-0001/);
-      assert.match(r.stdout, /Decisions awaiting the owner \(2\)\n {2}d1 +default +1 req +Chosen by the PM\n {2}d2 +open +3 req +Decision d2/);
+      assert.match(r.stdout, /Decisions awaiting the owner \(2\)\n {2}d1 +needs-owner +1 req +Chosen by the PM\n {2}d2 +open +3 req +Decision d2/);
 
       const j = JSON.parse(f.run('holes', '--owner', '--all', '--json').stdout);
       assert.deepEqual(j.holes.map((h: { id: string; requirements: number }) => [h.id, h.requirements]), [['own-1', 2], ['own-2', 1]]);

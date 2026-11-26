@@ -87,7 +87,7 @@ h2 { font-family: var(--display); font-size: 13px; font-weight: 600; margin: 0; 
 .item.sel { background: var(--pick); color: var(--pick-ink); }
 .item.sel .n { color: var(--pick-ink); opacity: 0.75; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mute); }
-.dot.decided, .dot.fresh { background: var(--ok); } .dot.default { background: var(--wait); } .dot.open, .dot.blocks { background: var(--bad); }
+.dot.decided, .dot.fresh { background: var(--ok); } .dot.default, .dot.needs-owner { background: var(--wait); } .dot.convention { background: var(--con); } .dot.open, .dot.blocks { background: var(--bad); }
 .dot.up { border-radius: 2px; background: var(--mute); } .dot.hole { background: none; border: 2px solid var(--mute); } .dot.hole.blocks { border-color: var(--bad); background: var(--bad); }
 
 /* matrix */
@@ -116,7 +116,7 @@ h2 { font-family: var(--display); font-size: 13px; font-weight: 600; margin: 0; 
 .detail .body { overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .kind { font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); display: flex; gap: 8px; align-items: center; }
 .pill { font: 500 11px var(--mono); padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; text-transform: none; letter-spacing: 0; }
-.pill.decided { color: var(--ok); } .pill.default { color: var(--wait); } .pill.open, .pill.blocks { color: var(--bad); }
+.pill.decided { color: var(--ok); } .pill.default, .pill.needs-owner { color: var(--wait); } .pill.convention { color: var(--mute); } .pill.open, .pill.blocks { color: var(--bad); }
 .did { font: 600 14px var(--mono); word-break: break-word; }
 .dtitle { font-size: 14px; text-wrap: balance; }
 .detail p { margin: 0; }
@@ -196,7 +196,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--reach); out
   <span><i class="sw sel"></i> selected</span>
   <span><i class="sw reach"></i> reached by the selection</span>
   <span><i class="dot decided"></i> decided by the owner</span>
-  <span><i class="dot default"></i> default, awaiting the owner / open hole</span>
+  <span><i class="dot default"></i> needs the owner / open hole</span>
+  <span><i class="dot convention"></i> convention</span>
   <span><i class="dot open"></i> blocking hole</span>
   <span><i class="sw" style="border-style:dashed"></i> requirement with no recorded origin</span>
 </div>
@@ -302,10 +303,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--reach); out
     let rows = D[tab].map((x) => ({ x, key: kinds[tab] + ':' + x.id }))
       .filter(({ x }) => !q || x.id.toLowerCase().includes(q) || x.title.toLowerCase().includes(q))
       .filter(({ key }) => !only || R.related.has(key));
-    const groupOf = tab === 'decisions' ? (x) => ({ decided: 'Decided by the owner', default: 'Defaults awaiting the owner', open: 'Open' }[x.status])
+    const groupOf = tab === 'decisions' ? (x) => ({ decided: 'Decided by the owner', 'needs-owner': 'Needs the owner', convention: 'Conventions (agent-chosen, no wire effect)', open: 'Open' }[x.status])
       : tab === 'upstream' ? (x) => x.source.replace(/^.*\//, '').replace(/^([^:]*):/, '$1: ')
       : (x) => x.cls.replace('-', ' ');
-    const rank = tab === 'decisions' ? ['Decided by the owner', 'Defaults awaiting the owner', 'Open']
+    const rank = tab === 'decisions' ? ['Needs the owner', 'Open', 'Decided by the owner', 'Conventions (agent-chosen, no wire effect)']
       : tab === 'holes' ? ['code fault', 'contradiction', 'decision', 'upstream gap', 'check gap', 'clarification', 'outside contract'] : null;
     const byGroup = new Map();
     for (const row of rows) { const g = groupOf(row.x); (byGroup.get(g) || byGroup.set(g, []).get(g)).push(row); }
@@ -407,7 +408,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--reach); out
     if (n.kind === 'hole') return S.type(d3.symbolTriangle).size(80)();
     return S.type(d3.symbolCircle).size(46)();
   };
-  const fill = (n) => n.kind === 'decision' ? (n.status === 'decided' ? 'var(--ok)' : n.status === 'default' ? 'var(--wait)' : 'var(--bad)')
+  const fill = (n) => n.kind === 'decision' ? (n.status === 'decided' ? 'var(--ok)' : n.status === 'needs-owner' ? 'var(--wait)' : n.status === 'convention' ? 'var(--con)' : 'var(--bad)')
     : n.kind === 'upstream' ? 'var(--mute)'
     : n.kind === 'hole' ? (n.blocks ? 'var(--bad)' : 'var(--surface)')
     : (UCOL[n.unit] || 'var(--con)');
@@ -523,7 +524,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--reach); out
   const sym = (type, size, f, extra) => `<svg viewBox="-7 -7 14 14"><path d="${d3.symbol().type(type).size(size)()}" fill="${f}" ${extra || ''}/></svg>`;
   $('glegend').innerHTML = order.map((u) => `<span>${sym(d3.symbolCircle, 60, UCOL[u] || 'var(--con)')}${esc(u)}</span>`).join('')
     + `<span>${sym(d3.symbolCircle, 60, 'var(--con)')}constraint</span>`
-    + `<span>${sym(d3.symbolDiamond, 55, 'var(--ok)')}${sym(d3.symbolDiamond, 55, 'var(--wait)')}decision: decided / default</span>`
+    + `<span>${sym(d3.symbolDiamond, 55, 'var(--ok)')}${sym(d3.symbolDiamond, 55, 'var(--wait)')}${sym(d3.symbolDiamond, 55, 'var(--con)')}decision: decided / needs owner / convention</span>`
     + `<span>${sym(d3.symbolSquare, 55, 'var(--mute)')}upstream section</span>`
     + `<span>${sym(d3.symbolTriangle, 45, 'var(--surface)', 'stroke="var(--wait)" stroke-width="2"')}${sym(d3.symbolTriangle, 55, 'var(--bad)')}hole: open / blocking</span>`
     + `<span>small dot = requirement, big = unit</span>`;

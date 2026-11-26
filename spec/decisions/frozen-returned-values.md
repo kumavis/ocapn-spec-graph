@@ -1,7 +1,7 @@
 ---
 id: frozen-returned-values
 kind: decision
-status: default
+status: decided
 affects: [SYRUP-TYPE-3, SYRUP-PREFIX-1, SYRUP-STREAM-2, LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3, MSG-TYPE-1, MSG-WALK-4, MSG-WALK-5, MSG-FRAME-5, CRYPTO-KEY-3]
 sources: [syrup#D1]
 ---

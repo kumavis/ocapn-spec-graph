@@ -45,7 +45,13 @@ alternatives.
 ---
 id: swiss-num-bytes
 kind: decision
-status: decided        # decided: the owner chose | default: chosen by the PM, awaiting the owner | open: unanswered
+status: decided        # decided:     the owner chose
+                       # convention:  chosen by an agent; internal shape or style, no effect on the wire,
+                       #              no credible alternative. Recorded so requirements have a reason.
+                       # needs-owner: chosen by an agent as a working default, but it departs from or
+                       #              goes beyond upstream, affects interoperability or security, or
+                       #              sets a limit a peer can hit. Stands until the owner rules.
+                       # open:        no working choice yet
 affects: [LOC-VAL-6, MSG-REC-1]     # requirement IDs; a bare node id means the whole node
 sources: [upstream:locators-sturdyref, divergences#47]
 ---

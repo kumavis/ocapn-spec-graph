@@ -264,7 +264,7 @@ for (const n of status.nodes) {
 {
   const x = PAD;
   const y = TITLE_H;
-  const counts = ['decided', 'default', 'open'].map((s) => `${decisions.filter((d) => d.status === s).length} ${s}`).join(' · ');
+  const counts = ['decided', 'convention', 'needs-owner', 'open'].map((s) => `${decisions.filter((d) => d.status === s).length} ${s}`).join(' · ');
   parts.push(`<rect class="side" x="${x}" y="${y}" width="${decW}" height="${decH}" rx="8"/>
 <text class="ink" x="${x + 16}" y="${y + 24}" font-size="13" font-weight="600">Decisions</text>
 <text class="mute" x="${x + decW - 16}" y="${y + 24}" font-size="11" text-anchor="end">${decisions.length > 0 ? esc(counts) : 'none yet'}</text>`);
@@ -273,7 +273,7 @@ for (const n of status.nodes) {
     const id = d.id.length > 26 ? d.id.slice(0, 25) + '…' : d.id;
     const units = [...unitsOf(d.affects).keys()].sort().join(', ');
     parts.push(`<g><title>${esc(`${d.id} (${d.status}) affects ${units || 'no unit'}`)}</title><rect class="chip" x="${r.x + 10}" y="${r.y}" width="${DEC_W - 20}" height="${ROW_H - 4}" rx="4"/>
-<circle class="${d.status === 'decided' || d.status === 'default' || d.status === 'open' ? d.status : 'missing'}" cx="${r.x + 21}" cy="${r.y + 9}" r="4"/>
+<circle class="${d.status === 'decided' || d.status === 'open' ? d.status : d.status === 'needs-owner' ? 'default' : 'missing'}" cx="${r.x + 21}" cy="${r.y + 9}" r="4"/>
 <text class="ink" x="${r.x + 31}" y="${r.y + 13}" font-size="11">${esc(id)}</text>
 <text class="mute" x="${r.x + DEC_W - 16}" y="${r.y + 13}" font-size="10" text-anchor="end">${reqCount(d.affects)} req</text></g>`);
   });
@@ -308,7 +308,8 @@ const legend: [string, string][] = [
   ['stale', 'stale: regenerate'],
   ['missing', 'not generated, or not yet locked'],
   ['decided', 'decision: owner chose'],
-  ['default', 'decision: default, awaiting owner'],
+  ['default', 'decision: needs the owner'],
+  ['missing', 'decision: convention'],
   ['open', 'decision: open'],
 ];
 let lx = PAD;

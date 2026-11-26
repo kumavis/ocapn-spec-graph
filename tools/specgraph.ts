@@ -43,7 +43,7 @@ const GLOBAL_OBJECTS = /^(globalThis|global|self|window)\./;
 const NARROW_RE = /\/\/\s*narrow:/;
 const TS_DIRECTIVE_RE = /(\/\/|\/\*).*@ts-(ignore|expect-error|nocheck)\b/;
 const DEFAULT_ROOT = path.resolve(import.meta.dirname, '..');
-const DECISION_STATUSES = ['decided', 'default', 'open'];
+const DECISION_STATUSES = ['decided', 'convention', 'needs-owner', 'open'];
 const HOLE_FOUND_BY = ['spec-author', 'tool-builder', 'implementer', 'checker', 'adversary-code', 'adversary-checks', 'differential'];
 /** In the order of the README table. */
 export const HOLE_CLASSES = ['contradiction', 'clarification', 'outside-contract', 'decision', 'upstream-gap', 'code-fault', 'check-gap'];
@@ -698,7 +698,7 @@ export function loadSpec(root: string): Spec {
     };
     r.needSection('Decision');
     r.needSection('Alternatives');
-    if (rec.status === 'default' || rec.status === 'open') {
+    if (rec.status === 'needs-owner' || rec.status === 'open') {
       warnings.push({ file: rec.file, line: 1, message: `decision ${rec.id} is '${rec.status}': awaiting the owner` });
     }
     if (!r.d.dup) decisions.set(rec.id, rec);
@@ -1996,7 +1996,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const shown = [...spec.holes.values()]
       .filter((h) => (all || h.status === 'open') && classes.includes(h.class))
       .sort((a, b) => HOLE_CLASSES.indexOf(a.class) - HOLE_CLASSES.indexOf(b.class) || cmp(a.status, b.status) || cmp(a.id, b.id));
-    const awaiting = owner ? [...spec.decisions.values()].filter((d) => d.status === 'default' || d.status === 'open').sort((a, b) => cmp(a.status, b.status) || cmp(a.id, b.id)) : [];
+    const awaiting = owner ? [...spec.decisions.values()].filter((d) => d.status === 'needs-owner' || d.status === 'open').sort((a, b) => cmp(a.status, b.status) || cmp(a.id, b.id)) : [];
     if (json) {
       out.push(JSON.stringify({
         holes: shown.map((h) => (owner ? { ...h, requirements: reqCount(h) } : h)),

@@ -5,7 +5,7 @@ about: [CRYPTO-VER-1, CRYPTO-VER-2]
 found-by: spec-author
 class: decision
 status: open
-blocks: false
+blocks: true
 evidence: []
 ---
 # Should verify reject small-order and mixed-order public keys?
@@ -36,3 +36,12 @@ The owner decides, and records a decision node that affects CRYPTO-VER-1 and
 CRYPTO-VER-2 (or the session node). The distinguishing vector is
 `verify(01‖00×31, any message, 01‖00×31‖00×32)`: today `true`, and `false` if
 this node rejects small-order keys.
+
+## Owner ruling (2026-11-25)
+
+Reject small-order keys; keep the 32-byte length requirement. Recorded as
+decision `reject-small-order-keys`. This hole stays open and now blocks,
+because the crypto node still says the opposite: CRYPTO-VER-1/2 and vectors
+P1-P5 must change, then the checks for those two requirements are regenerated
+and the code re-checked. Still to settle: mixed-order keys, and whether the
+check is in `verify` or at session start.
