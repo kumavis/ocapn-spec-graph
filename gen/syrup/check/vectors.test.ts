@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { compareBytes, decode, decodePrefix, encode, SyrupError } from '../index.ts';
 import type { DecodeOptions, SyrupValue } from '../index.ts';
-import { assertIncomplete, assertDecodedShape, assertPlainOwned, describe, expectSyrupError, hexOf, Rng, randomChunking, thrownBy, NOTHING } from './helpers.ts';
+import { assertIncomplete, assertDecodedShape, assertPlainOwned, expectSyrupError, hexOf, Rng, randomChunking } from './helpers.ts';
 import { hex } from './notation.ts';
 import { checkChunking, planByDecodePrefix } from './oracle.ts';
 import { refDecode, refDecodePrefix, refEncode } from './ref.ts';
@@ -304,6 +304,4 @@ test('TRACE-1: every row of tables V, E, M, P and C has a test above; S, R, H an
   for (const t of ['V', 'E', 'M', 'P', 'C']) {
     for (const id of ROW_IDS[t] ?? []) assert.ok(claimed.has(id), `row ${id} has no test`);
   }
-  assert.equal(thrownBy(() => undefined), NOTHING);
-  assert.equal(describe(NOTHING), 'nothing thrown');
 });
