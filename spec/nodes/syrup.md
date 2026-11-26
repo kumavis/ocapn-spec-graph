@@ -638,23 +638,17 @@ The top-level value starts at index `s`. For `decode` and `decodePrefix`,
   `push` returns, or from inside an `onValue` call made by that same `push`,
   does not affect the decoder or any value it delivers.
 - **SYRUP-STREAM-5** `pending` is |S| − E, where E is the end index of the
-  last delivered value (0 if none). It is 0 before any `push`. It changes in
-  two ways only: when a `push` accepts a chunk, |S| grows by the chunk's
-  length at once, before any delivery; and just before each `onValue` call,
-  E becomes the end of the value being delivered. So:
-  - during an `onValue` call, `pending` counts the bytes after the value being
-    delivered, including the rest of the current chunk;
-  - after a `push` that returns, it is the length of the unfinished value
-    buffered;
-  - a `push` that throws `TypeError` or rethrows a stored error leaves it
-    unchanged;
-  - after the failing `push`, it counts the bytes of the faulty value and
-    everything after it in S, and it never changes again.
-  On a decoder that has not failed, `pending > 0` means that bytes are
-  buffered: an unfinished value, or values that an `onValue` exception left
-  undelivered (SYRUP-STREAM-7). A caller closing the stream treats that case
-  as truncation; after an `onValue` exception it can first `push` an empty
-  chunk to deliver the rest.
+  last delivered value (0 if none); it is 0 before any `push`. |S| grows by a
+  chunk's whole length when the chunk is accepted, before any delivery, and E
+  moves to a value's end just before `onValue` is called with it. So, during
+  `onValue`, `pending` counts the bytes after the value being delivered; after
+  a `push` that returns, it is the length of the unfinished value buffered; a
+  `push` that throws `TypeError` or rethrows a stored error leaves it
+  unchanged; and after the failing `push` it counts the faulty value and
+  everything after it, and never changes again. On a decoder that has not
+  failed, `pending > 0` means bytes are buffered (an unfinished value, or
+  values an `onValue` exception left undelivered); a caller closing the
+  stream treats that as truncation.
 - **SYRUP-STREAM-6** **Resources.** The total time of all `push` calls on one
   decoder, not counting time inside `onValue`, is O(|S| + number of calls)
   for fixed options, whatever the chunking: feeding S one byte per call costs
@@ -683,22 +677,18 @@ The top-level value starts at index `s`. For `decode` and `decodePrefix`,
   before the argument check of SYRUP-OPT-3; a decoder cannot fail while one of
   its `onValue` calls is running. Reading `pending`, and using other decoders,
   is allowed inside `onValue`.
-- **SYRUP-STREAM-9** **Split independence.** Take any byte sequence B and
-  any split of it into chunks (empty chunks allowed). Push the chunks in
-  order to a fresh decoder with the same options, every argument a
-  `Uint8Array` and every `onValue` call returning normally. Then, for every
-  split:
-  - the sequence of values passed to `onValue` is the same: the values of B
-    that lie entirely before the fault's trigger index T if B has a fault,
-    otherwise every complete value of B (equal as in SYRUP-DEC-17);
-  - a `push` throws a `SyrupError` iff B has a fault, and the first such
-    error has the same `code` and `offset`;
-  - the value ending at index e is delivered by the `push` whose chunk holds
-    byte e − 1, and the error is thrown by the `push` whose chunk holds byte
-    T. That is the only way in which the split matters.
-  For example, `tx` pushed as one chunk delivers `true` and then throws
-  `UNEXPECTED_BYTE` @1 in that call (S5). Pushed as `t` then `x`, the first
-  push delivers `true` and the second throws the same code and offset (S4).
+- **SYRUP-STREAM-9** **Split independence.** Push any byte sequence B to a
+  fresh decoder split into any chunks (empty ones allowed), every `onValue`
+  call returning normally. For every split, the values passed to `onValue`
+  are the same (those lying entirely before the fault's trigger index T, or
+  every complete value if B has no fault), and a `push` throws a `SyrupError`
+  iff B has a fault, the first one with the same `code` and `offset`. The
+  split decides only which `push` does what: the value ending at index e is
+  delivered by the `push` whose chunk holds byte e − 1, and the error is
+  thrown by the `push` whose chunk holds byte T. So `tx` as one chunk
+  delivers `true` and then throws `UNEXPECTED_BYTE` @1 in that call (S5); as
+  `t` then `x`, the second push throws it (S4).
+
 ### Limits and options
 
 - **SYRUP-LIM-1** The decode defaults are `maxDepth` 128, `maxIntegerDigits`
@@ -951,12 +941,7 @@ Every `throws` row throws a `SyrupError` with `offset === undefined`
 | E46 | `const s = { kind: 'struct', entries: [] as unknown[] }; s.entries.push([s, 1n], [1n]); encode(s)` (through `unknown`) | throws `INVALID_VALUE` (a cycle, but the `entries` shape fails first) |
 | E47 | `const c: SyrupValue[] = ["\uD800"]; c.push(c); encode(c)` | throws `LONE_SURROGATE` (a cycle, but the first child fails first) |
 | E48 | `const l: SyrupValue[] = []; l.push(l);` then `encode(l, { maxDepth: 1000 })`, and `encode(l, { maxOutputBytes: 10 })` | throws `LIMIT_DEPTH`, then throws `LIMIT_SIZE` (the sixth list would bring the count to 12) |
-| E49 | `"퟿"`, and `symbol("퟿")` | `3322ed9fbf`, and `3327ed9fbf` |
-| E50 | `""`, and `symbol("")` | `3322ee8080`, and `3327ee8080` |
-| E51 | `"𐀀"`, and `symbol("𐀀")` | `3422f0908080`, and `3427f0908080` |
-| E52 | `"􏿿"`, and `symbol("􏿿")` | `3422f48fbfbf`, and `3427f48fbfbf` |
-| E53 | `"a퟿bc"`, and `symbol("a퟿bc")` | `392261ed9fbf62ee808063`, and `392761ed9fbf62ee808063` |
-| E54 | `"￿"`, and `symbol("￿")` | `3322efbfbf`, and `3327efbfbf` |
+| E49 | each of `"\uD7FF"`, `"\uE000"`, `"\uD800\uDC00"`, `"\uDBFF\uDFFF"`, `"a\uD7FFb\uE000c"`, `"\uFFFF"`, and `symbol(…)` of each | in order: `3322ed9fbf`, `3322ee8080`, `3422f0908080`, `3422f48fbfbf`, `392261ed9fbf62ee808063`, `3322efbfbf`; each symbol the same with `27` in place of `22` |
 | E55 | each of `"\uDC00\uDC00"`, `"\uDFFF"`, `"\uDBFF"`, `"\uD800\uDBFF"`, `"\uD800"`, `"\uD800퟿"`, `"\uDBFF􏰀"`, `"x\uDC00\uDC00y"`, both as a string and as `symbol(…)` of it | throws `LONE_SURROGATE` |
 | E63 | `encode(true, { maxOutputBytes: 1 })` | `74` |
 | E64 | `encode(1n, { maxOutputBytes: 1 })` | throws `LIMIT_SIZE` |
@@ -1282,222 +1267,116 @@ In table O, `f` is any function, for example `() => {}`.
 
 ## Decisions
 
-Each item names the decision record it corresponds to and that record's
-status: `decided` means the owner chose; `convention` and `needs-owner` are
-working choices (see the README). Where no record exists, the item says so.
+Each item names its decision record and that record's status (`decided`: the
+owner chose; `convention`, `needs-owner`: working choices, see the README).
 
-- **D1: Value representation is primitives plus tagged frozen objects.**
-  (decision `syrup-value-representation`, convention; its symbol clause is
-  superseded by `native-js-symbols`, decided, see D20)
-  - Scalars use JS primitives where the JS type alone is unambiguous: integer
-    → `bigint` (arbitrary precision); float64 → `number`; string → `string`;
-    boolean → `boolean`; symbol → a registered JS `symbol` (D20). Once
-    integers are always `bigint`, `number` can only mean float64, so no float
-    wrapper is needed, and `-0`/`NaN` behave natively.
-  - Byte arrays are `Uint8Array`, the platform type.
-  - Lists are plain arrays, so later nodes can destructure them.
-  - Struct and record are frozen objects with a `kind` discriminant, so
-    pattern matching is `isRecord(v) && isSymbol(v.label, 'op:deliver')`.
-  - A struct is an entry array, not a JS object or `Map`. Notation.md §Struct
-    allows any value as a key (decision `syrup-any-struct-key`, decided), and
-    a JS object or `Map` would key by string or by identity.
-  - Decoded containers are frozen so that later nodes can share them safely
-    (decision `frozen-returned-values`, decided).
-  - (Notation.md §Value; Model.md §Struct, §Symbol.)
-- **D2: Canonical struct key order is the encoded key bytes, compared bytewise.**
-  (no separate decision record; it is the order `strict-syrup-decoding`,
-  decided, and `equality-by-canonical-encoding`, convention, rely on)
-  This follows syrup draft-specification.md §Dictionaries and §Sorting
-  Algorithm, and both reference encoders sort on the encoded key. zoo.bin
-  confirms that the length prefix takes part in the comparison (`4'name`
-  before `6'alive?`). Values do not take part in the comparison. Notation.md
-  is silent on ordering.
-- **D3: Decoding is strict: only canonical input is accepted.** (decision
-  `strict-syrup-decoding`, decided) That means no leading zeros, no `0-`,
-  keys sorted and unique, the canonical NaN only, and no whitespace. Upstream
-  encoders always emit canonical form, and the reference decoders (syrup
-  impls, test-suite contrib/syrup.py) check none of this. Strictness makes
-  bytes↔value a bijection (SYRUP-DEC-17). Signatures over Syrup bytes (CapTP
-  handoffs) and bytewise comparison of encodings (CapTP crossed hellos) then
-  cannot be confused by alternate encodings of the same value.
-- **D4: Whitespace is rejected.** (decision `reject-syrup-whitespace`,
-  decided) Notation.md says that "both grammars ignore" SP/HT/CR/LF between
-  tokens, and its examples are spaced (`{ 1"a 10+ … }`). The Python and Racket
-  readers skip whitespace before a value, though not before a closing
-  delimiter. The Syrup draft spec is silent, and no encoder emits whitespace.
-  We read Notation's rule as describing the presentation of the grammar, so
-  the spaced examples appear unspaced in V37/V38/V45. Accepting whitespace
-  would break SYRUP-DEC-17. It is also ambiguous whether a length prefix and
-  its payload count as separate tokens.
-- **D5: Non-canonical NaN is rejected on decode, and every NaN is canonicalised
-  on encode.** (decisions `reject-noncanonical-nan` and
-  `canonical-nan-encoding`, both decided) Model.md §Float64 collapses all
-  NaNs to one abstract NaN and names `0x7ff8000000000000` as canonical.
-  Notation.md §Float64 gives exactly those bytes for `nan`. Model.md also says
-  other NaN encodings "may validly round trip". We reject them anyway, for
-  D3's bijection. Implementation note: the test must be on the 8 input bytes.
-  JS engines may canonicalise NaN payloads when a float is read (for example
-  through `DataView.getFloat64`), so reading the number and then checking or
-  re-encoding it cannot detect a non-canonical NaN on every engine, even
-  where V8 happens to preserve payloads.
-- **D6: -0 is preserved.** (no separate decision record; follows Model.md, and
-  the key examples of `syrup-any-struct-key`, decided) Model.md §Float64 says
-  "OCapN preserves the distinction between +0 and -0". So +0 and -0 are
-  distinct struct keys (V44).
-- **D7: Sets and single floats are rejected with `UNSUPPORTED_TYPE`.**
-  (decision `syrup-ocapn-subset-only`, decided) Both are in the Syrup draft
-  but not in Notation.md's list of concrete types, and Model.md says "OCapN
-  provides no support for other floating point precisions". The legacy csexp
-  delimiters `(`, `l`, `d`, `e` that the reference readers accept are
-  `UNEXPECTED_BYTE`, because they are not in either spec.
-- **D8: Strings and symbols must be well-formed Unicode.** (decision
-  `strict-unicode-text`, decided) Lone surrogates fail on encode
-  (`LONE_SURROGATE`). Invalid UTF-8, including encoded surrogates, fails on
-  decode (`INVALID_UTF8`), following Notation.md §String/§Symbol and Model.md
-  §String. A leading U+FEFF is content, not a BOM. The empty symbol is
-  allowed, because Notation.md defines a symbol as any sequence of code
-  points. The abstract-notation `name` grammar restricts only the notation.
-  Well-formedness is defined by surrogate pairing (SYRUP-ENC-7) rather than by
-  `String.prototype.isWellFormed`, which the `es2023` lib does not type.
-- **D9: The record label may be any value, and `<>` is an error.** (decision
-  `record-label-any-value`, decided) Notation.md §Record says the first value
-  "may be any value". The syrup spec says that a record has a label. A record
-  with no label has no representation in our type.
-- **D10: Limits.** (decisions `syrup-limits`, needs-owner, and
-  `syrup-limit-defaults`, needs-owner; the 256 MiB size default follows the
-  owner's rulings on `syrup-limit-defaults` and `frame-size-default`,
-  decided)
-  - The defaults are depth 128, 1024 digits and 256 MiB per value, and
-    256 MiB per encoding (D21). The owner set the size defaults to 256 MiB so
-    that one large message (for example a JS bundle sent as a string) passes
-    end to end with the messages frame limit. Depth and digits are working
-    choices: generous for CapTP traffic and safe for a recursive
-    implementation.
-  - The option caps (depth 1000, 100000 digits) keep a recursive
-    implementation within Node's default stack, and keep `BigInt` conversion
-    within a bounded cost. The size caps are 2^52, so that `s + M` is a safe
-    integer for every stream shorter than 2^52 bytes (SYRUP-ERR-3; hole
-    `syrup-0008`). Longer streams (about 4.5 PB) are outside the contract.
-  - Size is checked before availability, so a stream peer cannot make us
-    buffer or allocate beyond `maxValueBytes` with a large length prefix.
-  - A digit run is bounded before its terminator is seen, because only the
-    terminator tells an integer from a length.
-  - Upstream sets no limits.
-- **D11: The error order is the order of a single left-to-right pass.**
-  (decision `fixed-check-order`, convention; the `INVALID_UTF8` offset is
-  from `error-classes-and-codes`, convention) Each check has a defined
-  position, so error codes and offsets are deterministic when an input has
-  several faults, and `decodePrefix` is monotone (SYRUP-DEC-15).
-  `INVALID_UTF8` reports the start of the string token, not the position of
-  the bad byte, so implementations can use `TextDecoder`.
-- **D12: A stream decoder is provided in addition to `decodePrefix`.**
-  (decision `syrup-incremental-decoders`, convention) Re-running
-  `decodePrefix` on a growing buffer after every chunk is quadratic under
-  adversarial chunking (1 byte per packet), which would make the stream
-  netlayer violate NQ-1. A resumable decoder makes O(n) possible. How it
-  reports values and failures is D22.
-- **D13: No `equals` export.** (decision `equality-by-canonical-encoding`,
-  convention) `compareBytes(encode(a), encode(b)) === 0` is the canonical
-  equality, and it matches Model.md's pass-invariant equality for these
-  types: bitwise floats with all NaNs equal, and structs independent of
-  order. A separate structural equality would need its own specification and
-  could drift from it. `compareBytes` is exported so that later nodes (for
-  example, the crossed-hellos comparison in CapTP Specification.md) use
-  exactly the canonical order.
-- **D14: Helpers do not validate.** (decision
-  `syrup-helpers-do-not-validate`, convention) `symbol`, `struct` and
-  `record` only build values. All validation happens in `encode`, in one
-  place, so there is one rule for what counts as valid. The helpers' copy,
-  identity and ordering behaviour is in the Contract prose because dependants
-  rely on it (holes `shared-0006`, `shared-0007`).
-- **D15: `encode` checks shape, then depth, then well-formedness, then size,
-  then children.** (decision `fixed-check-order`, convention) A container's
-  own shape (SYRUP-ENC-13) is checked before its depth, and a struct's whole
-  `entries` array is checked before any key (SYRUP-ENC-15). A malformed object
-  is a caller bug whatever its depth, so it is reported first. Checking the
-  shape up front also lets an implementation sort keys with a single
-  validated pass. The output count comes after the value's own checks, so a
-  value that could never be encoded is reported as such rather than as too
-  large.
-- **D16: Struct and record are recognised by `kind`.** (decision
-  `syrup-duck-typed-values`, convention) `encode` recognises them by their
-  `kind` property, not by prototype or by having been built by a helper, so
-  later nodes and callers can build values as object literals. Symbols are
-  not duck-typed: only a JS symbol is a Syrup symbol (D20). How `encode`
-  treats objects that merely imitate these shapes (a function or `Map`
-  carrying a `kind`, inherited properties) is outside the contract (D17).
-- **D17: Where the contract stops.** (decision `closed-world-contracts`,
-  decided; the argument checks that remain follow `runtime-argument-checks`,
-  convention) Only our own layers call this unit, so arguments are assumed to
-  be genuine values of their declared types, and whatever this node does not
-  state is outside the contract. The checks that remain catch honest mistakes
-  cheaply: a value that is not a `SyrupValue` at all (`INVALID_VALUE`),
-  out-of-range options (`RangeError`), a non-`Uint8Array` input or a missing
-  `onValue` (`TypeError`). Hostile or imitation arguments (getters, `Proxy`
-  objects, overridden methods on input arrays, objects that only pass
-  `instanceof Uint8Array`, inherited option or value properties, detached or
-  shared buffers) and the receiver of `push` are outside the contract, as are
-  incidental shapes such as where an error's `name`, `code` and `offset`
-  live, or whether `pending` is a getter. This resolves holes `shared-0001`
-  to `shared-0003` and `syrup-0005`, `syrup-0018`, `syrup-0020` for syrup.
-- **D18: `LIMIT_SIZE` is eager, and allocation follows arrival.** (decision
-  `syrup-eager-size-limit`, convention) The size check runs as soon as byte
-  `s + M` is needed (SYRUP-DEC-1), not when it arrives, so a stream peer
-  cannot park an unfinished value of exactly M bytes, and `pending` stays
-  below M (SYRUP-STREAM-6). A payload is never allocated from its declared
-  length alone (SYRUP-LIM-3), so a large but allowed length cannot force a
-  large allocation, and an allocation failure never surfaces as a
-  `RangeError`.
-- **D19: A non-`Uint8Array` chunk does not fail a stream.** (decision
-  `stream-failure-semantics`, convention, for this part) The `TypeError` is a
-  local programming error, not a protocol fault, so the decoder keeps its
-  state (SYRUP-STREAM-3). Once a decoder has failed, the stored error takes
-  precedence, so a failed connection always reports the protocol fault. A
-  re-entrant `push` is the same kind of local error and is treated the same
-  way (SYRUP-STREAM-8).
-- **D20: A Syrup symbol is the registered JS symbol `Symbol.for(name)`.**
-  (decision `native-js-symbols`, decided) This is what Endo's `@endo/ocapn`
-  does, so values pass between the layers without conversion. Registered
-  symbols are never garbage-collected, so a peer that sends many distinct
-  symbol names grows the process-wide symbol registry for the life of the
-  process. The owner accepted this to match Endo; the per-value size limit
-  bounds each message, not the registry's total. On encode, a symbol that is
-  not registered (`Symbol('x')`, or a well-known symbol such as
-  `Symbol.iterator`, for which `Symbol.keyFor` is undefined) has no name and
-  is `INVALID_VALUE`. Names starting with `@@` are accepted on decode and on
-  encode, like any other name. Endo's pass-style maps `@@x` names to
-  well-known symbols and its passable layer rejects them; that rejection
-  belongs to a later layer (the owner's ruling on `native-js-symbols`), not to
-  this codec.
-- **D21: `encode` has an output limit.** (owner's ruling on hole
-  `syrup-0004`; default from the ruling on `frame-size-default`, decided) A
-  value with shared subvalues can have an encoding exponentially larger than
-  itself, so without a limit "nothing else is thrown" cannot hold. The count
-  is taken during the walk, one value at a time (SYRUP-ENC-17), so `encode`
-  stops after O(L) work instead of first building or measuring the whole
-  output, and the point at which it stops is defined relative to the other
-  encode errors (SYRUP-ENC-15). It reuses `LIMIT_SIZE` with `offset`
-  undefined, like every encode error.
-- **D22: The stream decoder delivers values through a callback, then throws.**
-  (owner's ruling on hole `shared-0008`; it supersedes the "failing push
-  returns nothing" part of `stream-failure-semantics`, convention) A failing
-  `push` first delivers every value completed before the fault and then
-  throws in the same call, as Endo dispatches each message before failing, so
-  what a caller receives does not depend on how the bytes were split
-  (SYRUP-STREAM-9). Returning an array could not do both, because a call that
-  throws returns nothing; carrying the values on the error would make every
-  caller handle values in two places. So values go to `onValue` as they
-  complete. When `onValue` throws, the decoder stops at once and propagates
-  the exception unchanged, but stays usable, with the undelivered bytes kept
-  (SYRUP-STREAM-7). This is the least surprising choice: no byte is lost, no
-  value is delivered twice, a caller's own exception is never turned into a
-  protocol failure or stored and rethrown later, and it is what a direct
-  implementation (update the state, then call `onValue`) does anyway. A
-  re-entrant `push` would interleave two deliveries on one decoder, so it is
-  refused (SYRUP-STREAM-8). `pending` keeps one definition throughout
-  (SYRUP-STREAM-5), including after a failure, where the decoder releases its
-  buffer but `pending` still reports the bytes it was given and did not
-  deliver.
+- **D1: Primitives plus frozen tagged objects.** (`syrup-value-representation`,
+  convention; its symbol clause is superseded by `native-js-symbols`, D20)
+  Integer → `bigint`, so `number` can only mean float64 and `-0`/`NaN` behave
+  natively; byte array → `Uint8Array`; list → plain array; symbol → registered
+  JS symbol. Struct and record are frozen objects with a `kind`, so matching is
+  `isRecord(v) && isSymbol(v.label, 'op:deliver')`. A struct is an entry array,
+  not an object or `Map`, because any value may be a key (`syrup-any-struct-key`,
+  decided). Decoded containers are frozen so later nodes can share them
+  (`frozen-returned-values`, decided).
+- **D2: Struct keys are ordered by their encoded bytes.** (no separate record;
+  relied on by `strict-syrup-decoding`, decided, and
+  `equality-by-canonical-encoding`, convention) As in syrup's §Sorting
+  Algorithm and both reference encoders; zoo.bin confirms the length prefix
+  takes part (`4'name` before `6'alive?`).
+- **D3: Decoding is strict.** (`strict-syrup-decoding`, decided) Only canonical
+  input is accepted, so bytes↔value is a bijection (SYRUP-DEC-17) and
+  signatures or bytewise comparisons over Syrup cannot be confused by
+  alternate encodings. The reference decoders check none of this.
+- **D4: Whitespace is rejected.** (`reject-syrup-whitespace`, decided)
+  Notation.md's "both grammars ignore" SP/HT/CR/LF describes how the grammar
+  is written, not the wire; accepting it would break SYRUP-DEC-17.
+- **D5: Only the canonical NaN is accepted; every NaN is encoded canonically.**
+  (`reject-noncanonical-nan` and `canonical-nan-encoding`, both decided) The
+  test must be on the 8 input bytes: engines may canonicalise NaN payloads
+  when a float is read, so checking the decoded `number` cannot detect a
+  non-canonical NaN everywhere.
+- **D6: -0 is preserved** (no separate record; Model.md §Float64), so +0 and
+  -0 are distinct struct keys (V44).
+- **D7: Sets and single floats are `UNSUPPORTED_TYPE`.**
+  (`syrup-ocapn-subset-only`, decided) They are not in Notation.md's concrete
+  types. The legacy csexp delimiters `( l d e` are `UNEXPECTED_BYTE`.
+- **D8: Text must be well-formed Unicode.** (`strict-unicode-text`, decided)
+  Lone surrogates fail on encode, invalid UTF-8 on decode; a leading U+FEFF is
+  content; the empty symbol is allowed. Well-formedness is defined by
+  surrogate pairing, because the `es2023` lib does not type
+  `String.prototype.isWellFormed`.
+- **D9: A record label may be any value; `<>` is an error.**
+  (`record-label-any-value`, decided)
+- **D10: Limits.** (`syrup-limits` and `syrup-limit-defaults`, both
+  needs-owner; the 256 MiB size defaults follow the owner's rulings on
+  `syrup-limit-defaults` and `frame-size-default`, decided) Size defaults are
+  256 MiB per decoded value and per encoding, so one large message passes end
+  to end with the frame limit. Depth 128 and 1024 digits are working choices;
+  the caps (depth 1000, 100000 digits) keep a recursive implementation within
+  Node's stack and `BigInt` conversion bounded. Size caps are 2^52 so that
+  `s + M` is a safe integer for any stream shorter than 2^52 bytes (hole
+  `syrup-0008`). Size is checked before availability, and a digit run is
+  bounded before its terminator is seen. Upstream sets no limits.
+- **D11: Errors are reported in the order of one left-to-right pass.**
+  (`fixed-check-order`, convention; `error-classes-and-codes`, convention)
+  So codes and offsets are deterministic and `decodePrefix` is monotone.
+  `INVALID_UTF8` reports the token start so `TextDecoder` can be used.
+- **D12: A resumable stream decoder exists.** (`syrup-incremental-decoders`,
+  convention) Re-running `decodePrefix` after every chunk is quadratic under
+  1-byte chunks (NQ-1).
+- **D13: No `equals` export.** (`equality-by-canonical-encoding`, convention)
+  `compareBytes(encode(a), encode(b)) === 0` is the canonical equality and
+  matches Model.md's pass-invariant equality for these types.
+- **D14: Helpers do not validate.** (`syrup-helpers-do-not-validate`,
+  convention) All validation is in `encode`. The helpers' copy, identity and
+  ordering facts are in the Contract because dependants rely on them (holes
+  `shared-0006`, `shared-0007`).
+- **D15: `encode` checks shape, depth, well-formedness, size, then children.**
+  (`fixed-check-order`, convention) A malformed value is reported as such,
+  whatever its depth or size.
+- **D16: Struct and record are recognised by `kind`.**
+  (`syrup-duck-typed-values`, convention) Callers can build values as object
+  literals. Symbols are not duck-typed (D20).
+- **D17: Closed world.** (`closed-world-contracts`, decided; the remaining
+  argument checks follow `runtime-argument-checks`, convention) Only our own
+  layers call this unit, so arguments are assumed to be genuine values of
+  their declared types. The checks that remain catch honest mistakes cheaply.
+  Imitation or hostile arguments (getters, `Proxy`, overridden methods on
+  input arrays, fake typed arrays, inherited properties, detached or shared
+  buffers), receivers, and incidental shapes (where an error's properties
+  live, whether `pending` is a getter, prototypes and key order of results)
+  are outside the contract.
+- **D18: `LIMIT_SIZE` is eager, and allocation follows arrival.**
+  (`syrup-eager-size-limit`, convention) A peer can neither park an unfinished
+  M-byte value nor force an allocation from a declared length.
+- **D19: A non-`Uint8Array` chunk or a re-entrant `push` does not fail a
+  stream.** (`stream-failure-semantics`, convention, for this part) They are
+  local programming errors, not protocol faults. A failed decoder's stored
+  error takes precedence.
+- **D20: A Syrup symbol is `Symbol.for(name)`.** (`native-js-symbols`,
+  decided) As in Endo's `@endo/ocapn`, so values cross layers unconverted.
+  Registered symbols are never garbage-collected, so a peer sending many
+  distinct names grows the process-wide registry for the life of the process;
+  the owner accepted this to match Endo. A symbol `Symbol.keyFor` cannot name
+  (unregistered or well-known) is `INVALID_VALUE`. Names starting with `@@`
+  are ordinary here; rejecting them, as Endo's pass-style does, is a later
+  layer's job (the owner's ruling on `native-js-symbols`).
+- **D21: `encode` has an output limit.** (owner's ruling on hole `syrup-0004`;
+  default from `frame-size-default`, decided) Shared subvalues can make an
+  encoding exponentially larger than its value. Counting during the walk
+  (SYRUP-ENC-17) stops after O(L) work and places `LIMIT_SIZE` among the other
+  encode errors (SYRUP-ENC-15).
+- **D22: The stream decoder delivers through a callback, then throws.**
+  (owner's ruling on hole `shared-0008`, superseding the "failing push returns
+  nothing" part of `stream-failure-semantics`) As Endo dispatches each message
+  before failing, what a caller receives does not depend on chunking
+  (SYRUP-STREAM-9). A returned array cannot carry values out of a call that
+  throws, so values go to `onValue`. When `onValue` throws, the decoder stops,
+  propagates the exception unchanged and stays usable with the undelivered
+  bytes kept (SYRUP-STREAM-7): no byte is lost, nothing is delivered twice,
+  and a caller's own exception is never turned into a stored protocol
+  failure. `pending` keeps one definition throughout (SYRUP-STREAM-5).
 
 ## Open questions
 
