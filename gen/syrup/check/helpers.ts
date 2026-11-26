@@ -378,22 +378,34 @@ export function minTimes(small: () => void, big: () => void, runs = 7): [number,
 }
 
 /**
- * Times `make(n)` and `make(8n)` (each the minimum of 5 runs after a warm-up),
- * and repeats a failing comparison up to `attempts` times before reporting.
+ * Times `make(n)` and `make(8n)` (each the minimum of 7 interleaved runs after a
+ * warm-up), and repeats a failing comparison up to `attempts` times before reporting.
+ *
+ * The same comparison is first made one size down, for n/8 and n. If it fails
+ * there in every attempt while the n runs take at least 100 ms of CPU each, the
+ * check fails without running 8n: such a ratio is far beyond scheduling noise,
+ * and a superlinear implementation would otherwise take hours at 8n.
  */
 export function scalingRatio(make: (n: number) => () => void, n: number, limit: number, attempts = 5): { ok: boolean; ratios: number[]; times: Array<[number, number]> } {
-  const ratios: number[] = [];
-  const times: Array<[number, number]> = [];
-  for (let a = 0; a < attempts; a++) {
-    const small = make(n);
-    const big = make(8 * n);
-    const [ts, tb] = minTimes(small, big);
-    const ratio = tb / Math.max(ts, 0.05);
-    ratios.push(ratio);
-    times.push([ts, tb]);
-    if (ratio < limit) return { ok: true, ratios, times };
+  const compare = (lo: number, tries: number, runs: number): { ok: boolean; ratios: number[]; times: Array<[number, number]> } => {
+    const ratios: number[] = [];
+    const times: Array<[number, number]> = [];
+    for (let a = 0; a < tries; a++) {
+      const small = make(lo);
+      const big = make(8 * lo);
+      const [ts, tb] = minTimes(small, big, runs);
+      const ratio = tb / Math.max(ts, 0.05);
+      ratios.push(ratio);
+      times.push([ts, tb]);
+      if (ratio < limit) return { ok: true, ratios, times };
+    }
+    return { ok: false, ratios, times };
+  };
+  if (n % 8 === 0) {
+    const pre = compare(n / 8, 3, 5);
+    if (!pre.ok && pre.times.every(([, tb]) => tb >= 100)) return pre;
   }
-  return { ok: false, ratios, times };
+  return compare(n, attempts, 7);
 }
 
 export function assertScaling(make: (n: number) => () => void, n: number, limit: number, label = ''): void {
