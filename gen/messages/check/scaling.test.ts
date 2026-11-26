@@ -8,26 +8,42 @@ import type { SyrupValue } from '../../syrup/index.ts';
 import { createFrameDecoder, frame, opFromSyrup, collectDescriptors, mapDescriptors } from '../index.ts';
 import { Rng } from './gen.ts';
 
-function minTime(f: () => void, runs = 7): number {
+// CPU time (user + system) of one call, which descheduling under parallel suites does
+// not inflate the way wall-clock time is inflated.
+function cpu(f: () => void): number {
+  const t0 = process.cpuUsage();
   f();
-  let best = Infinity;
-  for (let i = 0; i < runs; i++) {
-    const t0 = process.hrtime.bigint();
-    f();
-    const t = Number(process.hrtime.bigint() - t0);
-    if (t < best) best = t;
+  const d = process.cpuUsage(t0);
+  return d.user + d.system;
+}
+
+/** Repetitions so that one measurement of f takes at least ~20 ms of CPU. */
+function reps(f: () => void): number {
+  let k = 1;
+  for (;;) {
+    let t = 0;
+    for (let i = 0; i < k; i++) t += cpu(f);
+    if (t >= 20000 || k >= 1 << 16) return k;
+    k *= 2;
   }
-  return best;
 }
 
 function scales(name: string, make: (n: number) => () => void, n: number): void {
   const small = make(n);
   const big = make(8 * n);
+  small(); big(); // warm-up
+  const k = reps(small);
+  const ks = (f: () => void, times: number): number => cpu(() => { for (let i = 0; i < times; i++) f(); }) / times;
   let ratio = Infinity;
   for (let attempt = 0; attempt < 4 && ratio >= 24; attempt++) {
-    const a = minTime(small);
-    const b = minTime(big);
-    ratio = b / Math.max(a, 1);
+    let a = Infinity;
+    let b = Infinity;
+    for (let i = 0; i < 5; i++) {
+      // interleaved so that both sizes see the same machine conditions
+      a = Math.min(a, ks(small, k));
+      b = Math.min(b, ks(big, Math.max(1, Math.ceil(k / 8))));
+    }
+    ratio = b / Math.max(a, 1e-3);
   }
   assert.ok(ratio < 24, `${name}: time ratio 8n/n = ${ratio.toFixed(1)}`);
 }

@@ -1,0 +1,39 @@
+{
+  "id": "crypto",
+  "nodeHash": "ba90b7d8a641b9748a629dd8026499be17e11d924546cb9cc8161c34c361e3cf",
+  "deps": {
+    "syrup": "b2ec3da81637441b7d5be8a0fb94102f6fa371be1fdfb972d5b29b96bfac1ec6"
+  },
+  "constraints": {
+    "boundaries": "06e007dbfcc0685df131512d2de6556b86fda98f7049d6dc346013ded52005f7",
+    "deterministic": "4a17ecb85968bdd8d7bf4a60e9c37885f7acc90c4cf31de0ee57995b86ebbeaf",
+    "no-deps": "69d4519d5cd46c218fda14b71caf7864ef4e2a8b4438851413a58e1ffb5a82f4",
+    "non-quadratic": "932085b834e4e9b3b555d56cbc16d1c98b5fe78f873041a0111bd8864d3ebb24",
+    "traceability": "03fbd6dbef82c663a3f8d45912597c02f34423ee369f67d5da72726ece974ca7",
+    "typescript": "6a578c11a812d162a51f1f96405505969f3c9faa978a8b63b05f3fb6664066e2"
+  },
+  "files": {
+    "bytes.ts": "50966fe4c2c698335a34300bbad029230245ebfdf1c491111a74b3fd7e5f28b9",
+    "check/adv-CRYPTO-OUT-1-CRYPTO-SIGN-1-empty-message-result.test.ts": "ecaae9064515b0be08c6a0016333b7b3cd43039be00ecc5fee456d9872bfa291",
+    "check/adv-CRYPTO-PRIV-1-no-outside-construction.test.ts": "3027844685cea1d594db5d0ff540073964fb0ee50bc998cdc29cc92f0eda4200",
+    "check/adv-CRYPTO-WIRE-2-CRYPTO-WIRE-4-unregistered-symbols.test.ts": "5ba630d798bc981206bb667407655c3baf42b706bb218cdff86eadae4b81a440",
+    "check/adv-CRYPTO-WIRE-4-tag-per-position.test.ts": "dc8e7f3d112aa90755031d638a837b2e240b055f9dcc6eefda77396bf2e51597",
+    "check/api.test.ts": "a62884839c0ebad196b012294483ef6a1181226feaa197f800a900c1b3984e81",
+    "check/extract-vectors.ts": "ac95c6dc26a6fe53f49ca7fc93816e94de768106ab624935db4592ea9d818098",
+    "check/helpers.ts": "9d136a795451748ece9ef5da732e92a08262103db7a6c6b03235dbb60bc59a76",
+    "check/nq.test.ts": "52e87e4692822701efe07b118abb7a4336e675f6e0fe19de494effc033e474d4",
+    "check/oracle.test.ts": "f58e4d0c1173e60e1fdb9254fe2c595a6f630bb798b2df1750e1965c6bcc0e71",
+    "check/ref.ts": "759187b2992e42e4dfab3b633f93f26a0b514acb2504a1808bed99e219251c27",
+    "check/vectors.data.ts": "84562ea26b888bd0a76ff3a8acf03d941430e35477a0d3f5bdf9d5d05d5e3b88",
+    "check/vectors.test.ts": "1ba1bc7982d22a49c4894ad98136b999ca6343de71f6326394c168043c59e990",
+    "check/wire.test.ts": "ac90dfc5725fb206ccc87690650158b68f5ef5765bedd5d7609b57766844600f",
+    "ed25519.ts": "ebacfd1070d946b0e8586466e5690ceaf24575130295a8f7521fc9be256921b0",
+    "errors.ts": "d6f5ce746a88382c5034a90a71319193122d6a89ef12266422efc476740c88bc",
+    "ids.ts": "01f8f68501cedb19194686ac0be2bad8a409758642955e9bbdc814c366040771",
+    "index.ts": "7171359b305c0619560efd092e676f54fa3d02d5fa19a3ea47d5c8a0fd541fc9",
+    "keys.ts": "f4507f6efb5ebcbcbbb2faed3f66f3d18e35c8f9a7bf82c319a5252136053670",
+    "random.ts": "6a6f1e3a37a74912125e9309e596d9a3be696cf2823b7e70a1dc3c82e530b332",
+    "sign.ts": "bcf861dfdcfe666f03a7e0cdf0fe91b2e4161c470b0da9868838f0e1bc3f2b80",
+    "wire.ts": "ad5375b775fb05daa6486b886d54fc94df7d5657139ad7d2ba34a521e06aa447"
+  }
+}

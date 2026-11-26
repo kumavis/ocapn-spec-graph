@@ -51,6 +51,46 @@ function checkExpect(f: () => unknown, ex: Expect, label: string): void {
   }
 }
 
+// Test registrars with literal requirement IDs (TRACE-1 reads the literal head of each name).
+const T: Record<string, (id: string, f: () => void) => void> = {
+  'MSG-BYTES-2': (id, f) => { test(`MSG-BYTES-2: ${id}`, f); },
+  'MSG-ERR-1, MSG-BYTES-2': (id, f) => { test(`MSG-ERR-1, MSG-BYTES-2: ${id}`, f); },
+  'MSG-BYTES-1': (id, f) => { test(`MSG-BYTES-1: ${id}`, f); },
+  'MSG-FRAME-1': (id, f) => { test(`MSG-FRAME-1: ${id}`, f); },
+  'MSG-ENC-2': (id, f) => { test(`MSG-ENC-2: ${id}`, f); },
+  'MSG-TYPE-1': (id, f) => { test(`MSG-TYPE-1: ${id}`, f); },
+  'MSG-TYPE-2': (id, f) => { test(`MSG-TYPE-2: ${id}`, f); },
+  'MSG-ENC-1, MSG-RT-2': (id, f) => { test(`MSG-ENC-1, MSG-RT-2: ${id}`, f); },
+  'MSG-RT-2': (id, f) => { test(`MSG-RT-2: ${id}`, f); },
+  'MSG-ERR-1': (id, f) => { test(`MSG-ERR-1: ${id}`, f); },
+  'MSG-SIG-4': (id, f) => { test(`MSG-SIG-4: ${id}`, f); },
+  'MSG-SIG-5': (id, f) => { test(`MSG-SIG-5: ${id}`, f); },
+  'MSG-SIG-2': (id, f) => { test(`MSG-SIG-2: ${id}`, f); },
+  'MSG-SIG-3': (id, f) => { test(`MSG-SIG-3: ${id}`, f); },
+  'MSG-SIG-1': (id, f) => { test(`MSG-SIG-1: ${id}`, f); },
+  'MSG-OPT-1': (id, f) => { test(`MSG-OPT-1: ${id}`, f); },
+  'MSG-WALK-6': (id, f) => { test(`MSG-WALK-6: ${id}`, f); },
+  'MSG-WALK-4': (id, f) => { test(`MSG-WALK-4: ${id}`, f); },
+  'MSG-WALK-5': (id, f) => { test(`MSG-WALK-5: ${id}`, f); },
+  'MSG-FRAME-5': (id, f) => { test(`MSG-FRAME-5: ${id}`, f); },
+  'MSG-BYTES-3': (id, f) => { test(`MSG-BYTES-3: ${id}`, f); },
+  'MSG-DEC-1': (id, f) => { test(`MSG-DEC-1: ${id}`, f); },
+  'MSG-RT-1': (id, f) => { test(`MSG-RT-1: ${id}`, f); },
+  'MSG-FRAME-9': (id, f) => { test(`MSG-FRAME-9: ${id}`, f); },
+  'MSG-DEC-1, MSG-DEC-3, MSG-BYTES-2': (id, f) => { test(`MSG-DEC-1, MSG-DEC-3, MSG-BYTES-2: ${id}`, f); },
+  'MSG-DEC-2, MSG-DEC-3': (id, f) => { test(`MSG-DEC-2, MSG-DEC-3: ${id}`, f); },
+  'MSG-ENC-1, MSG-BYTES-1, MSG-FRAME-1': (id, f) => { test(`MSG-ENC-1, MSG-BYTES-1, MSG-FRAME-1: ${id}`, f); },
+  'MSG-ENC-1': (id, f) => { test(`MSG-ENC-1: ${id}`, f); },
+  'MSG-SIG-1, MSG-SIG-2, MSG-SIG-6': (id, f) => { test(`MSG-SIG-1, MSG-SIG-2, MSG-SIG-6: ${id}`, f); },
+  'MSG-SIG-4, MSG-SIG-6': (id, f) => { test(`MSG-SIG-4, MSG-SIG-6: ${id}`, f); },
+  'MSG-SIG-1, MSG-SIG-3': (id, f) => { test(`MSG-SIG-1, MSG-SIG-3: ${id}`, f); },
+};
+function named(ids: string, id: string, f: () => void): void {
+  const t = T[ids];
+  if (t === undefined) throw new Error(`no registrar for ${ids}`);
+  t(id, f);
+}
+
 // ---------- K ----------
 
 test('MSG-REC-2: K rows are the crypto and locators wire forms the vectors use', () => {
@@ -111,7 +151,7 @@ for (const r of table('MF').rows) {
   const id = r[0] ?? '';
   const fn = col(t, r, 'function');
   const ids = fn === 'opFromSyrup' ? 'MSG-DEC-1, MSG-DEC-3, MSG-BYTES-2' : 'MSG-DEC-2, MSG-DEC-3';
-  test(`${ids}: ${id}`, () => {
+  named(ids, id, () => {
     const input = hex(expand(code(col(t, r, 'input (hex)'))));
     const v = S.decode(input);
     const c = col(t, r, 'code');
@@ -139,7 +179,7 @@ for (const r of table('TE').rows) {
   const id = r[0] ?? '';
   const call = col(t, r, 'call');
   const ids = call === 'opToSyrup' ? 'MSG-ENC-1, MSG-BYTES-1, MSG-FRAME-1' : 'MSG-ENC-1';
-  test(`${ids}: ${id}`, () => {
+  named(ids, id, () => {
     const arg = evaluate(code(col(t, r, 'argument')));
     const c = code(col(t, r, 'code'));
     const cause = code(col(t, r, 'cause code')) || undefined;
@@ -289,7 +329,7 @@ for (const r of table('SG').rows) {
   const id = r[0] ?? '';
   const call = code(col(t, r, 'call'));
   const isStart = call.startsWith('buildStartSession');
-  test(`${isStart ? 'MSG-SIG-1, MSG-SIG-2' : 'MSG-SIG-4'}, MSG-SIG-6: ${id}`, () => {
+  named(isStart ? 'MSG-SIG-1, MSG-SIG-2, MSG-SIG-6' : 'MSG-SIG-4, MSG-SIG-6', id, () => {
     const result = evaluate(call);
     const resCell = code(col(t, r, 'result'));
     if (/^(OP|DE)\d+$/.test(resCell)) assert.deepStrictEqual(result, typed(resCell));
@@ -324,7 +364,7 @@ for (const r of table('SV').rows) {
   const id = r[0] ?? '';
   const call = code(col(t, r, 'call'));
   const ids = call.startsWith('verifyStartSession') ? 'MSG-SIG-3' : call.startsWith('verifyEnvelope') ? 'MSG-SIG-5' : 'MSG-SIG-1, MSG-SIG-3';
-  test(`${ids}: ${id}`, () => {
+  named(ids, id, () => {
     assert.equal(evaluate(call), evaluate(code(col(t, r, 'result'))));
   });
 }
@@ -354,7 +394,7 @@ for (const r of table('O').rows) {
   const t = table('O');
   const id = r[0] ?? '';
   const ids = O_IDS[id] ?? 'MSG-ERR-1';
-  test(`${ids}: ${id}`, () => {
+  named(ids, id, () => {
     checkExpect(() => evaluate(code(col(t, r, 'expression'))), parseExpect(col(t, r, 'result')), id);
   });
 }
