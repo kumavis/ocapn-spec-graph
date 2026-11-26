@@ -10,6 +10,8 @@ const DIGIT_0 = 0x30;
 const DIGIT_9 = 0x39;
 const EMPTY = new Uint8Array(0);
 const MIN_ACC = 256;
+// req: MSG-FRAME-4 — the largest maxValueBytes the syrup contract accepts
+const SYRUP_MAX_VALUE_BYTES = 4503599627370496; // 2 ** 52
 
 // req: MSG-FRAME-1
 export function frame(op: Op, options?: EncodeOptions): Uint8Array {
@@ -55,8 +57,10 @@ class StreamFrameDecoder implements FrameDecoder {
   constructor(onOp: (op: Op) => void, maxFrameBytes: number, maxDepth: number, maxIntegerDigits: number) {
     this.#onOp = onOp;
     this.#maxFrameBytes = maxFrameBytes;
-    // req: MSG-FRAME-4 — no size limit below N
-    this.#decodeOptions = Object.freeze({ maxDepth, maxIntegerDigits, maxValueBytes: maxFrameBytes });
+    // req: MSG-FRAME-4 — maxValueBytes at syrup's maximum (2^52): the frame limit already bounds
+    // the payload, so the payload decode never reports LIMIT_SIZE (an inner length running past
+    // the payload's end is TRUNCATED, whatever maxFrameBytes is)
+    this.#decodeOptions = Object.freeze({ maxDepth, maxIntegerDigits, maxValueBytes: SYRUP_MAX_VALUE_BYTES });
   }
 
   // req: MSG-FRAME-6
