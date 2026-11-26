@@ -52,4 +52,4 @@ Endo-change: MSG-FRAME-2/3 would accept leading zeros, and MSG-FRAME-4 would acc
 a payload with zero or several records instead of `TRUNCATED`/`TRAILING_BYTES`.
 The frame bytes Endo emits are already accepted by our decoder.
 
-Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo frames the same way (`<len>:<payload>`); the bytes we emit are accepted by Endo. Endo's extra leniencies on receive (leading zeros in the length, several records per payload, a bad header only logged) are not copied.
+Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo frames the same way (`<len>:<payload>`); the bytes we emit are accepted by Endo. Endo's extra leniencies on receive (leading zeros in the length, several records per payload, a bad header only logged) are not copied.

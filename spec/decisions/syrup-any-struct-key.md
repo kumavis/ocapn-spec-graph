@@ -38,4 +38,4 @@ Syrup Dictionaries with non-string keys" (`packages/ocapn/src/syrup/README.md:18
 Endo-verdict: conflicts-with-drafts
 Endo-change: the record's own "String keys only in the codec" alternative: type checks in SYRUP-ENC-13 and SYRUP-DEC-14, SYRUP-ENC-12's NaN and 0/-0 key examples removed, vector V42 invalid. An "Endo debug" variant would also allow symbol keys.
 
-Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo differs because it follows an older dialect or is narrower than the drafts; the drafts win, so the working choice stands.
+Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo differs because it follows an older dialect or is narrower than the drafts; the drafts win, so the working choice stands.

@@ -38,4 +38,4 @@ rejects -0 bytes (`decode.js:236-241` "Non-canonical zero"), which our SYRUP-DEC
 Endo-verdict: same
 Endo-change: none for NaN. (Endo's -0 rejection on decode is a separate difference from SYRUP-DEC-8 and Model.md, reported separately.)
 
-Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.
+Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo does the same; the working choice stands.

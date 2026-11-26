@@ -48,4 +48,4 @@ Endo-verdict: same
 Endo-change: none. When the passable-value node is written, state that the
 `desc:tagged` tag is a Symbol and that `desc:error` has exactly one String field.
 
-Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.
+Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo does the same; the working choice stands.

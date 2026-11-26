@@ -103,7 +103,7 @@ Endo-change: to match Endo, the failing `push` must still deliver the values com
 
 ## Ruling (2026-11-26)
 
-By the owner's standing rule `match-endo-ocapn`: Endo dispatches every valid
+From the triage against endojs/endo (04974c8): Endo dispatches every valid
 value or message completed before a failure and then throws, on both its Syrup
 reader and its framed transport, so the outcome does not depend on chunking.
 The owner separately said a failure must throw, not be deferred. So: a failing

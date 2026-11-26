@@ -8,18 +8,17 @@ status: open
 blocks: true
 evidence: []
 ---
-# The locators node admits bare peer locators as values; the decision now admits only sturdyrefs
+# The locators node offers `locatorFromSyrup` for a use that does not exist
 
-Decision `locator-passable-extension` was settled by the owner's standing rule
-`match-endo-ocapn`: Endo admits only `ocapn-sturdyref` records as values in
-passable positions and rejects a bare `ocapn-peer` record there ("Unexpected
-record type"). The node's `locatorFromSyrup` (LOC-SYR-7) still dispatches on
-both labels for that purpose.
+The owner decided that peer locators are not passable values (decision
+`locator-passable-extension`). `locatorFromSyrup` (LOC-SYR-7) exists only to
+decode "a locator found in a passable position" by dispatching on the record
+label. Every real use knows which record it expects: `peerFromSyrup` for the
+two protocol fields, `sturdyRefFromSyrup` for a sturdyref.
 
 ## Resolution
 
-Proposed: keep `locatorFromSyrup` for callers that hold a record of either
-kind, but state in LOC-SYR-7 and its decision note that only sturdyrefs are
-passable values; the restriction itself belongs to the future passable-value
-node. Add a vector there: a bare `ocapn-peer` record in message arguments is
-rejected.
+Proposed: remove `locatorFromSyrup` and LOC-SYR-7 from the node (a contract
+change, so `messages` is re-checked; it does not use the function). Whether a
+sturdyref record may be a message argument is settled in the passable-value
+node, not here.

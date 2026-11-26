@@ -34,4 +34,4 @@ That is a separate point: Model.md says "OCapN preserves the distinction between
 Endo-verdict: same
 Endo-change: none for NaN. (The -0 collapse does not match SYRUP-ENC-12's "0 and -0 are distinct keys" or Model.md; this is reported separately.)
 
-Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.
+Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo does the same; the working choice stands.
