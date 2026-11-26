@@ -1,7 +1,7 @@
 ---
 id: no-legacy-shape-decoding
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-DEC-3, MSG-DEC-1, MSG-REC-1, MSG-REC-2]
 sources: [upstream:ts-op-deliver, upstream:ts-op-listen, upstream:ts-op-start-session, messages#D1, divergences#18, divergences#20]
 ---
@@ -48,3 +48,5 @@ Endo-change: to talk to Endo, the decoder (MSG-REC-1, MSG-REC-2, MSG-DEC-1, MSG-
 would have to accept these shapes, and the encoder would have to emit them. That
 is the item 58 profile, which goes further than this decision's lenient-decode
 alternative, because Endo rejects the draft shapes in turn.
+
+Ruling (2026-11-26, PM judgment at the owner's direction): keep. The codec emits and accepts only the Nov 2026 draft shapes. If interoperability with the older dialect is wanted, it is a separate profile, not leniency in this codec.

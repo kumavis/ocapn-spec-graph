@@ -1,7 +1,7 @@
 ---
 id: syrup-limit-defaults
 kind: decision
-status: needs-owner
+status: decided
 affects: [SYRUP-LIM-1, SYRUP-OPT-2, MSG-OPT-1, MSG-WALK-6]
 sources: [syrup#D10, syrup#Q3, messages#D16]
 ---
@@ -39,3 +39,5 @@ Endo-verdict: silent
 Endo-change: none
 
 Ruling (2026-11-26, owner): `maxValueBytes` default becomes 256 MiB (268435456), following the owner's frame-size ruling; depth 128 and 1024 digits stand as working choices.
+
+Ruling (2026-11-26, PM judgment at the owner's direction): keep depth 128 and 1024 digits; the size default is 256 MiB per the owner's frame-size ruling.

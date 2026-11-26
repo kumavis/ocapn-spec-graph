@@ -1,7 +1,7 @@
 ---
 id: all-query-params-are-hints
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-URIP-13, LOC-URIF-2]
 sources: [locators#Q7]
 ---
@@ -31,3 +31,5 @@ writes every hint entry and nothing else as a query parameter (util.js:37-43
 
 Endo-verdict: silent
 Endo-change: none
+
+Ruling (2026-11-26, PM judgment at the owner's direction): keep: every query parameter is a hint.

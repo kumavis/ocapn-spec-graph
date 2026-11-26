@@ -1,7 +1,7 @@
 ---
 id: query-plus-is-space
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-URIP-8, LOC-URIP-13]
 sources: [upstream:ts-ocapn-peer, locators#D11, locators#Q3, divergences#46]
 ---
@@ -29,3 +29,5 @@ hint keys and values with `encodeURIComponent` (packages/ocapn/src/client/util.j
 
 Endo-verdict: silent
 Endo-change: none
+
+Ruling (2026-11-26, PM judgment at the owner's direction): REVERSE the working choice: `+` in a query is a literal plus, as RFC 3986 says and as it already is in the path. `ocapn://` URIs are not HTML forms. The formatter is unaffected (it writes `%20` and `%2B`, never `+`), so round trip holds; only parsing of foreign URIs changes. The locators node still says space.

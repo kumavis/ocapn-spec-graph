@@ -1,7 +1,7 @@
 ---
 id: crypto-version-strings
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-CONST-1, MSG-REC-1, MSG-SIG-2, MSG-SIG-3]
 sources: [upstream:captp-op-start-session, upstream:ig-starting-sessions, messages#D2, messages#Q2, crypto#D15, divergences#14]
 ---
@@ -43,3 +43,5 @@ Endo-change: matching Endo means dropping `cryptoVersion` from the
 `op:start-session` row of MSG-REC-1 (and from MSG-CONST-1, MSG-SIG-2, MSG-SIG-3),
 which is the test-suite dialect (see no-test-suite-profile). Vectors OP1-OP3,
 SG1, SG2 and SV5 change.
+
+Ruling (2026-11-26, PM judgment at the owner's direction): keep. The draft contradicts itself, so send `Ed25519_SHA256` (the 'constructing' text) and accept either string (the 'receiving' text says `Ed25519`).

@@ -1,7 +1,7 @@
 ---
 id: syrup-limits
 kind: decision
-status: needs-owner
+status: decided
 affects: [SYRUP-DEC-4, SYRUP-DEC-11, SYRUP-ENC-14, SYRUP-LIM-4, SYRUP-LIM-5]
 sources: [syrup#D10, divergences#60]
 ---
@@ -35,3 +35,5 @@ until the stack overflows.
 
 Endo-verdict: silent
 Endo-change: none (to match Endo literally, the record's "No limits" alternative would apply: all listed requirements disappear).
+
+Ruling (2026-11-26, PM judgment at the owner's direction): keep: depth, digit-run and size limits exist, for the same reason.

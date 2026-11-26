@@ -1,7 +1,7 @@
 ---
 id: locator-uri-grammar
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-URIP-2, LOC-URIP-3, LOC-URIP-4, LOC-URIP-5, LOC-URIP-6, LOC-URIP-8, LOC-URIP-9, LOC-URIP-10, LOC-URIP-11, LOC-URIP-14, LOC-URIP-15, LOC-URIF-1, LOC-RT-4]
 sources: [upstream:locators-peer-uri, upstream:locators-sturdyref-uri, upstream:ts-ocapn-peer, locators#D10, divergences#46]
 ---
@@ -36,3 +36,5 @@ userinfo, fragments or trailing `/`.
 
 Endo-verdict: silent
 Endo-change: none
+
+Ruling (2026-11-26, PM judgment at the owner's direction): keep the node's own grammar (no reliance on the platform URL parser), with the owner's loosenings applied: empty designator, hint key and swiss number accepted; any transport name without `.`; `{}` hints written as a trailing `?`.

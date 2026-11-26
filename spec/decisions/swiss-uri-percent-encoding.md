@@ -1,7 +1,7 @@
 ---
 id: swiss-uri-percent-encoding
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-URIF-1, LOC-URIF-3, LOC-URIF-4, LOC-URIP-11, LOC-LIM-1]
 sources: [upstream:locators-sturdyref-uri, locators#D7, locators#Q1, divergences#46]
 ---
@@ -37,3 +37,5 @@ base64url (`+`), so the comment is not backed by code.
 
 Endo-verdict: silent
 Endo-change: none (but note the comment's base64url assumption, the alternative our decision rejected)
+
+Ruling (2026-11-26, PM judgment at the owner's direction): keep percent-encoding. It round-trips every byte string and writes an ASCII swiss number as itself, which is how the test suite's fixtures appear. Caveat: Endo has no URI code and one Endo comment assumes base64url; to be checked against Goblins' sturdyref URIs when that source is read.

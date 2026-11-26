@@ -1,7 +1,7 @@
 ---
 id: locator-limits
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-LIM-1, LOC-LIM-2, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-VAL-5, LOC-VAL-6, LOC-URIP-1, LOC-URIP-13, LOC-URIF-4, LOC-SYR-4]
 sources: [locators#D13, locators#Q5]
 ---
@@ -34,3 +34,5 @@ length limit. By accident Endo accepts any size that fits in memory.
 
 Endo-verdict: silent
 Endo-change: none
+
+Ruling (2026-11-26, PM judgment at the owner's direction): keep. Limits on peer-controlled sizes are needed for the non-quadratic constraint; the values (32 hints; 1024 bytes for designator, hint value and swiss number; 64 for transport and hint key) stand.
