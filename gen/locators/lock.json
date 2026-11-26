@@ -1,0 +1,44 @@
+{
+  "id": "locators",
+  "nodeHash": "bc84a5195c2f5506b9a6dbf6ed9110feddebcf7f120036d7802f60da93f6da0b",
+  "deps": {
+    "syrup": "b2ec3da81637441b7d5be8a0fb94102f6fa371be1fdfb972d5b29b96bfac1ec6"
+  },
+  "constraints": {
+    "boundaries": "06e007dbfcc0685df131512d2de6556b86fda98f7049d6dc346013ded52005f7",
+    "deterministic": "4a17ecb85968bdd8d7bf4a60e9c37885f7acc90c4cf31de0ee57995b86ebbeaf",
+    "no-deps": "69d4519d5cd46c218fda14b71caf7864ef4e2a8b4438851413a58e1ffb5a82f4",
+    "non-quadratic": "932085b834e4e9b3b555d56cbc16d1c98b5fe78f873041a0111bd8864d3ebb24",
+    "traceability": "03fbd6dbef82c663a3f8d45912597c02f34423ee369f67d5da72726ece974ca7",
+    "typescript": "6a578c11a812d162a51f1f96405505969f3c9faa978a8b63b05f3fb6664066e2"
+  },
+  "files": {
+    "base64url.ts": "b0468aba73cd6797ab0b9b2688bacd2b68973fd7ea1e65b0894509834ba56c87",
+    "check/adv-LOC-DEF-1-LOC-VAL-1-LOC-VAL-2-utf8-length-boundaries.test.ts": "74471db342cee5e20962a267e6565e036d17e789f8e211d5ff727054823605f0",
+    "check/adv-LOC-TYPE-1-LOC-TYPE-3-LOC-CTOR-3-frozen-arguments-not-aliased.test.ts": "c9b33fc0c5892c8150f8186f42bd893ede7ead8edb5832bfb4ffd1584e5f61ca",
+    "check/adv-LOC-URIP-1-length-is-code-units.test.ts": "918f3a943eb21d1a8dc852b229560ac6bebe0eeff419437fa9d4211b9732b517",
+    "check/adv-LOC-URIP-16-every-code-unit-outside-alphabet.test.ts": "35b72859616a406aa78164257a6a1a944f5f899959cf33835ee76dae748f413c",
+    "check/adv-LOC-URIP-5-LOC-URIP-13-non-ascii-above-ff.test.ts": "c21c685335fcf5f5150f4a36225afc445d0992b16d7d251e546ce7722d579676",
+    "check/adv-LOC-URIP-9-replacement-character-is-data.test.ts": "578ef9e3ed22b1f9ebf3fa80a5b6920528f84614c04c3c16ffea21a5262c8497",
+    "check/adv-LOC-VAL-5-LOC-URIP-13-keys-are-case-sensitive.test.ts": "befaf75719f486193e9c0e5871336f97daaca75b21c39a39b3b745a53c19f5e0",
+    "check/api.ts": "80e2a3d5d92a026b451b03fbd6c1cffac4bcdf9021020c721bcf2520d75cb197",
+    "check/generators.ts": "35dc4d0eb8d29e75abcd87e6a05c0a28975b611ef696f27da13e46ac8be6a01a",
+    "check/nq.test.ts": "66fa3ead9f6ac613a194de24e8f9180574314955cb65b61d46429cfa24d6f50e",
+    "check/props.test.ts": "01c4d65769ba019060dea8069e53f588f9508dae3f2bedd96a31e719f271cc18",
+    "check/ref.test.ts": "0a48e9bfcbf79d1e598a8685cbf4031078ec8f23ad3dc3a051023aa6c8ff47a8",
+    "check/ref.ts": "90bb51df352ad703da600221de48b24578268a3a72084f254141ad0e56d1e17a",
+    "check/requirements.test.ts": "ede53d52d99c9d168e178fd2dd8e64a4c6419dd96e990cf5a18a24f5bc427086",
+    "check/shape.ts": "cbd55a278771795568202d17dc405c1a83056a9941187b0045a77c33255d022b",
+    "check/util.ts": "5e34139e745de22795cd07118f7e5a7b9d42ddbe7a565ada510bf7bed7496d01",
+    "check/vectors.test.ts": "d84afe7b19b485dcdba73f26a4de18dcee8d0cb0768a5eb256c36e4047404825",
+    "check/vectors.ts": "c04a564c71e0c2bbe08276f6e8bb2be6365e589a6aa7f1fa62e5d8cf30a51001",
+    "check/vectorsuite.ts": "369bd75600421bf9574c6989763daa83082e25faee59bb0a8035e5c2c266fc25",
+    "errors.ts": "99e3d1e9cc4b6aaabfbe74e59067b218a497414d2f94bd27b34123937a66e73c",
+    "identity.ts": "c961140852e3bd0ac73c79826f05e20152bbbd9f1bc0885e75fbb5f2806f6028",
+    "index.ts": "d04f3d6f5c726c14d8cb80f1ae10db11bd4e518fc8e8ac88521fdd10a4c3c72a",
+    "syrup-form.ts": "3220be001c46101e0d5858375ecf9d72898536fc7641687e6a7c090358983f41",
+    "text.ts": "9d5c15dbc780d0b83c637531e927095c0e9dc9cfb4f01ec232e243df8e5734a8",
+    "uri.ts": "9a29f4e88f72a6ba63b097a0237549204910ed56b984b4c4f0a436cacbac9f9f",
+    "values.ts": "40f96a0be2d2b9f3e2d03f7d9814d67fc19c77bcf89daf4de0e27d2802ed6073"
+  }
+}
