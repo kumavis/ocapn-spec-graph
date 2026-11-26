@@ -26,3 +26,6 @@ Triage: convention — JS value representation only (including the ArrayBuffer n
   change; non-String keys become impossible. Not chosen.
 - **`ArrayBuffer` per Model.md**: SYRUP-TYPE-1 and every byte-array requirement
   in every node change. Not chosen.
+
+Note (2026-11-26): the symbol part of this record is superseded by the owner's
+decision `native-js-symbols`. The rest stands.
