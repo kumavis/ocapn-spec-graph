@@ -1,7 +1,7 @@
 ---
 id: designator-any-nonempty-string
 kind: decision
-status: default
+status: needs-owner
 affects: [LOC-VAL-2, LOC-URIP-10, LOC-URIF-2, LOC-ID-1]
 sources: [upstream:locators-peer-syrup, upstream:netlayers-information, locators#D9, locators#Q6, divergences#46]
 ---
@@ -14,6 +14,8 @@ in-band form rejects nothing a netlayer might use, up to 1024 UTF-8 bytes; it
 is percent-encoded and decoded in the URI authority, and compared without case
 folding although RFC 3986 reg-names are case-insensitive. Empty is rejected.
 Chosen by the PM (item 46) and the locators author (D9).
+
+Triage: needs-owner — sets a 1024-byte limit and a URI encoding and case rule the drafts do not give.
 
 ## Alternatives
 

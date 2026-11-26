@@ -1,7 +1,7 @@
 ---
 id: validate-at-every-entry-point
 kind: decision
-status: default
+status: convention
 affects: [LOC-VAL-8, LOC-CTOR-1, LOC-CTOR-3, MSG-ENC-1, MSG-ENC-3, MSG-RT-2, MSG-SIG-3, MSG-SIG-5, SYRUP-ENC-13, SYRUP-ENC-15]
 sources: [locators#D16, messages#D18, syrup#D14, syrup#D16]
 ---
@@ -15,6 +15,8 @@ value-level checks wider than the TS type (`listenMode: 2` on `op:deliver`, a
 position of `-1`), and accepts object literals and unfrozen objects. Chosen by
 the locators (D16) and messages (D18) authors; syrup centralises validation in
 `encode` (D14).
+
+Triage: convention — local validation of our own outputs; it only stops us emitting what we would reject.
 
 ## Alternatives
 

@@ -1,7 +1,7 @@
 ---
 id: location-sig-my-location
 kind: decision
-status: default
+status: needs-owner
 affects: [MSG-SIG-1, MSG-SIG-2, MSG-SIG-3]
 sources: [upstream:captp-op-start-session, upstream:ig-starting-sessions, upstream:ts-op-start-session, messages#D4, messages#Q3, divergences#17]
 ---
@@ -15,6 +15,8 @@ Guide and the test suite wrap it to prevent context confusion; CapTP says "the
 serialized acceptable-location". Proposed by the PM (item 17, labelled "owner")
 and adopted by the messages author (D4, labelled "owner"); never confirmed by
 the owner.
+
+Triage: needs-owner — departs from CapTP's literal text on what the location signature covers.
 
 ## Alternatives
 

@@ -1,7 +1,7 @@
 ---
 id: error-classes-and-codes
 kind: decision
-status: default
+status: convention
 affects: [SYRUP-ERR-1, SYRUP-ERR-3, SYRUP-ERR-4, SYRUP-DEC-7, CRYPTO-ERR-1, LOC-ERR-1, LOC-ERR-2, LOC-ERR-3, MSG-ERR-1]
 sources: [syrup#D11, locators#D12, messages#D17]
 ---
@@ -16,6 +16,8 @@ start of the token, so `TextDecoder` can be used); locator and message errors
 carry codes only, because a position in a pasted URI or a decoded record adds
 nothing. Written down only by the locators (D12) and messages (D17) authors;
 syrup and crypto follow the same pattern without a D-item.
+
+Triage: convention — TypeScript error API only; codes never reach the wire.
 
 ## Alternatives
 

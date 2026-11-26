@@ -1,7 +1,7 @@
 ---
 id: no-test-suite-profile
 kind: decision
-status: default
+status: needs-owner
 affects: [MSG-REC-1, MSG-ENC-1, MSG-CONST-1, MSG-SIG-2, CRYPTO-ID-1, CRYPTO-SIGN-1]
 sources: [upstream:ts-op-start-session, upstream:ts-op-deliver, upstream:ts-op-listen, upstream:ts-captp-public-key, upstream:ts-desc-sig-envelope, crypto#D1, messages#D1, messages#Q1, locators#D1, divergences#13, divergences#18, divergences#19, divergences#20, divergences#37, divergences#38, divergences#58]
 ---
@@ -14,6 +14,8 @@ ocapn-test-suite dialect. Chosen as a default by the PM and the crypto/messages
 authors (both nodes mislabel it "owner"); divergences item 58 had instead
 proposed an owner-confirmed per-session `ts-2026-08` profile. Consequence: an
 implementation fails every test-suite test at the handshake.
+
+Triage: needs-owner — rejects a test-suite compatibility profile, so every test-suite handshake fails.
 
 ## Alternatives
 

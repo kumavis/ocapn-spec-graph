@@ -1,7 +1,7 @@
 ---
 id: reject-noncanonical-nan
 kind: decision
-status: default
+status: needs-owner
 affects: [SYRUP-DEC-8, SYRUP-DEC-17, SYRUP-PREFIX-4, CRYPTO-VER-5, MSG-RT-1, MSG-SIG-6]
 sources: [upstream:model-float64, upstream:notation-float64, syrup#D5, syrup#Q2, divergences#8]
 ---
@@ -13,6 +13,8 @@ Only `D 7f f8 00 00 00 00 00 00` decodes to NaN; any other NaN bit pattern is
 NON_CANONICAL_NAN, tested on the input bytes. Chosen by the syrup author (D5)
 against the PM's recommendation (item 8: accept any NaN and collapse it) and
 Model.md's "any concrete NaN representation may validly round trip".
+
+Triage: needs-owner — contradicts Model.md's "any concrete NaN representation may validly round trip".
 
 ## Alternatives
 

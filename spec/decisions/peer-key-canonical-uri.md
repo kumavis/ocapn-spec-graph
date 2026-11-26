@@ -1,7 +1,7 @@
 ---
 id: peer-key-canonical-uri
 kind: decision
-status: default
+status: convention
 affects: [LOC-ID-2, LOC-ID-3]
 sources: [upstream:locators-peer-locator, locators#D15]
 ---
@@ -12,6 +12,8 @@ sources: [upstream:locators-peer-locator, locators#D15]
 The identity key is `ocapn://` + PE(designator) + `.` + transport: injective,
 readable in logs, no second encoding scheme. Chosen by the locators author
 (D15); later layers (session table, crossed hellos) key on it.
+
+Triage: convention — internal identity key string; never sent.
 
 ## Alternatives
 

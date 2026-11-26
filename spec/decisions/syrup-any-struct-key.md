@@ -1,7 +1,7 @@
 ---
 id: syrup-any-struct-key
 kind: decision
-status: default
+status: needs-owner
 affects: [SYRUP-ENC-12, SYRUP-ENC-13, SYRUP-DEC-14]
 sources: [upstream:notation-struct, upstream:model-struct, upstream:syrup-dictionaries, syrup#D1, divergences#2]
 ---
@@ -13,6 +13,8 @@ The codec encodes and decodes structs with keys of any type; String-only keys
 are enforced by the layers above (locator hints, future model layer). Chosen by
 the PM (item 2) to satisfy both Notation.md (any key) and Model.md (String
 keys).
+
+Triage: needs-owner — resolves the Notation.md / Model.md disagreement on struct keys at the codec layer.
 
 ## Alternatives
 

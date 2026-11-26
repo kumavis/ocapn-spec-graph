@@ -1,7 +1,7 @@
 ---
 id: canonical-nan-encoding
 kind: decision
-status: default
+status: needs-owner
 affects: [SYRUP-ENC-4, SYRUP-ENC-12]
 sources: [upstream:model-float64, upstream:notation-float64, syrup#D5, divergences#8]
 ---
@@ -12,6 +12,8 @@ sources: [upstream:model-float64, upstream:notation-float64, syrup#D5, divergenc
 Whatever its sign or payload, a NaN is encoded as the canonical bytes, so two
 NaN struct keys are duplicates. Chosen by the PM (item 8) and the syrup author
 (D5); Model.md only "encourages" a canonical NaN.
+
+Triage: needs-owner — goes beyond Model.md's "encourages" and fixes the bytes emitted for every NaN.
 
 ## Alternatives
 

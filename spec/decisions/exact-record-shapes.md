@@ -1,7 +1,7 @@
 ---
 id: exact-record-shapes
 kind: decision
-status: default
+status: needs-owner
 affects: [LOC-SYR-4, LOC-SYR-5, LOC-SYR-6, LOC-SYR-7, MSG-DEC-1, MSG-DEC-3, MSG-REC-2]
 sources: [locators#D1, locators#D17, messages#D1, messages#D10]
 ---
@@ -13,6 +13,8 @@ Locator and message records are recognised only by a Symbol label with the
 exact name, exact arity and exact field kinds; nothing is defaulted, coerced or
 ignored, and an inner record's error propagates unchanged (a sturdyref reports
 exactly what its peer reports). Chosen by the locators and messages authors.
+
+Triage: needs-owner — rejecting extra fields and String labels decides which peer records are accepted where a tolerant implementation could differ.
 
 ## Alternatives
 

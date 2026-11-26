@@ -1,7 +1,7 @@
 ---
 id: nonempty-swiss-num
 kind: decision
-status: default
+status: needs-owner
 affects: [LOC-VAL-6, LOC-URIP-11]
 sources: [locators#D14, locators#Q6]
 ---
@@ -12,6 +12,8 @@ sources: [locators#D14, locators#Q6]
 `/s/` with nothing after it is far more likely a truncated URI than a zero-byte
 secret, and the in-band rule matches the URI rule. Chosen by the locators
 author (D14); the drafts are silent.
+
+Triage: needs-owner — fills a gap the drafts leave silent by rejecting a 0-byte swiss number another implementation may accept.
 
 ## Alternatives
 

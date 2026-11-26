@@ -1,7 +1,7 @@
 ---
 id: uri-empty-hints-form
 kind: decision
-status: default
+status: needs-owner
 affects: [LOC-URIF-2, LOC-URIF-4, LOC-URIP-12, LOC-URIP-13, LOC-RT-3]
 sources: [upstream:locators-peer-uri, locators#D4, locators#Q4]
 ---
@@ -12,6 +12,8 @@ sources: [upstream:locators-peer-uri, locators#D4, locators#Q4]
 `formatUri` writes `false` and `[]` hints the same way (no `?`), a bare `?`
 parses as `false`, and the URI round trip loses only this. URIs are not signed,
 so nothing breaks. Chosen by the locators author (D4).
+
+Triage: needs-owner — fills a URI-form gap (what a bare ? means).
 
 ## Alternatives
 

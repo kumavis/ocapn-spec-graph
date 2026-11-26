@@ -1,7 +1,7 @@
 ---
 id: syrup-ocapn-subset-only
 kind: decision
-status: default
+status: needs-owner
 affects: [SYRUP-DEC-3, SYRUP-DEC-10, SYRUP-TYPE-1, SYRUP-ENC-13]
 sources: [upstream:notation-value, upstream:syrup-sets, upstream:syrup-float, upstream:model-float64, syrup#D7, divergences#1]
 ---
@@ -13,6 +13,8 @@ Sets (`#...$`) and single floats (`F`) are UNSUPPORTED_TYPE wherever a value
 may begin and are never emitted; the legacy bencode/csexp delimiters `( l d e`
 accepted by the reference readers are UNEXPECTED_BYTE. Chosen by the PM (item
 1) and the syrup author (D7).
+
+Triage: needs-owner — rejects sets, single floats and legacy delimiters that the reference readers accept.
 
 ## Alternatives
 

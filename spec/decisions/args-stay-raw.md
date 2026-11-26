@@ -1,7 +1,7 @@
 ---
 id: args-stay-raw
 kind: decision
-status: default
+status: convention
 affects: [MSG-TYPE-1, MSG-REC-2, MSG-ENC-2, MSG-BYTES-1]
 sources: [messages#D14]
 ---
@@ -12,6 +12,8 @@ sources: [messages#D14]
 `args` is the very list object found in the input, neither copied, frozen nor
 validated; passable-value encoding is a later node's job and only the traversal
 functions look inside. Chosen by the messages author (D14).
+
+Triage: convention — which unit decodes args is internal layering; no wire effect.
 
 ## Alternatives
 

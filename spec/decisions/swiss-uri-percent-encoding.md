@@ -1,7 +1,7 @@
 ---
 id: swiss-uri-percent-encoding
 kind: decision
-status: default
+status: needs-owner
 affects: [LOC-URIF-1, LOC-URIF-3, LOC-URIF-4, LOC-URIP-11, LOC-LIM-1]
 sources: [upstream:locators-sturdyref-uri, locators#D7, locators#Q1, divergences#46]
 ---
@@ -13,6 +13,8 @@ Unreserved bytes are written raw and every other byte as `%XX` (upper-case); on
 input every `pchar` (sub-delims, `:`, `@`) stands for its own byte, so a raw
 `+` is 0x2B. Chosen by the locators author (D7), keeping the test suite's ASCII
 swiss numbers readable; unconfirmed against Goblins.
+
+Triage: needs-owner — fills the swiss-number URI encoding gap; unconfirmed against Goblins.
 
 ## Alternatives
 

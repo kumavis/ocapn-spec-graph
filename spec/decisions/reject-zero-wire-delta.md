@@ -1,7 +1,7 @@
 ---
 id: reject-zero-wire-delta
 kind: decision
-status: default
+status: needs-owner
 affects: [MSG-TYPE-2, MSG-REC-2]
 sources: [upstream:captp-op-gc-exports, messages#D5, messages#Q5, divergences#23]
 ---
@@ -12,6 +12,8 @@ sources: [upstream:captp-op-gc-exports, messages#D5, messages#Q5, divergences#23
 Wire-deltas have minimum 1 (OUT_OF_RANGE for 0): CapTP says "list of positive
 integers" and a zero delta can only be a bug. Chosen by the PM (item 23) and
 the messages author (D5).
+
+Triage: needs-owner — turns a zero delta a lenient peer could treat as a no-op into a protocol error; unsure whether it matters.
 
 ## Alternatives
 

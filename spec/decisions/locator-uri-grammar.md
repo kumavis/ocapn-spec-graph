@@ -1,7 +1,7 @@
 ---
 id: locator-uri-grammar
 kind: decision
-status: default
+status: needs-owner
 affects: [LOC-URIP-2, LOC-URIP-3, LOC-URIP-4, LOC-URIP-5, LOC-URIP-6, LOC-URIP-8, LOC-URIP-9, LOC-URIP-10, LOC-URIP-11, LOC-URIP-14, LOC-URIP-15, LOC-URIF-1, LOC-RT-4]
 sources: [upstream:locators-peer-uri, upstream:locators-sturdyref-uri, upstream:ts-ocapn-peer, locators#D10, divergences#46]
 ---
@@ -15,6 +15,8 @@ designator data); only `/s/<segment>` is a path; no trimming, no IRIs, no
 trailing `/`, so one locator has one canonical spelling. Chosen by the PM (item
 46) and the locators author (D10); Locators.md only says "escaped, if needed,
 according to RFC3986".
+
+Triage: needs-owner — fills the URI grammar upstream leaves to "RFC3986 if needed" and decides which URIs parse.
 
 ## Alternatives
 

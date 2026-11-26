@@ -1,7 +1,7 @@
 ---
 id: swiss-num-bytes
 kind: decision
-status: default
+status: needs-owner
 affects: [LOC-VAL-6, LOC-SYR-2, LOC-SYR-5, LOC-SYR-6, LOC-TYPE-2, LOC-CTOR-3, LOC-URIP-11]
 sources: [upstream:captp-bootstrap-fetch, upstream:locators-sturdyref, upstream:locators-sturdyref-syrup, upstream:ig-sturdyrefs, locators#D7, divergences#28, divergences#47]
 ---
@@ -16,6 +16,8 @@ Locators.md's "String" is read as "byte string". Proposed by the PM (item 47,
 labelled "owner") and adopted by the locators author (D7, labelled "spec-owner
 decision"); never confirmed by the owner. No messages requirement depends on it
 (messages does not encode `fetch`).
+
+Triage: needs-owner — reads Locators.md's "String" as bytes, departing from its literal text.
 
 ## Alternatives
 

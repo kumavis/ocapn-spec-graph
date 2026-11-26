@@ -1,7 +1,7 @@
 ---
 id: syrup-value-representation
 kind: decision
-status: default
+status: convention
 affects: [SYRUP-TYPE-1, SYRUP-TYPE-2, SYRUP-ENC-3, SYRUP-ENC-13, SYRUP-DEC-5, SYRUP-DEC-7, SYRUP-HELP-2, SYRUP-HELP-3, SYRUP-HELP-4, SYRUP-HELP-5]
 sources: [upstream:model-symbol, upstream:model-integer, upstream:model-bytearray, syrup#D1]
 ---
@@ -15,6 +15,8 @@ objects with a `kind` discriminant; a struct is an entry array, not an object
 or `Map`; symbols are not JS `Symbol.for()` (registry stuffing). Chosen by the
 syrup author (D1). Note: Model.md names `ArrayBuffer` as the JS ByteArray
 representation.
+
+Triage: convention — JS value representation only (including the ArrayBuffer note); no wire effect.
 
 ## Alternatives
 

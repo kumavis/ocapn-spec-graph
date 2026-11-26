@@ -1,7 +1,7 @@
 ---
 id: sign-canonical-encoding
 kind: decision
-status: default
+status: needs-owner
 affects: [CRYPTO-SIGN-3, CRYPTO-VER-4, CRYPTO-VER-5, MSG-SIG-3, MSG-SIG-4, MSG-SIG-5, MSG-SIG-6]
 sources: [upstream:captp-desc-sig-envelope, crypto#D10, divergences#6, divergences#25]
 ---
@@ -14,6 +14,8 @@ re-encoding the decoded value. With strict decoding this is byte-identical to
 what arrived. Chosen by the PM (item 6) and the crypto author (D10), reading
 CapTP's "The OCapN encoding provides canonicalization"; messages applies it to
 both signed structures.
+
+Triage: needs-owner — security-relevant: fixes what a signature covers and how received signatures are checked.
 
 ## Alternatives
 

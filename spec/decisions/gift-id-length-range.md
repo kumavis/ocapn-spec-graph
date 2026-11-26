@@ -1,7 +1,7 @@
 ---
 id: gift-id-length-range
 kind: decision
-status: default
+status: needs-owner
 affects: [MSG-REC-1, MSG-CONST-1]
 sources: [upstream:captp-desc-handoff-give, upstream:captp-depositing-the-gift, messages#D8, crypto#D12, divergences#26, divergences#53]
 ---
@@ -15,6 +15,8 @@ bounding the gift table key). Generating 32 bytes is crypto's job
 (CRYPTO-GIFT-1). Proposed by the PM (items 26, 53: "accept any") and adopted by
 the messages author (D8, quoting "owner" wording that no owner record
 supports).
+
+Triage: needs-owner — departs from CapTP's 32 bytes and sets a 1024-byte cap a peer can hit.
 
 ## Alternatives
 

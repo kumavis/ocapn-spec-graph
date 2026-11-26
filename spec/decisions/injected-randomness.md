@@ -1,7 +1,7 @@
 ---
 id: injected-randomness
 kind: decision
-status: default
+status: convention
 affects: [CRYPTO-RAND-1, CRYPTO-RAND-2, CRYPTO-RAND-3, CRYPTO-KEY-6, CRYPTO-GIFT-1, CRYPTO-DET-1]
 sources: [crypto#D9]
 ---
@@ -12,6 +12,8 @@ sources: [crypto#D9]
 `systemRandom` is the unit's only CSPRNG call; `generateKeyPair(random)` is
 `keyPairFromSeed(random(32))` and `generateGiftId` copies `random(32)`, so both
 are deterministic under test (DET-2). Chosen by the crypto author (D9).
+
+Triage: convention — internal testability seam; the same CSPRNG output either way.
 
 ## Alternatives
 

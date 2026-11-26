@@ -1,7 +1,7 @@
 ---
 id: codec-shape-not-policy
 kind: decision
-status: default
+status: convention
 affects: [MSG-SIG-3, MSG-SIG-4, MSG-SIG-5, MSG-WALK-2, MSG-DEC-3]
 sources: [messages#D9, messages#D15, divergences#12, divergences#25, divergences#55]
 ---
@@ -15,6 +15,8 @@ descriptor may appear (`desc:answer` or a bare handoff record in args is
 reported, not judged), and what a bad signature does all belong to the session
 and handoff layers; the verify helpers return booleans. Chosen by the messages
 author (D9, D15).
+
+Triage: convention — layering of checks between units; what is ultimately accepted is decided by the session nodes.
 
 ## Alternatives
 

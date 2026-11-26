@@ -1,7 +1,7 @@
 ---
 id: syrup-limit-defaults
 kind: decision
-status: default
+status: needs-owner
 affects: [SYRUP-LIM-1, SYRUP-OPT-2, MSG-OPT-1, MSG-WALK-6]
 sources: [syrup#D10, syrup#Q3, messages#D16]
 ---
@@ -15,6 +15,8 @@ Node's default stack and bound BigInt conversion. Chosen by the syrup author
 (D10); messages copies 128/1024 and the 1000 cap for its traversal and frame
 decoder options. Not checked for interop: no other implementation documents
 limits.
+
+Triage: needs-owner — sets default limits and caps a remote peer can hit, with no interop data.
 
 ## Alternatives
 

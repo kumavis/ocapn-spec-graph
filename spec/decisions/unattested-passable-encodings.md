@@ -1,7 +1,7 @@
 ---
 id: unattested-passable-encodings
 kind: decision
-status: default
+status: needs-owner
 affects: [MSG-WALK-2]
 sources: [divergences#11]
 ---
@@ -16,6 +16,8 @@ unknown labels in passable positions as protocol errors (item 11, labelled
 "owner" there but never confirmed). The only current requirement it touches is
 MSG-WALK-2, which names `desc:error` as an example of an ordinary
 (non-descriptor) record; its real consumer is the future passable-value node.
+
+Triage: needs-owner — fills an upstream gap with wire encodings no pinned source gives.
 
 ## Alternatives
 

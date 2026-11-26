@@ -1,7 +1,7 @@
 ---
 id: public-id-preimage-syrup
 kind: decision
-status: default
+status: needs-owner
 affects: [CRYPTO-ID-1]
 sources: [upstream:captp-public-identifier, crypto#D4, crypto#Q1, divergences#39]
 ---
@@ -15,6 +15,8 @@ uses "serialize" for sig-envelopes; it is the test suite's rule applied to the
 draft key value). Proposed by the PM (item 39, labelled "owner" there; it also
 miscounts 34 bytes) and adopted by the crypto author (D4); never confirmed by
 the owner or upstream.
+
+Triage: needs-owner — fills a hash-preimage gap; the raw-bytes reading is equally plausible and gives different IDs.
 
 ## Alternatives
 

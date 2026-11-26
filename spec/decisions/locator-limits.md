@@ -1,7 +1,7 @@
 ---
 id: locator-limits
 kind: decision
-status: default
+status: needs-owner
 affects: [LOC-LIM-1, LOC-LIM-2, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-VAL-5, LOC-VAL-6, LOC-URIP-1, LOC-URIP-13, LOC-URIF-4, LOC-SYR-4]
 sources: [locators#D13, locators#Q5]
 ---
@@ -14,6 +14,8 @@ bytes, swiss 1024 bytes, URI 131072 characters; fixed constants, not options,
 chosen so the longest valid locator formats to 110604 characters and
 `formatUri` never produces what `parseUri` rejects. Chosen by the locators
 author (D13); upstream sets none. messages reuses 1024 for the gift-id cap.
+
+Triage: needs-owner — sets fixed locator limits a remote peer can hit; upstream sets none.
 
 ## Alternatives
 

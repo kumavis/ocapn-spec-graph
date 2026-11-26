@@ -1,7 +1,7 @@
 ---
 id: crypto-version-strings
 kind: decision
-status: default
+status: needs-owner
 affects: [MSG-CONST-1, MSG-REC-1, MSG-SIG-2, MSG-SIG-3]
 sources: [upstream:captp-op-start-session, upstream:ig-starting-sessions, messages#D2, messages#Q2, crypto#D15, divergences#14]
 ---
@@ -14,6 +14,8 @@ CapTP contradicts itself (MUST be `Ed25519_SHA256` when sending, MUST equal
 both, with a dedicated UNSUPPORTED_VERSION code for anything else. Proposed by
 the PM (item 14, labelled "owner" there) and adopted by the messages author
 (D2, labelled "owner"); never confirmed by the owner.
+
+Triage: needs-owner — resolves a CapTP self-contradiction on a wire version string and decides which peers can start a session.
 
 ## Alternatives
 

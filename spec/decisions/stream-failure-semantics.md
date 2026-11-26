@@ -1,7 +1,7 @@
 ---
 id: stream-failure-semantics
 kind: decision
-status: default
+status: convention
 affects: [SYRUP-STREAM-3, SYRUP-STREAM-5, SYRUP-OPT-3, MSG-FRAME-5, MSG-FRAME-6]
 sources: [syrup#D12, syrup#D19, messages#D16]
 ---
@@ -14,6 +14,8 @@ same chunk; afterwards every push rethrows the identical stored error; a
 non-`Uint8Array` chunk throws TypeError without failing the decoder; `pending`
 is unchanged by a throwing push. Chosen by the syrup author (D12, D19) and
 mirrored by the messages frame decoder (D16).
+
+Triage: convention — local behaviour after a fault; the connection is unusable either way.
 
 ## Alternatives
 

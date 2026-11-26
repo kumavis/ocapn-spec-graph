@@ -1,7 +1,7 @@
 ---
 id: positions-allow-zero
 kind: decision
-status: default
+status: needs-owner
 affects: [MSG-TYPE-2, MSG-DEC-3]
 sources: [upstream:captp-desc-import-object, upstream:captp-bootstrap-withdraw-gift, upstream:captp-establishing-connection, messages#D5, messages#D6, divergences#31]
 ---
@@ -12,6 +12,8 @@ sources: [upstream:captp-desc-import-object, upstream:captp-bootstrap-withdraw-g
 CapTP calls positions "positive integers" but reserves 0 for bootstrap and uses
 answer-pos 0; the codec accepts 0 everywhere. Chosen by the PM (item 31:
 rejecting 0 breaks every test-suite `fetch`) and the messages author.
+
+Triage: needs-owner — departs from CapTP's literal "positive integers" to accept 0 in every position.
 
 ## Alternatives
 

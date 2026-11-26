@@ -1,7 +1,7 @@
 ---
 id: session-id-construction
 kind: decision
-status: default
+status: needs-owner
 affects: [CRYPTO-SID-1, CRYPTO-SID-2]
 sources: [upstream:captp-session-id, crypto#D5, divergences#40]
 ---
@@ -13,6 +13,8 @@ Session ID = SHA-256(SHA-256("prot0" ‖ lower ‖ higher)) with "prot0" as 5 ra
 bytes and the order unsigned bytewise ascending; equal IDs are computed, not
 rejected. Chosen by the PM (item 40, matching the test suite) and the crypto
 author (D5, mislabelled "owner").
+
+Triage: needs-owner — fills a hash-preimage and ordering gap in CapTP's Session ID.
 
 ## Alternatives
 

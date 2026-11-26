@@ -1,7 +1,7 @@
 ---
 id: hints-sorted-entry-array
 kind: decision
-status: default
+status: convention
 affects: [LOC-DEF-1, LOC-DEF-2, LOC-TYPE-3, LOC-CTOR-2, LOC-URIF-2, LOC-SYR-1, LOC-SYR-4, LOC-URIP-13]
 sources: [locators#D6]
 ---
@@ -13,6 +13,8 @@ Not a JS object (`__proto__` and key-order hazards) or `Map` (leaks insertion
 order, DET-1). Key order is UTF-8 byte order, which is natural in URIs; the
 Syrup struct still sorts canonically through `encode`. Chosen by the locators
 author (D6).
+
+Triage: convention — most consequential part is the TS value shape; the ordering only affects formatUri output, which nothing signs or compares.
 
 ## Alternatives
 

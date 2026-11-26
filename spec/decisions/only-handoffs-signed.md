@@ -1,7 +1,7 @@
 ---
 id: only-handoffs-signed
 kind: decision
-status: default
+status: needs-owner
 affects: [MSG-REC-1, MSG-DEC-2, MSG-ENC-1, MSG-SIG-4]
 sources: [upstream:captp-desc-sig-envelope, upstream:captp-desc-handoff-give, upstream:captp-desc-handoff-receive, messages#D12]
 ---
@@ -13,6 +13,8 @@ CapTP says the signed field is a "captp-object" but only ever envelopes gives
 and receives, and a receive's `signed-give` must envelope a give; restricting
 the set keeps descriptor nesting constant (at most 5 records), so parsing needs
 no depth limit. Chosen by the messages author (D12).
+
+Triage: needs-owner — narrows CapTP's "captp-object" and so rejects envelopes another implementation may accept.
 
 ## Alternatives
 

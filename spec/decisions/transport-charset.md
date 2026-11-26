@@ -1,7 +1,7 @@
 ---
 id: transport-charset
 kind: decision
-status: default
+status: needs-owner
 affects: [LOC-VAL-1, LOC-URIP-7, LOC-URIF-2, LOC-ID-2, LOC-LIM-1]
 sources: [upstream:locators-peer-syrup, upstream:netlayers-onion, upstream:ts-testing-only-tcp, locators#D8, locators#Q2]
 ---
@@ -13,6 +13,8 @@ The drafts say only "cannot contain `.`". Every known netlayer name fits;
 characters that never need escaping make the URI position unambiguous;
 rejecting upper case avoids two spellings of one identity. Chosen by the
 locators author (D8); it rejects some in-band symbols the drafts allow.
+
+Triage: needs-owner — rejects transport symbols the drafts allow.
 
 ## Alternatives
 

@@ -1,7 +1,7 @@
 ---
 id: strict-rfc8032-verification
 kind: decision
-status: default
+status: needs-owner
 affects: [CRYPTO-VER-1, CRYPTO-VER-2]
 sources: [upstream:captp-signature, crypto#D3, crypto#Q2, divergences#38]
 ---
@@ -14,6 +14,8 @@ with sign bit; a byte test in front of OpenSSL's lenient decoding) and checks
 the cofactorless equation by R's canonical encoding. Chosen by the PM (item 38)
 and the crypto author (D3); the drafts are silent and other implementations'
 rules were not surveyed.
+
+Triage: needs-owner — security-relevant and changes which signatures verify; the drafts are silent and peers were not surveyed.
 
 ## Alternatives
 
