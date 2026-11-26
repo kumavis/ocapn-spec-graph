@@ -29,3 +29,5 @@ Triage: convention — JS value representation only (including the ArrayBuffer n
 
 Note (2026-11-26): the symbol part of this record is superseded by the owner's
 decision `native-js-symbols`. The rest stands.
+
+Note (2026-11-26): the node now follows `native-js-symbols`; the sentence above about symbols not being `Symbol.for` no longer holds.
