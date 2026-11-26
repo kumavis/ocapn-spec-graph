@@ -1,0 +1,41 @@
+{
+  "id": "syrup",
+  "nodeHash": "352b282fbf93824140ffe2c5279a9c3043c0bced950b976807829c418c621415",
+  "deps": {},
+  "constraints": {
+    "boundaries": "06e007dbfcc0685df131512d2de6556b86fda98f7049d6dc346013ded52005f7",
+    "deterministic": "4a17ecb85968bdd8d7bf4a60e9c37885f7acc90c4cf31de0ee57995b86ebbeaf",
+    "no-deps": "69d4519d5cd46c218fda14b71caf7864ef4e2a8b4438851413a58e1ffb5a82f4",
+    "non-quadratic": "932085b834e4e9b3b555d56cbc16d1c98b5fe78f873041a0111bd8864d3ebb24",
+    "traceability": "03fbd6dbef82c663a3f8d45912597c02f34423ee369f67d5da72726ece974ca7",
+    "typescript": "6a578c11a812d162a51f1f96405505969f3c9faa978a8b63b05f3fb6664066e2"
+  },
+  "files": {
+    "check/adv-SYRUP-HELP-3.new-pairs-for-frozen-entries.test.ts": "cb6901aa757cc6308df4a29eacdf73627d286a72b65b0761ee140df465c634dd",
+    "check/adv-SYRUP-HELP-4.new-fields-for-frozen-array.test.ts": "658af7e1d360f5f45b9626639f7b7a18c2ae2513efc8feacba5a9b4036571721",
+    "check/adv-SYRUP-STREAM-6.buffer-after-large-value.test.ts": "0485cbc20e03f2e30daeb4e07f35f0fcfb75734ea458c35d2912f4af0b03e3ce",
+    "check/adv-common.ts": "1d002f75cf658c02cc35835700b71da87e6daae0c4b1bbae29911e167aa95af5",
+    "check/decode.test.ts": "4abdb533771398d8ac8cd9ed5d07dfd50f60899829b677c6bc924658ae3d0d64",
+    "check/encode.test.ts": "4cf5e1a5e1298dcfdbab88883d92ae347c95c40e43ff927e9e8739420f819451",
+    "check/extract-vectors.ts": "87fc5d0971c68cbad02efb64819bc5a534a6c0f8dcac49acc63f81738a27a548",
+    "check/helpers.test.ts": "b2fdd66a5363af47f38683899e78ac32902c67449ff7833963e5c585c6ab923f",
+    "check/helpers.ts": "6a1f156cb25f692428ddc91d4590c3b5489c17a51ac53d6cd3feece0eb5e4ece",
+    "check/memory.test.ts": "f3a0f8480f16718fd94d7a25f43139cf7df1031d89b8b428a5664979df06af6e",
+    "check/notation.ts": "bb1ce0a574fc6937f89be7e21567c204ba2492b056a2971802668c16c93befe8",
+    "check/options.test.ts": "36b04a0607aa16a2df7432dc994af97cc7c42f28957a9f2bfbac07050f21107e",
+    "check/oracle.ts": "057c4e64e993d07fd9355378b1edccf622aedfbd4233c6aacc20a8267ac37a36",
+    "check/ref.ts": "48c685044e829aeb2ee17f30a1033728066f0e5d125ca3a274da7cad11376960",
+    "check/scaling.test.ts": "4d331d2aef2cc0cbf9b95c4be6d336aace6d95e6c6f62438538ecca0596dd12f",
+    "check/stream.test.ts": "1160c699fe26f1ceb190c4bc3cb3e314f1f3b1c68f79c4d71da0e85b173b2c1f",
+    "check/vectors.data.ts": "b9b138d3ef70ea0679255303b214ea14710d2ee7f2641d0fb9b5cc7ad9e1ac23",
+    "check/vectors.test.ts": "f5d43e7837a5ab8eb19336fb268e65b4435235a2def21075d2e48d5cb9dfbe5f",
+    "core.ts": "19b5a03b246d265b03fd8f5f57f14fac415d064f4e0e826d5d2dd1c1261d8b2a",
+    "decode.ts": "6ff4c57e81492c2f9d695a78432c38df11c0a3895f0a98869473e5ade7512bcc",
+    "encode.ts": "7b56c02ded0c51c20520b13d8c69abadccc24c4fbb5fe04ce5bc794d7e6b11ed",
+    "helpers.ts": "a630398667bea21be8f4f0401f921f9fd26f41ea9a65316e134748fd88c63d27",
+    "index.ts": "827d8a14b722e8027e184faa94fce913f91e1ef4bcc11ff82fbe9611b5a278c1",
+    "options.ts": "c05b7e25049b42498c669a3400a30105df1ce79bc6b6e7a109871b3a03150d9e",
+    "stream.ts": "91ef8a91e2f5ee412f649ac810b9fa3d8e1fe463fd6ab08a267f8c053d5a1a57",
+    "types.ts": "ad2245ab893eafc48c4327f68d6ae1d446a27efb4544db9a62163a0d778e0513"
+  }
+}
