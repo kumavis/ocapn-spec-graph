@@ -31,3 +31,18 @@ Option 2: declare engine allocation failure outside the contract.
 
 Option 1 changes the contract and every dependant. The owner may want to choose
 between the two, and if so this hole also becomes a decision.
+
+## Endo
+
+Endo's encoder has no output-size limit and does not detect shared subvalues. It walks the value
+recursively and appends to a `BufferWriter` that doubles its capacity
+(`packages/ocapn/src/syrup/buffer-writer.js:66-82`: `while (capacity < required) { capacity *= 2; }
+const bytes = new Uint8Array(capacity);`), starting at 256 bytes (`packages/ocapn/src/syrup/encode.js:9`).
+For the `[v, v]`×60 input it would spend exponential time. It ends either when `new Uint8Array`
+throws a `RangeError` (allocation failed, or invalid length) or when the process runs out of memory.
+The `RangeError` is caught at each codec level and re-thrown as a plain `Error` with it as `cause`
+(`packages/ocapn/src/syrup/codec.js:41-44` `${codecName}: write failed at index …` with `{ cause: error }`).
+Endo has no error contract that says what may be thrown.
+
+Endo-verdict: silent
+Endo-change: none; Endo corresponds to Option 2 (allocation failure outside the contract).

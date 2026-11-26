@@ -22,3 +22,7 @@ Under the alternative it is accepted, with `wireDeltas: [0]`.
 The owner decides, and the answer is recorded as a decision node that affects
 MSG-REC-2 (the minimum for wire-deltas in MSG-TYPE-2). MF97 is the
 distinguishing vector.
+
+## Endo
+
+See decisions/reject-zero-wire-delta: Endo rejects a 0 wire-delta (PositiveIntegerListCodec), verdict same.

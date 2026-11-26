@@ -40,7 +40,7 @@ whole message decodes (`packages/ocapn/src/client/ocapn.js:1213-1219`,
 A `desc:sig-envelope` is read as one unit by `HandOffUnionCodec`
 (`packages/ocapn/src/codecs/descriptors.js:225-236`), so envelopes are opaque. A
 malformed descriptor throws and the session is aborted. Descriptors can't occur as
-keys or labels: struct keys must be strings (`packages/ocapn/src/codecs/subtypes.js`,
+keys or labels: struct keys must be strings (`packages/ocapn/src/codecs/subtypes.js:124`,
 `const key = syrupReader.readString();`), and records with unknown labels are
 rejected (`packages/ocapn/src/syrup/codec.js:681-684`). Unlike ours, the decode
 recurses and has no depth limit. It also runs side effects before the rest of the

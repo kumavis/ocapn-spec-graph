@@ -21,3 +21,16 @@ Triage: needs-owner — narrows CapTP's "captp-object" and so rejects envelopes 
 - **Any CapTP object inside an envelope**: MSG-REC-1 (*A*), MSG-DEC-2,
   MSG-ENC-1 and MSG-SIG-4 change, and descriptor parsing needs a depth limit.
   Not chosen.
+
+## Endo
+
+The envelope content is a union of exactly `DescHandoffGiveCodec` and
+`DescHandoffReceiveCodec` (`packages/ocapn/src/codecs/descriptors.js:124-139`). A
+receive's `signedGive` is typed as a give envelope,
+`signedGive: DescHandoffGiveSigEnvelopeCodec` (`packages/ocapn/src/codecs/descriptors.js:111`).
+Anything else in an envelope is "Unexpected record type". The envelope's
+`signature` is the gcrypt `sig-val` structure, not 64 bytes
+(`packages/ocapn/src/codecs/descriptors.js:100`).
+
+Endo-verdict: same
+Endo-change: none

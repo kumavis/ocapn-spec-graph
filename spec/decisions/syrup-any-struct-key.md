@@ -22,3 +22,18 @@ Triage: needs-owner — resolves the Notation.md / Model.md disagreement on stru
   SYRUP-DEC-14 (key position) gain a type check, and SYRUP-ENC-12's NaN and
   0/-0 key examples disappear; vector V42 becomes invalid. Not chosen: the
   CapTP surrounding data may use any key (Notation.md).
+
+## Endo
+
+Endo's OCapN struct codec allows String keys only. On read,
+`packages/ocapn/src/codecs/subtypes.js:122-124` `// OCapN Structs are always string keys.` …
+`const key = syrupReader.readString();`, so a key of any other type throws `Unexpected type`
+(`packages/ocapn/src/syrup/decode.js:166-169`). On write it iterates `Object.keys(value)`
+(`subtypes.js:148`) of a `copyRecord`. Endo's debug Syrup codec, which the OCapN wire does not use,
+allows strings and selectors only (`packages/ocapn/src/syrup/js-representation.js:165-166`
+`Syrup dictionary keys must be strings or selectors`). Its README says "Future versions cannot support
+Syrup Dictionaries with non-string keys" (`packages/ocapn/src/syrup/README.md:18`). Notation.md:
+"the notation and representation allow any value" for keys.
+
+Endo-verdict: conflicts-with-drafts
+Endo-change: the record's own "String keys only in the codec" alternative: type checks in SYRUP-ENC-13 and SYRUP-DEC-14, SYRUP-ENC-12's NaN and 0/-0 key examples removed, vector V42 invalid. An "Endo debug" variant would also allow symbol keys.

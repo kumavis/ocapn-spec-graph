@@ -19,3 +19,13 @@ Triage: needs-owner — turns a zero delta a lenient peer could treat as a no-op
 
 - **Accept 0 as "no change"**: MSG-TYPE-2 (where the minimum is defined) and
   the delta kind in MSG-REC-2 change; vector MF97 flips. Not chosen.
+
+## Endo
+
+`wireDeltas: PositiveIntegerListCodec` (`packages/ocapn/src/codecs/operations.js:51`).
+Its entry codec throws "value must be positive" for `value <= ZERO_N` on read
+(`packages/ocapn/src/codecs/subtypes.js:21-22`), so a 0 delta fails decoding and
+aborts the session.
+
+Endo-verdict: same
+Endo-change: none

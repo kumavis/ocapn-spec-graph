@@ -25,3 +25,7 @@ The owner decides, and the answer is recorded as a decision node that affects
 MSG-REC-1, MSG-REC-2 and MSG-DEC-3. If a profile is added, it becomes an
 option or a separate entry point, and the MF rows gain a second expected
 column for it.
+
+## Endo
+
+See decisions/no-test-suite-profile (and no-legacy-shape-decoding): Endo speaks only the test-suite dialect, verdict conflicts-with-drafts.

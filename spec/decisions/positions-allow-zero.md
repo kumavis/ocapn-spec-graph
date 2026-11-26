@@ -19,3 +19,18 @@ Triage: needs-owner — departs from CapTP's literal "positive integers" to acce
 
 - **Positive positions only (minimum 1) except desc:export 0**: MSG-TYPE-2
   minimum and MSG-DEC-3 change. Not chosen.
+
+## Endo
+
+Every position in our records uses `NonNegativeIntegerCodec`, which allows 0: the
+`desc:import-object`, `desc:import-promise`, `desc:export` and `desc:answer` reads
+(`packages/ocapn/src/codecs/descriptors.js:151,166,181,196`), `op:deliver`'s answer
+position (`packages/ocapn/src/codecs/operations.js:155-158`), and the gc lists
+(`packages/ocapn/src/codecs/operations.js:50,59`). Endo itself sends answer position
+0 first, `let nextAnswerPosition = ZERO_N;`
+(`packages/ocapn/src/client/ref-kit.js:234`). The exception is Endo's extra ops
+`op:get`, `op:index` and `op:untag`, which use `PositiveIntegerCodec` for
+`answerPosition` (`packages/ocapn/src/codecs/operations.js:171-195`).
+
+Endo-verdict: same
+Endo-change: none (op:get, op:index and op:untag are not in our spec)

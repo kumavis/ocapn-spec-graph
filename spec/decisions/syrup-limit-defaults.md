@@ -26,3 +26,14 @@ Triage: needs-owner — sets default limits and caps a remote peer can hit, with
   chosen: no interop data.
 - **Higher caps**: SYRUP-OPT-2, SYRUP-LIM-5 and MSG-WALK-6 change; an iterative
   implementation becomes mandatory. Not chosen.
+
+## Endo
+
+Endo has no limits and so no defaults. There is no `maxDepth`, digit or size option anywhere in
+`packages/ocapn/src/syrup/` (see the `## Endo` section of syrup-limits). The only incidental bounds
+are the JS call stack (deep nesting gives a `RangeError`) and the size of the buffer the netlayer
+passes in (`packages/ocapn/src/syrup/decode.js:503-507` `makeSyrupReader = (bytes, options = {})`,
+whose only option is `name`).
+
+Endo-verdict: silent
+Endo-change: none

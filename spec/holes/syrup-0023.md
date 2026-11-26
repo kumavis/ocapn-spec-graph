@@ -29,3 +29,7 @@ M63–M75, and P25.
 The owner decides, and the answer is recorded as a decision node. If the
 answer is "lenient", DEC-17 gains an exception for NaN, and M21 becomes a
 valid-decode vector with the expected re-encoding given.
+
+## Endo
+
+See the `## Endo` section of spec/decisions/reject-noncanonical-nan.md: Endo is strict (`Non-canonical NaN`, `packages/ocapn/src/syrup/decode.js:242-246`). Endo-verdict: same.

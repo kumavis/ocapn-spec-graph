@@ -21,3 +21,16 @@ Triage: needs-owner — rejects the URI-string location the Implementation Guide
 
 - **Accept a URI string as well**: MSG-REC-2 (peer kind) and LOC-SYR-5 change;
   signed gives would have two encodings. Not chosen.
+
+## Endo
+
+Both fields use `OcapnPeerCodec`, the `ocapn-peer` record `{ transport: 'selector',
+designator: 'string', hints: OptionalOcapnPeerHintsCodec }`
+(`packages/ocapn/src/codecs/components.js:44-52`). `op:start-session`'s `location`
+(`packages/ocapn/src/codecs/operations.js:37`) and `desc:handoff-give`'s
+`exporterLocation` (`packages/ocapn/src/codecs/descriptors.js:85`) both use it. A
+URI string or a sturdyref record fails the exact record codec. Hints are `false` or
+a struct with string values (`packages/ocapn/src/codecs/components.js:25-34`).
+
+Endo-verdict: same
+Endo-change: none

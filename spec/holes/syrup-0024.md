@@ -23,3 +23,7 @@ The owner records the defaults as a decision node, ideally after asking
 upstream or surveying Goblins and Endo. If they change, SYRUP-LIM-1 and
 vectors V51, V52, M49, M52, M53, M58 and P17 move to the new boundary: one
 vector at the limit that succeeds, and one just past it that fails.
+
+## Endo
+
+See the `## Endo` sections of spec/decisions/syrup-limit-defaults.md and syrup-limits.md: Endo has no limits or defaults. Endo-verdict: silent.

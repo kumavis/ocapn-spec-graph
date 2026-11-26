@@ -21,3 +21,19 @@ Triage: needs-owner — rejects sets, single floats and legacy delimiters that t
 - **Full Syrup (sets and single floats)**: SYRUP-TYPE-1 and SYRUP-ENC-13 gain
   types, SYRUP-DEC-3/10 accept them. Not chosen: Notation.md is the normative
   subset and Model.md excludes other float precisions.
+
+## Endo
+
+On the OCapN wire, Endo has no sets, no single floats and no csexp delimiters. The passable read
+table has no `set` entry (`packages/ocapn/src/codecs/passable.js:183-193`: boolean, float64,
+number-prefix, record, list, dictionary only), so `#` throws `Unexpected type hint "set"`
+(`packages/ocapn/src/syrup/codec.js:608-615`). `F`, `(`, `l`, `d` and `e` fail in `peekTypeHint`
+with `Unexpected character` (`packages/ocapn/src/syrup/decode.js:296-299`). The Syrup layer itself
+can still read and write sets (`codec.js:256-276` `makeSetCodecFromEntryCodec`), and the debug codec
+maps them to JS `Set` (`js-representation.js:115,131-133`). OCapN does not use either. The README
+gives the reason for leaving out `F`: "JavaScript cannot canonically write any kind of floating point
+number except a double" (`packages/ocapn/src/syrup/README.md:11-13`). Endo's errors carry no codes,
+so UNSUPPORTED_TYPE and UNEXPECTED_BYTE look the same there.
+
+Endo-verdict: same
+Endo-change: none

@@ -20,3 +20,7 @@ The owner records the default as a decision node that affects MSG-OPT-1 and
 the contract comment, ideally after a survey of other implementations. FR20
 and FR21 then move to the new boundary, with one vector at the limit and one
 just past it.
+
+## Endo
+
+See decisions/frame-size-default: Endo's syrup-frame default is 999,999,999 bytes with at most 9 header digits, verdict differs-big.

@@ -24,3 +24,7 @@ The owner decides, ideally with upstream, and records a decision node that
 affects MSG-SIG-1 to MSG-SIG-3. If the literal reading wins, SG1, SG2,
 SV1–SV5 and OP3 are regenerated, and one SV vector is kept that signs the
 other form and expects `false`.
+
+## Endo
+
+See decisions/location-sig-my-location: Endo signs <my-location <ocapn-peer …>>, verdict same.

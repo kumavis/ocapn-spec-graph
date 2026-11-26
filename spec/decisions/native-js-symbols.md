@@ -40,3 +40,26 @@ Not yet settled by the owner:
 - **The Model.md form** (an object with `[Symbol.for('passStyle')]: 'symbol'`
   and the name in `Symbol.toStringTag`): matches neither Endo nor the current
   node.
+
+## Endo
+
+**`@@` names.** Endo's Syrup reader and writer accept them. `readSelectorAsString` and
+`writeSelectorFromString` (`packages/ocapn/src/syrup/encode.js:80-83`) do not check names, so record
+labels and tag names (`packages/ocapn/src/codecs/passable.js:107`) can be `@@…`. The rejection is in
+the passable layer. On decode, a symbol in a value position goes through `makeSelector`
+(`passable.js:54-57`, `passable.js:164-165`), which throws a plain `Error` (no code) wrapped in codec
+`cause`s: `packages/ocapn/src/selector.js:10-12` `if (name.startsWith('@@')) {` … `Selector name must not
+start with "@@" (reserved for well-known symbols), got: ${name}`. On encode, `getSelectorName`
+throws the same message (`selector.js:35-38`). This covers `Symbol.for('@@x')`, whose pass-style name
+is `@@@@x` (`packages/pass-style/src/symbol.js:70-71`), and well-known symbols.
+
+**Unregistered and well-known symbols.** `Symbol('x')` fails in `passStyleOf`
+(`pass-style/src/symbol.js:39-41` "Only registered symbols or well-known symbols are passable").
+`ocapnPassStyleOf` then builds a message with `${value}` (`packages/ocapn/src/codecs/ocapn-pass-style.js:41-43`),
+which itself throws `TypeError: Cannot convert a Symbol value to a string`, so the caller sees
+`OcapnPassable: write failed` with a TypeError `cause`. Called directly, `getSelectorName` throws
+"is not a passable symbol" (`selector.js:30-33`). `Symbol.iterator` is passable, but its name
+`@@iterator` hits the `@@` error above.
+
+Endo-verdict: differs-big
+Endo-change: encode: a symbol that is unregistered, well-known or registered under an `@@…` key throws INVALID_VALUE (SYRUP-ENC-6/13). Decode: a symbol name starting with `@@` must throw a code SyrupErrorCode lacks (a contract change; owner to choose), at least outside label positions (SYRUP-DEC-7).

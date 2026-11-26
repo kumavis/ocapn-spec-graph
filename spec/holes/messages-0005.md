@@ -24,3 +24,7 @@ The owner asks upstream which string is meant. If it settles on one, record a
 decision node that affects MSG-REC-1 (the set of versions), MSG-CONST-1 and
 MSG-SIG-2 (the emitted string). Then OP1–OP3, SG1, SG2 and SV5 change, and
 decoding the other string becomes an `UNSUPPORTED_VERSION` vector.
+
+## Endo
+
+See decisions/crypto-version-strings: Endo's op:start-session has no crypto-version field at all, verdict conflicts-with-drafts.

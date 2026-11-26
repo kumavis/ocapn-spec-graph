@@ -24,3 +24,16 @@ Triage: needs-owner — departs from CapTP's literal text on what the location s
   change (no `myLocationRecord`); vectors SG1, SG2, SV1-SV5, OP3 change. Not
   chosen: fails against the test suite and Goblins and loses the context
   separation.
+
+## Endo
+
+Endo signs and verifies `<my-location <ocapn-peer …>>`. `getLocationBytesForSignature`
+serializes `{ type: 'my-location', location }` (`packages/ocapn/src/cryptography.js:197-203`)
+with a one-field record codec, `'my-location', { location: OcapnPeerCodec }`
+(`packages/ocapn/src/codecs/components.js:61-67`). It is used both by `signLocation`
+(`packages/ocapn/src/cryptography.js:210-213`) and by `assertLocationSignatureValid`
+(`packages/ocapn/src/cryptography.js:222-229`). The signature itself is carried as
+gcrypt `(sig-val (eddsa (r …) (s …)))`, not 64 raw bytes (see no-test-suite-profile).
+
+Endo-verdict: same
+Endo-change: none (for what is signed)

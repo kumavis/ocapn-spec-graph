@@ -24,3 +24,18 @@ Triage: needs-owner — security-relevant and changes which signatures verify; t
   chosen: strictness gives each key point one accepted encoding, which matters
   because the Public ID hashes key bytes. Only adversarial signatures are
   affected.
+
+## Endo
+
+Endo calls `ed25519.verify(sigBytes, msgUint8, pkUint8)` with no options
+(`packages/ocapn/src/cryptography.js:106`). The library is `@noble/curves` `^1.9.0`
+(`packages/ocapn/package.json:50`), which yarn.lock resolves to 1.9.0. Its default there is ZIP-215
+(`esm/abstract/edwards.js:16` `const VERIFY_DEFAULT = { zip215: true };`). That means:
+- S < L is enforced (`edwards.js:397` `SB = G.multiplyUnsafe(s); // 0 <= s < l is done inside`);
+- the key and R decode leniently, with y < 2^256 allowed (`edwards.js:393` `zip215=true: 0 <= y < MASK`);
+- the equation is cofactored (`edwards.js:406-408` `// [8][S]B = [8]R + [8][k]A'` …
+  `.clearCofactor().equals(Point.ZERO)`);
+- R is compared as a point, not by its encoding.
+
+Endo-verdict: differs-big
+Endo-change: CRYPTO-VER-1/VER-2 and the Contract comment "Strict RFC 8032 verification, cofactorless" become ZIP-215: vectors N19-N22 and N25 (non-canonical key/R, cofactored-only) flip to true. Drafts are silent.

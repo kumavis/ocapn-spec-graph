@@ -38,3 +38,65 @@ the same for every split. Which values the failing call discards depends on
 the split." Lift the shared wording into a stream-decoder convention that
 both nodes cite. Add the `tx` splits above as an S vector, and a
 frame-decoder twin as an FR vector.
+
+## Endo (framing)
+
+How messages are delimited depends on the netlayer. (1) On syrup-framed TCP (the
+default, `framing = 'syrup'`, `packages/ocapn/src/netlayers/tcp-test-only.js:195`),
+`@endo/syrup-frame` turns the chunk stream into `<len>:<payload>` frames. The
+generator yields one frame at a time (`packages/syrup-frame/reader.js:115`,
+`yield data;`), and the drain loop hands each one on, `onFrame(frame.slice())`, before
+asking for the next (`packages/ocapn/src/netlayers/tcp-test-only.js:128-136`). (2) In
+`framing: 'none'` (used for the ocapn-test-suite), each socket `data` chunk is
+treated as one message buffer (`packages/ocapn/src/netlayers/tcp-test-only.js:275-276`).
+(3) On WebSocket, each WS message is one buffer (`packages/ocapn/src/netlayers/websocket.js:479-480`).
+In every case the session loops over the buffer,
+`while (syrupReader.index < data.length)`, and dispatches each record as soon as it
+decodes (`packages/ocapn/src/client/ocapn.js:1209-1244`, `dispatch(message);`).
+
+A valid message followed by a malformed one in the same buffer: the valid message
+**is dispatched first**. Then the malformed one throws, `connection.end(); throw err;`
+(`packages/ocapn/src/client/ocapn.js:1241-1242`), and the caller sends
+`op:abort 'internal error'` (`packages/ocapn/src/client/index.js:58-66`). That abort
+is written after `socket.end()`, so it is probably lost. A bad frame *header* behaves
+differently: the frames before it are dispatched, and the error is only logged
+(`logger.error('Syrup deframer error:', err)`,
+`packages/ocapn/src/netlayers/tcp-test-only.js:138-141`). The connection is neither
+aborted nor closed.
+
+Does the result depend on chunking? With syrup framing, no: frames are reassembled
+across chunks, so the same messages are dispatched however the bytes are split.
+Endo never discards a completed message because a later byte in the same chunk is
+bad, which is the split-independent reading. With `'none'` framing, yes: a message
+split across two TCP chunks is a decode error and aborts the session, as the source
+admits ("That suite is known to be inadequate against the possibility of a TCP chunk
+getting split", `packages/ocapn/src/netlayers/tcp-test-only.js:31-32`). During the
+handshake, a chunk holding `op:start-session` followed by any other op also fails,
+because the loop keeps using the pre-session codec
+(`packages/ocapn/src/client/handshake.js:274-278`).
+
+Endo-verdict: differs-small
+Endo-change: Endo supports the Resolution's restatement only partly. Endo dispatches
+every completed message before failing. Our MSG-FRAME-5, and the Resolution's "which
+values the failing call discards depends on the split", let the failing chunk discard
+earlier messages. Matching Endo would make MSG-FRAME-5 return, or deliver, the
+operations completed before the failing byte, and add the FR vector with that
+expectation.
+
+## Endo (syrup reader)
+
+Endo has no incremental or stream Syrup decoder. `makeSyrupReader(bytes)` wraps one complete
+`Uint8Array` (`packages/ocapn/src/syrup/decode.js:503-507`). Reading past its end throws
+`End of data reached` with `code = 'EOD'` (`packages/ocapn/src/syrup/buffer-reader.js:106-117`), and
+there is no resume. Callers loop over values in one buffer and act on each value as soon as it
+decodes: `packages/ocapn/src/client/ocapn.js:1208-1245` `while (syrupReader.index < data.length) {`
+… `message = readOcapnMessage(syrupReader);` … `dispatch(message);`. The handshake loop is the same
+(`packages/ocapn/src/client/handshake.js:273-300`). So for a buffer that holds a valid value followed
+by garbage, the valid value is dispatched first. The garbage then throws, and the connection is ended
+(`ocapn.js:1240-1241` `connection.end(); throw err;`). Earlier values in the buffer are never
+discarded. `decodeSyrup` (`js-representation.js:284-287`) returns the first value and ignores the
+rest. For `tx`, Endo yields `true` and then fails, however the input is split. Chunking is the
+netlayer's job (other agent).
+
+Endo-verdict: differs-small
+Endo-change: to match Endo, the failing `push` must still deliver the values completed before the faulting byte, for example on the error or through a callback. That makes delivered values split-independent, but it changes SYRUP-STREAM-2/3's discard rule and the stream API shape, so the owner chooses.

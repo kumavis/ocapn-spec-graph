@@ -21,3 +21,18 @@ Triage: needs-owner — fills a hash-preimage and ordering gap in CapTP's Sessio
 - **Syrup string `5"prot0` prefix, or descending order**: CRYPTO-SID-1 and
   table D change. Not chosen: the test suite agrees with the raw reading.
 - **Reject equal IDs**: CRYPTO-SID-2 changes; deferred to the session node.
+
+## Endo
+
+Endo builds the Session ID the same way. `packages/ocapn/src/cryptography.js:33`
+`const sessionIdHashPrefixBytes = textEncoder.encode('prot0');` gives 5 raw bytes. `cryptography.js:178-185`
+sorts with `compareUint8Arrays` (unsigned bytewise, `syrup/compare.js:69-82`):
+`result < 0 ? [peerIdOneBytes, peerIdTwoBytes] : [peerIdTwoBytes, peerIdOneBytes];` and then
+`concatBytes([sessionIdHashPrefixBytes, ...peerIds])`. The result is double-SHA-256 (`cryptography.js:187-188`).
+Equal IDs give `result === 0` and are hashed without error. The caller passes the two Public IDs
+(`packages/ocapn/src/client/handshake.js:218-221`). Those IDs come from Endo's different Public ID
+preimage (see public-id-preimage-syrup), so the Session ID bytes differ from ours even though the
+construction is the same.
+
+Endo-verdict: same
+Endo-change: none (the D table values change only if public-id-preimage-syrup is switched to Endo).

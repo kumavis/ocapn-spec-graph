@@ -21,3 +21,17 @@ Triage: needs-owner — introduces limits a remote peer can hit where upstream s
 
 - **No limits / platform limits only**: all listed requirements disappear; NQ-1
   and NQ-2 could not be met. Not chosen.
+
+## Endo
+
+Endo has no Syrup limits at all. Nothing in `packages/ocapn/src/syrup/` or `codecs/` mentions depth,
+size or digit limits. What happens by accident: nesting recurses through the codecs
+(`packages/ocapn/src/syrup/codec.js:284-305`, `codecs/passable.js:180-218`), so very deep input ends
+in a `RangeError` stack overflow wrapped as `cause` by `codec.js:49-62`. A digit run of any length
+goes to `BigInt(numberString)` (`decode.js:126`), so the cost is superlinear. A value's size is bounded
+only by the buffer handed in: a length prefix beyond it throws `End of data reached`, with
+`err.code = 'EOD'` (`packages/ocapn/src/syrup/buffer-reader.js:109-116`). On encode, a cycle recurses
+until the stack overflows.
+
+Endo-verdict: silent
+Endo-change: none (to match Endo literally, the record's "No limits" alternative would apply: all listed requirements disappear).

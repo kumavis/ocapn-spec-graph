@@ -24,3 +24,19 @@ Triage: needs-owner — fills a hash-preimage gap; the raw-bytes reading is equa
   88d25bd4...c958be instead of 51a54b65...2a0487, and all of table I, table D,
   C1-C3 and SV6 change. Not chosen, but equally plausible: confirm with
   Goblins/Endo.
+
+## Endo
+
+Endo hashes the Syrup encoding of the whole legacy public-key descriptor, not `32:` followed by the
+key. `packages/ocapn/src/cryptography.js:77-81` `const publicKeyDescriptorBytes =
+serializeOcapnPublicKeyDescriptor(publicKeyDescriptor); const hash1 = sha256(publicKeyDescriptorBytes);
+const hash2 = sha256(hash1);`. The descriptor is a list (`packages/ocapn/src/codecs/components.js:131`
+`// ['public-key ['ecc ['curve 'Ed25519] ['flags 'eddsa] ['q q_value]]]`), so the 96-byte preimage is
+`[10'public-key[3'ecc[5'curve7'Ed25519][5'flags5'eddsa][1'q32:` ‖ key ‖ `]]]`. The ocapn-test-suite does
+the same (`utils/captp.py:115` `self.public_key.to_syrup()`). Re-derived for the I1 key (not run in
+Endo): 1759110845e57d2058d531c139077e9cac59b03f118a42f7e83dd2259ec3038c. Endo also sends this
+descriptor as `op:start-session`'s key (`codecs/operations.js:36`). The drafts instead say
+"Ed25519 public keys are represented by a ByteArray of length 32" (CapTP Specification.md, Public Key).
+
+Endo-verdict: conflicts-with-drafts
+Endo-change: to match Endo, CRYPTO-ID-1's P becomes the 96-byte descriptor encoding above, and all of tables I, D, C1-C3 and SV6 change. Doing so means adopting Endo's pre-draft key representation, which the messages unit would also be affected by.

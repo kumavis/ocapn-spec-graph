@@ -23,3 +23,17 @@ Triage: needs-owner — security-relevant: fixes what a signature covers and how
   change; the codec would have to keep raw slices of signed sub-records. Not
   chosen: re-encoding needs no raw-byte plumbing and, with strict decoding,
   gives the same answer.
+
+## Endo
+
+Endo signs the re-encoding of the value and verifies by re-encoding the decoded
+value, never the received bytes. `assertHandoffGiveSignatureValid` calls
+`serializeHandoffGive(handoffGive)` and then `publicKey.assertSignatureValid(...)`
+(`packages/ocapn/src/cryptography.js:281-282`). The receive and location checks do
+the same (`packages/ocapn/src/cryptography.js:307-308`, `:227-228`).
+`serializeHandoffGive` re-runs the record codec (`packages/ocapn/src/codecs/descriptors.js:414-418`).
+How strict Endo's Syrup reader is lies outside this area. If it accepts a
+non-canonical form, re-encoding gives different bytes, so the check fails closed.
+
+Endo-verdict: same
+Endo-change: none

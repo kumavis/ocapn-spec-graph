@@ -26,3 +26,28 @@ Triage: needs-owner — rejects a test-suite compatibility profile, so every tes
   Public ID over gcrypt bytes (CRYPTO-ID-1). Vectors MF46, MF47, MF56, MF79,
   MF85, MF92, MF133 change. Not chosen: a second encoder path for an older
   dialect.
+
+## Endo
+
+Endo implements the test-suite dialect only. It has no draft-shape encoder, so the
+draft shapes are not just absent but rejected. Endo's own messages:
+`<op:start-session "1.0" (public-key (ecc (curve Ed25519) (flags eddsa) (q 32B)))
+<ocapn-peer transport designator hints> (sig-val (eddsa (r 32B) (s 32B)))>`
+(`packages/ocapn/src/codecs/operations.js:31-40`,
+`packages/ocapn/src/codecs/components.js:69-151`). Then a 4-field `op:deliver`, with
+`false false` for deliver-only (`packages/ocapn/src/client/ocapn.js:335-342`), and
+`op:listen` with Boolean `wantsPartial`, always sent as `false`
+(`packages/ocapn/src/client/ocapn.js:398-403`). The Public ID is double SHA-256 over
+the gcrypt key encoding: `serializeOcapnPublicKeyDescriptor` then `sha256` twice
+(`packages/ocapn/src/cryptography.js:77-84`). Endo's CI runs the upstream
+`ocapn/ocapn-test-suite`, pinned to `ref: 74db78f08a40efba1e2b975d809374ff0e7acf60`
+(`.github/workflows/ci.yml:412-417` at 04974c8). It uses the unframed TCP mode
+(`packages/ocapn/test/python-test-suite/index.js:173`, `framing: 'none'`). A second
+CI job interoperates with Guile Goblins over WebSocket
+(`.github/workflows/ocapn-guile-interop.yml`).
+
+Endo-verdict: conflicts-with-drafts
+Endo-change: matching Endo means adopting the `ts-2026-08` dialect (item 58) as the
+emitted shape, or as a per-session profile: MSG-REC-1, MSG-ENC-1, MSG-CONST-1,
+MSG-SIG-2, CRYPTO-ID-1, CRYPTO-SIGN-1, and vectors MF46, MF47, MF56, MF79, MF85,
+MF92 and MF133. Without it, we cannot start a session with Endo.

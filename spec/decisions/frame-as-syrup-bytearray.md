@@ -26,3 +26,28 @@ Triage: needs-owner — defines stream framing bytes that the drafts leave open,
   chosen: framing was agreed.
 - **Reuse `createStreamDecoder`**: MSG-FRAME-3/4 error mapping changes; any
   Syrup value would be accepted as a frame. Not chosen.
+
+## Endo
+
+Endo's syrup-framed TCP netlayer writes `` `${bytes.length}:` `` followed by the
+payload, with no comma (`packages/ocapn/src/netlayers/tcp-test-only.js:94-98`). It
+reads with `@endo/syrup-frame`, a netstring parser without the comma check (its own
+header grammar, not the Syrup decoder): "Syrup grammar: <length> ":" <payload> (no
+trailing separator)" (`packages/syrup-frame/reader.js:5`). So the bytes are the
+same as ours. The differences:
+(a) leading zeros are accepted, because any digit run is pushed and `+prefix`
+parsed (`packages/syrup-frame/reader.js:56-57,85-86`);
+(b) a payload is not required to hold exactly one record: the session loops
+`while (syrupReader.index < data.length)` and dispatches every record it finds, and
+an empty payload dispatches nothing (`packages/ocapn/src/client/ocapn.js:1209`);
+(c) a header error is only logged (`logger.error('Syrup deframer error:', err)`,
+`packages/ocapn/src/netlayers/tcp-test-only.js:140`), with no abort.
+Framing is opt-in per netlayer. The default is `framing = 'syrup'`
+(`packages/ocapn/src/netlayers/tcp-test-only.js:195`), but Endo's test-suite runner
+uses `framing: 'none'` (`packages/ocapn/test/python-test-suite/index.js:173`), and
+WebSocket uses one WS message per write.
+
+Endo-verdict: differs-small
+Endo-change: MSG-FRAME-2/3 would accept leading zeros, and MSG-FRAME-4 would accept
+a payload with zero or several records instead of `TRUNCATED`/`TRAILING_BYTES`.
+The frame bytes Endo emits are already accepted by our decoder.

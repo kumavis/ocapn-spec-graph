@@ -22,3 +22,7 @@ alternative, it throws `BAD_LENGTH`.
 The owner confirms D8 or reverses it, in a decision node that affects
 MSG-REC-1. DE15 stays as the distinguishing vector, moved to table MF if the
 answer is reversed.
+
+## Endo
+
+See decisions/empty-gift-id-allowed: Endo accepts a gift-id of any length including 0 (and sends 16 bytes), verdict same.

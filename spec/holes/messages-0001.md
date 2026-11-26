@@ -35,3 +35,24 @@ levels below the op record. Add two O vectors:
   → `FRAME_TOO_LARGE`;
 - `encodeOp` of an `op:deliver` whose `args` nest 127 lists → `SYRUP` with
   cause `LIMIT_DEPTH`.
+
+## Endo
+
+Endo has no size limit on send. The TCP framing writes `` `${bytes.length}:` `` for
+any length (`packages/ocapn/src/netlayers/tcp-test-only.js:93-98`), and
+`serializeAndSendMessage` writes whatever the codec produced
+(`packages/ocapn/src/client/ocapn.js:1194-1197`). On receive, syrup-framed TCP has
+`maxMessageLength = 999_999_999` and at most 9 header digits
+(`packages/syrup-frame/reader.js:22,25,58-63`). The `'none'` TCP mode has no limit.
+WebSocket sets no `maxPayload` (`packages/ocapn/src/netlayers/websocket.js:290-293`),
+so the `ws` library default applies. So Endo has the same asymmetry as ours: a frame
+it emits over 999,999,999 bytes is rejected by its own reader. Endo has no nesting
+depth limit anywhere in its Syrup reader, writer or OCapN codecs. A grep for
+`depth`/`max` in `packages/ocapn/src/syrup/*.js` and `src/codecs/*.js` finds none. The
+passable codecs recurse (`packages/ocapn/src/codecs/passable.js:89-99`), so deep
+`args` are limited only by the JS stack overflowing. On receive, that error is
+caught and the session is aborted (`packages/ocapn/src/client/index.js:58-66`).
+
+Endo-verdict: silent
+Endo-change: none. Endo gives no guidance on either limit. The Resolution's restated
+prose and the two O vectors are compatible with Endo.
