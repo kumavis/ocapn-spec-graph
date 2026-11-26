@@ -25,3 +25,11 @@ syrup's maximum (2^52), so a payload decode never reports `LIMIT_SIZE`; an
 inner length that runs past the payload is `TRUNCATED`. MSG-FRAME-4 now says
 so and names the `2:9:` case. The check `MSG-FRAME-4: a payload never fails
 with LIMIT_SIZE` already pins it; `frame.ts` is regenerated.
+
+Correction (2026-11-26, after the adversarial code review): the first ruling
+said the payload decode "NEVER fails with LIMIT_SIZE". That was wrong, and the
+error was the PM's: with `maxValueBytes` at 2^52, syrup still reports
+`LIMIT_SIZE` for an inner length that ends beyond 2^52 (`18:99999999999999999:`).
+The requirement now states both cases exactly; the code already behaved this
+way and is unchanged. The reviewer's three tests expected `TRUNCATED` for
+those inputs and were not added to the checks.

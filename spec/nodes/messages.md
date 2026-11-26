@@ -581,11 +581,14 @@ Observable behaviour that the types do not show:
 - **MSG-FRAME-4** *Payload.* When the payload's last byte arrives (or at the
   `:` when N = 0), the payload is decoded with syrup `decode`, using the
   decoder's `maxDepth` and `maxIntegerDigits` and with `maxValueBytes` set to
-  syrup's maximum, 2^52, so that the payload decode NEVER fails with
-  `LIMIT_SIZE`: the frame limit has already bounded the payload. In particular
-  a length prefix inside the payload that runs past the payload's end is
-  `SYRUP` with cause code `TRUNCATED`, whatever `maxFrameBytes` is (the stream
-  `2:9:` gives `TRUNCATED`, not `LIMIT_SIZE`). A
+  syrup's maximum, 2^52: the frame limit has already bounded the payload, so
+  `maxFrameBytes` plays no part in the payload decode. A length prefix inside
+  the payload that runs past the payload's end is therefore `SYRUP` with cause
+  code `TRUNCATED` whatever `maxFrameBytes` is (the stream `2:9:` gives
+  `TRUNCATED`), with one exception that follows from syrup's own rule
+  (SYRUP-DEC-2 checks size before availability): a declared length that ends
+  beyond 2^52 bytes is `SYRUP` with cause code `LIMIT_SIZE` (the stream
+  `18:99999999999999999:` gives `LIMIT_SIZE`). A
   `SyrupError` is thrown as `SYRUP` with that cause (an empty payload is
   `SYRUP` with cause code `TRUNCATED`; bytes after the record are
   `TRAILING_BYTES`). The value is then passed to `opFromSyrup`, whose
