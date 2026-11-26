@@ -24,9 +24,15 @@ evidence: []
    sentence says 10 and 11. The numbers used elsewhere (FR28/FR29, the bound on
    `pending`) are right; the formula is not.
 
+4. **Typed encode of mis-shaped descriptors (MSG-ENC-3, MSG-REC-2).** The
+   mutation review found five surviving mutants where `opToSyrup` /
+   `descToSyrup` accept a typed value with the wrong descriptor kind in a slot,
+   or an envelope nested where the types forbid it. TypeScript's types already
+   exclude these values. Ruled (PM, closed world): not promised.
+
 ## Resolution
 
 Proposed: (1) the Contract's exception reads "`args`, and whatever `fn`
 returns to `mapDescriptors`, are passed by reference"; add a TR vector with a
 Buffer result. (2) MSG-RT-1 says "with the same limits on both sides". (3)
-correct the formula. None changes behaviour.
+correct the formula. None changes behaviour. (4) MSG-ENC-3 says its guarantee is for well-typed values only.
