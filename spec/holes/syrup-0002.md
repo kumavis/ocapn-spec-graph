@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-ENC-14, SYRUP-ENC-15]
 found-by: adversary-code
 class: contradiction
-status: open
+status: resolved
 blocks: true
 evidence: []
 ---
@@ -33,3 +33,5 @@ overflows the stack. Unless the walk of SYRUP-ENC-15 meets another fault
 first, it throws `LIMIT_DEPTH`." Add these E vectors:
 - the two inputs above, expecting `INVALID_VALUE` and `LONE_SURROGATE`;
 - `l = []; l.push(l)`, expecting `LIMIT_DEPTH`.
+
+Resolved (2026-11-26, syrup node revision 3): SYRUP-ENC-14 restated: a cyclic value never loops or overflows the stack, and throws `LIMIT_DEPTH` unless the SYRUP-ENC-15 walk meets another fault first (including `LIMIT_SIZE`). Vectors E46 (`INVALID_VALUE`), E47 (`LONE_SURROGATE`), E48 (`LIMIT_DEPTH`, and `LIMIT_SIZE` with `maxOutputBytes: 10`); E23 kept.

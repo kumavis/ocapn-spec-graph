@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-ENC-13]
 found-by: checker
 class: contradiction
-status: open
+status: resolved
 blocks: true
 evidence: []
 ---
@@ -26,3 +26,5 @@ Replace E30's input with
 `Object.assign(() => 1, { kind: 'struct', entries: [] })` → `INVALID_VALUE`.
 Both rows tell "a function is never an object here" apart from a reading that
 treats `typeof v === 'function'` like an object.
+
+Resolved (2026-11-26, syrup node revision 3): E30 rewritten with a function carrying `{ kind: 'struct', entries: [] }`, then retired with the other imitation-object rows: under decision `closed-world-contracts` how `encode` treats a function, `Map` or boxed primitive carrying a `kind` is outside the contract (node D17). With native symbols no symbol case remains.

@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-ERR-3, SYRUP-DEC-1, SYRUP-DEC-2, SYRUP-OPT-2]
 found-by: implementer
 class: contradiction
-status: open
+status: resolved
 blocks: true
 evidence: []
 ---
@@ -28,3 +28,5 @@ outside the contract. Add these vectors:
 - O: `decode(b, { maxValueBytes: 2 ** 52 + 1 })` → `RangeError`;
 - S: the stream above with `maxValueBytes: 2 ** 52` → `LIMIT_SIZE` @
   `2 + 2 ** 52`, which is exact.
+
+Resolved (2026-11-26, syrup node revision 3): `maxValueBytes` and the new `maxOutputBytes` are capped at 2^52 (SYRUP-OPT-2); SYRUP-ERR-3 states offsets are safe integers for every stream with |S| ≤ 2^52 − 1 and that longer streams are outside the contract (also in the Contract's closed-world bullet). Vectors S21 (`LIMIT_SIZE` @ 2 + 2^52, exact), O28 (2^52 + 1 and `MAX_SAFE_INTEGER` → `RangeError`); O9, M62, P24, S14 now use 2^52.

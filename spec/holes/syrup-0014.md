@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-STREAM-4]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/SYRUP-STREAM-4.large-first-chunk.test.ts, spec/holes/evidence/syrup/mutation-survivors.tsv]
 ---
@@ -25,3 +25,5 @@ That value must be n bytes of 0x61 followed by 10 bytes of 0x62.
 ## Resolution
 
 Add the test to `gen/syrup/check/`. It kills S049.
+
+Resolved (2026-11-26, syrup node revision 3): Vector S27 (n = 64, 100, 1000, 70000; first chunk mutated after `push`); SYRUP-STREAM-4.

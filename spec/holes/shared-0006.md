@@ -38,3 +38,7 @@ cites the contract sentence. Add a tool check that a dependant node cites only
 contract text. Add vectors:
 - in messages, `decodeOp(5, null)` → `RangeError`;
 - the O vector above, giving two entries.
+
+## Applied in syrup
+
+The syrup Contract prose now has a **Helpers** bullet stating that `symbol` is `Symbol.for`, that `struct` keeps order, keeps keys and values by identity and neither sorts nor rejects duplicates, and that `record` keeps `label` by identity and copies `fields` (same elements); and the Throws bullet states that options are validated before any other argument. Vectors H7, H9, H20–H22. Left open for the dependants to cite.

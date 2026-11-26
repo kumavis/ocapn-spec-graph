@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-DEC-8, SYRUP-DEC-17]
 found-by: spec-author
 class: decision
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -29,6 +29,8 @@ M63–M75, and P25.
 The owner decides, and the answer is recorded as a decision node. If the
 answer is "lenient", DEC-17 gains an exception for NaN, and M21 becomes a
 valid-decode vector with the expected re-encoding given.
+
+Resolved (2026-11-26, syrup node revision 3): Settled by decision `reject-noncanonical-nan` (decided, owner ruling 2026-11-26): strict. No requirement changes; node D5 cites it; distinguishing vectors M21–M24, M63–M75, P25 stand.
 
 ## Endo
 

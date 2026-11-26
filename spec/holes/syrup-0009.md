@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-ENC-7, TS-1]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -29,3 +29,5 @@ The vectors that tell the boundaries apart are those in the killing test of
 syrup-0017 (for example U+D7FF and U+E000 are accepted, while
 `\uD800` and `\uDBFF􏰀` give `LONE_SURROGATE`). Add them to
 table E.
+
+Resolved (2026-11-26, syrup node revision 3): SYRUP-ENC-7 now defines well-formedness by surrogate pairing, naming no API. Vectors E49 (six well-formed boundary strings and symbols) and E55 (eight lone-surrogate cases).

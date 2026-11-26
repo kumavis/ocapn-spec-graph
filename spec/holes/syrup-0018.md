@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-ENC-13]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/SYRUP-ENC-13.inherited-record-and-views.test.ts, spec/holes/evidence/syrup/SYRUP-ENC-13.unrecognised-kind-with-record-shape.test.ts, spec/holes/evidence/syrup/mutation-survivors.tsv]
 ---
@@ -36,3 +36,5 @@ There are two killing tests.
 
 Add both tests to `gen/syrup/check/`, and add these rows as E vectors. They
 kill S093, S094, S096 and m0691.
+
+Resolved (2026-11-26, syrup node revision 3): Resolved as outside the contract (decision `closed-world-contracts`; node D17): inherited record fields, non-`Uint8Array` typed arrays or `DataView`s carrying a `kind`, and record-shaped imitation objects are not genuine `SyrupValue`s. The plain-object cases a well-typed caller can hit stay: E16 and E42 (no recognised `kind` → `INVALID_VALUE`). SYRUP-ENC-13 was simplified accordingly.

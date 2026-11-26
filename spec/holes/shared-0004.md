@@ -47,3 +47,7 @@ source-scan constraint check, as DET-1 already does for `Date` and
   (already testable).
 
 Each restated item gets the check named.
+
+## Applied in syrup
+
+SYRUP-DEC-8 now states only the observable rule (exactly one NaN bit pattern accepted, tested by M21–M23 and M63–M75); the "test the 8 input bytes, not the decoded number" design note moved to node D5. SYRUP-STREAM-4 is phrased as "behaves as if it copied the chunk" and SYRUP-PREFIX-4 as "the result depends only on bytes ≤ T", both with vectors (S26, S27; the T column of tables M and P).

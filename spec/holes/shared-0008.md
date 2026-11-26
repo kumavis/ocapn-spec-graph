@@ -113,3 +113,7 @@ the node revision picks the form). This changes the contracts of both stream
 decoders (SYRUP-STREAM-2/3, MSG-FRAME-5) and is pending application.
 
 Ruling (2026-11-26, owner): Owner accepted: deliver completed values, then throw in the same call. Pending application.
+
+## Applied in syrup
+
+Per the owner's ruling, the stream decoder is now `createStreamDecoder(onValue, options)` with `push(chunk): void`: values are delivered to `onValue` as they complete, and a failing `push` delivers every value before the fault and then throws in the same call (SYRUP-STREAM-1 to -3). New SYRUP-STREAM-7 (`onValue` throws: propagated unchanged, value counts as delivered, decoder stays usable, undelivered bytes kept for the next push), SYRUP-STREAM-8 (re-entrant `push` → `TypeError`, no state change) and SYRUP-STREAM-9 (split independence as one true property). `pending` is |S| − E throughout (SYRUP-STREAM-5). Vectors S4/S5 (`tx` split vs one chunk), S16/S17, S22–S24, S26, S29. Left open for MSG-FRAME-5.

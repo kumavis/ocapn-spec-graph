@@ -35,3 +35,7 @@ bytes after forced GC, across k ≥ 10 live instances, against c × the bound,
 with c = 8". Restate SYRUP-LIM-3, SYRUP-STREAM-6 and MSG-FRAME-7 in those
 terms. The check is the syrup pilot tests, adopted as written, plus a
 frame-decoder twin of each.
+
+## Applied in syrup
+
+The syrup Contract's Resources prose states the measurement convention (retained `ArrayBuffer` growth after forced GC via `--expose-gc` / `vm.runInNewContext('gc')`, ≥ 10 live instances, threshold ≥ 8 × the bound and no higher than the faulty retention). Cases: table R (R1, R2, R3) for SYRUP-STREAM-6 and SYRUP-LIM-3. Left open for the messages frame decoder.

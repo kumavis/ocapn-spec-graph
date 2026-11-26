@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-DEC-1, SYRUP-DEC-2, SYRUP-STREAM-3]
 found-by: checker
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -30,3 +30,5 @@ itself. Found by the checker (the vectors could not be used directly).
 Add a "trigger" column to these rows, saying `DEC-1 @ index i` or
 `DEC-2 @ index t`, and add one S vector for each kind, using the splits
 above.
+
+Resolved (2026-11-26, syrup node revision 3): Tables M and P now give the trigger index T of every throwing row, naming DEC-1 or DEC-2 for each `LIMIT_SIZE`. Stream vectors S18 (DEC-2 split of M55), S19 and S20 (DEC-1 splits of M56); S7, S12, S13 also name the rule.

@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-LIM-1]
 found-by: spec-author
 class: upstream-gap
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -23,6 +23,8 @@ The owner records the defaults as a decision node, ideally after asking
 upstream or surveying Goblins and Endo. If they change, SYRUP-LIM-1 and
 vectors V51, V52, M49, M52, M53, M58 and P17 move to the new boundary: one
 vector at the limit that succeeds, and one just past it that fails.
+
+Resolved (2026-11-26, syrup node revision 3): Settled by the owner's rulings on `syrup-limit-defaults` and `frame-size-default`: `maxValueBytes` (and the new `maxOutputBytes`) default to 268435456; depth 128 and 1024 digits stand as working choices (node Q3). SYRUP-LIM-1 updated; boundary vectors moved: M58/P17 (`268435447:` → `LIMIT_SIZE` @268435456), M76/P28 (`268435446:` → `TRUNCATED` @10 / `incomplete`), E77/E78, R2.
 
 ## Endo
 

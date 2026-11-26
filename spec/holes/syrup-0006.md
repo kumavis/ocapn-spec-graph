@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-ENC-15, SYRUP-HELP-3]
 found-by: checker
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -25,3 +25,5 @@ Rewrite the E18 input as an object literal passed to `encode` through
 `unknown`: `{ kind: 'struct', entries: [['a', undefined], ['a', 1n]] }`. The
 expected result is unchanged. Then check every vector table for helper calls
 with ill-typed arguments and rewrite them the same way.
+
+Resolved (2026-11-26, syrup node revision 3): E18 is now the object literal `{ kind: 'struct', entries: [['a', undefined], ['a', 1n]] }` passed through `unknown`; no remaining vector calls a helper with an ill-typed argument.

@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-STREAM-6, SYRUP-STREAM-4]
 found-by: adversary-code
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -33,3 +33,5 @@ Resources, write: "During one `push`, transient memory is O(`pending` +
 bytes-examined measure applies to `decode` and `decodePrefix`." Add an S
 vector: pushing a 64 MiB chunk that starts with `x` throws
 `UNEXPECTED_BYTE` @0 and leaves `pending` 0.
+
+Resolved (2026-11-26, syrup node revision 3): Reading B adopted in the Contract's Resources prose: during one `push`, transient memory is O(`pending` + `chunk.byteLength`); between calls O(`pending`) (O(1) once failed, SYRUP-STREAM-6); the bytes-examined measure applies to `decode` and `decodePrefix` only.

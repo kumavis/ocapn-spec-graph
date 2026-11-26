@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-STREAM-6, SYRUP-STREAM-5]
 found-by: adversary-code
 class: code-fault
-status: open
+status: resolved
 blocks: true
 evidence: [spec/holes/evidence/syrup/SYRUP-STREAM-6.failed-decoder-memory.test.ts]
 ---
@@ -29,3 +29,5 @@ and keeps only the stored error that SYRUP-STREAM-3 needs. Move the test into
 a name that starts `SYRUP-STREAM-6:`. Optionally, add a stream vector to table
 S: "after a failing push, `pending` is unchanged and the decoder holds no
 buffer". The measurement method is shared-0005.
+
+Resolved (2026-11-26, syrup node revision 3): SYRUP-STREAM-6 now states that a failed decoder holds O(1) bytes besides its stored error, retaining no buffer proportional to S, the failing chunk or `pending`; the Contract's Resources prose states how checks measure memory (retained `ArrayBuffer` growth after forced GC, ≥ 10 live instances, threshold between 8 × the bound and the faulty retention). Vector R3 (20 failed decoders, < 32 MiB). The code itself regenerates.

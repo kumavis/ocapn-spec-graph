@@ -4,7 +4,7 @@ kind: hole
 about: [syrup, SYRUP-ENC-11]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -30,3 +30,5 @@ and copied once per level, whether it lies in a key or a value." The bound is
 unchanged. Add an NQ-1 scaling case: a 64-deep chain of structs, each with
 two entries given out of canonical order and values of growing size (n and
 8n bytes). Its time ratio must stay within the O(n log n) allowance.
+
+Resolved (2026-11-26, syrup node revision 3): Resources prose restated: a byte nested inside several struct levels may be compared and copied once per level, whether in a key or a value; bound unchanged. Scaling case R5.

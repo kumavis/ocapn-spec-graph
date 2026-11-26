@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-STREAM-1, SYRUP-STREAM-5]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/SYRUP-STREAM-1.SYRUP-STREAM-5.large-value-then-long-partial.test.ts, spec/holes/evidence/syrup/mutation-survivors.tsv]
 ---
@@ -25,3 +25,5 @@ returns `['b'.repeat(partial) + 'c'.repeat(10), true]` and leaves `pending` 0.
 ## Resolution
 
 Add the test to `gen/syrup/check/`. It kills m0436.
+
+Resolved (2026-11-26, syrup node revision 3): Vector S28 (the four (big, partial) pairs); SYRUP-STREAM-1, SYRUP-STREAM-5.

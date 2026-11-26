@@ -4,7 +4,7 @@ kind: hole
 about: [syrup, SYRUP-ENC-14]
 found-by: adversary-code
 class: contradiction
-status: open
+status: resolved
 blocks: true
 evidence: []
 ---
@@ -31,6 +31,8 @@ Option 2: declare engine allocation failure outside the contract.
 
 Option 1 changes the contract and every dependant. The owner may want to choose
 between the two, and if so this hole also becomes a decision.
+
+Resolved (2026-11-26, syrup node revision 3): Option 1, per the owner's ruling: `EncodeOptions.maxOutputBytes` (integer 1..2^52, default 268435456; SYRUP-LIM-1, SYRUP-OPT-2) and new SYRUP-ENC-17 (running output count during the walk, `LIMIT_SIZE` with `offset` undefined as soon as it exceeds the limit, at most L + 1 values walked, no output allocation beyond O(L)); SYRUP-ENC-15 gains the count as step 4; `LIMIT_SIZE` moved to the "both" codes. Vectors E63–E75 (including the `[v, v]`×60 DAG, E74), E77/E78 (default boundary), R6 (O(L) scaling).
 
 ## Endo
 

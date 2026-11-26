@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-LIM-3]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/SYRUP-LIM-3.default-limit-no-preallocation.test.ts, spec/holes/evidence/syrup/mutation-survivors.tsv]
 ---
@@ -24,3 +24,5 @@ declared payloads would take about 1.1 GiB.
 
 Add the test to `gen/syrup/check/`, using the shared memory measurement of
 shared-0005. It kills S145.
+
+Resolved (2026-11-26, syrup node revision 3): Vector R2 (12 default decoders, `268435000` + each type byte, `pending` 10, < 128 MiB), adapted to the 256 MiB default; SYRUP-LIM-3.

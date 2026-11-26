@@ -34,3 +34,7 @@ ill-formed strings: SYRUP-ENC-7)". This is a comment in the Contract, so it
 regenerates syrup's dependants. In each dependant, state that ill-formed
 strings inside a SyrupValue are inside its contract. F22 stays as the
 distinguishing vector.
+
+## Applied in syrup
+
+Reading B in syrup: the `SyrupValue` comment now reads "encode rejects ill-formed strings: SYRUP-ENC-7", and the Contract's Helpers bullet states that ill-formed strings and symbol names, unregistered symbols and duplicate keys inside a `SyrupValue` are inside the contract of every function that takes one; only `encode` rejects them (vector H23). Left open for the dependants.

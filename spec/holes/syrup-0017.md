@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-ENC-7]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/SYRUP-ENC-7.surrogate-boundaries.test.ts, spec/holes/evidence/syrup/mutation-survivors.tsv]
 ---
@@ -26,3 +26,5 @@ The killing test checks both strings and symbol names.
 
 Add the test to `gen/syrup/check/`, and add these strings as E vectors (see
 also syrup-0009). It kills all eight mutants.
+
+Resolved (2026-11-26, syrup node revision 3): Vectors E49 and E55 (strings and symbol names); SYRUP-ENC-7.

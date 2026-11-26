@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-ERR-1]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/SYRUP-ERR-1.message.test.ts, spec/holes/evidence/syrup/mutation-survivors.tsv]
 ---
@@ -20,3 +20,5 @@ and `'x'.repeat(1000)`, with code `TRUNCATED` and offset 3. It asserts that
 ## Resolution
 
 Add the test to `gen/syrup/check/`. It kills S191.
+
+Resolved (2026-11-26, syrup node revision 3): Vector H15 (messages `''`, `'m'`, a sentence, 1000 characters); SYRUP-ERR-1.

@@ -4,7 +4,7 @@ kind: hole
 about: [NQ-1, syrup]
 found-by: adversary-checks
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -29,3 +29,5 @@ Where possible, count operations instead of timing them. The check that
 confirms the fix is the unmodified control passing 10 out of 10 times while
 two other suites run alongside it, while a known quadratic mutant (for
 example S055, "stream compacts on every push") still fails.
+
+Resolved (2026-11-26, syrup node revision 3): The Contract's Resources prose now states how scaling checks measure time robustly under concurrent suites: warm-up, minimum of ≥ 5 runs per size, n vs 8n against the NQ-1 ratio, at least 3 retries before failing, operation counts preferred where observable. The shared constraint file is unchanged.

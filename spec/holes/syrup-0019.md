@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-TYPE-2, SYRUP-TYPE-4]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/SYRUP-TYPE-4.SYRUP-TYPE-2.buffer-input.test.ts, spec/holes/evidence/syrup/mutation-survivors.tsv]
 ---
@@ -28,3 +28,5 @@ stream `push`. Each result must:
 ## Resolution
 
 Add the test to `gen/syrup/check/`. It kills S120 and S122.
+
+Resolved (2026-11-26, syrup node revision 3): Vector O38 (decode, decodePrefix, nested, and stream from a `Buffer`: plain, own buffer, not aliasing); SYRUP-TYPE-2, SYRUP-TYPE-4.

@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-STREAM-6]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/SYRUP-STREAM-6.memory-follows-pending.test.ts, spec/holes/evidence/syrup/mutation-survivors.tsv]
 ---
@@ -27,3 +27,5 @@ per decoder.
 Add the test to `gen/syrup/check/` under the name
 `SYRUP-STREAM-6: buffered memory is O(pending)…`, using the shared memory
 measurement of shared-0005. It kills S042, m0434 and m0440.
+
+Resolved (2026-11-26, syrup node revision 3): Vector R1 (12 decoders, one 8 MiB value then `t[`, `pending` 1, < 96 MiB), measured as the Resources prose says; SYRUP-STREAM-6.
