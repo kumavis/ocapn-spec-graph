@@ -67,7 +67,7 @@ test('authored: validation errors exit non-zero', async (t) => {
     ['unknown affects', { 'spec/decisions/d.md': decisionMd('d', { affects: ['ALPHA-NOPE-9'] }) }, /'affects' names 'ALPHA-NOPE-9', which is neither a requirement ID nor a node id/],
     ['unknown upstream affects', { 'spec/upstream/u.md': upstreamMd('u', { affects: ['gamma'] }) }, /'affects' names 'gamma'/],
     ['unknown about', { 'spec/holes/h.md': holeMd('h', { about: ['BETA-X-1'] }) }, /'about' names 'BETA-X-1'/],
-    ['decision status', { 'spec/decisions/d.md': decisionMd('d', { status: 'maybe' }) }, /'status' is 'maybe'; must be one of decided \| default \| open/],
+    ['decision status', { 'spec/decisions/d.md': decisionMd('d', { status: 'maybe' }) }, /'status' is 'maybe'; must be one of decided \| convention \| needs-owner \| open/],
     ['hole class', { 'spec/holes/h.md': holeMd('h', { cls: 'bug' }) }, /'class' is 'bug'/],
     ['hole found-by', { 'spec/holes/h.md': holeMd('h', { foundBy: 'someone' }) }, /'found-by' is 'someone'/],
     ['hole status', { 'spec/holes/h.md': holeMd('h', { status: 'closed' }) }, /'status' is 'closed'; must be one of open \| resolved/],
@@ -147,7 +147,7 @@ test('authored: status prints one compact block of record counts', () => {
     },
     (f) => {
       const r = f.run('status');
-      assert.match(r.stdout, /summary: .*\ndecisions: 3 \(1 decided, 1 default, 1 open\)\nupstream records: 1 \(0 changed, 1 not checked\)\nholes: 2 open \(1 clarification, 1 code-fault\), 1 blocking; 1 resolved\nnote: upstream hashes not checked for up: no clone in \.upstream\//);
+      assert.match(r.stdout, /summary: .*\ndecisions: 3 \(1 decided, 1 needs-owner, 1 open\)\nupstream records: 1 \(0 changed, 1 not checked\)\nholes: 2 open \(1 clarification, 1 code-fault\), 1 blocking; 1 resolved\nnote: upstream hashes not checked for up: no clone in \.upstream\//);
       assert.match(r.stdout, /alpha .*\n.*note: cannot be locked while blocking hole\(s\) are open: h2/);
       const s = JSON.parse(f.run('status', '--json').stdout);
       assert.equal(s.decisions.length, 3);

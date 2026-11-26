@@ -2026,7 +2026,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       const w = Math.max(0, ...awaiting.map((d) => d.id.length)) + 2;
       for (const d of awaiting) {
         const n = new Set(d.affects.flatMap((x) => expandRef(spec, x))).size;
-        out.push(`  ${pad(d.id, w)}${pad(d.status, 9)}${pad(`${n} req`, 9)}${d.title}`);
+        out.push(`  ${pad(d.id, w)}${pad(d.status, 13)}${pad(`${n} req`, 9)}${d.title}`);
       }
     }
     if (spec.errors.length > 0) out.push(`note: the spec graph has ${spec.errors.length} error(s); see specgraph status`);
