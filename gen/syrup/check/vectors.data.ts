@@ -89,15 +89,15 @@ export const V: readonly VRow[] = [
   { id: "V18", hex: "447fefffffffffffff", value: (): SyrupValue => Number.MAX_VALUE, note: "" },
   { id: "V19", hex: "3022", value: (): SyrupValue => "", note: "" },
   { id: "V20", hex: "35227477696e65", value: (): SyrupValue => "twine", note: "" },
-  { id: "V21", hex: "3622626ac3b6726e", value: (): SyrupValue => "bj\u{F6}rn", note: "" },
-  { id: "V22", hex: "3322e7868a", value: (): SyrupValue => "\u{718A}", note: "" },
+  { id: "V21", hex: "3622626ac3b6726e", value: (): SyrupValue => "bj\u00F6rn", note: "" },
+  { id: "V22", hex: "3322e7868a", value: (): SyrupValue => "\u718A", note: "" },
   { id: "V23", hex: "3422f09f9880", value: (): SyrupValue => "\u{1F600}", note: "" },
-  { id: "V24", hex: "3322efbbbf", value: (): SyrupValue => "\u{FEFF}", note: "" },
-  { id: "V25", hex: "3322efbfbe", value: (): SyrupValue => "\u{FFFE}", note: "" },
+  { id: "V24", hex: "3322efbbbf", value: (): SyrupValue => "\uFEFF", note: "" },
+  { id: "V25", hex: "3322efbfbe", value: (): SyrupValue => "\uFFFE", note: "" },
   { id: "V26", hex: "312200", value: (): SyrupValue => "\u0000", note: "" },
   { id: "V27", hex: "313227666c6575722d64652d6c6973", value: (): SyrupValue => symbol("fleur-de-lis"), note: "" },
   { id: "V28", hex: "3027", value: (): SyrupValue => symbol(""), note: "" },
-  { id: "V29", hex: "362768c3a46d7461", value: (): SyrupValue => symbol("h\u{E4}mta"), note: "" },
+  { id: "V29", hex: "362768c3a46d7461", value: (): SyrupValue => symbol("h\u00E4mta"), note: "" },
   { id: "V30", hex: "303a", value: (): SyrupValue => hex(''), note: "" },
   { id: "V31", hex: "383ab0b5c0ffeefacade", value: (): SyrupValue => hex('b0b5c0ffeefacade'), note: "" },
   { id: "V32", hex: "333a636174", value: (): SyrupValue => hex('636174'), note: "" },
@@ -262,7 +262,7 @@ export const E: readonly ERow[] = [
       { label: 'l = [l], maxDepth 1000', value: (): unknown => { const l: SyrupValue[] = []; l.push(l); return l; }, options: { maxDepth: 1000 }, expect: { code: 'LIMIT_DEPTH' } },
       { label: 'l = [l], maxOutputBytes 10', value: (): unknown => { const l: SyrupValue[] = []; l.push(l); return l; }, options: { maxOutputBytes: 10 }, expect: { code: 'LIMIT_SIZE' } },
     ] },
-  { id: "E49", raw: "each of `\"\\uD7FF\"`, `\"\\uE000\"`, `\"\\uD800\\uDC00\"`, `\"\\uDBFF\\uDFFF\"`, `\"a\\uD7FFb\\uE000c\"`, `\"\\uFFFF\"`, and `symbol(\\u{2026})` of each => in order: `3322ed9fbf`, `3322ee8080`, `3422f0908080`, `3422f48fbfbf`, `392261ed9fbf62ee808063`, `3322efbfbf`; each symbol the same with `27` in place of `22`", cases: [
+  { id: "E49", raw: "each of `\"\\uD7FF\"`, `\"\\uE000\"`, `\"\\uD800\\uDC00\"`, `\"\\uDBFF\\uDFFF\"`, `\"a\\uD7FFb\\uE000c\"`, `\"\\uFFFF\"`, and `symbol(\\u2026)` of each => in order: `3322ed9fbf`, `3322ee8080`, `3422f0908080`, `3422f48fbfbf`, `392261ed9fbf62ee808063`, `3322efbfbf`; each symbol the same with `27` in place of `22`", cases: [
       { label: "string \"\\uD7FF\"", value: (): unknown => ("\uD7FF"), options: undefined, expect: { hex: "3322ed9fbf" } },
       { label: "symbol \"\\uD7FF\"", value: (): unknown => symbol("\uD7FF"), options: undefined, expect: { hex: "3327ed9fbf" } },
       { label: "string \"\\uE000\"", value: (): unknown => ("\uE000"), options: undefined, expect: { hex: "3322ee8080" } },
@@ -276,7 +276,7 @@ export const E: readonly ERow[] = [
       { label: "string \"\\uFFFF\"", value: (): unknown => ("\uFFFF"), options: undefined, expect: { hex: "3322efbfbf" } },
       { label: "symbol \"\\uFFFF\"", value: (): unknown => symbol("\uFFFF"), options: undefined, expect: { hex: "3327efbfbf" } },
     ] },
-  { id: "E55", raw: "each of `\"\\uDC00\\uDC00\"`, `\"\\uDFFF\"`, `\"\\uDBFF\"`, `\"\\uD800\\uDBFF\"`, `\"\\uD800\\u{E000}\"`, `\"\\uD800\\u{D7FF}\"`, `\"\\uDBFF\\u{10FC00}\"`, `\"x\\uDC00\\uDC00y\"`, both as a string and as `symbol(\\u{2026})` of it => throws `LONE_SURROGATE`", cases: [
+  { id: "E55", raw: "each of `\"\\uDC00\\uDC00\"`, `\"\\uDFFF\"`, `\"\\uDBFF\"`, `\"\\uD800\\uDBFF\"`, `\"\\uD800\\uE000\"`, `\"\\uD800\\uD7FF\"`, `\"\\uDBFF\\uDBFF\\uDC00\"`, `\"x\\uDC00\\uDC00y\"`, both as a string and as `symbol(\\u2026)` of it => throws `LONE_SURROGATE`", cases: [
       { label: "string \"\\uDC00\\uDC00\"", value: (): unknown => ("\uDC00\uDC00"), options: undefined, expect: { code: "LONE_SURROGATE" } },
       { label: "symbol \"\\uDC00\\uDC00\"", value: (): unknown => symbol("\uDC00\uDC00"), options: undefined, expect: { code: "LONE_SURROGATE" } },
       { label: "string \"\\uDFFF\"", value: (): unknown => ("\uDFFF"), options: undefined, expect: { code: "LONE_SURROGATE" } },
@@ -285,12 +285,12 @@ export const E: readonly ERow[] = [
       { label: "symbol \"\\uDBFF\"", value: (): unknown => symbol("\uDBFF"), options: undefined, expect: { code: "LONE_SURROGATE" } },
       { label: "string \"\\uD800\\uDBFF\"", value: (): unknown => ("\uD800\uDBFF"), options: undefined, expect: { code: "LONE_SURROGATE" } },
       { label: "symbol \"\\uD800\\uDBFF\"", value: (): unknown => symbol("\uD800\uDBFF"), options: undefined, expect: { code: "LONE_SURROGATE" } },
-      { label: "string \"\\uD800\\u{E000}\"", value: (): unknown => ("\uD800\u{E000}"), options: undefined, expect: { code: "LONE_SURROGATE" } },
-      { label: "symbol \"\\uD800\\u{E000}\"", value: (): unknown => symbol("\uD800\u{E000}"), options: undefined, expect: { code: "LONE_SURROGATE" } },
-      { label: "string \"\\uD800\\u{D7FF}\"", value: (): unknown => ("\uD800\u{D7FF}"), options: undefined, expect: { code: "LONE_SURROGATE" } },
-      { label: "symbol \"\\uD800\\u{D7FF}\"", value: (): unknown => symbol("\uD800\u{D7FF}"), options: undefined, expect: { code: "LONE_SURROGATE" } },
-      { label: "string \"\\uDBFF\\u{10FC00}\"", value: (): unknown => ("\uDBFF\u{10FC00}"), options: undefined, expect: { code: "LONE_SURROGATE" } },
-      { label: "symbol \"\\uDBFF\\u{10FC00}\"", value: (): unknown => symbol("\uDBFF\u{10FC00}"), options: undefined, expect: { code: "LONE_SURROGATE" } },
+      { label: "string \"\\uD800\\uE000\"", value: (): unknown => ("\uD800\uE000"), options: undefined, expect: { code: "LONE_SURROGATE" } },
+      { label: "symbol \"\\uD800\\uE000\"", value: (): unknown => symbol("\uD800\uE000"), options: undefined, expect: { code: "LONE_SURROGATE" } },
+      { label: "string \"\\uD800\\uD7FF\"", value: (): unknown => ("\uD800\uD7FF"), options: undefined, expect: { code: "LONE_SURROGATE" } },
+      { label: "symbol \"\\uD800\\uD7FF\"", value: (): unknown => symbol("\uD800\uD7FF"), options: undefined, expect: { code: "LONE_SURROGATE" } },
+      { label: "string \"\\uDBFF\\uDBFF\\uDC00\"", value: (): unknown => ("\uDBFF\uDBFF\uDC00"), options: undefined, expect: { code: "LONE_SURROGATE" } },
+      { label: "symbol \"\\uDBFF\\uDBFF\\uDC00\"", value: (): unknown => symbol("\uDBFF\uDBFF\uDC00"), options: undefined, expect: { code: "LONE_SURROGATE" } },
       { label: "string \"x\\uDC00\\uDC00y\"", value: (): unknown => ("x\uDC00\uDC00y"), options: undefined, expect: { code: "LONE_SURROGATE" } },
       { label: "symbol \"x\\uDC00\\uDC00y\"", value: (): unknown => symbol("x\uDC00\uDC00y"), options: undefined, expect: { code: "LONE_SURROGATE" } },
     ] },
@@ -329,7 +329,7 @@ export const E: readonly ERow[] = [
       { label: "encode(struct([[\"a\", 1n], [\"a\", 2n]]), { maxOutputBytes: 11 })", value: (): unknown => (struct([["a", 1n], ["a", 2n]])), options: { maxOutputBytes: 11 }, expect: { code: "LIMIT_SIZE" } },
     ] },
   { id: "E74", raw: "`let v: SyrupValue = true; for (let i = 0; i < 60; i++) v = [v, v];` then `encode(v, { maxOutputBytes: 2 ** 20 })` => throws `LIMIT_SIZE`", cases: [{ label: 'v = [v, v] 60 times, maxOutputBytes 2^20', value: (): unknown => doubling(60), options: { maxOutputBytes: 2 ** 20 }, expect: { code: 'LIMIT_SIZE' } }] },
-  { id: "E75", raw: "`let w: SyrupValue = true; for (let i = 0; i < 10; i++) w = [w, w];` then `encode(w, { maxOutputBytes: 3070 })`, and `encode(w, { maxOutputBytes: 3069 })` => the 3070 bytes b\\u{2081}\\u{2080}, where b\\u{2080} = `74` and b\\u{2096} = `5b` + b\\u{2096}\\u{208B}\\u{2081} + b\\u{2096}\\u{208B}\\u{2081} + `5d`; then throws `LIMIT_SIZE`", cases: [
+  { id: "E75", raw: "`let w: SyrupValue = true; for (let i = 0; i < 10; i++) w = [w, w];` then `encode(w, { maxOutputBytes: 3070 })`, and `encode(w, { maxOutputBytes: 3069 })` => the 3070 bytes b\\u2081\\u2080, where b\\u2080 = `74` and b\\u2096 = `5b` + b\\u2096\\u208B\\u2081 + b\\u2096\\u208B\\u2081 + `5d`; then throws `LIMIT_SIZE`", cases: [
       { label: 'w = [w, w] 10 times, maxOutputBytes 3070', value: (): unknown => doubling(10), options: { maxOutputBytes: 3070 }, expect: { hex: doublingHex(10) } },
       { label: 'w = [w, w] 10 times, maxOutputBytes 3069', value: (): unknown => doubling(10), options: { maxOutputBytes: 3069 }, expect: { code: 'LIMIT_SIZE' } },
     ] },
@@ -457,7 +457,7 @@ export const P: readonly PRow[] = [
 export const S: readonly SRow[] = [
   { id: "S1", options: undefined, chunks: (): unknown[] => [ascii("t1"), ascii("+"), ascii("5\"ab"), ascii("c"), ascii("de[]")], delivered: (): SyrupValue[][] => [[true], [1n], [], [], ["abcde", []]], outcomes: [{ kind: 'return' }, { kind: 'return' }, { kind: 'return' }, { kind: 'return' }, { kind: 'return' }], pending: [1, 0, 4, 5, 0], special: false },
   { id: 'S2', options: undefined, chunks: (): unknown[] => [...hex(vHex('V53'))].map((b) => Uint8Array.of(b)), delivered: (): SyrupValue[][] => [...Array.from({ length: 197 }, (): SyrupValue[] => []), [vValue('V53')]], outcomes: Array.from({ length: 198 }, (): Outcome => ({ kind: 'return' })), pending: [...Array.from({ length: 197 }, (_, i) => i + 1), 0], special: false },
-  { id: "S3", options: undefined, chunks: (): unknown[] => [hex("3222c3"), hex("b6")], delivered: (): SyrupValue[][] => [[], ["\u{F6}"]], outcomes: [{ kind: 'return' }, { kind: 'return' }], pending: [3, 0], special: false },
+  { id: "S3", options: undefined, chunks: (): unknown[] => [hex("3222c3"), hex("b6")], delivered: (): SyrupValue[][] => [[], ["\u00F6"]], outcomes: [{ kind: 'return' }, { kind: 'return' }], pending: [3, 0], special: false },
   { id: "S4", options: undefined, chunks: (): unknown[] => [ascii("t"), ascii("x"), ascii("t")], delivered: (): SyrupValue[][] => [[true], [], []], outcomes: [{ kind: 'return' }, { kind: 'syrup', code: "UNEXPECTED_BYTE", offset: 1 }, { kind: 'same' }], pending: [0, 1, 1], special: false },
   { id: "S5", options: undefined, chunks: (): unknown[] => [ascii("tx")], delivered: (): SyrupValue[][] => [[true]], outcomes: [{ kind: 'syrup', code: "UNEXPECTED_BYTE", offset: 1 }], pending: [1], special: false },
   { id: "S6", options: undefined, chunks: (): unknown[] => [ascii("{1\"b1+"), ascii("1\"a")], delivered: (): SyrupValue[][] => [[], []], outcomes: [{ kind: 'return' }, { kind: 'syrup', code: "UNSORTED_KEYS", offset: 6 }], pending: [6, 9], special: false },
@@ -487,12 +487,12 @@ export const S: readonly SRow[] = [
 
 export const R: readonly RRow[] = [
   { id: "R1", case: "12 default decoders, each pushed one chunk: `ascii('8388608:')`, then 8388608 bytes 0x00, then `ascii('t[')`. Each push delivers 2 values and leaves `pending` 1.", measure: "growth of retained `ArrayBuffer` memory with all 12 decoders alive", bound: "< 96 MiB (a buffer that does not shrink after the 8 MiB value holds at least 8 MiB per decoder)", limit: { mib: 96 } },
-  { id: "R2", case: "12 default decoders, 4 for each of `:`, `\"` and `'`, each pushed the 10 bytes `ascii('268435000')` followed by that type byte. Each delivers nothing and leaves `pending` 10 (e = 268435010 \\u{2264} M).", measure: "the same", bound: "< 128 MiB (allocating the declared payloads would take about 3 GiB)", limit: { mib: 128 } },
+  { id: "R2", case: "12 default decoders, 4 for each of `:`, `\"` and `'`, each pushed the 10 bytes `ascii('268435000')` followed by that type byte. Each delivers nothing and leaves `pending` 10 (e = 268435010 \\u2264 M).", measure: "the same", bound: "< 128 MiB (allocating the declared payloads would take about 3 GiB)", limit: { mib: 128 } },
   { id: "R3", case: "10 default decoders each pushed `ascii('8388608:')`, 8388608 bytes 0x00, `ascii('x')`: each delivers 1 value, throws `UNEXPECTED_BYTE` @8388616 and leaves `pending` 1. 10 more each pushed `ascii('[8388608:')`, 8388608 bytes 0x00, `ascii('x')`: each delivers nothing, throws `UNEXPECTED_BYTE` @8388617 and leaves `pending` 8388618.", measure: "the same, with all 20 failed decoders alive", bound: "< 32 MiB (SYRUP-STREAM-6: a failed decoder retains no buffer, whatever its `pending`; keeping the failing chunk would hold at least 160 MiB)", limit: { mib: 32 } },
-  { id: "R4", case: "One value of n bytes (a byte array `${n \\u{2212} k}:` + payload, where k is the prefix length) pushed one byte per push, for n and 8n.", measure: "NQ-1 time ratio", bound: "below 24 (SYRUP-STREAM-6)", limit: { ratio: 24 } },
+  { id: "R4", case: "One value of n bytes (a byte array `${n \\u2212 k}:` + payload, where k is the prefix length) pushed one byte per push, for n and 8n.", measure: "NQ-1 time ratio", bound: "below 24 (SYRUP-STREAM-6)", limit: { ratio: 24 } },
   { id: "R5", case: "`encode` of a chain of 64 nested structs, each `struct([[\"b\", inner], [\"a\", \"y\"]])` (entries given out of canonical order), the innermost `inner` being a string of n bytes, for n and 8n.", measure: "NQ-1 time ratio", bound: "below 24 (Resources: copies once per level)", limit: { ratio: 24 } },
   { id: "R6", case: "E74's value with `maxOutputBytes` 2^20 and with 2^23. Both throw `LIMIT_SIZE`.", measure: "NQ-1 time ratio", bound: "below 24 (SYRUP-ENC-17: O(L) whatever the output size)", limit: { ratio: 24 } },
-  { id: "R7", case: "`decodePrefix` of `74` followed by m bytes 0x00, for m = 2^20 and 2^23.", measure: "time ratio", bound: "below 4 (SYRUP-PREFIX-4: time does not depend on `bytes.length \\u{2212} consumed`)", limit: { ratio: 4 } },
+  { id: "R7", case: "`decodePrefix` of `74` followed by m bytes 0x00, for m = 2^20 and 2^23.", measure: "time ratio", bound: "below 4 (SYRUP-PREFIX-4: time does not depend on `bytes.length \\u2212 consumed`)", limit: { ratio: 4 } },
 ];
 
 export const C: readonly CRow[] = [

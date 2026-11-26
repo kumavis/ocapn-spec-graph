@@ -4,7 +4,7 @@ kind: hole
 about: [LOC-URIF-1, LOC-URIF-4]
 found-by: spec-author
 class: decision
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -26,6 +26,8 @@ output differs.
 
 The owner decides, and the answer is recorded as a decision node that affects
 LOC-URIF-1 and LOC-URIF-4. If it is "raw", U25 and N17–N19 change.
+
+Resolved (2026-11-26) as moot: the swiss segment is now unpadded base64url (decision `swiss-uri-percent-encoding`, final Ruling), whose output contains no sub-delims. A raw `+` in the segment is `BAD_SWISS` (M47, M88; the former N17–N19 are retired).
 
 ## Endo
 

@@ -4,7 +4,7 @@ kind: hole
 about: [crypto, CRYPTO-DET-1]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -20,9 +20,4 @@ a contradiction.
 
 ## Resolution
 
-Rewrite the sentence: "every function except `systemRandom`, and
-`generateKeyPair` and `generateGiftId` when called without a `random`, is
-deterministic given its arguments." The existing G vectors (same source,
-same bytes) already tell the readings apart. This edit adds no new vector,
-because the text is not normative. The README rule that a resolved hole adds
-a vector does not fit an edit to prose alone.
+Applied: the introduction now says every function is deterministic given its arguments except `systemRandom` and `generateKeyPair` / `generateGiftId` called without a `random`. The contract's Determinism bullet and CRYPTO-DET-1 agree; vectors G1, G6 (same source, same bytes) tell the readings apart.

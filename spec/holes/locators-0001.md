@@ -4,7 +4,7 @@ kind: hole
 about: [LOC-VAL-8]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -31,3 +31,5 @@ Split the list by kind. For `kind: 'peer'`, the properties read are
 `peer` (read as a peer) and `swissNum`. Any other property of either kind is
 ignored. Add a C vector with the input above, expecting the same Syrup
 value as without `transport`.
+
+Resolved (2026-11-26) as outside the contract (decision `closed-world-contracts`: which properties of an argument are read is not pinned). Reading A follows anyway from the rewritten LOC-VAL-8 and LOC-VAL-7: a sturdyref is validated as its `peer` then its `swissNum`, and the result is computed from its normal form, which has no top-level `transport`. The property list was removed from LOC-VAL-8. No vector is added.

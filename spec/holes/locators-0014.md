@@ -4,7 +4,7 @@ kind: hole
 about: [LOC-SYR-7]
 found-by: spec-author
 class: decision
-status: open
+status: resolved
 blocks: true
 evidence: []
 ---
@@ -22,3 +22,5 @@ Proposed: remove `locatorFromSyrup` and LOC-SYR-7 from the node (a contract
 change, so `messages` is re-checked; it does not use the function). Whether a
 sturdyref record may be a message argument is settled in the passable-value
 node, not here.
+
+Resolved (2026-11-26) by decision `locator-passable-extension`: `locatorFromSyrup` is removed from the contract and LOC-SYR-7 is withdrawn. Vectors F40–F43 are retired; table U's column (d) now uses `peerFromSyrup` or `sturdyRefFromSyrup`, and LOC-RT-1/LOC-RT-2 no longer mention `locatorFromSyrup`. The sturdyref-as-passable requirement belongs to the future passable-value node (node D18). `messages` does not use the function.

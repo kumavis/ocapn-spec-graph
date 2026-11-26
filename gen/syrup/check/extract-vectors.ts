@@ -123,7 +123,8 @@ function js(code: string): string {
   let out = '';
   for (const ch of code) {
     const cp = ch.codePointAt(0) ?? 0;
-    out += cp > 0x7e ? `\\u{${cp.toString(16).toUpperCase()}}` : ch;
+    if (cp <= 0x7e) out += ch;
+    else for (let i = 0; i < ch.length; i++) out += `\\u${ch.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0')}`;
   }
   return out;
 }

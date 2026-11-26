@@ -4,7 +4,7 @@ kind: hole
 about: [CRYPTO-RAND-1]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -19,8 +19,4 @@ example list is incomplete.
 
 ## Resolution
 
-Add `Infinity`, `-Infinity`, `undefined` (including a call with no argument),
-`null`, `Symbol()` and `{}` to the list. Add T vectors:
-- `systemRandom(Infinity)` → `RangeError`;
-- `systemRandom()` → `RangeError`;
-- `systemRandom(Symbol())` → `RangeError` (not `TypeError`).
+Applied: CRYPTO-RAND-1 lists `Infinity` and `-Infinity` with the other rejected numbers (vector G13). Non-`number` arguments (`undefined`, `null`, symbols, `bigint`, strings, objects) are outside the contract under decision `closed-world-contracts` (the parameter is typed `number`), so their former examples and vectors were removed.

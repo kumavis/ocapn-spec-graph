@@ -4,7 +4,7 @@ kind: hole
 about: [LOC-VAL-2, LOC-VAL-3, LOC-VAL-6]
 found-by: spec-author
 class: upstream-gap
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -27,6 +27,8 @@ M72 and M74.
 
 The owner asks upstream and records one decision node covering all three
 choices. Each choice keeps its vector above, flipped if it is allowed.
+
+Resolved (2026-11-26) by decisions `designator-any-nonempty-string`, `nonempty-hint-keys` and `nonempty-swiss-num` (owner Rulings: all three accepted, as each round-trips). LOC-VAL-2, LOC-VAL-3 and LOC-VAL-6 now allow the empty value. The vectors flip: C8 and U32 (`ocapn://.tcp`), C14, U34 (`ocapn://d.tcp?=v`) and U42, C29, U35 (`ocapn://d.tcp/s/`) and U40. Retired: F21, F25, F31, M15, M38, M53, M74 (now L18); M69 and M72 rewritten.
 
 ## Endo
 

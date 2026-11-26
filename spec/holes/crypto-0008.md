@@ -4,7 +4,7 @@ kind: hole
 about: [CRYPTO-VER-1, CRYPTO-VER-2]
 found-by: spec-author
 class: decision
-status: open
+status: resolved
 blocks: true
 evidence: []
 ---
@@ -32,10 +32,7 @@ Rejecting mixed-order keys too would need a full scalar multiplication by L.
 
 ## Resolution
 
-The owner decides, and records a decision node that affects CRYPTO-VER-1 and
-CRYPTO-VER-2 (or the session node). The distinguishing vector is
-`verify(01‖00×31, any message, 01‖00×31‖00×32)`: today `true`, and `false` if
-this node rejects small-order keys.
+Settled by decision `reject-small-order-keys` (final Ruling 2026-11-26). CRYPTO-VER-1 gains condition 1 (the key is none of the 8 canonical small-order encodings Z1–Z8, listed in the node); CRYPTO-VER-2 lists it. P1–P4 flipped to `false` and P6–P10 added (the other small-order points, each with a signature the equation accepts). Mixed-order keys still pass `verify` (P5) and are rejected by the new `isValidPublicKey` (CRYPTO-PKV-1 to CRYPTO-PKV-3, vectors V1–V35, G11), meant to run once per received key. The distinguishing vector `verify(01‖00×31, any message, 01‖00×31‖00×32)` is P1/P2, now `false`. Node D3, D4.
 
 ## Owner ruling (2026-11-25)
 

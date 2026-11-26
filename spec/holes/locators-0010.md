@@ -4,7 +4,7 @@ kind: hole
 about: [LOC-URIF-2, LOC-URIF-4, LOC-URIP-12, LOC-RT-3]
 found-by: spec-author
 class: decision
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -29,6 +29,8 @@ vectors N3, N21, S1, S2, C39 and K12.
 The owner decides, and the answer is recorded as a decision node. If it is
 "lossless", LOC-RT-3 becomes an exact round trip, and N3 moves from table N
 to table U.
+
+Resolved (2026-11-26) by decision `uri-empty-hints-form` (owner Ruling: lossless). `Q([])` is `'?'` (LOC-URIF-2), an empty query parses to `[]` (LOC-URIP-12), and LOC-RT-3 is now an exact round trip. `formatUri(peerLocator('onion', 'abc', []))` is vector U31 (`ocapn://abc.onion?`, formerly N3, retired); also U40, C39, N26.
 
 ## Endo
 

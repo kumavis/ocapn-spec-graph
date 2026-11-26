@@ -4,7 +4,7 @@ kind: hole
 about: [LOC-URIF-1, LOC-URIF-3, LOC-URIP-11]
 found-by: spec-author
 class: upstream-gap
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -29,6 +29,8 @@ vectors U24–U30, N17–N22, M38, M45–M48, M71, M72, L8 and L9.
 The owner asks upstream or checks Goblins, and records a decision node that
 affects these IDs. Then add the `00 ff` sturdyref above as a U vector in the
 chosen form.
+
+Resolved (2026-11-26) by decision `swiss-uri-percent-encoding` (final Ruling: unpadded base64url, as Goblins does). LOC-URIF-3 and the new LOC-URIF-5 format the segment as `B64U`; LOC-URIP-11 and the new LOC-URIP-16 decode it with no percent-decoding and reject characters outside the alphabet, `=` padding, a length of 1 mod 4 and non-zero unused bits (`BAD_SWISS`). The `00 ff` sturdyref is vector U36 (`ocapn://d.tcp/s/AP8`); U24–U30 and N22 were rewritten; U44, U45, M45–M48, M83–M88, M92, M93 and L8/L9 pin the decoder.
 
 ## Endo
 

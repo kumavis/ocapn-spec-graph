@@ -51,3 +51,11 @@ Each restated item gets the check named.
 ## Applied in syrup
 
 SYRUP-DEC-8 now states only the observable rule (exactly one NaN bit pattern accepted, tested by M21–M23 and M63–M75); the "test the 8 input bytes, not the decoded number" design note moved to node D5. SYRUP-STREAM-4 is phrased as "behaves as if it copied the chunk" and SYRUP-PREFIX-4 as "the result depends only on bytes ≤ T", both with vectors (S26, S27; the T column of tables M and P).
+
+## Applied in crypto
+
+CRYPTO-DET-1 now states only observable determinism (same arguments, same results); "no clock" and "only `systemRandom` reads the CSPRNG" moved to node D9 as design rules. CRYPTO-RAND-2 drops "before any randomness is requested" (the contract's validation-order rule keeps the observable part: no `RandomSource` is called before validation succeeds). CRYPTO-RAND-3 "copy immediately" is restated as "mutating the returned array after the call returns has no effect" (vector G6), with copying as a D9 design rule. CRYPTO-VER-3 "platform throws → false" is restated as "never throws for arguments that pass these checks"; the platform handling moved to D3's implementation note.
+
+## Applied in locators
+
+LOC-LIM-2 is restated in observable terms: `TOO_MANY_HINTS` for a 33-entry struct is thrown in time that does not grow with the size of the entries, checked by an NQ-1 scaling test on entries of n and 8n bytes. Left open for crypto and messages.

@@ -4,7 +4,7 @@ kind: hole
 about: [CRYPTO-ID-1]
 found-by: spec-author
 class: upstream-gap
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -23,7 +23,4 @@ table D, C1–C3 and SV6.
 
 ## Resolution
 
-Confirm the reading with upstream and with the Goblins and Endo
-implementations, then record the result as a decision node (`status:
-decided`) that affects CRYPTO-ID-1. I1 is the distinguishing vector. If
-reading B wins, regenerate the I and D tables.
+Settled by decision `target-pre-september-drafts` (decided, 2026-11-26), which overrides `public-id-preimage-syrup`: neither reading A (`32:`‖key) nor B (raw key) — the preimage is the 96-byte Syrup encoding of the pinned draft's public-key list, as the test suite (`utils/captp.py`) and Endo (`cryptography.js`) compute it. CRYPTO-ID-1 rewritten; new CRYPTO-WIRE-1; tables I, D, C1–C3 and SV6 recomputed. I1 is the distinguishing vector (`1759110845…3038c`; the old readings' values are listed after I9 as non-normative).

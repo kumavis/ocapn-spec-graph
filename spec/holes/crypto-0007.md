@@ -4,7 +4,7 @@ kind: hole
 about: [CRYPTO-VER-1, CRYPTO-VER-2]
 found-by: spec-author
 class: upstream-gap
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -26,6 +26,4 @@ Each of these is `false` here and may be `true` under ZIP-215.
 
 ## Resolution
 
-The owner asks upstream to pin one rule, and records a decision node that
-affects CRYPTO-VER-1 and CRYPTO-VER-2. Keep N19–N22 and N25 as the
-distinguishing vectors, flipped as the rule requires. P1–P5 may also change.
+Settled by decision `strict-rfc8032-verification` (Ruling 2026-11-26: keep strict RFC 8032, cofactorless; Endo's ZIP-215 is not copied). CRYPTO-VER-1/VER-2 keep the rule; N19–N22 and N25 stay `false`. N23/N24 were rebuilt on R1's (prime-order) key so they still isolate the non-canonical-R check now that the identity key is rejected anyway. Node D3.

@@ -4,7 +4,7 @@ kind: hole
 about: [CRYPTO-KEY-3]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -22,7 +22,4 @@ The test that tells them apart is `Reflect.ownKeys(generateKeyPair()).length ===
 
 ## Resolution
 
-Restate CRYPTO-KEY-3 with `Reflect.ownKeys` (reading A), as CRYPTO-PRIV-2
-already does for keys. Add a G vector:
-`Reflect.ownKeys(keyPairFromSeed(seed))` deep-equals
-`['publicKey', 'privateKey']`.
+Applied (reading A): CRYPTO-KEY-3 now says the own properties (`Reflect.ownKeys`) of a `KeyPair` are exactly `publicKey` and `privateKey`, in any order. Vector K7 checks `Reflect.ownKeys(kp)` as a set and `Object.isFrozen(kp)`. Key order and prototype are not pinned (closed world).

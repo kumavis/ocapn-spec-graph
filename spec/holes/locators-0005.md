@@ -4,7 +4,7 @@ kind: hole
 about: [LOC-LIM-2, NQ-2]
 found-by: checker
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -25,3 +25,5 @@ containers deep (built iteratively), throw `WRONG_LABEL` when the nesting is
 in the record label and `NOT_RECORD` when the value is a nested list. They
 never throw `RangeError`." Add two F vectors built by the expressions
 `let v = 1n; for (i < 1e5) v = record(v, [])` and the same with `v = [v]`.
+
+Resolved (2026-11-26): new requirement LOC-LIM-3 (a value nested 100,000 deep gives `WRONG_LABEL` for label nesting and `NOT_RECORD` for list nesting, no stack overflow) with vectors F48 (label), F49 (list) and F50 (inside a sturdyref's peer field), built iteratively with `reduce`. `locatorFromSyrup` no longer exists (LOC-SYR-7 withdrawn).

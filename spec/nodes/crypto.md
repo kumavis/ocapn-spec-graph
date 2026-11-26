@@ -200,8 +200,8 @@ Observable behaviour that the types do not show:
   time and memory in the message length n. `signValue` and `verifyValue` cost
   what `encode` costs (syrup contract) plus O(n) in the encoded length.
   `publicKeyFromSyrup` and `signatureFromSyrup` look only at the fixed
-  structure (lengths first), so they cost O(1) whatever the size of `value`. `systemRandom(n)` costs O(n), with
-  n ≤ 65536. Every other function costs O(1); `isValidPublicKey` is the most
+  structure (lengths first), so they cost O(1) whatever the size of
+  `value`. `systemRandom(n)` costs O(n), with n ≤ 65536. Every other function costs O(1); `isValidPublicKey` is the most
   expensive of these (CRYPTO-PKV-3). The only recursion is inside `encode`,
   bounded by `maxDepth` (NQ-2).
 - **Outside the contract**, besides what the closed-world rule excludes:
@@ -574,7 +574,8 @@ cofactorless). `isValidPublicKey` results were checked by two independent
 BigInt implementations (affine and extended coordinates). Syrup encodings
 were checked against the test suite's encoder (and, for public keys, its
 `CapTPPublicKey.to_syrup`) and a separate JS encoder that uses
-`Symbol.for` symbols. The structures were compared by reading Endo's
+`Symbol.for` symbols, and against the generated syrup unit (generation 3), whose `maxOutputBytes`
+check gives SV-E4. The structures were compared by reading Endo's
 `packages/ocapn/src/codecs/components.js` and `cryptography.js` (04974c8),
 and I1's Public Identifier equals the value derived for Endo in decision
 `public-id-preimage-syrup`.

@@ -503,8 +503,8 @@ In this section, *U* is the RFC 3986 unreserved set `A`–`Z` `a`–`z` `0`–`9
   input, including inputs with many `%`, `&`, `=` or `.` characters, and in
   O(1) for inputs longer than `maxUriLength`. `peerFromSyrup` and
   `sturdyRefFromSyrup` run in time linear in the size of the fields they
-  read, and throw `TOO_MANY_HINTS` for a struct of 33 entries in time that
-  does not grow with the size of those entries. The NQ-1 scaling tests apply
+  read, and throw `TOO_MANY_HINTS` for a struct of more than 32 entries in
+  time that does not grow with the size of those entries. The NQ-1 scaling tests apply
   to `parseUri` on inputs of length n and 8n, both at most `maxUriLength`; to
   `peerFromSyrup` on designators and hint values of growing size; and to
   `peerFromSyrup` on 33-entry structs whose keys and values have n and 8n
@@ -614,7 +614,8 @@ Notes:
 ### N — accepted non-canonical URIs
 
 For each row, `parseUri(input)` deep-equals `locator`, and
-`formatUri(parseUri(input)) === canonical`.
+`formatUri(parseUri(input)) === canonical`. N11 is already canonical; it
+contrasts with N10.
 
 | # | input | canonical | locator |
 |---|---|---|---|
@@ -755,8 +756,7 @@ Each call throws a `LocatorError` with the given code.
 | F51 | `peerFromSyrup(record(symbol('ocapn-peer'), [symbol('tcp'), 'd', struct([['', '1'], ['', '2']])]))` | `DUPLICATE_HINT` |
 
 Notes: F11 is the Implementation Guide's designator-first order. F28 and F38
-pin the check order. F48 to F50 build the nesting iteratively (the
-`reduce` callback ignores its second argument).
+pin the check order. F48 to F50 build the nesting iteratively.
 
 ### M — malformed URIs
 
@@ -845,8 +845,6 @@ the JS string literal shown. `·` marks a vector chosen to pin check order
 | M86 | `ocapn://abc.onion/s/AB` | `BAD_SWISS` |
 | M87 | `ocapn://abc.onion/s/JQ==` | `BAD_SWISS` |
 | M88 | `ocapn://abc.onion/s/JadQ0++RzsD4M+40uLxTWVaVqM10DcBJ` | `BAD_SWISS` |
-| M89 | `ocapn://abc.onion/s/a:b@c` | `BAD_SWISS` |
-| M90 | `ocapn://abc.onion/s/%7e%2d` | `BAD_SWISS` |
 | M91 | `ocapn://d.tcp?=1&=2` | `DUPLICATE_HINT` |
 | M92 | JS `'ocapn://abc.onion/s/APé'` | `BAD_SWISS` |
 | M93 | `ocapn://d.tcp/s/x?` | `BAD_SWISS` |
@@ -925,13 +923,12 @@ which is `'ocapn://a.b.c'`.
 
 ## Decisions
 
-- **D1: Sources** (`target-pre-september-drafts`, decided by the owner;
-  `closed-world-contracts`, decided by the owner). Locators.md and
-  Netlayers.md are identical at the superseded November pin and the pinned
-  pre-September draft. Where they speak we follow them; where they are
-  silent, the implementations are the reference, and for the URI form that
-  is Goblins (`goblins/ocapn/ids.scm` at 2771da6), the only implementation
-  found that reads or writes sturdyref URIs. Every in-band shape the test
+- **D1: Sources** (`target-pre-september-drafts` and
+  `closed-world-contracts`, both decided by the owner). Locators.md and
+  Netlayers.md are the same at both draft pins. Where they speak we follow
+  them; where they are silent the implementations are the reference, and for
+  the URI form that is Goblins (`goblins/ocapn/ids.scm` at 2771da6), the only
+  implementation found with sturdyref URIs. Every in-band shape the test
   suite sends is accepted. The owner's principle for this node: no strictness
   the drafts do not ask for, and every value round-trips through both forms.
 - **D2: The field order is `<ocapn-peer transport designator hints>`**
@@ -996,7 +993,8 @@ which is `'ocapn://a.b.c'`.
   `%20` and `%2B`, never `+`. It percent-encodes keys as well as values, so
   that every key, including one holding `=`, `&`, `+`, `%` or space,
   round-trips (U20, N16). Goblins at 2771da6 differs: it writes keys
-  verbatim and does not decode them, and it splits each pair at every `=`.
+  verbatim and does not decode them, and it rejects a pair holding more
+  than one `=`.
   A key of unreserved characters only (such as `host` and `port`) is
   written identically by both.
 - **D12: Strict, ordered errors with codes only** (`fixed-check-order`,

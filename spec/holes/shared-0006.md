@@ -42,3 +42,7 @@ contract text. Add vectors:
 ## Applied in syrup
 
 The syrup Contract prose now has a **Helpers** bullet stating that `symbol` is `Symbol.for`, that `struct` keeps order, keeps keys and values by identity and neither sorts nor rejects duplicates, and that `record` keeps `label` by identity and copies `fields` (same elements); and the Throws bullet states that options are validated before any other argument. Vectors H7, H9, H20–H22. Left open for the dependants to cite.
+
+## Applied in locators
+
+LOC-SYR-2 now cites the `syrup` contract's Helpers bullet (`record` keeps its fields by identity) for the freshness of the swiss byte array inside `sturdyRefToSyrup`'s result, and requires it to own its buffer (vector C45). Left open for messages.

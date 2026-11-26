@@ -4,7 +4,7 @@ kind: hole
 about: [LOC-SYR-2, LOC-TYPE-2]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -28,3 +28,5 @@ Attributed to the implementer (the source does not say).
 
 Add the ownership condition of LOC-TYPE-2 to LOC-SYR-2 (reading B). Add a
 check asserting both properties for U24 and U25.
+
+Resolved (2026-11-26): reading B. LOC-SYR-2 now requires the Syrup swiss field to be a new plain `Uint8Array` with `byteOffset === 0` and `byteLength === buffer.byteLength`, sharing no memory with the argument (relying on the `syrup` contract's statement that `record` keeps its fields by identity). Vector C45 checks it on a sub-view argument.

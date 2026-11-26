@@ -4,7 +4,7 @@ kind: hole
 about: [LOC-URIP-13, LOC-URIF-2]
 found-by: spec-author
 class: upstream-gap
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -28,6 +28,8 @@ The owner follows the upstream discussion, and records a decision node once
 the drafts specify intents. Until then, today's behaviour stands. A
 separate namespace would add a field to `PeerLocator`, which changes the
 contract.
+
+Resolved (2026-11-26) by decision `all-query-params-are-hints` (Ruling: keep). LOC-URIP-13 and LOC-URIF-2 unchanged; node D19. `parseUri('ocapn://d.tcp?intent=x')` gives the hint `['intent', 'x']`, as N9 and U3 already show for other keys.
 
 ## Endo
 

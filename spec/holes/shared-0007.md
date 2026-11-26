@@ -4,7 +4,7 @@ kind: hole
 about: [syrup, LOC-VAL-2, LOC-SYR-4]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -38,3 +38,7 @@ distinguishing vector.
 ## Applied in syrup
 
 Reading B in syrup: the `SyrupValue` comment now reads "encode rejects ill-formed strings: SYRUP-ENC-7", and the Contract's Helpers bullet states that ill-formed strings and symbol names, unregistered symbols and duplicate keys inside a `SyrupValue` are inside the contract of every function that takes one; only `encode` rejects them (vector H23). Left open for the dependants.
+
+## Applied in locators
+
+Reading B. The locators Contract's Closed-world bullet states that every `SyrupValue`, including one holding ill-formed strings or symbol names, unregistered symbols or duplicate struct keys, is inside the contract, and the requirements give its code: F22 (`BAD_DESIGNATOR`), F46 (`BAD_TRANSPORT` for an ill-formed symbol name), F44 (`BAD_FIELD_TYPE` for an unregistered symbol), F26 and F51 (`DUPLICATE_HINT`). Locators is the last node this hole lists, so it is resolved.
