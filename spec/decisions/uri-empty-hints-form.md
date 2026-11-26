@@ -20,3 +20,12 @@ Triage: needs-owner — fills a URI-form gap (what a bare ? means).
 - **A trailing `?` marks `{}`**: LOC-URIF-2, LOC-URIF-4, LOC-URIP-12/13 and
   LOC-RT-3 change; vectors N3, N21, S1, S2, C39, K12 change. Not chosen: an
   invisible distinction no other implementation makes.
+
+## Endo
+
+Endo has no URI parser, so a bare `?` is never read. Its internal id formatter agrees with our
+formatting: `false` and `{}` hints both produce no `?`
+(packages/ocapn/src/client/util.js:33-36 "if (hints && typeof hints === 'object')" … "if (sortedKeys.length > 0)").
+
+Endo-verdict: silent
+Endo-change: none

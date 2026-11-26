@@ -19,3 +19,14 @@ Triage: needs-owner — fills a gap the drafts leave silent by rejecting a 0-byt
 
 - **Allow 0 bytes**: LOC-VAL-6 and LOC-URIP-11 change; vectors F31, M38, M69,
   M72, M74 change. Not chosen.
+
+## Endo
+
+Endo does not check the swiss number's length: it is read as any bytestring
+(packages/ocapn/src/codecs/descriptors.js:316 "const swissNum = syrupReader.readBytestring();") and
+written as given (:332 "syrupWriter.writeBytestring(swissNum)"); `swissnumFromBytes` wraps any bytes
+(packages/ocapn/src/client/util.js:93-95). A 0-byte swiss is accepted and simply looked up in the
+swissnum table as '' (packages/ocapn/src/client/sturdyrefs.js:114-115). No URI form exists.
+
+Endo-verdict: silent
+Endo-change: none to match; copying Endo would make LOC-VAL-6 allow 0 bytes (vectors F31, M38, M69, M72, M74 flip).

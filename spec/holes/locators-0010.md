@@ -29,3 +29,7 @@ vectors N3, N21, S1, S2, C39 and K12.
 The owner decides, and the answer is recorded as a decision node. If it is
 "lossless", LOC-RT-3 becomes an exact round trip, and N3 moves from table N
 to table U.
+
+## Endo
+
+Answered (Endo silent; no URI parser, its internal id also writes no `?`) in decision record spec/decisions/uri-empty-hints-form.md.

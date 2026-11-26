@@ -24,3 +24,16 @@ Triage: needs-owner — contradicts Model.md's "any concrete NaN representation 
   CRYPTO-VER-5, MSG-RT-1 and MSG-SIG-6 need the "verify over re-encoding"
   caveat. Vectors M21-M24, M63-M75, P25 flip. Not chosen: it breaks the
   bijection.
+
+## Endo
+
+Endo rejects every NaN except the canonical bit pattern, and it tests the input bytes:
+`packages/ocapn/src/syrup/decode.js:35` `const canonicalNaN64 = freeze([0x7f, 0xf8, 0, 0, 0, 0, 0, 0]);`
+and `decode.js:242-245` `if (Number.isNaN(value)) {` … `if (!bufferReader.matchAt(start, canonicalNaN64)) {`
+… `Non-canonical NaN at index ${start} of Syrup ${name}`. The test
+`packages/ocapn/test/syrup/decode.test.js:81-108` rejects `D ff f8 00 00 00 00 00 00`. The error is a
+plain `Error` with no code, wrapped in a `cause` chain by `codec.js:49-62`. The same function also
+rejects -0 bytes (`decode.js:236-241` "Non-canonical zero"), which our SYRUP-DEC-8 accepts.
+
+Endo-verdict: same
+Endo-change: none for NaN. (Endo's -0 rejection on decode is a separate difference from SYRUP-DEC-8 and Model.md, reported separately.)

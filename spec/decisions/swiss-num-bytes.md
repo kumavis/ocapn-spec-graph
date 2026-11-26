@@ -24,3 +24,17 @@ Triage: needs-owner — reads Locators.md's "String" as bytes, departing from it
 - **String swiss numbers (Locators.md, IG examples)**: LOC-VAL-6,
   LOC-SYR-2/5/6, LOC-TYPE-2, LOC-CTOR-3 and LOC-URIP-11 change; test-suite
   sturdyrefs fail. Not chosen.
+
+## Endo
+
+Endo treats the swiss number as bytes: on the wire a Syrup bytestring
+(packages/ocapn/src/codecs/descriptors.js:316 "syrupReader.readBytestring()", :332
+"syrupWriter.writeBytestring(swissNum)"); a String in that position fails the type assert
+(packages/ocapn/src/syrup/decode.js:166). In JS it is an immutable `ArrayBuffer`
+(packages/ocapn/src/client/types.js:15 "ArrayBufferLike & { _brand: 'SwissNum' }"), not a `Uint8Array`
+(API style only). Internally Endo keys its swissnum table by a decoded string
+(packages/ocapn/src/client/util.js:51 "new TextDecoder('ascii', { fatal: true })"; WHATWG maps 'ascii'
+to windows-1252, so this never throws). `fetch` passes the bytes (packages/ocapn/src/client/sturdyrefs.js:79).
+
+Endo-verdict: same
+Endo-change: none

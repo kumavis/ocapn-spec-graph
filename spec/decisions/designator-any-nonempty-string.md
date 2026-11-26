@@ -23,3 +23,17 @@ Triage: needs-owner — sets a 1024-byte limit and a URI encoding and case rule 
   LOC-VAL-2, LOC-URIP-10, LOC-ID-1 change. Not chosen.
 - **Allow the empty designator**: LOC-VAL-2 changes; vectors M53 and others.
   Not chosen.
+
+## Endo
+
+In-band the designator is decoded as any Syrup String, with no further check: packages/ocapn/src/codecs/components.js:49
+"designator: 'string'" (read by `readString`, packages/ocapn/src/syrup/decode.js:188-190, which only
+asserts the type). The empty string and any length are accepted (no length or emptiness check exists
+anywhere in src). Comparison is exact JS string equality of an internal id built from the raw,
+unencoded designator (packages/ocapn/src/client/util.js:30 "let uri = `ocapn://${designator}.${transport}`";
+packages/ocapn/src/client/index.js:258-262 `isSelfLocation` compares `netlayer.locationId === locationId`),
+so it is case-sensitive like ours. Endo has no URI parser, so there is no percent-decoding rule. The
+tcp-testing-only netlayer defaults the designator to '0000' (packages/ocapn/src/netlayers/tcp-test-only.js:193).
+
+Endo-verdict: silent
+Endo-change: none to match; if Endo's accept-anything were copied, LOC-VAL-2 would allow '' and drop the 1024 cap (vectors C8, M53 flip).

@@ -23,3 +23,33 @@ Triage: needs-owner — fills an upstream gap in what counts as a reference (key
 - **Skip malformed descriptors as data**: MSG-WALK-3 changes; references could
   be hidden. Not chosen.
 - **Walk into envelopes**: MSG-WALK-2 changes. Not chosen.
+
+## Endo
+
+Endo has no separate walk: references are translated while the message is
+decoded. The passable union's record branch includes the reference codecs
+(`packages/ocapn/src/codecs/passable.js:144-153`, `...ReferenceCodec.getChildCodecs()`),
+and each descriptor codec's `read` calls the reference kit directly, e.g.
+`return referenceKit.provideRemoteObjectValue(position);`
+(`packages/ocapn/src/codecs/descriptors.js:152`). Each occurrence counts:
+`ocapnTable.recordReceivedSlot(slot)` runs per read
+(`packages/ocapn/src/client/ref-kit.js:246`), and the counter adds 1 per call
+(`packages/ocapn/src/captp/refcount.js:29-30`). Counts are only committed after the
+whole message decodes (`packages/ocapn/src/client/ocapn.js:1213-1219`,
+`ocapnTable.commitReceivedRefCounts()`, with `clearPendingRefCounts()` on a failure).
+A `desc:sig-envelope` is read as one unit by `HandOffUnionCodec`
+(`packages/ocapn/src/codecs/descriptors.js:225-236`), so envelopes are opaque. A
+malformed descriptor throws and the session is aborted. Descriptors can't occur as
+keys or labels: struct keys must be strings (`packages/ocapn/src/codecs/subtypes.js`,
+`const key = syrupReader.readString();`), and records with unknown labels are
+rejected (`packages/ocapn/src/syrup/codec.js:681-684`). Unlike ours, the decode
+recurses and has no depth limit. It also runs side effects before the rest of the
+message is checked: new import slots are registered
+(`packages/ocapn/src/client/ref-kit.js:241-244`), and reading a handoff-give starts
+`provideSession` for the exporter at once (`packages/ocapn/src/client/ocapn.js:1092-1098`).
+
+Endo-verdict: same
+Endo-change: none on the wire: occurrence counting, opaque envelopes and
+whole-message failure match. Endo's recursive single pass with commit-after-success
+is an API difference from MSG-WALK-5 and MSG-WALK-6, not a change to which inputs
+are accepted.

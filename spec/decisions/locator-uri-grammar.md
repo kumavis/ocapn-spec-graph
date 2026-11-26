@@ -24,3 +24,15 @@ Triage: needs-owner — fills the URI grammar upstream leaves to "RFC3986 if nee
   changes (e.g. `!'()*` unescaped, URIError, lenient `%`). Not chosen.
 - **Ignore a trailing `/` or unknown paths**: LOC-URIP-11/15 and LOC-RT-4
   change. Not chosen.
+
+## Endo
+
+Endo has no `ocapn://` URI parser and does not use the WHATWG `URL` class in packages/ocapn/src (only
+in tests for `import.meta.url`). The one formatter is the internal map key `locationToLocationId`
+(packages/ocapn/src/client/types.js:12 "Not part of OCapN spec."), which interpolates designator and
+transport raw with no escaping (packages/ocapn/src/client/util.js:30 "let uri = `ocapn://${designator}.${transport}`")
+and has no sturdyref `/s/` form. So Endo never splits an authority, handles scheme case, ports,
+userinfo, fragments or trailing `/`.
+
+Endo-verdict: silent
+Endo-change: none

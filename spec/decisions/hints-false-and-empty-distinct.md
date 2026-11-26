@@ -23,3 +23,18 @@ Triage: needs-owner — decides that f and {} hints identify the same peer and w
   break its signature. Not chosen.
 - **Emit `{}` for no hints**: LOC-CTOR-1 changes. Not chosen: Locators.md
   writes "hints are set to false".
+
+## Endo
+
+Endo keeps `f` and `{}` distinct in-band: packages/ocapn/src/codecs/subtypes.js:91-95 reads `false` when
+"hint === 'boolean'" and otherwise the struct (an empty struct gives `{}`), and :98-101 writes `false`
+as `f` and any object as a struct, so both round-trip unchanged; the decoded location is re-serialized
+for signature checks (packages/ocapn/src/cryptography.js:227 "getLocationBytesForSignature(location)").
+For identity both collapse: the internal id omits the query when there are no keys
+(packages/ocapn/src/client/util.js:33-36 "if (hints && typeof hints === 'object')" … "if (sortedKeys.length > 0)").
+Endo has no constructor or URI parser; its netlayers always emit a dictionary
+(packages/ocapn/src/netlayers/tcp-test-only.js:231 "hints: {", websocket.js:313 "hints: {").
+Edge: a non-false non-object (e.g. `true`) on write goes to the struct codec and is written as `{}`.
+
+Endo-verdict: same
+Endo-change: none

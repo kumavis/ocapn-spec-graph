@@ -29,3 +29,7 @@ vectors U24–U30, N17–N22, M38, M45–M48, M71, M72, L8 and L9.
 The owner asks upstream or checks Goblins, and records a decision node that
 affects these IDs. Then add the `00 ff` sturdyref above as a U vector in the
 chosen form.
+
+## Endo
+
+Answered (Endo silent; has no sturdyref URI form) in decision record spec/decisions/swiss-uri-percent-encoding.md.

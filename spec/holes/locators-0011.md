@@ -29,3 +29,7 @@ vectors C1, C2, C10–C13, C16–C22, C29–C31, F27, F32 and L1–L17.
 The owner records the limits as a decision node, ideally after surveying
 Goblins and Endo. Then move every boundary vector to the new values: one
 vector at the limit that succeeds, and one just past it that fails.
+
+## Endo
+
+Answered (Endo silent; sets no limits) in decision record spec/decisions/locator-limits.md.

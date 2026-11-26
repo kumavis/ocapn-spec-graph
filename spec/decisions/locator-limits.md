@@ -23,3 +23,14 @@ Triage: needs-owner — sets fixed locator limits a remote peer can hit; upstrea
   LOC-LIM-1, LOC-VAL-1..6, LOC-URIP-1/13 and LOC-URIF-4 change; vectors C1, C2,
   C10-C13, C16-C22, C29-C31, F27, F32, L1-L17 change. Not chosen yet.
 - **Configurable limits**: the contract and LOC-LIM-1/2 change. Not chosen.
+
+## Endo
+
+Endo sets no locator limits: no length, count or size check exists for transport, designator, hints,
+hint keys/values or swiss numbers (components.js:44-52 and descriptors.js:315-316 only type-check),
+and the Syrup reader has no maximum either (the only clamp is packages/ocapn/src/syrup/buffer-reader.js:139
+"size = Math.max(0, Math.min(state.length - state.index, size))"). There is no URI parser, so no URI
+length limit. By accident Endo accepts any size that fits in memory.
+
+Endo-verdict: silent
+Endo-change: none

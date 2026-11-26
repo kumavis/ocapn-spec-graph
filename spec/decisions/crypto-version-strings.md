@@ -24,3 +24,22 @@ Triage: needs-owner — resolves a CapTP self-contradiction on a wire version st
   following CapTP:521 would abort a sender following CapTP:499.
 - **Send "Ed25519"**: MSG-CONST-1 and MSG-SIG-2 change, vectors SG1, SG2, SV5.
   Not chosen.
+
+## Endo
+
+Endo's `op:start-session` has no `crypto-version` field at all: four fields,
+`captpVersion: 'string', sessionPublicKey: OcapnPublicKeyCodec, location:
+OcapnPeerCodec, locationSignature: OcapnSignatureCodec`
+(`packages/ocapn/src/codecs/operations.js:31-40`). It sends `captpVersion`
+`'1.0'` (`packages/ocapn/src/client/index.js:187`, `captpVersion = '1.0'`) and
+aborts on anything else (`packages/ocapn/src/client/handshake.js:150-155`,
+`sendAbortAndClose(connection, 'invalid-version')`). The drafts have five fields,
+with `crypto-version ; String value` second (CapTP:477-481). So Endo neither
+sends nor accepts either string, and a 5-field start-session is rejected by its
+exact-arity record codec.
+
+Endo-verdict: conflicts-with-drafts
+Endo-change: matching Endo means dropping `cryptoVersion` from the
+`op:start-session` row of MSG-REC-1 (and from MSG-CONST-1, MSG-SIG-2, MSG-SIG-3),
+which is the test-suite dialect (see no-test-suite-profile). Vectors OP1-OP3,
+SG1, SG2 and SV5 change.

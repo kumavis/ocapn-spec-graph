@@ -22,3 +22,16 @@ Triage: needs-owner — rejects non-String hint values and duplicate URI keys, w
   HintEntry type change. Not chosen.
 - **Duplicate URI keys keep the last value (Python parse_qsl)**: LOC-URIP-13
   and LOC-VAL-5 change. Not chosen: two parsers could disagree.
+
+## Endo
+
+In-band Endo matches: packages/ocapn/src/codecs/components.js:23-28 "assume only strings are valid
+values" … `makeStructCodecForValues('OcapnPeerHints', () => StringCodec)`; keys are read with
+`readString` (packages/ocapn/src/codecs/subtypes.js:124) and duplicates are rejected (:126-129
+"OcapnStruct must have unique keys"). Endo additionally rejects keys not in ascending order (:131 "if (key < lastKey)",
+a JS UTF-16 comparison although the message says "bytewise"). On write values go through
+`writeString`, which throws for non-strings (packages/ocapn/src/syrup/encode.js:58-59). Endo has no URI
+parser, so the URI duplicate-key half is silent.
+
+Endo-verdict: same
+Endo-change: none (URI duplicate rule: Endo silent)

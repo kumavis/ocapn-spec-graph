@@ -26,3 +26,7 @@ output differs.
 
 The owner decides, and the answer is recorded as a decision node that affects
 LOC-URIF-1 and LOC-URIF-4. If it is "raw", U25 and N17–N19 change.
+
+## Endo
+
+Answered (Endo silent; has no sturdyref URI form) in decision record spec/decisions/swiss-uri-percent-encoding.md.

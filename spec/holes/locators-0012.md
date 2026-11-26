@@ -27,3 +27,7 @@ M72 and M74.
 
 The owner asks upstream and records one decision node covering all three
 choices. Each choice keeps its vector above, flipped if it is allowed.
+
+## Endo
+
+Answered (Endo silent; checks none of the three) in decision records spec/decisions/designator-any-nonempty-string.md, spec/decisions/nonempty-hint-keys.md and spec/decisions/nonempty-swiss-num.md.

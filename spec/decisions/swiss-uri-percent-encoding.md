@@ -25,3 +25,15 @@ Triage: needs-owner — fills the swiss-number URI encoding gap; unconfirmed aga
 - **Raw ASCII only**: LOC-VAL-6 also changes. Not chosen.
 - **Leave sub-delims such as `+` raw on output**: LOC-URIF-1, LOC-URIF-4, U25,
   N17-N19 change. Not chosen.
+
+## Endo
+
+Endo has no sturdyref URI form: no code formats or parses `/s/<…>` (the internal id at
+packages/ocapn/src/client/util.js:30 has no path). The only mention is a doc comment that assumes
+base64url: util.js:82-83 "the bytes already came from a wire-format source (e.g. the base64url-decoded
+`/s/<…>` segment of a sturdyref URI)". Its test fixtures register ASCII swiss strings such as
+"JadQ0++RzsD4M+40uLxTWVaVqM10DcBJ" (packages/ocapn/test/python-test-suite/index.js:27), which are not
+base64url (`+`), so the comment is not backed by code.
+
+Endo-verdict: silent
+Endo-change: none (but note the comment's base64url assumption, the alternative our decision rejected)

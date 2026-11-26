@@ -22,3 +22,16 @@ Triage: needs-owner — rejects transport symbols the drafts allow.
   LOC-URIF-2, LOC-ID-2 and LOC-LIM-1 change; vectors C2-C7, F18-F20, M16-M21,
   M66, M78, M79 change. Not chosen.
 - **Fold upper case**: LOC-VAL-1 and LOC-URIP-7 change. Not chosen.
+
+## Endo
+
+Endo does not validate the transport: it is any Syrup Selector
+(packages/ocapn/src/codecs/components.js:48 "transport: 'selector'"), so upper case, `+`, and even `.`
+(which the drafts forbid) are accepted in-band, and nothing is folded. It is used as an exact,
+case-sensitive map key to pick a netlayer (packages/ocapn/src/client/index.js:230
+"netlayers.get(location.transport)") and is interpolated raw into the internal id
+(packages/ocapn/src/client/util.js:30). Endo's own names are 'tcp-testing-only'
+(packages/ocapn/src/netlayers/tcp-test-only.js:229) and 'websocket' (packages/ocapn/src/netlayers/websocket.js:311), both inside our set.
+
+Endo-verdict: silent
+Endo-change: none

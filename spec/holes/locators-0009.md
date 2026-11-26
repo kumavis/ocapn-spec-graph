@@ -25,3 +25,7 @@ The answer affects LOC-URIP-13 and vectors N10, N16 and M56.
 
 The owner asks upstream and records a decision node that affects
 LOC-URIP-13. N10 is the distinguishing vector.
+
+## Endo
+
+Answered (Endo silent; no URI query parser) in decision record spec/decisions/query-plus-is-space.md.

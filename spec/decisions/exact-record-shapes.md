@@ -26,3 +26,19 @@ Triage: needs-owner — rejecting extra fields and String labels decides which p
 - **Translate inner errors (e.g. a sturdyref's bad peer becomes one sturdyref
   code)**: LOC-SYR-6 step 4 changes. Not chosen: one rule is simpler than a
   translation table.
+
+## Endo
+
+Endo's record codecs are exact. The label must be a Selector (Symbol): packages/ocapn/src/codecs/util.js:32
+"Syrup Records as used in OCapN are always labeled with selectors", enforced at
+packages/ocapn/src/syrup/codec.js:380 "if (labelInfo.type !== labelType)" and :389 "if (labelString !== label)".
+Fields are read in definition order with exact kinds (packages/ocapn/src/syrup/codec.js:445-447;
+packages/ocapn/src/syrup/decode.js:166 "if (type !== expectedType)"), and extra fields fail because
+`exitRecord` demands the `>` byte next (packages/ocapn/src/syrup/decode.js:367-368
+"this.#readAndAssertByte(RECORD_END)"); missing fields fail on the type assert. The sturdyref reads its
+peer with the same codec (packages/ocapn/src/codecs/descriptors.js:315 "OcapnPeerCodec.read(syrupReader)").
+Differences in style only: errors are plain `Error`s wrapped per codec with `cause`
+(packages/ocapn/src/syrup/codec.js:56-58 "read failed at index ${start}"), not codes; nothing is defaulted.
+
+Endo-verdict: same
+Endo-change: none

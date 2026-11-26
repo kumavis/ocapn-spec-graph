@@ -23,3 +23,18 @@ Triage: needs-owner — decides which byte sequences are accepted as text, where
   their errors and the bijection breaks. Not chosen.
 - **Strip a leading BOM / normalise to NFC**: SYRUP-ENC-5, SYRUP-DEC-7,
   LOC-URIP-9 and LOC-DEF-1 change; identities would collide. Not chosen.
+
+## Endo
+
+Decode is strict but not exact: Strings and Selectors use one fatal decoder
+(packages/ocapn/src/syrup/decode.js:28 "new TextDecoder('utf-8', { fatal: true })", used at :145 and :150),
+so overlong, encoded-surrogate, > U+10FFFF and truncated UTF-8 are rejected; but `ignoreBOM` is left at
+its default, so a leading U+FEFF (EF BB BF) is silently stripped (re-derived with Node's TextDecoder:
+`EF BB BF 41` decodes to "A"). Encode: `writeString` rejects lone surrogates
+(packages/ocapn/src/syrup/encode.js:63-71, range 0xD800-0xDFFF at :13-14), but because it tests
+`char.charCodeAt(0)` of each code point it also rejects every non-BMP character (e.g. U+1F600);
+`writeSelectorFromString` has no check, so TextEncoder replaces lone surrogates with U+FFFD (encode.js:80-82).
+No normalisation. There is no URI percent-decoding.
+
+Endo-verdict: differs-small
+Endo-change: matching Endo would make SYRUP-DEC-7 strip a leading BOM (and SYRUP-ENC-5/7 reject astral characters in Strings and repair surrogates in Symbols); these look like Endo bugs, not design.

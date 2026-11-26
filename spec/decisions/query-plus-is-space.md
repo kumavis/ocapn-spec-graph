@@ -20,3 +20,12 @@ Triage: needs-owner — decides how a URI query is decoded, a gap other parsers 
 
 - **Literal `+` (plain RFC 3986)**: LOC-URIP-13 and the plusIsSpace parameter
   of LOC-URIP-8 change; vectors N10, N16, M56 flip. Not chosen.
+
+## Endo
+
+Endo never parses a URI query (no URI parser in packages/ocapn/src). Its internal id formatter writes
+hint keys and values with `encodeURIComponent` (packages/ocapn/src/client/util.js:40), which emits
+`%2B` for `+` and `%20` for space, consistent with our output rule, but there is no input rule for a raw `+`.
+
+Endo-verdict: silent
+Endo-change: none

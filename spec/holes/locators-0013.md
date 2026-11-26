@@ -28,3 +28,7 @@ The owner follows the upstream discussion, and records a decision node once
 the drafts specify intents. Until then, today's behaviour stands. A
 separate namespace would add a field to `PeerLocator`, which changes the
 contract.
+
+## Endo
+
+Answered (Endo silent; no URI query parser) in decision record spec/decisions/all-query-params-are-hints.md.

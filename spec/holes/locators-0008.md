@@ -29,3 +29,7 @@ vectors C2–C7, F18–F20, M16–M21, M66, M78 and M79.
 
 The owner decides. The decision node records two choices, the character set
 and folding, and adds the two vectors above.
+
+## Endo
+
+Answered (Endo silent; no transport validation, case-sensitive) in decision record spec/decisions/transport-charset.md.
