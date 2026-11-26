@@ -143,8 +143,11 @@ const FUNCS: readonly [string, string, Function, readonly Param[]][] = [
 /** The validation order of verifyValue: publicKey, signature, then encode (CRYPTO-VER-4). */
 const ORDER: Record<string, readonly number[]> = { verifyValue: [0, 2, 1] };
 
-for (const [req, name, fn, params] of FUNCS) {
-  test(`${req}, CRYPTO-ERR-2: ${name} reports the first faulty argument in validation order (all fault combinations)`, () => {
+function orderTest(which: string): void {
+  const entry = FUNCS.find((f) => f[1] === which);
+  assert.ok(entry !== undefined);
+  const [, name, fn, params] = entry;
+  {
     const order = ORDER[name] ?? params.map((_, i) => i);
     // every assignment: each parameter good or one of its faults
     const choices = params.map((p) => [-1, ...p.faults.map((_, i) => i)]);
@@ -169,8 +172,23 @@ for (const [req, name, fn, params] of FUNCS) {
     };
     rec(0, []);
     assert.ok(combos > 0);
-  });
+  }
 }
+test('CRYPTO-KEY-2, CRYPTO-ERR-2: keyPairFromSeed reports the first faulty argument in validation order (all fault combinations)', () => orderTest('keyPairFromSeed'));
+test('CRYPTO-KEY-5, CRYPTO-ERR-2: publicKeyOf reports the first faulty argument in validation order (all fault combinations)', () => orderTest('publicKeyOf'));
+test('CRYPTO-PKV-3, CRYPTO-ERR-2: isValidPublicKey reports the first faulty argument in validation order (all fault combinations)', () => orderTest('isValidPublicKey'));
+test('CRYPTO-SIGN-2, CRYPTO-ERR-2: sign reports the first faulty argument in validation order (all fault combinations)', () => orderTest('sign'));
+test('CRYPTO-VER-3, CRYPTO-ERR-2: verify reports the first faulty argument in validation order (all fault combinations)', () => orderTest('verify'));
+test('CRYPTO-SIGN-3, CRYPTO-ERR-2: signValue reports the first faulty argument in validation order (all fault combinations)', () => orderTest('signValue'));
+test('CRYPTO-VER-4, CRYPTO-ERR-2: verifyValue reports the first faulty argument in validation order (all fault combinations)', () => orderTest('verifyValue'));
+test('CRYPTO-WIRE-1, CRYPTO-ERR-2: publicKeyToSyrup reports the first faulty argument in validation order (all fault combinations)', () => orderTest('publicKeyToSyrup'));
+test('CRYPTO-WIRE-3, CRYPTO-ERR-2: signatureToSyrup reports the first faulty argument in validation order (all fault combinations)', () => orderTest('signatureToSyrup'));
+test('CRYPTO-ID-2, CRYPTO-ERR-2: publicId reports the first faulty argument in validation order (all fault combinations)', () => orderTest('publicId'));
+test('CRYPTO-SID-3, CRYPTO-ERR-2: sessionId reports the first faulty argument in validation order (all fault combinations)', () => orderTest('sessionId'));
+test('CRYPTO-CMP-1, CRYPTO-ERR-2: comparePublicIds reports the first faulty argument in validation order (all fault combinations)', () => orderTest('comparePublicIds'));
+test('CRYPTO-KEY-6, CRYPTO-ERR-2: generateKeyPair reports the first faulty argument in validation order (all fault combinations)', () => orderTest('generateKeyPair'));
+test('CRYPTO-GIFT-1, CRYPTO-ERR-2: generateGiftId reports the first faulty argument in validation order (all fault combinations)', () => orderTest('generateGiftId'));
+test('CRYPTO-ERR-2: every function has a validation-order test', () => assert.equal(FUNCS.length, 14));
 
 test('CRYPTO-RAND-2, CRYPTO-RAND-3: no RandomSource is called when random is invalid, and a valid one is called exactly once with (32)', () => {
   for (const f of [generateKeyPair, generateGiftId]) {
@@ -327,12 +345,15 @@ const WRAPS: [string, (b: Uint8Array) => Uint8Array][] = [
   ['view', (b) => viewOf(b)],
 ];
 
-for (const c of CASES) {
-  test(`${c.req}, CRYPTO-OUT-1, CRYPTO-OUT-2, CRYPTO-OUT-3, CRYPTO-DET-1: ${c.name} result is fresh and plain, views count, no mutation, deterministic`, () => {
+function outTest(which: string): void {
+  const found: Case | undefined = CASES.find((x) => x.name === which);
+  assert.ok(found !== undefined);
+  const c: Case = found;
+  {
     let expected: string | null = null;
     for (const [wname, w] of WRAPS) {
-      const r1 = c.run(w);
-      const r2 = c.run(w);
+      const r1: { result: unknown; args: Uint8Array[] } = c.run(w);
+      const r2: { result: unknown; args: Uint8Array[] } = c.run(w);
       assert.ok(r1.result instanceof Uint8Array && r2.result instanceof Uint8Array);
       const a = r1.result;
       const b = r2.result;
@@ -352,12 +373,23 @@ for (const c of CASES) {
       // mutate arguments afterwards: the result does not change, and a later call is unaffected
       for (const arg of r1.args) arg.fill(0x5a);
       assert.equal(toHex(a), expected);
-      const again = c.run(w).result;
+      const again: unknown = c.run(w).result;
       assert.ok(again instanceof Uint8Array);
       assert.equal(toHex(again), expected);
     }
-  });
+  }
 }
+test('CRYPTO-KEY-1, CRYPTO-OUT-1, CRYPTO-OUT-2, CRYPTO-OUT-3, CRYPTO-DET-1: keyPairFromSeed result is fresh and plain, views count, no mutation, deterministic', () => outTest('keyPairFromSeed'));
+test('CRYPTO-KEY-5, CRYPTO-OUT-1, CRYPTO-OUT-2, CRYPTO-OUT-3, CRYPTO-DET-1: publicKeyOf result is fresh and plain, views count, no mutation, deterministic', () => outTest('publicKeyOf'));
+test('CRYPTO-SIGN-1, CRYPTO-OUT-1, CRYPTO-OUT-2, CRYPTO-OUT-3, CRYPTO-DET-1: sign result is fresh and plain, views count, no mutation, deterministic', () => outTest('sign'));
+test('CRYPTO-SIGN-3, CRYPTO-OUT-1, CRYPTO-OUT-2, CRYPTO-OUT-3, CRYPTO-DET-1: signValue result is fresh and plain, views count, no mutation, deterministic', () => outTest('signValue'));
+test('CRYPTO-ID-1, CRYPTO-OUT-1, CRYPTO-OUT-2, CRYPTO-OUT-3, CRYPTO-DET-1: publicId result is fresh and plain, views count, no mutation, deterministic', () => outTest('publicId'));
+test('CRYPTO-SID-1, CRYPTO-OUT-1, CRYPTO-OUT-2, CRYPTO-OUT-3, CRYPTO-DET-1: sessionId result is fresh and plain, views count, no mutation, deterministic', () => outTest('sessionId'));
+test('CRYPTO-GIFT-1, CRYPTO-OUT-1, CRYPTO-OUT-2, CRYPTO-OUT-3, CRYPTO-DET-1: generateGiftId result is fresh and plain, views count, no mutation, deterministic', () => outTest('generateGiftId'));
+test('CRYPTO-KEY-6, CRYPTO-OUT-1, CRYPTO-OUT-2, CRYPTO-OUT-3, CRYPTO-DET-1: generateKeyPair result is fresh and plain, views count, no mutation, deterministic', () => outTest('generateKeyPair'));
+test('CRYPTO-WIRE-2, CRYPTO-OUT-1, CRYPTO-OUT-2, CRYPTO-OUT-3, CRYPTO-DET-1: publicKeyFromSyrup result is fresh and plain, views count, no mutation, deterministic', () => outTest('publicKeyFromSyrup'));
+test('CRYPTO-WIRE-4, CRYPTO-OUT-1, CRYPTO-OUT-2, CRYPTO-OUT-3, CRYPTO-DET-1: signatureFromSyrup result is fresh and plain, views count, no mutation, deterministic', () => outTest('signatureFromSyrup'));
+test('CRYPTO-OUT-1: every result case has a test', () => assert.equal(CASES.length, 10));
 
 test('CRYPTO-OUT-3: arguments are not mutated (bytes compared before and after every function)', () => {
   const pkb = Uint8Array.from(kpC.publicKey);

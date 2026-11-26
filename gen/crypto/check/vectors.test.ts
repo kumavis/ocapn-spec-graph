@@ -58,6 +58,18 @@ function assertCovers(table: readonly { readonly id: string }[], impl: Record<st
   );
 }
 
+
+function runRow(m: Record<string, () => void>, id: string): void {
+  const f = m[id];
+  assert.ok(f !== undefined, id);
+  f();
+}
+function runPair(m: Record<string, [string, () => void]>, id: string): void {
+  const f = m[id];
+  assert.ok(f !== undefined, id);
+  f[1]();
+}
+
 // ------------------------------------------------------------------ Z (small-order encodings)
 
 test('CRYPTO-VER-1, CRYPTO-VER-2: Z table is the 8 points of order dividing 8 (own computation) and each is rejected', () => {
@@ -192,14 +204,16 @@ const W_REQ: Record<string, string> = {
   W11: 'CRYPTO-WIRE-1, CRYPTO-OUT-1',
   W12: 'CRYPTO-WIRE-2, CRYPTO-OUT-1, CRYPTO-OUT-2, CRYPTO-OUT-3',
 };
-for (const w of V.W) {
-  const f = W_IMPL[w.id];
-  const req = W_REQ[w.id] ?? 'CRYPTO-WIRE-1';
-  test(`${req}: ${w.id} ${w.call}`, () => {
-    assert.ok(f !== undefined);
-    f();
-  });
-}
+test('CRYPTO-WIRE-1: W1 `encode(publicKeyToSyrup(hex(R1.publicKey)))`', () => runRow(W_IMPL, 'W1'));
+test('CRYPTO-WIRE-2, CRYPTO-WIRE-5: W2 `publicKeyFromSyrup(decode(hex(W1.encoded)))`', () => runRow(W_IMPL, 'W2'));
+test('CRYPTO-WIRE-2, CRYPTO-WIRE-1: W3 `publicKeyFromSyrup(publicKeyToSyrup(hex(\'02\' + \'00\'.repeat(31))))` (off-curve)', () => runRow(W_IMPL, 'W3'));
+test('CRYPTO-WIRE-3: W4 `encode(signatureToSyrup(hex(R1.signature)))`', () => runRow(W_IMPL, 'W4'));
+test('CRYPTO-WIRE-4, CRYPTO-WIRE-5: W5 `signatureFromSyrup(decode(hex(W4.encoded)))`', () => runRow(W_IMPL, 'W5'));
+test('CRYPTO-WIRE-1, CRYPTO-ERR-2: W8 `publicKeyToSyrup(new Uint8Array(31))`, `publicKeyToSyrup(new Uint8Array(33))`', () => runRow(W_IMPL, 'W8'));
+test('CRYPTO-WIRE-3, CRYPTO-ERR-2: W9 `signatureToSyrup(new Uint8Array(63))`, `signatureToSyrup(new Uint8Array(65))`', () => runRow(W_IMPL, 'W9'));
+test('CRYPTO-WIRE-1, CRYPTO-WIRE-3: W10 `publicKeyToSyrup(\'00\'.repeat(32))`, `signatureToSyrup([0])` (through `unknown`)', () => runRow(W_IMPL, 'W10'));
+test('CRYPTO-WIRE-1, CRYPTO-OUT-1: W11 `const v = publicKeyToSyrup(hex(R1.publicKey))`: `Object.isFrozen(v)`, `Object.isFrozen(v[1])`, `Object.isFrozen(v[1][3])`, `v[0] === Symbol.for(\'public-key\')`, `v[1][3][1]` is a plain `Uint8Array`', () => runRow(W_IMPL, 'W11'));
+test('CRYPTO-WIRE-2, CRYPTO-OUT-1, CRYPTO-OUT-2, CRYPTO-OUT-3: W12 `const q = Buffer.from(hex(R1.publicKey))`; `publicKeyFromSyrup([symbol(\'public-key\'), [symbol(\'ecc\'), [symbol(\'curve\'), symbol(\'Ed25519\')], [symbol(\'flags\'), symbol(\'eddsa\')], [symbol(\'q\'), q]]])` (plain, unfrozen arrays)', () => runRow(W_IMPL, 'W12'));
 
 // W6 / W7 malformed structures
 {
@@ -569,13 +583,28 @@ const T_IMPL: Record<string, [string, () => void]> = {
   ],
 };
 test('CRYPTO-ERR-2: T table rows all implemented', () => assertCovers(V.T, T_IMPL, 'T'));
-for (const t of V.T) {
-  const impl = T_IMPL[t.id];
-  test(`${impl?.[0] ?? 'CRYPTO-ERR-2'}: ${t.id} ${t.call} -> ${t.result}`, () => {
-    assert.ok(impl !== undefined);
-    impl[1]();
-  });
-}
+test('CRYPTO-VER-3: T1 `verify(pk2.subarray(0, 31), m2, s2)`', () => runPair(T_IMPL, 'T1'));
+test('CRYPTO-VER-3: T2 `verify(hex(R2.publicKey + \'00\'), m2, s2)` (33 bytes)', () => runPair(T_IMPL, 'T2'));
+test('CRYPTO-VER-3: T3 `verify(hex(\'\'), m2, s2)`', () => runPair(T_IMPL, 'T3'));
+test('CRYPTO-VER-3: T4 `verify(pk2, m2, s2.subarray(0, 63))`', () => runPair(T_IMPL, 'T4'));
+test('CRYPTO-VER-3: T5 `verify(pk2, m2, hex(R2.signature + \'00\'))` (65 bytes)', () => runPair(T_IMPL, 'T5'));
+test('CRYPTO-VER-3: T6 `verify(pk2, m2, hex(\'\'))`', () => runPair(T_IMPL, 'T6'));
+test('CRYPTO-VER-3, CRYPTO-ERR-2: T7 `verify(hex(\'00\'), m2, hex(\'00\'))`', () => runPair(T_IMPL, 'T7'));
+test('CRYPTO-VER-3: T8 `verify(pk2, \'r\', s2)` (through `unknown`)', () => runPair(T_IMPL, 'T8'));
+test('CRYPTO-VER-3, CRYPTO-ERR-2: T9 `verify(Array.from(pk2), m2, hex(\'00\'))` (through `unknown`)', () => runPair(T_IMPL, 'T9'));
+test('CRYPTO-VER-3, CRYPTO-ERR-2: T10 `verify(pk2, null, hex(\'00\'))` (through `unknown`)', () => runPair(T_IMPL, 'T10'));
+test('CRYPTO-VER-3: T11 `verify(pk2, m2, 0n)` (through `unknown`)', () => runPair(T_IMPL, 'T11'));
+test('CRYPTO-KEY-2: T12 `keyPairFromSeed(new Uint8Array(31))`, `keyPairFromSeed(new Uint8Array(33))`', () => runPair(T_IMPL, 'T12'));
+test('CRYPTO-KEY-2: T13 `keyPairFromSeed(\'00\'.repeat(32))` (through `unknown`)', () => runPair(T_IMPL, 'T13'));
+test('CRYPTO-ID-2: T14 `publicId(new Uint8Array(33))`, `publicId(new Uint8Array(0))`', () => runPair(T_IMPL, 'T14'));
+test('CRYPTO-SID-3: T15 `sessionId(new Uint8Array(31), new Uint8Array(32))`, `sessionId(new Uint8Array(32), new Uint8Array(64))`', () => runPair(T_IMPL, 'T15'));
+test('CRYPTO-SID-3, CRYPTO-ERR-2: T16 `sessionId(new Uint8Array(31), 5)` (through `unknown`)', () => runPair(T_IMPL, 'T16'));
+test('CRYPTO-CMP-1: T17 `comparePublicIds(new Uint8Array(32), new Uint8Array(33))`', () => runPair(T_IMPL, 'T17'));
+test('CRYPTO-PRIV-1, CRYPTO-SIGN-2, CRYPTO-KEY-5: T18 `sign({}, m2)`, `sign(structuredClone(k), m2)`, `publicKeyOf(null)` (through `unknown`)', () => runPair(T_IMPL, 'T18'));
+test('CRYPTO-SIGN-2: T19 `sign(k, [0x72])` (through `unknown`)', () => runPair(T_IMPL, 'T19'));
+test('CRYPTO-SIGN-3, CRYPTO-ERR-2: T20 `signValue({}, undefined)` (through `unknown`)', () => runPair(T_IMPL, 'T20'));
+test('CRYPTO-OUT-2: T22 `verify(pk2, Buffer.from(\'r\'), Buffer.from(s2))`', () => runPair(T_IMPL, 'T22'));
+test('CRYPTO-OUT-2: T23 `verify(hex(\'00\' + R2.publicKey + \'00\').subarray(1, 33), hex(\'007200\').subarray(1, 2), s2)`', () => runPair(T_IMPL, 'T23'));
 
 // ------------------------------------------------------------------ G
 
@@ -694,13 +723,19 @@ const G_IMPL: Record<string, [string, () => void]> = {
   ],
 };
 test('CRYPTO-RAND-1: G table rows all implemented', () => assertCovers(V.G, G_IMPL, 'G'));
-for (const g of V.G) {
-  const impl = G_IMPL[g.id];
-  test(`${impl?.[0] ?? 'CRYPTO-RAND-1'}: ${g.id} ${g.call}`, () => {
-    assert.ok(impl !== undefined);
-    impl[1]();
-  });
-}
+test('CRYPTO-KEY-6, CRYPTO-RAND-3: G1 `generateKeyPair(fixed(seedR1))`', () => runPair(G_IMPL, 'G1'));
+test('CRYPTO-RAND-3, CRYPTO-KEY-6: G2 `generateKeyPair(fixed(\'00\'.repeat(31)))`, `generateKeyPair(fixed(\'00\'.repeat(33)))`', () => runPair(G_IMPL, 'G2'));
+test('CRYPTO-RAND-3: G3 `generateKeyPair(() => [1, 2])`, `generateKeyPair(() => undefined)` (through `unknown`)', () => runPair(G_IMPL, 'G3'));
+test('CRYPTO-RAND-3: G4 `generateKeyPair(() => { throw e })` for some `e = new Error(\'x\')`', () => runPair(G_IMPL, 'G4'));
+test('CRYPTO-RAND-2: G5 `generateKeyPair(5)`, `generateKeyPair(null)` (through `unknown`)', () => runPair(G_IMPL, 'G5'));
+test('CRYPTO-GIFT-1, CRYPTO-OUT-1: G6 `generateGiftId(fixed(\'07\'.repeat(32)))`', () => runPair(G_IMPL, 'G6'));
+test('CRYPTO-RAND-3, CRYPTO-GIFT-1: G7 `generateGiftId(() => hex(\'aa\' + \'07\'.repeat(32) + \'bb\').subarray(1, 33))`', () => runPair(G_IMPL, 'G7'));
+test('CRYPTO-RAND-3, CRYPTO-GIFT-1: G8 `generateGiftId(() => Buffer.alloc(32, 9))`', () => runPair(G_IMPL, 'G8'));
+test('CRYPTO-RAND-3, CRYPTO-GIFT-1: G9 `generateGiftId(fixed(\'07\'.repeat(16)))`', () => runPair(G_IMPL, 'G9'));
+test('CRYPTO-GIFT-1, CRYPTO-RAND-2: G10 `generateGiftId()`, twice', () => runPair(G_IMPL, 'G10'));
+test('CRYPTO-KEY-6, CRYPTO-PKV-2: G11 `generateKeyPair()`', () => runPair(G_IMPL, 'G11'));
+test('CRYPTO-RAND-1: G12 `systemRandom(0)`, `systemRandom(-0)`, `systemRandom(32)`, `systemRandom(65536)`', () => runPair(G_IMPL, 'G12'));
+test('CRYPTO-RAND-1: G13 `systemRandom(-1)`, `systemRandom(1.5)`, `systemRandom(65537)`, `systemRandom(NaN)`, `systemRandom(Infinity)`, `systemRandom(-Infinity)`', () => runPair(G_IMPL, 'G13'));
 
 // ------------------------------------------------------------------ K
 
@@ -785,13 +820,14 @@ const K_IMPL: Record<string, [string, () => void]> = {
   ],
 };
 test('CRYPTO-PRIV-1: K table rows all implemented', () => assertCovers(V.K, K_IMPL, 'K'));
-for (const r of V.K) {
-  const impl = K_IMPL[r.id];
-  test(`${impl?.[0] ?? 'CRYPTO-PRIV-1'}: ${r.id} ${r.expression}`, () => {
-    assert.ok(impl !== undefined);
-    impl[1]();
-  });
-}
+test('CRYPTO-PRIV-2, CRYPTO-PRIV-1: K1 `Reflect.ownKeys(k)`, `k instanceof PrivateKey`', () => runPair(K_IMPL, 'K1'));
+test('CRYPTO-PRIV-3: K2 `JSON.stringify(k)`, `JSON.stringify({ a: [k] })`', () => runPair(K_IMPL, 'K2'));
+test('CRYPTO-PRIV-4: K3 the five renderings of CRYPTO-PRIV-4, whitespace removed', () => runPair(K_IMPL, 'K3'));
+test('CRYPTO-PRIV-5: K5 `encode(k)` (through `unknown`)', () => runPair(K_IMPL, 'K5'));
+test('CRYPTO-PRIV-2, CRYPTO-PRIV-1: K6 `structuredClone(k)`', () => runPair(K_IMPL, 'K6'));
+test('CRYPTO-KEY-3: K7 `Reflect.ownKeys(kp)` as a set, `Object.isFrozen(kp)`', () => runPair(K_IMPL, 'K7'));
+test('CRYPTO-KEY-4, CRYPTO-OUT-3: K8 `const s = hex(seedR1); const kp2 = keyPairFromSeed(s); s.fill(0); kp2.publicKey.fill(0);` then `sign(kp2.privateKey, hex(\'\'))` and `publicKeyOf(kp2.privateKey)`', () => runPair(K_IMPL, 'K8'));
+test('CRYPTO-KEY-5, CRYPTO-OUT-1: K9 `publicKeyOf(k) !== publicKeyOf(k)`, and both equal R1\'s public key', () => runPair(K_IMPL, 'K9'));
 
 test('CRYPTO-PRIV-4: K3 strings are the seed, h halves and clamped scalar of R1 (own computation)', () => {
   const k = ref.refKeyFromSeed(hex(R1.seed));
