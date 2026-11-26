@@ -1,7 +1,7 @@
 ---
 id: nonempty-hint-keys
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-VAL-3, LOC-URIP-13]
 sources: [locators#D5, locators#Q6]
 ---
@@ -28,3 +28,5 @@ arises. By accident Endo accepts an empty key.
 
 Endo-verdict: silent
 Endo-change: none to match; copying Endo would make LOC-VAL-3 allow '' (vectors C8, C14, F21, M15 flip).
+
+Ruling (2026-11-26, owner): The owner's principle: strictness that the drafts do not ask for is not added; what matters is that every value round-trips. So an empty hint key is ACCEPTED (it round-trips as `?=value`). This reverses the working choice; the locators node still rejects it.

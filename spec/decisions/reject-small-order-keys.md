@@ -52,3 +52,5 @@ Endo-verdict: differs-small
 Endo-change: Endo matches the reversed working choice: accept small-order keys (CRYPTO-VER-1/VER-2 unchanged, P1-P5 stay `true`). The owner's decision goes beyond Endo, so this is highlighted rather than changed.
 
 Ruling (2026-11-26, owner): as proposed by the PM and accepted with the other choices: `verify` returns false for a public key that is one of the 8 small-order points (a comparison against their canonical encodings). Mixed-order keys are not checked. Endo has no such check; this goes beyond it.
+
+Ruling (2026-11-26, owner): the owner left this to judgment: expect well-generated keys and reject anything odd. So: `verify` returns false for the 8 small-order points (a byte comparison), and the unit gains `isValidPublicKey(key)`, a full check (canonical encoding, on the curve, in the prime-order subgroup, so mixed-order keys fail) meant to be run once when a key is first received (session start, handoff), since the subgroup test needs a scalar multiplication. This supersedes the earlier 'mixed-order keys are not checked'.

@@ -1,7 +1,7 @@
 ---
 id: designator-any-nonempty-string
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-VAL-2, LOC-URIP-10, LOC-URIF-2, LOC-ID-1]
 sources: [upstream:locators-peer-syrup, upstream:netlayers-information, locators#D9, locators#Q6, divergences#46]
 ---
@@ -37,3 +37,5 @@ tcp-testing-only netlayer defaults the designator to '0000' (packages/ocapn/src/
 
 Endo-verdict: silent
 Endo-change: none to match; if Endo's accept-anything were copied, LOC-VAL-2 would allow '' and drop the 1024 cap (vectors C8, M53 flip).
+
+Ruling (2026-11-26, owner): The owner's principle: strictness that the drafts do not ask for is not added; what matters is that every value round-trips. So an empty designator is ACCEPTED (it round-trips as `ocapn://.transport`). This reverses the working choice; the locators node still rejects it.
