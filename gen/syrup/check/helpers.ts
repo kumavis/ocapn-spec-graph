@@ -327,10 +327,16 @@ export const MiB = 1024 * 1024;
 // ---------------------------------------------------------------------------
 // Time, as the node's Resources prose says
 
+/**
+ * Milliseconds of CPU time (user + system) this process spends in `fn`. CPU time,
+ * not wall-clock time, so that other processes competing for the cores (other
+ * suites run concurrently) do not lengthen one size's runs more than the other's.
+ */
 function timeOnce(fn: () => void): number {
-  const t0 = performance.now();
+  const t0 = process.cpuUsage();
   fn();
-  return performance.now() - t0;
+  const d = process.cpuUsage(t0);
+  return (d.user + d.system) / 1000;
 }
 
 /** Minimum of `runs` timings after one warm-up run. */
@@ -342,17 +348,32 @@ export function minTime(fn: () => void, runs = 5): number {
 }
 
 /**
+ * Minimum of `runs` timings of each of `small` and `big`, after a warm-up run of
+ * each, interleaved so that both sizes see the same background load.
+ */
+export function minTimes(small: () => void, big: () => void, runs = 7): [number, number] {
+  small();
+  big();
+  let ts = Infinity;
+  let tb = Infinity;
+  for (let i = 0; i < runs; i++) {
+    ts = Math.min(ts, timeOnce(small));
+    tb = Math.min(tb, timeOnce(big));
+  }
+  return [ts, tb];
+}
+
+/**
  * Times `make(n)` and `make(8n)` (each the minimum of 5 runs after a warm-up),
  * and repeats a failing comparison up to `attempts` times before reporting.
  */
-export function scalingRatio(make: (n: number) => () => void, n: number, limit: number, attempts = 4): { ok: boolean; ratios: number[]; times: Array<[number, number]> } {
+export function scalingRatio(make: (n: number) => () => void, n: number, limit: number, attempts = 5): { ok: boolean; ratios: number[]; times: Array<[number, number]> } {
   const ratios: number[] = [];
   const times: Array<[number, number]> = [];
   for (let a = 0; a < attempts; a++) {
     const small = make(n);
     const big = make(8 * n);
-    const ts = minTime(small);
-    const tb = minTime(big);
+    const [ts, tb] = minTimes(small, big);
     const ratio = tb / Math.max(ts, 0.05);
     ratios.push(ratio);
     times.push([ts, tb]);
@@ -361,7 +382,8 @@ export function scalingRatio(make: (n: number) => () => void, n: number, limit: 
   return { ok: false, ratios, times };
 }
 
-export function assertScaling(make: (n: number) => () => void, n: number, limit: number): void {
+export function assertScaling(make: (n: number) => () => void, n: number, limit: number, label = ''): void {
   const r = scalingRatio(make, n, limit);
+  if (process.env['SYRUP_SCALING_DEBUG'] !== undefined) console.error(`scaling ${label} n=${n}: ${r.times.map(([a, b]) => `${a.toFixed(2)}/${b.toFixed(2)}ms`).join(' ')} ratios ${r.ratios.map((x) => x.toFixed(1)).join(' ')}`);
   assert.ok(r.ok, `time ratio n→8n not below ${limit}: ratios ${r.ratios.map((x) => x.toFixed(1)).join(', ')}; times(ms) ${r.times.map(([a, b]) => `${a.toFixed(2)}/${b.toFixed(2)}`).join(', ')}`);
 }

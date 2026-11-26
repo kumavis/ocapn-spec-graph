@@ -5,7 +5,7 @@ import type { HintEntry, LocatorErrorCode } from '../index.ts';
 import type { SyrupStructEntry, SyrupValue } from '../../syrup/index.ts';
 import { symbol, struct, record, encode, decode } from '../../syrup/index.ts';
 import type { Api } from './api.ts';
-import { hex, toHex, onlyBytes } from './util.ts';
+import { hex, toHex, onlyBytes, onlyPeer } from './util.ts';
 
 export type Expect =
   | { readonly kind: 'succeeds' }
@@ -315,7 +315,7 @@ export const K = [
   { id: 'K10', call: (L: Api) => { const { peerLocator, peerKey } = L; return peerKey(peerLocator('tcp', 'a b/c')); }, expected: { kind: 'value', value: (L: Api) => { return 'ocapn://a%20b%2Fc.tcp'; } } },
   { id: 'K11', call: (L: Api) => { const { peerLocator, peerKey } = L; return peerKey(peerLocator('tcp', 'x.')); }, expected: { kind: 'value', value: (L: Api) => { return 'ocapn://x..tcp'; } } },
   { id: 'K12', call: (L: Api) => { const { peerLocator, peerKey } = L; return peerKey(peerLocator('tcp', 'd', [])); }, expected: { kind: 'value', value: (L: Api) => { return 'ocapn://d.tcp'; } } },
-  { id: 'K13', call: (L: Api) => { const { parseUri, peerKey } = L; return peerKey(parseUri('ocapn://a%2Eb.tcp?x=1')); }, expected: { kind: 'value', value: (L: Api) => { return 'ocapn://a.b.tcp'; } } },
+  { id: 'K13', call: (L: Api) => { const { parseUri, peerKey } = L; return peerKey(onlyPeer(parseUri('ocapn://a%2Eb.tcp?x=1'))); }, expected: { kind: 'value', value: (L: Api) => { return 'ocapn://a.b.tcp'; } } },
   { id: 'K14', call: (L: Api) => { const { peerLocator, samePeer } = L; return samePeer(peerLocator('tcp', 'd'), peerLocator('TCP', 'd')); }, expected: { kind: 'value', value: (L: Api) => { return false; } } },
   { id: 'K15', call: (L: Api) => { const { peerLocator, peerKey } = L; return peerKey(peerLocator('', '')); }, expected: { kind: 'value', value: (L: Api) => { return 'ocapn://.'; } } },
   { id: 'K16', call: (L: Api) => { const { peerLocator, peerKey } = L; return peerKey(peerLocator('a/b', 'd')); }, expected: { kind: 'value', value: (L: Api) => { return 'ocapn://d.a%2Fb'; } } },

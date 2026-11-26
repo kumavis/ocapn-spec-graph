@@ -203,8 +203,8 @@ export function sha512(msg: Uint8Array): Uint8Array {
       const s1 = rotr64(w2, 19n) ^ rotr64(w2, 61n) ^ (w2 >> 6n);
       W[t] = ((W[t - 16] ?? 0n) + s0 + (W[t - 7] ?? 0n) + s1) & M64;
     }
-    let [a, b, c, d, e, f, g, h] = H.map((x) => x);
-    a = a ?? 0n; b = b ?? 0n; c = c ?? 0n; d = d ?? 0n; e = e ?? 0n; f = f ?? 0n; g = g ?? 0n; h = h ?? 0n;
+    let a: bigint = H[0] ?? 0n, b: bigint = H[1] ?? 0n, c: bigint = H[2] ?? 0n, d: bigint = H[3] ?? 0n;
+    let e: bigint = H[4] ?? 0n, f: bigint = H[5] ?? 0n, g: bigint = H[6] ?? 0n, h: bigint = H[7] ?? 0n;
     for (let t = 0; t < 80; t++) {
       const S1 = rotr64(e, 14n) ^ rotr64(e, 18n) ^ rotr64(e, 41n);
       const ch = (e & f) ^ (~e & M64 & g);

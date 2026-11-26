@@ -1,7 +1,7 @@
 // Test-side helpers (Vectors notation: hex, toHex), a deterministic PRNG, and outcome comparison.
 import assert from 'node:assert/strict';
 import type { SyrupValue } from '../../syrup/index.ts';
-import type { LocatorErrorCode } from '../index.ts';
+import type { Locator, LocatorErrorCode, PeerLocator } from '../index.ts';
 import type { Api } from './api.ts';
 
 export function hex(s: string): Uint8Array {
@@ -109,4 +109,10 @@ export function sameOutcome(got: Outcome, want: Outcome, what: string): void {
 /** Display a string with escapes, for messages. */
 export function show(s: string): string {
   return JSON.stringify(s.length > 200 ? s.slice(0, 200) + '…' : s);
+}
+
+/** Narrows a parsed Locator to a PeerLocator (type-only need of vector K13); throws if it is not one. */
+export function onlyPeer(x: Locator): PeerLocator {
+  if (x.kind !== 'peer') throw new Error('expected a peer locator');
+  return x;
 }

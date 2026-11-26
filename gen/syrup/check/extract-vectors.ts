@@ -201,7 +201,7 @@ const OVERRIDES: Record<string, string> = {
   E7: `[{ label: 'struct([[-0, 1n], [0, 2n]])', value: (): unknown => struct([[-0, 1n], [0, 2n]]), options: undefined, expect: { hex: vHex('V44') } }]`,
   E23: `[{ label: 'a = []; a.push(a)', value: (): unknown => { const a: SyrupValue[] = []; a.push(a); return a; }, options: undefined, expect: { code: 'LIMIT_DEPTH' } }]`,
   E24: `[{ label: '1000 nested empty lists, maxDepth 1000', value: (): unknown => nestLists(1000), options: { maxDepth: 1000 }, expect: { hex: '5b'.repeat(1000) + '5d'.repeat(1000) } }]`,
-  E46: `[{ label: 's.entries.push([s, 1n], [1n])', value: (): unknown => { const s = { kind: 'struct', entries: [] as unknown[] }; s.entries.push([s, 1n], [1n]); return s; }, options: undefined, expect: { code: 'INVALID_VALUE' } }]`,
+  E46: `[{ label: 's.entries.push([s, 1n], [1n])', value: (): unknown => { const entries: unknown[] = []; const s = { kind: 'struct', entries }; entries.push([s, 1n], [1n]); return s; }, options: undefined, expect: { code: 'INVALID_VALUE' } }]`,
   E47: `[{ label: 'c = ["\\\\uD800"]; c.push(c)', value: (): unknown => { const c: SyrupValue[] = ['\\uD800']; c.push(c); return c; }, options: undefined, expect: { code: 'LONE_SURROGATE' } }]`,
   E48: `[
       { label: 'l = [l], maxDepth 1000', value: (): unknown => { const l: SyrupValue[] = []; l.push(l); return l; }, options: { maxDepth: 1000 }, expect: { code: 'LIMIT_DEPTH' } },

@@ -469,3 +469,39 @@ test('SYRUP-DEC-17: random byte strings: whatever decode accepts re-encodes to e
     }
   }
 });
+
+test('SYRUP-DEC-2, SYRUP-ERR-3: the size check uses the exact declared end, before any payload arrives', () => {
+  const M = 2 ** 52;
+  // `${L}:` has its terminator at t = 16, so e = 17 + L; e > M iff L > 2^52 - 17
+  for (const type of [':', '"', "'"]) {
+    expectSyrupError(() => decodePrefix(ascii(`4503599627370480${type}`), { maxValueBytes: M }), 'LIMIT_SIZE', M);
+    assert.deepEqual(decodePrefix(ascii(`4503599627370479${type}`), { maxValueBytes: M }), { status: 'incomplete' });
+    expectSyrupError(() => decode(ascii(`4503599627370479${type}ab`), { maxValueBytes: M }), 'TRUNCATED', 19);
+    // far beyond any safe integer, with enough digits allowed
+    expectSyrupError(() => decode(ascii('9'.repeat(60) + type), { maxValueBytes: M, maxIntegerDigits: 100 }), 'LIMIT_SIZE', M);
+    // small limits: exactly at and one past
+    expectSyrupError(() => decode(ascii(`3${type}abc`), { maxValueBytes: 4 }), 'LIMIT_SIZE', 4);
+    assert.equal(decodePrefix(ascii(`3${type}abc`), { maxValueBytes: 5 }).status, 'ok');
+  }
+  // a float: e = p + 9
+  expectSyrupError(() => decode(hex('5b44'), { maxValueBytes: 9 }), 'LIMIT_SIZE', 9);
+  expectSyrupError(() => decode(hex('5b4400'), { maxValueBytes: 10 }), 'TRUNCATED', 3);
+  // the float completes at index 10 = M; the closer at relative index M is then a read past the limit
+  expectSyrupError(() => decode(hex('5b440000000000000000'), { maxValueBytes: 10 }), 'LIMIT_SIZE', 10);
+  assert.deepStrictEqual(decode(hex('5b4400000000000000005d'), { maxValueBytes: 11 }), [0]);
+  // in a stream, offsets are s + M with s the value's absolute start
+  const r = runPushes([ascii('tt'), ascii('4503599627370480:')], { maxValueBytes: M });
+  assert.ok(r[1]?.thrown instanceof SyrupError && r[1].thrown.offset === M + 2, describe(r[1]?.thrown));
+});
+
+test('SYRUP-DEC-1, SYRUP-ERR-2: the size check comes before every other check on the byte being read', () => {
+  expectSyrupError(() => decode(ascii('[x'), { maxValueBytes: 2 }), 'UNEXPECTED_BYTE', 1);
+  expectSyrupError(() => decode(ascii('[tx'), { maxValueBytes: 2 }), 'LIMIT_SIZE', 2);
+  expectSyrupError(() => decode(ascii('[t'), { maxValueBytes: 2 }), 'LIMIT_SIZE', 2);
+  expectSyrupError(() => decode(ascii('[[]'), { maxValueBytes: 3, maxDepth: 1 }), 'LIMIT_DEPTH', 1);
+  expectSyrupError(() => decode(ascii('[t['), { maxValueBytes: 2, maxDepth: 1 }), 'LIMIT_SIZE', 2);
+  expectSyrupError(() => decode(ascii('11'), { maxValueBytes: 1, maxIntegerDigits: 1 }), 'LIMIT_SIZE', 1);
+  expectSyrupError(() => decode(ascii('11'), { maxValueBytes: 2, maxIntegerDigits: 1 }), 'LIMIT_DIGITS', 1);
+  expectSyrupError(() => decode(ascii('01'), { maxValueBytes: 1 }), 'LIMIT_SIZE', 1);
+  expectSyrupError(() => decode(ascii('01'), { maxValueBytes: 2, maxIntegerDigits: 1 }), 'LEADING_ZERO', 0);
+});
