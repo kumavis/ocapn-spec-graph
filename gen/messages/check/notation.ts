@@ -54,6 +54,15 @@ for (const n of ['OP', 'DE', 'MF']) {
   }
 }
 
+{
+  const t = table('FR');
+  for (const r of t.rows) {
+    const cell = col(t, r, 'chunks pushed, in order');
+    const parts = [...cell.matchAll(/`([0-9a-f]*)`/g)].map((m) => m[1] ?? '');
+    if (parts.length > 0 && !cell.includes('through')) rawHex.set(r[0] ?? '', parts.join(''));
+  }
+}
+
 const expanded = new Map<string, string>();
 export function expand(h: string): string {
   return h.replace(/\{([A-Z_0-9]+)\}/g, (_m, name: string) => expandName(name));

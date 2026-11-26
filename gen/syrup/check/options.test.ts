@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createStreamDecoder, decode, decodePrefix, encode, record, struct, SyrupError } from '../index.ts';
 import type { DecodeOptions, EncodeOptions, SyrupValue } from '../index.ts';
-import { assertPlainOwned, describe, expectSyrupError, hexOf, NOTHING, Rng, randomValue, thrownBy } from './helpers.ts';
+import { assertPrefixOk, assertIncomplete, assertPlainOwned, describe, expectSyrupError, hexOf, NOTHING, Rng, randomValue, thrownBy } from './helpers.ts';
 import { ascii, callUnknown, hex, nestLists } from './notation.ts';
 import { runPushes } from './oracle.ts';
 import { refBytes } from './ref.ts';
@@ -35,7 +35,7 @@ function checkOCase(id: string, c: OCase): void {
   else if ('hex' in e) {
     assert.ok(out instanceof Uint8Array);
     assert.equal(hexOf(out), e.hex, what);
-  } else if ('prefixOk' in e) assert.deepStrictEqual(out, { status: 'ok', value: e.prefixOk(), consumed: e.consumed }, what);
+  } else if ('prefixOk' in e) assertPrefixOk(out, e.prefixOk(), e.consumed, what);
   else {
     assert.ok(typeof out === 'object' && out !== null && typeof Reflect.get(out, 'push') === 'function', `${what}: a decoder`);
     assert.equal(Reflect.get(out, 'pending'), 0);
@@ -79,7 +79,7 @@ test('SYRUP-OPT-2: O27 options are read per call; mutating them afterwards has n
   const p: { maxValueBytes: number } = { maxValueBytes: 1 };
   expectSyrupError(() => decodePrefix(hex('5b5d'), p), 'LIMIT_SIZE', 1);
   p.maxValueBytes = 2;
-  assert.deepEqual(decodePrefix(hex('5b5d'), p), { status: 'ok', value: [], consumed: 2 });
+  assertPrefixOk(decodePrefix(hex('5b5d'), p), [], 2);
 });
 
 test('SYRUP-TYPE-2, SYRUP-TYPE-4, SYRUP-ENC-16: O38 byte arrays decoded from Buffers are plain, own their buffer, and do not alias the input', () => {
@@ -243,7 +243,7 @@ test('SYRUP-OPT-3: TypeError for every kind of non-Uint8Array input; any Uint8Ar
   sub[0] = 0x74;
   for (const ok of [Buffer.from('t'), sub, hex('7474').subarray(1)]) {
     assert.equal(decode(ok), true);
-    assert.deepEqual(decodePrefix(ok), { status: 'ok', value: true, consumed: 1 });
+    assertPrefixOk(decodePrefix(ok), true, 1);
     const recs = runPushes([ok], undefined);
     assert.deepStrictEqual(recs[0]?.delivered, [true]);
   }
@@ -280,7 +280,7 @@ test('SYRUP-LIM-1: default limits for decodePrefix and the stream decoder too (d
   // just under the default size limit: no error, nothing allocated up front (SYRUP-LIM-3)
   for (const type of [':', '"', "'"]) {
     const b = ascii('268435446' + type);
-    assert.deepEqual(decodePrefix(b), { status: 'incomplete' });
+    assertIncomplete(decodePrefix(b));
     expectSyrupError(() => decode(b), 'TRUNCATED', 10);
     assert.equal(runPushes([b], undefined)[0]?.pending, 10);
   }
@@ -311,7 +311,7 @@ test('SYRUP-LIM-3: a declared length far beyond the data is not allocated (incom
   for (const type of [':', '"', "'"]) {
     const b = ascii('999999999999999' + type);
     const o = { maxValueBytes: 2 ** 52 };
-    assert.deepEqual(decodePrefix(b, o), { status: 'incomplete' });
+    assertIncomplete(decodePrefix(b, o));
     expectSyrupError(() => decode(b, o), 'TRUNCATED', 16);
     const r = runPushes([b, ascii('abc')], o);
     assert.equal(r[0]?.pending, 16);
@@ -319,7 +319,7 @@ test('SYRUP-LIM-3: a declared length far beyond the data is not allocated (incom
     assert.equal(r[1]?.thrown, NOTHING);
     // with the default limit, a length just under it
     const d = ascii('268435000' + type);
-    assert.deepEqual(decodePrefix(d), { status: 'incomplete' });
+    assertIncomplete(decodePrefix(d));
     expectSyrupError(() => decode(d), 'TRUNCATED', 10);
   }
 });

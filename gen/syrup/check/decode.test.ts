@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decode, decodePrefix, encode, SyrupError } from '../index.ts';
 import type { DecodeOptions, SyrupValue } from '../index.ts';
-import { assertDecodedShape, assertPlainOwned, describe, expectSyrupError, hexOf, NOTHING, Rng, randomChunking, randomValue, thrownBy } from './helpers.ts';
+import { assertIncomplete, assertDecodedShape, assertPlainOwned, describe, expectSyrupError, hexOf, NOTHING, Rng, randomChunking, randomValue, thrownBy } from './helpers.ts';
 import { ascii, concat, hex, isListV, isRecordV, isStructV } from './notation.ts';
 import { checkChunking, planByDecodePrefix, runPushes } from './oracle.ts';
 import { refBytes, refCompare, refDecode, refDecodePrefix, refStreamPlan } from './ref.ts';
@@ -171,7 +171,7 @@ test('SYRUP-DEC-8: random 8-byte float patterns: every non-canonical NaN is reje
       nans++;
       expectSyrupError(() => decode(input), 'NON_CANONICAL_NAN', 0, hexOf(f));
       expectSyrupError(() => decodePrefix(input), 'NON_CANONICAL_NAN', 0);
-      assert.deepEqual(decodePrefix(input.subarray(0, 8)), { status: 'incomplete' }, 'T is p + 8');
+      assertIncomplete(decodePrefix(input.subarray(0, 8)), 'T is p + 8');
       expectSyrupError(() => decode(nested), 'NON_CANONICAL_NAN', 2);
       const r = runPushes([input.subarray(0, 4), input.subarray(4)], undefined);
       assert.ok(r[1]?.thrown instanceof SyrupError && r[1].thrown.code === 'NON_CANONICAL_NAN', describe(r[1]?.thrown));
@@ -332,7 +332,7 @@ test('SYRUP-PREFIX-2, SYRUP-DEC-1: every proper prefix of a valid encoding is in
     for (let n = 0; n < b.length; n++) {
       const p = b.subarray(0, n);
       const r = decodePrefix(p);
-      assert.deepEqual(r, { status: 'incomplete' }, `${hexOf(b)} prefix ${n}`);
+      assertIncomplete(r, `${hexOf(b)} prefix ${n}`);
       assert.ok(Object.isFrozen(r));
       expectSyrupError(() => decode(p), 'TRUNCATED', n);
     }
@@ -424,7 +424,7 @@ test('SYRUP-ERR-2, SYRUP-ERR-3, SYRUP-DEC-17, SYRUP-STREAM-9: mutation fuzz: thr
       // decode and decodePrefix agree
       assert.ok(dt instanceof SyrupError && dt.code === pt.code && dt.offset === pt.offset, `${w}: decode ${describe(dt)} vs prefix ${describe(pt)}`);
       // trigger index
-      assert.deepEqual(decodePrefix(b.subarray(0, wantP.T), options), { status: 'incomplete' }, `${w}: b[0,T)`);
+      assertIncomplete(decodePrefix(b.subarray(0, wantP.T), options), `${w}: b[0,T)`);
     } else {
       assert.ok(pr !== undefined && Object.isFrozen(pr));
       if (pr.status === 'incomplete') {
@@ -475,7 +475,7 @@ test('SYRUP-DEC-2, SYRUP-ERR-3: the size check uses the exact declared end, befo
   // `${L}:` has its terminator at t = 16, so e = 17 + L; e > M iff L > 2^52 - 17
   for (const type of [':', '"', "'"]) {
     expectSyrupError(() => decodePrefix(ascii(`4503599627370480${type}`), { maxValueBytes: M }), 'LIMIT_SIZE', M);
-    assert.deepEqual(decodePrefix(ascii(`4503599627370479${type}`), { maxValueBytes: M }), { status: 'incomplete' });
+    assertIncomplete(decodePrefix(ascii(`4503599627370479${type}`), { maxValueBytes: M }));
     expectSyrupError(() => decode(ascii(`4503599627370479${type}ab`), { maxValueBytes: M }), 'TRUNCATED', 19);
     // far beyond any safe integer, with enough digits allowed
     expectSyrupError(() => decode(ascii('9'.repeat(60) + type), { maxValueBytes: M, maxIntegerDigits: 100 }), 'LIMIT_SIZE', M);

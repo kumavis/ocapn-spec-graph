@@ -126,6 +126,20 @@ export function hexOf(b: Uint8Array): string {
   return Buffer.from(b.buffer, b.byteOffset, b.byteLength).toString('hex');
 }
 
+/** decodePrefix returned `incomplete` (only the status is checked: result prototypes and extra keys are outside the contract). */
+export function assertIncomplete(r: unknown, what = ''): void {
+  assert.ok(typeof r === 'object' && r !== null, `${what}: not a result object`);
+  assert.equal(Reflect.get(r, 'status'), 'incomplete', what);
+}
+
+/** decodePrefix returned `ok` with this value (deepStrictEqual) and consumed. */
+export function assertPrefixOk(r: unknown, value: SyrupValue, consumed: number, what = ''): void {
+  assert.ok(typeof r === 'object' && r !== null, `${what}: not a result object`);
+  assert.equal(Reflect.get(r, 'status'), 'ok', what);
+  assert.equal(Reflect.get(r, 'consumed'), consumed, `${what}: consumed`);
+  assert.deepStrictEqual(Reflect.get(r, 'value'), value, `${what}: value`);
+}
+
 // ---------------------------------------------------------------------------
 // PRNG (deterministic, fixed seeds)
 

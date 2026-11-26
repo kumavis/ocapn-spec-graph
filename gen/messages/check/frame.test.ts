@@ -330,6 +330,13 @@ test('MSG-FRAME-4: payload decoded with the decoder maxDepth and maxIntegerDigit
   throwsMsg(() => createFrameDecoder(() => undefined).push(frameOf(hexOf('MF61'))), 'BAD_LOCATOR', 'BAD_HINT');
 });
 
+test('MSG-FRAME-4: a payload never fails with LIMIT_SIZE (inner length prefix beyond N is TRUNCATED)', () => {
+  // "2:9:" — a 2-byte payload "9:" announcing a 9-byte ByteArray: incomplete, not oversized.
+  throwsMsg(() => createFrameDecoder(() => undefined).push(ascii('2:9:')), 'SYRUP', 'TRUNCATED');
+  throwsMsg(() => createFrameDecoder(() => undefined, { maxFrameBytes: 5 }).push(ascii('4:100:')), 'SYRUP', 'TRUNCATED');
+  throwsMsg(() => createFrameDecoder(() => undefined).push(ascii('3:20"')), 'SYRUP', 'TRUNCATED');
+});
+
 test('MSG-FRAME-8: a failed decoder rethrows the identical error without examining its argument', () => {
   const log: unknown[] = [];
   const d = createFrameDecoder((o) => { log.push(o); });
@@ -451,7 +458,7 @@ test('MSG-OPT-1: frame decoder options validated at creation, before onOp, read 
     assert.throws(() => createFrameDecoder(f as (o: Op) => void), (e: unknown) => e instanceof TypeError && !(e instanceof MessageError));
   }
   // options read once
-  const o: { maxFrameBytes?: number; maxDepth?: number } = { maxFrameBytes: 100, maxDepth: 1 };
+  const o: { maxFrameBytes?: number; maxDepth?: number } = { maxFrameBytes: 100, maxDepth: 0 };
   const d = createFrameDecoder(() => undefined, o);
   o.maxFrameBytes = 1;
   o.maxDepth = 100;

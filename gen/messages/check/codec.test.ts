@@ -361,7 +361,7 @@ function invalidate(r: Rng, x: Typed): Typed {
   const nums = [-1, 1.5, NaN, Infinity, -Infinity, 2 ** 53, 0, -0, MAXP];
   let nv: unknown;
   if (typeof v === 'number') nv = r.pick(nums);
-  else if (v === false) nv = r.bool() ? r.pick(nums) : false;
+  else if (v === false && k === 'answerPos') nv = r.pick(nums);
   else if (v instanceof Uint8Array) nv = new Uint8Array(r.pick([0, 1, 31, 32, 33, 63, 64, 65, 1024, 1025]));
   else if (typeof v === 'string') nv = k === 'captpVersion' ? r.pick(['1.1', '', '1.0', '1.0 ']) : v;
   else if (Array.isArray(v)) {

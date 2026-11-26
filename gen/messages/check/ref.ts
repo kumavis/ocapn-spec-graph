@@ -13,10 +13,13 @@ export class RefError {
   readonly code: string;
   readonly cause: string | undefined;
   readonly causeClass: 'LocatorError' | 'CryptoError' | 'SyrupError' | undefined;
-  constructor(code: string, cause?: string, causeClass?: 'LocatorError' | 'CryptoError' | 'SyrupError') {
+  /** A second acceptable cause code, only where the spec admits two readings (see analyzeStream). */
+  readonly altCause: string | undefined;
+  constructor(code: string, cause?: string, causeClass?: 'LocatorError' | 'CryptoError' | 'SyrupError', altCause?: string) {
     this.code = code;
     this.cause = cause;
     this.causeClass = causeClass;
+    this.altCause = altCause;
   }
 }
 
@@ -393,11 +396,26 @@ export function analyzeStream(s: Uint8Array, o: FrameOpts = DEFAULT_FRAME_OPTS):
     if (end > s.length) break;
     const T = n === 0 ? colon : end - 1;
     const payload = s.subarray(colon + 1, end);
+    // MSG-FRAME-4: no size limit below N, never LIMIT_SIZE: the largest syrup limit
     let v: SyrupValue;
     try {
-      v = S.decode(payload, { maxDepth: o.maxDepth, maxIntegerDigits: o.maxIntegerDigits, maxValueBytes: Math.max(1, n) });
+      v = S.decode(payload, { maxDepth: o.maxDepth, maxIntegerDigits: o.maxIntegerDigits, maxValueBytes: 2 ** 52 });
     } catch (e) {
-      if (e instanceof S.SyrupError) return { ops, fault: { T, err: new RefError('SYRUP', e.code, 'SyrupError') } };
+      if (e instanceof S.SyrupError) {
+        // Spec ambiguity (reported): "no size limit below N" read as maxValueBytes = N makes
+        // syrup report LIMIT_SIZE for a payload whose inner length prefix exceeds N, which the
+        // parenthetical "never fails with LIMIT_SIZE" excludes. The property tests accept
+        // either reading; the dedicated MSG-FRAME-4 test pins the parenthetical.
+        let alt: string | undefined;
+        if (e.code === 'TRUNCATED') {
+          try {
+            S.decode(payload, { maxDepth: o.maxDepth, maxIntegerDigits: o.maxIntegerDigits, maxValueBytes: Math.max(1, n) });
+          } catch (e2) {
+            if (e2 instanceof S.SyrupError && e2.code === 'LIMIT_SIZE') alt = 'LIMIT_SIZE';
+          }
+        }
+        return { ops, fault: { T, err: new RefError('SYRUP', e.code, 'SyrupError', alt) } };
+      }
       throw e;
     }
     try {

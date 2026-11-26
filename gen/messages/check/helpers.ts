@@ -43,6 +43,10 @@ export function throwsMsg(f: () => unknown, code: string, cause?: string, label 
 }
 
 export function assertMatchesRef(e: unknown, r: RefError, label = ''): void {
+  if (r.altCause !== undefined && isObj(e) && isObj(e['cause']) && e['cause']['code'] === r.altCause) {
+    assertMsgErr(e, r.code, r.altCause, label);
+    return;
+  }
   assertMsgErr(e, r.code, r.cause, label);
 }
 

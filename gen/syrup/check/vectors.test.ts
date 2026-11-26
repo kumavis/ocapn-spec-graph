@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { compareBytes, decode, decodePrefix, encode, SyrupError } from '../index.ts';
 import type { DecodeOptions, SyrupValue } from '../index.ts';
-import { assertDecodedShape, assertPlainOwned, describe, expectSyrupError, hexOf, Rng, randomChunking, thrownBy, NOTHING } from './helpers.ts';
+import { assertIncomplete, assertDecodedShape, assertPlainOwned, describe, expectSyrupError, hexOf, Rng, randomChunking, thrownBy, NOTHING } from './helpers.ts';
 import { hex } from './notation.ts';
 import { checkChunking, planByDecodePrefix } from './oracle.ts';
 import { refDecode, refDecodePrefix, refEncode } from './ref.ts';
@@ -164,7 +164,7 @@ function checkM(r: MRow): void {
   if (r.T === null) {
     const p = decodePrefix(bytes, r.options);
     assert.ok(Object.isFrozen(p));
-    if (r.code === 'TRUNCATED') assert.deepEqual(p, { status: 'incomplete' }, `${r.id} decodePrefix`);
+    if (r.code === 'TRUNCATED') assertIncomplete(p, `${r.id} decodePrefix`);
     else {
       assert.equal(r.code, 'TRAILING_BYTES');
       assert.equal(p.status, 'ok', `${r.id} decodePrefix`);
@@ -193,7 +193,7 @@ test('SYRUP-LIM-2, SYRUP-DEC-11: the same bytes with a limit one larger (notes u
   assert.deepStrictEqual(decode(hex('5b312b322b5d'), { maxValueBytes: 6 }), [1n, 2n]);
   assert.deepStrictEqual(decode(hex('5b5b5d5d'), { maxDepth: 2 }), [[]]);
   expectSyrupError(() => decode(hex('5b313a61'), { maxValueBytes: 5 }), 'TRUNCATED', 4);
-  assert.deepEqual(decodePrefix(hex('5b313a61'), { maxValueBytes: 5 }), { status: 'incomplete' });
+  assertIncomplete(decodePrefix(hex('5b313a61'), { maxValueBytes: 5 }));
 });
 
 // ---------------------------------------------------------------------------
@@ -211,7 +211,7 @@ function checkP(r: PRow): void {
   const again = decodePrefix(bytes, r.options);
   assert.notEqual(again, p, `${r.id}: every result object is new`);
   if (res.status === 'incomplete') {
-    assert.deepEqual(p, { status: 'incomplete' }, r.id);
+    assertIncomplete(p, r.id);
     // decode reports the same situation by throwing TRUNCATED
     expectSyrupError(() => decode(bytes, r.options), 'TRUNCATED', bytes.length, r.id);
     return;
@@ -220,7 +220,6 @@ function checkP(r: PRow): void {
   if (p.status !== 'ok') return;
   assert.equal(p.consumed, res.consumed);
   assert.deepStrictEqual(p.value, res.value());
-  assert.deepEqual(Object.keys(p).sort(), ['consumed', 'status', 'value']);
   assertDecodedShape(p.value, [bytes]);
 }
 
@@ -247,7 +246,7 @@ const throwing: Throwing[] = [
 for (const r of throwing) {
   test(`SYRUP-PREFIX-4, SYRUP-DEC-15: ${r.id} trigger index ${r.T}: b[0, T+1) throws the same, b[0, T) is incomplete, longer inputs throw the same`, () => {
     expectSyrupError(() => decodePrefix(r.bytes.subarray(0, r.T + 1), r.options), r.code, r.offset, `${r.id} b[0,T+1)`);
-    assert.deepEqual(decodePrefix(r.bytes.subarray(0, r.T), r.options), { status: 'incomplete' }, `${r.id} b[0,T)`);
+    assertIncomplete(decodePrefix(r.bytes.subarray(0, r.T), r.options), `${r.id} b[0,T)`);
     for (const tail of ['', '74', '5d', '7d', '3e', '00ff']) {
       const longer = hex(hexOf(r.bytes.subarray(0, r.T + 1)) + tail);
       expectSyrupError(() => decodePrefix(longer, r.options), r.code, r.offset, `${r.id} + ${tail}`);
