@@ -297,7 +297,7 @@ export const Lim = [
   { id: 'L16', expr: (L: Api) => { return 'ocapn://a.tcp?' + '&'.repeat(32); }, expected: { kind: 'code', code: 'TOO_MANY_HINTS' } },
   { id: 'L17', expr: (L: Api) => { const { formatUri } = L; const MAX = vMAX(L); return formatUri(MAX).length; }, expected: { kind: 'value', value: (L: Api) => { return 109154; } } },
   { id: 'L18', expr: (L: Api) => { return 'ocapn://a.tcp?' + 'k'.repeat(65) + '=1&x'; }, expected: { kind: 'code', code: 'BAD_HINT' } },
-  { id: 'L19', expr: (L: Api) => { const { formatUri, parseUri } = L; const MAX = vMAX(L); return parseUri(formatUri(MAX)); }, expected: { kind: 'code', code: 'MAX' } },
+  { id: 'L19', expr: (L: Api) => { const { formatUri, parseUri } = L; const MAX = vMAX(L); return parseUri(formatUri(MAX)); }, expected: { kind: 'value', value: (L: Api) => { const MAX = vMAX(L); return MAX; } } },
   { id: 'L20', expr: (L: Api) => { return 'ocapn://a.' + '%C3%A9'.repeat(32); }, expected: { kind: 'succeeds' } },
   { id: 'L21', expr: (L: Api) => { return 'ocapn://a.' + '%C3%A9'.repeat(32) + 'a'; }, expected: { kind: 'code', code: 'BAD_TRANSPORT' } },
 ] as const;

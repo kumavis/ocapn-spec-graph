@@ -4,7 +4,7 @@ kind: hole
 about: [messages]
 found-by: checker
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -20,3 +20,5 @@ checker.
 Give the SV rows their own heading, "### SV — signature verification", with
 its own column header. Add a check, in the tool or in the checks, that every
 vector ID prefix appears under exactly one heading.
+
+Resolved (2026-11-26, messages revision 2): the SV rows have their own heading, `### SV — signature verification`, and the signing rows are `### SG — signing`. The vector checker used for this revision parses tables by heading and requires each ID prefix under one heading.

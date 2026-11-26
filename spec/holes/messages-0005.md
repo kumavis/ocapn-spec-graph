@@ -4,7 +4,7 @@ kind: hole
 about: [MSG-REC-1, MSG-CONST-1, MSG-SIG-2]
 found-by: spec-author
 class: upstream-gap
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -24,6 +24,8 @@ The owner asks upstream which string is meant. If it settles on one, record a
 decision node that affects MSG-REC-1 (the set of versions), MSG-CONST-1 and
 MSG-SIG-2 (the emitted string). Then OP1–OP3, SG1, SG2 and SV5 change, and
 decoding the other string becomes an `UNSUPPORTED_VERSION` vector.
+
+Resolved (2026-11-26, messages revision 2): void: `op:start-session` has no `crypto-version` at d05fd19 (decision `crypto-version-strings`, final Ruling). `CRYPTO_VERSION` and the `cryptoVersion` field are removed; MF47 shows the November 5-field form is `WRONG_ARITY`.
 
 ## Endo
 

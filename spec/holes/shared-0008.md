@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-STREAM-2, SYRUP-STREAM-3, MSG-FRAME-5]
 found-by: implementer
 class: contradiction
-status: open
+status: resolved
 blocks: true
 evidence: []
 ---
@@ -117,3 +117,7 @@ Ruling (2026-11-26, owner): Owner accepted: deliver completed values, then throw
 ## Applied in syrup
 
 Per the owner's ruling, the stream decoder is now `createStreamDecoder(onValue, options)` with `push(chunk): void`: values are delivered to `onValue` as they complete, and a failing `push` delivers every value before the fault and then throws in the same call (SYRUP-STREAM-1 to -3). New SYRUP-STREAM-7 (`onValue` throws: propagated unchanged, value counts as delivered, decoder stays usable, undelivered bytes kept for the next push), SYRUP-STREAM-8 (re-entrant `push` → `TypeError`, no state change) and SYRUP-STREAM-9 (split independence as one true property). `pending` is |S| − E throughout (SYRUP-STREAM-5). Vectors S4/S5 (`tx` split vs one chunk), S16/S17, S22–S24, S26, S29. Left open for MSG-FRAME-5.
+
+## Applied in messages
+
+Per the Ruling, `createFrameDecoder(onOp, options?)` with `push(chunk): void`, mirroring SYRUP-STREAM-1 to -9: MSG-FRAME-5 (delivery through `onOp`, chunks copied), MSG-FRAME-8 (failure: deliver then throw in the same call; failed state rethrows the identical error; a non-`Uint8Array` chunk throws `TypeError` without failing the decoder), MSG-FRAME-6 (`pending` = |S| − E throughout), MSG-FRAME-7 (memory after failure O(1); table R), MSG-FRAME-9 (`onOp` throws: propagated, decoder usable; re-entrant `push` → `TypeError`) and MSG-FRAME-10 (split independence as one true property). Vectors FR14/FR15 and FR26/FR27 (same bytes, different splits), FR25, O69, O70, O74. Messages is the last node this hole lists: resolved.

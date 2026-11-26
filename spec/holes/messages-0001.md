@@ -4,7 +4,7 @@ kind: hole
 about: [messages, MSG-ENC-1, MSG-FRAME-1, MSG-FRAME-2]
 found-by: implementer
 class: contradiction
-status: open
+status: resolved
 blocks: true
 evidence: []
 ---
@@ -35,6 +35,8 @@ levels below the op record. Add two O vectors:
   → `FRAME_TOO_LARGE`;
 - `encodeOp` of an `op:deliver` whose `args` nest 127 lists → `SYRUP` with
   cause `LIMIT_DEPTH`.
+
+Resolved (2026-11-26, messages revision 2): the Contract's **Typed inputs** prose now promises only that the typed fields emitted are accepted by this unit's decoders (MSG-ENC-3); `args` contents are not checked on encode. `encodeOp` and `frame` take `EncodeOptions`, so `frame()` inherits syrup's `maxOutputBytes` (default 256 MiB, equal to the new `maxFrameBytes` default): MSG-FRAME-1 states the exact relation (payload n ≤ `maxOutputBytes`, frame ≤ n + 10 bytes by default, header accepted iff n ≤ `maxFrameBytes`). MSG-BYTES-3 states the depth relation (record depth 1, `args` depth 2, the same count on encode and decode) and the digits caveat. Vectors O61–O66, O75, O76. (The proposal's 16777217-byte vector is moot now that both defaults are 256 MiB.)
 
 ## Endo
 

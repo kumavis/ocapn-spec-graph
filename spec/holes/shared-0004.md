@@ -4,7 +4,7 @@ kind: hole
 about: [CRYPTO-DET-1, CRYPTO-RAND-2, CRYPTO-RAND-3, CRYPTO-VER-3, MSG-ERR-1, MSG-TYPE-1, MSG-FRAME-4, LOC-LIM-2, SYRUP-DEC-8]
 found-by: checker
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/mutation-survivors.tsv]
 ---
@@ -59,3 +59,7 @@ CRYPTO-DET-1 now states only observable determinism (same arguments, same result
 ## Applied in locators
 
 LOC-LIM-2 is restated in observable terms: `TOO_MANY_HINTS` for a 33-entry struct is thrown in time that does not grow with the size of the entries, checked by an NQ-1 scaling test on entries of n and 8n bytes. Left open for crypto and messages.
+
+## Applied in messages
+
+MSG-ERR-1 now says the `cause` is a `LocatorError` / `CryptoError` / `SyrupError` with the code the dependency gives (class and code, vectors O3, O23 and every cause column); MSG-TYPE-1 says a `PeerLocator` deep-equals what `peerFromSyrup` returns; MSG-FRAME-4 no longer names `maxValueBytes` and states the observable rule instead (a payload up to `maxFrameBytes` never fails with `LIMIT_SIZE`). Messages is the last node this hole lists: resolved.

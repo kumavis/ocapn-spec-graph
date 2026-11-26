@@ -4,7 +4,7 @@ kind: hole
 about: [LOC-TYPE-2, LOC-SYR-1, LOC-SYR-2, MSG-WALK-5, MSG-ENC-2, MSG-BYTES-2, SYRUP-HELP-3, SYRUP-HELP-4, SYRUP-OPT-3]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -46,3 +46,7 @@ The syrup Contract prose now has a **Helpers** bullet stating that `symbol` is `
 ## Applied in locators
 
 LOC-SYR-2 now cites the `syrup` contract's Helpers bullet (`record` keeps its fields by identity) for the freshness of the swiss byte array inside `sturdyRefToSyrup`'s result, and requires it to own its buffer (vector C45). Left open for messages.
+
+## Applied in messages
+
+MSG-WALK-5 cites the syrup contract's Helpers bullet for `struct` keeping order and duplicates (vector O47 now has a duplicate key); MSG-ENC-2 builds with `record`/`struct` as that bullet describes; `decodeOp` with invalid options and invalid bytes throws `RangeError`, since syrup's Throws bullet validates options first (O73; MSG-BYTES-2). Messages is the last dependant: resolved.

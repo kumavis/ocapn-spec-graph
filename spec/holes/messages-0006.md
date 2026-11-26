@@ -4,7 +4,7 @@ kind: hole
 about: [MSG-SIG-1, MSG-SIG-2, MSG-SIG-3]
 found-by: spec-author
 class: decision
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -24,6 +24,8 @@ The owner decides, ideally with upstream, and records a decision node that
 affects MSG-SIG-1 to MSG-SIG-3. If the literal reading wins, SG1, SG2,
 SV1–SV5 and OP3 are regenerated, and one SV vector is kept that signs the
 other form and expects `false`.
+
+Resolved (2026-11-26, messages revision 2): decided by `location-sig-my-location` (Endo and the suite agree). MSG-SIG-1 to MSG-SIG-3 unchanged in substance; SG1, SG2, SV1–SV5 and OP3 regenerated (OP3's location signature is unchanged).
 
 ## Endo
 

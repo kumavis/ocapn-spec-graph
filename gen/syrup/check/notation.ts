@@ -81,3 +81,14 @@ export function reversedStruct(s: SyrupValue): SyrupValue {
 export function callUnknown(fn: Function, ...args: readonly unknown[]): unknown {
   return Reflect.apply(fn, undefined, args);
 }
+
+/** Type guards written from the Values contract (not the unit's helpers). */
+export function isListV(v: SyrupValue): v is readonly SyrupValue[] {
+  return Array.isArray(v);
+}
+export function isStructV(v: SyrupValue): v is SyrupStruct {
+  return typeof v === 'object' && !Array.isArray(v) && !(v instanceof Uint8Array) && Reflect.get(v, 'kind') === 'struct';
+}
+export function isRecordV(v: SyrupValue): v is SyrupRecord {
+  return typeof v === 'object' && !Array.isArray(v) && !(v instanceof Uint8Array) && Reflect.get(v, 'kind') === 'record';
+}

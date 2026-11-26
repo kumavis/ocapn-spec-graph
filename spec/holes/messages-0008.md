@@ -4,7 +4,7 @@ kind: hole
 about: [MSG-REC-2]
 found-by: spec-author
 class: decision
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -22,6 +22,8 @@ Under the alternative it is accepted, with `wireDeltas: [0]`.
 The owner decides, and the answer is recorded as a decision node that affects
 MSG-REC-2 (the minimum for wire-deltas in MSG-TYPE-2). MF97 is the
 distinguishing vector.
+
+Resolved (2026-11-26, messages revision 2): decided by `reject-zero-wire-delta`. MF97 and TE15 stay the distinguishing vectors.
 
 ## Endo
 

@@ -4,7 +4,7 @@ kind: hole
 about: [MSG-REC-1, MSG-REC-2, MSG-DEC-3]
 found-by: spec-author
 class: decision
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -25,6 +25,8 @@ The owner decides, and the answer is recorded as a decision node that affects
 MSG-REC-1, MSG-REC-2 and MSG-DEC-3. If a profile is added, it becomes an
 option or a separate entry point, and the MF rows gain a second expected
 column for it.
+
+Resolved (2026-11-26, messages revision 2): moot. Decision `target-pre-september-drafts` makes the test-suite dialect (CapTP d05fd19) the only dialect; MSG-REC-1, MSG-REC-2 and MSG-DEC-3 now describe it, and the November shapes are the malformed ones (MF46, MF47, MF52, MF133, MF137). Q1 of the node is now the `op:listen` arity question.
 
 ## Endo
 

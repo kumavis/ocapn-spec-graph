@@ -4,7 +4,7 @@ kind: hole
 about: [MSG-OPT-1]
 found-by: spec-author
 class: upstream-gap
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -20,6 +20,8 @@ The owner records the default as a decision node that affects MSG-OPT-1 and
 the contract comment, ideally after a survey of other implementations. FR20
 and FR21 then move to the new boundary, with one vector at the limit and one
 just past it.
+
+Resolved (2026-11-26, messages revision 2): decided by `frame-size-default` (Ruling: 256 MiB). The `maxFrameBytes` default is 268435456, cap 2^30 kept; MSG-FRAME-3 states the header bound (10 bytes by default, 11 at the cap). FR20 (`268435457` → `FRAME_TOO_LARGE`) and FR21 (`268435456` → pending 9) moved to the new boundary; FR28 and FR29 cover 2^30.
 
 ## Endo
 

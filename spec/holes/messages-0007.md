@@ -4,7 +4,7 @@ kind: hole
 about: [MSG-REC-1]
 found-by: spec-author
 class: decision
-status: open
+status: resolved
 blocks: false
 evidence: []
 ---
@@ -22,6 +22,8 @@ alternative, it throws `BAD_LENGTH`.
 The owner confirms D8 or reverses it, in a decision node that affects
 MSG-REC-1. DE15 stays as the distinguishing vector, moved to table MF if the
 answer is reversed.
+
+Resolved (2026-11-26, messages revision 2): decided by `empty-gift-id-allowed` and `gift-id-length-range` (0..1024 accepted). DE15 stays the distinguishing vector.
 
 ## Endo
 

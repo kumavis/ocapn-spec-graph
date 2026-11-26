@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-LIM-3, SYRUP-STREAM-6, MSG-FRAME-7, NQ-1]
 found-by: checker
 class: clarification
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/SYRUP-STREAM-6.memory-follows-pending.test.ts, spec/holes/evidence/syrup/SYRUP-LIM-3.default-limit-no-preallocation.test.ts, spec/holes/evidence/syrup/SYRUP-STREAM-6.failed-decoder-memory.test.ts]
 ---
@@ -39,3 +39,7 @@ frame-decoder twin of each.
 ## Applied in syrup
 
 The syrup Contract's Resources prose states the measurement convention (retained `ArrayBuffer` growth after forced GC via `--expose-gc` / `vm.runInNewContext('gc')`, ≥ 10 live instances, threshold ≥ 8 × the bound and no higher than the faulty retention). Cases: table R (R1, R2, R3) for SYRUP-STREAM-6 and SYRUP-LIM-3. Left open for the messages frame decoder.
+
+## Applied in messages
+
+MSG-FRAME-7 cites the syrup contract's measurement convention, and table R gives the frame-decoder twins: R1 (10 decoders with `pending` 10 after the header `268435456:`, < 64 MiB; a decoder that allocates from the declared length retains 2.5 GiB) and R2 (10 failed decoders after a 16 MiB faulty frame, < 16 MiB; one that keeps its buffer retains 160 MiB). Resolved.
