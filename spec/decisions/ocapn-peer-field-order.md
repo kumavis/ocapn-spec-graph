@@ -1,7 +1,7 @@
 ---
 id: ocapn-peer-field-order
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-SYR-1, LOC-SYR-3, LOC-SYR-4]
 sources: [upstream:locators-peer-syrup, upstream:minutes-2025-12-peer-fields-hints, upstream:ig-starting-sessions, upstream:ts-ocapn-peer, locators#D2, divergences#44]
 ---
@@ -33,3 +33,5 @@ because a String is found where a Selector is expected (packages/ocapn/src/syrup
 
 Endo-verdict: same
 Endo-change: none
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

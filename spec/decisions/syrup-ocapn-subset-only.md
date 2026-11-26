@@ -1,7 +1,7 @@
 ---
 id: syrup-ocapn-subset-only
 kind: decision
-status: needs-owner
+status: decided
 affects: [SYRUP-DEC-3, SYRUP-DEC-10, SYRUP-TYPE-1, SYRUP-ENC-13]
 sources: [upstream:notation-value, upstream:syrup-sets, upstream:syrup-float, upstream:model-float64, syrup#D7, divergences#1]
 ---
@@ -37,3 +37,5 @@ so UNSUPPORTED_TYPE and UNEXPECTED_BYTE look the same there.
 
 Endo-verdict: same
 Endo-change: none
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

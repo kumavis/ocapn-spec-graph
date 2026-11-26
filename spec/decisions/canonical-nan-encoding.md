@@ -1,7 +1,7 @@
 ---
 id: canonical-nan-encoding
 kind: decision
-status: needs-owner
+status: decided
 affects: [SYRUP-ENC-4, SYRUP-ENC-12]
 sources: [upstream:model-float64, upstream:notation-float64, syrup#D5, divergences#8]
 ---
@@ -33,3 +33,5 @@ That is a separate point: Model.md says "OCapN preserves the distinction between
 
 Endo-verdict: same
 Endo-change: none for NaN. (The -0 collapse does not match SYRUP-ENC-12's "0 and -0 are distinct keys" or Model.md; this is reported separately.)
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

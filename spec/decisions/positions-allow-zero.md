@@ -1,7 +1,7 @@
 ---
 id: positions-allow-zero
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-TYPE-2, MSG-DEC-3]
 sources: [upstream:captp-desc-import-object, upstream:captp-bootstrap-withdraw-gift, upstream:captp-establishing-connection, messages#D5, messages#D6, divergences#31]
 ---
@@ -34,3 +34,5 @@ position (`packages/ocapn/src/codecs/operations.js:155-158`), and the gc lists
 
 Endo-verdict: same
 Endo-change: none (op:get, op:index and op:untag are not in our spec)
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

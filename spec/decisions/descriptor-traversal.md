@@ -1,7 +1,7 @@
 ---
 id: descriptor-traversal
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-WALK-1, MSG-WALK-2, MSG-WALK-3, MSG-WALK-4, MSG-WALK-5, MSG-WALK-6]
 sources: [upstream:captp-sending-handoff-give, messages#D15, divergences#33]
 ---
@@ -53,3 +53,5 @@ Endo-change: none on the wire: occurrence counting, opaque envelopes and
 whole-message failure match. Endo's recursive single pass with commit-after-success
 is an API difference from MSG-WALK-5 and MSG-WALK-6, not a change to which inputs
 are accepted.
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

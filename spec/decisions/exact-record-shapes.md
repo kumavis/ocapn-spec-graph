@@ -1,7 +1,7 @@
 ---
 id: exact-record-shapes
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-SYR-4, LOC-SYR-5, LOC-SYR-6, LOC-SYR-7, MSG-DEC-1, MSG-DEC-3, MSG-REC-2]
 sources: [locators#D1, locators#D17, messages#D1, messages#D10]
 ---
@@ -42,3 +42,5 @@ Differences in style only: errors are plain `Error`s wrapped per codec with `cau
 
 Endo-verdict: same
 Endo-change: none
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

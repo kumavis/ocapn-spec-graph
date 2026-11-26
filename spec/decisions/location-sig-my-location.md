@@ -1,7 +1,7 @@
 ---
 id: location-sig-my-location
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-SIG-1, MSG-SIG-2, MSG-SIG-3]
 sources: [upstream:captp-op-start-session, upstream:ig-starting-sessions, upstream:ts-op-start-session, messages#D4, messages#Q3, divergences#17]
 ---
@@ -37,3 +37,5 @@ gcrypt `(sig-val (eddsa (r …) (s …)))`, not 64 raw bytes (see no-test-suite-
 
 Endo-verdict: same
 Endo-change: none (for what is signed)
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

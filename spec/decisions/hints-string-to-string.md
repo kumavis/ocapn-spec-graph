@@ -1,7 +1,7 @@
 ---
 id: hints-string-to-string
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-VAL-3, LOC-VAL-4, LOC-VAL-5, LOC-SYR-4, LOC-URIP-13]
 sources: [upstream:minutes-2025-12-peer-fields-hints, upstream:model-struct, upstream:ts-testing-only-tcp, locators#D5, divergences#45]
 ---
@@ -35,3 +35,5 @@ parser, so the URI duplicate-key half is silent.
 
 Endo-verdict: same
 Endo-change: none (URI duplicate rule: Endo silent)
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

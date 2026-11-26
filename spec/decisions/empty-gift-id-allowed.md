@@ -1,7 +1,7 @@
 ---
 id: empty-gift-id-allowed
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-REC-1]
 sources: [messages#D8, messages#Q4, divergences#53]
 ---
@@ -30,3 +30,5 @@ So Endo accepts a 0-byte gift-id.
 
 Endo-verdict: same
 Endo-change: none
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

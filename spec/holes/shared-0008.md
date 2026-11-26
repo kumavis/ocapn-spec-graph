@@ -100,3 +100,14 @@ netlayer's job (other agent).
 
 Endo-verdict: differs-small
 Endo-change: to match Endo, the failing `push` must still deliver the values completed before the faulting byte, for example on the error or through a callback. That makes delivered values split-independent, but it changes SYRUP-STREAM-2/3's discard rule and the stream API shape, so the owner chooses.
+
+## Ruling (2026-11-26)
+
+By the owner's standing rule `match-endo-ocapn`: Endo dispatches every valid
+value or message completed before a failure and then throws, on both its Syrup
+reader and its framed transport, so the outcome does not depend on chunking.
+The owner separately said a failure must throw, not be deferred. So: a failing
+`push` first delivers the values it completed, then throws in the same call
+(values handed to a callback as they complete, or carried on the thrown error;
+the node revision picks the form). This changes the contracts of both stream
+decoders (SYRUP-STREAM-2/3, MSG-FRAME-5) and is pending application.

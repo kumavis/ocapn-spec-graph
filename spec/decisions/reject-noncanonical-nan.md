@@ -1,7 +1,7 @@
 ---
 id: reject-noncanonical-nan
 kind: decision
-status: needs-owner
+status: decided
 affects: [SYRUP-DEC-8, SYRUP-DEC-17, SYRUP-PREFIX-4, CRYPTO-VER-5, MSG-RT-1, MSG-SIG-6]
 sources: [upstream:model-float64, upstream:notation-float64, syrup#D5, syrup#Q2, divergences#8]
 ---
@@ -37,3 +37,5 @@ rejects -0 bytes (`decode.js:236-241` "Non-canonical zero"), which our SYRUP-DEC
 
 Endo-verdict: same
 Endo-change: none for NaN. (Endo's -0 rejection on decode is a separate difference from SYRUP-DEC-8 and Model.md, reported separately.)
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

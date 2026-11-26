@@ -1,7 +1,7 @@
 ---
 id: swiss-num-bytes
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-VAL-6, LOC-SYR-2, LOC-SYR-5, LOC-SYR-6, LOC-TYPE-2, LOC-CTOR-3, LOC-URIP-11]
 sources: [upstream:captp-bootstrap-fetch, upstream:locators-sturdyref, upstream:locators-sturdyref-syrup, upstream:ig-sturdyrefs, locators#D7, divergences#28, divergences#47]
 ---
@@ -38,3 +38,5 @@ to windows-1252, so this never throws). `fetch` passes the bytes (packages/ocapn
 
 Endo-verdict: same
 Endo-change: none
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

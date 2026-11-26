@@ -1,7 +1,7 @@
 ---
 id: hints-false-and-empty-distinct
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-DEF-2, LOC-TYPE-3, LOC-SYR-1, LOC-SYR-4, LOC-RT-1, LOC-RT-2, LOC-CTOR-1, LOC-ID-1]
 sources: [upstream:locators-peer-syrup, upstream:netlayers-onion, locators#D3, divergences#45]
 ---
@@ -38,3 +38,5 @@ Edge: a non-false non-object (e.g. `true`) on write goes to the struct codec and
 
 Endo-verdict: same
 Endo-change: none
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

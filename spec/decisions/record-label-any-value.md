@@ -1,7 +1,7 @@
 ---
 id: record-label-any-value
 kind: decision
-status: needs-owner
+status: decided
 affects: [SYRUP-DEC-13, SYRUP-ENC-10, SYRUP-ENC-13, SYRUP-HELP-4]
 sources: [upstream:notation-record, upstream:syrup-records, syrup#D9, divergences#10]
 ---
@@ -41,3 +41,5 @@ Notation.md: "The first value is typically a symbol … but may be any value."
 
 Endo-verdict: conflicts-with-drafts
 Endo-change: to match Endo, SYRUP-DEC-13 accepts only a string, symbol or byte-array label and rejects the rest (new error or UNEXPECTED_BYTE), and SYRUP-ENC-10/13 and the `record` helper type narrow the label. That changes the contract types. RECORD_MISSING_LABEL stays.
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo differs because it follows an older dialect or is narrower than the drafts; the drafts win, so the working choice stands.

@@ -1,7 +1,7 @@
 ---
 id: frame-as-syrup-bytearray
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-FRAME-1, MSG-FRAME-2, MSG-FRAME-3, MSG-FRAME-4, MSG-FRAME-7]
 sources: [upstream:minutes-2026-04-message-framing, upstream:ts-captp-socket, upstream:ts-netstring, messages#D16, divergences#49]
 ---
@@ -51,3 +51,5 @@ Endo-verdict: differs-small
 Endo-change: MSG-FRAME-2/3 would accept leading zeros, and MSG-FRAME-4 would accept
 a payload with zero or several records instead of `TRUNCATED`/`TRAILING_BYTES`.
 The frame bytes Endo emits are already accepted by our decoder.
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo frames the same way (`<len>:<payload>`); the bytes we emit are accepted by Endo. Endo's extra leniencies on receive (leading zeros in the length, several records per payload, a bad header only logged) are not copied.

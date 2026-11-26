@@ -1,7 +1,7 @@
 ---
 id: unattested-passable-encodings
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-WALK-2]
 sources: [divergences#11]
 ---
@@ -47,3 +47,5 @@ reasons are arbitrary passables, sent as `E.sendOnly(resolveMeDesc).break(reason
 Endo-verdict: same
 Endo-change: none. When the passable-value node is written, state that the
 `desc:tagged` tag is a Symbol and that `desc:error` has exactly one String field.
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

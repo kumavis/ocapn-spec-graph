@@ -1,7 +1,7 @@
 ---
 id: public-id-preimage-syrup
 kind: decision
-status: needs-owner
+status: decided
 affects: [CRYPTO-ID-1]
 sources: [upstream:captp-public-identifier, crypto#D4, crypto#Q1, divergences#39]
 ---
@@ -40,3 +40,5 @@ descriptor as `op:start-session`'s key (`codecs/operations.js:36`). The drafts i
 
 Endo-verdict: conflicts-with-drafts
 Endo-change: to match Endo, CRYPTO-ID-1's P becomes the 96-byte descriptor encoding above, and all of tables I, D, C1-C3 and SV6 change. Doing so means adopting Endo's pre-draft key representation, which the messages unit would also be affected by.
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo differs because it follows an older dialect or is narrower than the drafts; the drafts win, so the working choice stands.

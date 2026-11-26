@@ -1,7 +1,7 @@
 ---
 id: locations-are-peer-locators
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-REC-1, MSG-REC-2, LOC-SYR-5]
 sources: [upstream:captp-op-start-session, upstream:captp-desc-handoff-give, messages#D11, divergences#16, divergences#26]
 ---
@@ -34,3 +34,5 @@ a struct with string values (`packages/ocapn/src/codecs/components.js:25-34`).
 
 Endo-verdict: same
 Endo-change: none
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

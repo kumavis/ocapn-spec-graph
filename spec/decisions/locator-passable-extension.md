@@ -1,7 +1,7 @@
 ---
 id: locator-passable-extension
 kind: decision
-status: needs-owner
+status: decided
 affects: [LOC-SYR-7]
 sources: [locators#D18, divergences#48]
 ---
@@ -34,3 +34,5 @@ is not in the passable union, so an `<ocapn-peer …>` argument fails with
 
 Endo-verdict: differs-small
 Endo-change: LOC-SYR-7 (and the future passable-value node) would admit only `ocapn-sturdyref` in passable positions; a bare `ocapn-peer` argument is rejected.
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — adopt Endo (small change): only `ocapn-sturdyref` is admitted as a value in passable positions, not a bare `ocapn-peer`. The locators node does not yet reflect this; see hole locators-0014.

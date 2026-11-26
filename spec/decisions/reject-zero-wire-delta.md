@@ -1,7 +1,7 @@
 ---
 id: reject-zero-wire-delta
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-TYPE-2, MSG-REC-2]
 sources: [upstream:captp-op-gc-exports, messages#D5, messages#Q5, divergences#23]
 ---
@@ -29,3 +29,5 @@ aborts the session.
 
 Endo-verdict: same
 Endo-change: none
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

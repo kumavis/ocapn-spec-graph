@@ -1,7 +1,7 @@
 ---
 id: session-id-construction
 kind: decision
-status: needs-owner
+status: decided
 affects: [CRYPTO-SID-1, CRYPTO-SID-2]
 sources: [upstream:captp-session-id, crypto#D5, divergences#40]
 ---
@@ -36,3 +36,5 @@ construction is the same.
 
 Endo-verdict: same
 Endo-change: none (the D table values change only if public-id-preimage-syrup is switched to Endo).
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

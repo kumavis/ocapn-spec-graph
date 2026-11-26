@@ -1,7 +1,7 @@
 ---
 id: only-handoffs-signed
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-REC-1, MSG-DEC-2, MSG-ENC-1, MSG-SIG-4]
 sources: [upstream:captp-desc-sig-envelope, upstream:captp-desc-handoff-give, upstream:captp-desc-handoff-receive, messages#D12]
 ---
@@ -34,3 +34,5 @@ Anything else in an envelope is "Unexpected record type". The envelope's
 
 Endo-verdict: same
 Endo-change: none
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

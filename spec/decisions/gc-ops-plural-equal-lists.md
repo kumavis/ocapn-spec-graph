@@ -1,7 +1,7 @@
 ---
 id: gc-ops-plural-equal-lists
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-ENC-1]
 sources: [upstream:captp-op-gc-exports, upstream:captp-op-gc-answers, messages#D5, divergences#23, divergences#33]
 ---
@@ -41,3 +41,5 @@ lists do nothing. Endo itself only ever sends single-element lists
 
 Endo-verdict: same
 Endo-change: none
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.

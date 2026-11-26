@@ -1,7 +1,7 @@
 ---
 id: sign-canonical-encoding
 kind: decision
-status: needs-owner
+status: decided
 affects: [CRYPTO-SIGN-3, CRYPTO-VER-4, CRYPTO-VER-5, MSG-SIG-3, MSG-SIG-4, MSG-SIG-5, MSG-SIG-6]
 sources: [upstream:captp-desc-sig-envelope, crypto#D10, divergences#6, divergences#25]
 ---
@@ -37,3 +37,5 @@ non-canonical form, re-encoding gives different bytes, so the check fails closed
 
 Endo-verdict: same
 Endo-change: none
+
+Ruling (2026-11-26, by the owner's standing rule `match-endo-ocapn`): decided — Endo does the same; the working choice stands.
