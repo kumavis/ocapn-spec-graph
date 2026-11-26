@@ -1,7 +1,7 @@
 ---
 id: strict-unicode-text
 kind: decision
-status: needs-owner
+status: decided
 affects: [SYRUP-ENC-5, SYRUP-ENC-7, SYRUP-DEC-7, LOC-URIP-9, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-DEF-1]
 sources: [upstream:model-string, upstream:model-symbol, upstream:notation-string, syrup#D8, divergences#9]
 ---
@@ -38,3 +38,5 @@ No normalisation. There is no URI percent-decoding.
 
 Endo-verdict: differs-small
 Endo-change: matching Endo would make SYRUP-DEC-7 strip a leading BOM (and SYRUP-ENC-5/7 reject astral characters in Strings and repair surrogates in Symbols); these look like Endo bugs, not design.
+
+Ruling (2026-11-26, owner): keep the working choice. Endo stripping a leading BOM and rejecting characters above U+FFFF is not copied.

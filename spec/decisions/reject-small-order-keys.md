@@ -50,3 +50,5 @@ Key length is checked: the codec requires 32 bytes (`packages/ocapn/src/codecs/c
 
 Endo-verdict: differs-small
 Endo-change: Endo matches the reversed working choice: accept small-order keys (CRYPTO-VER-1/VER-2 unchanged, P1-P5 stay `true`). The owner's decision goes beyond Endo, so this is highlighted rather than changed.
+
+Ruling (2026-11-26, owner): as proposed by the PM and accepted with the other choices: `verify` returns false for a public key that is one of the 8 small-order points (a comparison against their canonical encodings). Mixed-order keys are not checked. Endo has no such check; this goes beyond it.

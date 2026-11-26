@@ -37,3 +37,5 @@ whose only option is `name`).
 
 Endo-verdict: silent
 Endo-change: none
+
+Ruling (2026-11-26, owner): `maxValueBytes` default becomes 256 MiB (268435456), following the owner's frame-size ruling; depth 128 and 1024 digits stand as working choices.

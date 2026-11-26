@@ -46,3 +46,5 @@ Endo has no error contract that says what may be thrown.
 
 Endo-verdict: silent
 Endo-change: none; Endo corresponds to Option 2 (allocation failure outside the contract).
+
+Ruling (2026-11-26, owner): Owner accepted the PM's proposal: add an encode output limit (`EncodeOptions.maxOutputBytes`, default 268435456) that throws `LIMIT_SIZE`. Pending application.

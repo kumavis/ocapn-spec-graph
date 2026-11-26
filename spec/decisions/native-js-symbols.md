@@ -63,3 +63,5 @@ which itself throws `TypeError: Cannot convert a Symbol value to a string`, so t
 
 Endo-verdict: differs-big
 Endo-change: encode: a symbol that is unregistered, well-known or registered under an `@@…` key throws INVALID_VALUE (SYRUP-ENC-6/13). Decode: a symbol name starting with `@@` must throw a code SyrupErrorCode lacks (a contract change; owner to choose), at least outside label positions (SYRUP-DEC-7).
+
+Ruling (2026-11-26, owner): as proposed: the Syrup layer accepts any symbol name, including names starting with `@@`; rejecting `@@` belongs to the passable layer, as in Endo. On encode, a JS symbol that is not registered (`Symbol.keyFor` is undefined) is `INVALID_VALUE`.

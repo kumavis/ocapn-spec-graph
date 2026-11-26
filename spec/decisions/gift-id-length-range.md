@@ -1,7 +1,7 @@
 ---
 id: gift-id-length-range
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-REC-1, MSG-CONST-1]
 sources: [upstream:captp-desc-handoff-give, upstream:captp-depositing-the-gift, messages#D8, crypto#D12, divergences#26, divergences#53]
 ---
@@ -39,3 +39,5 @@ Endo-change: to match exactly, drop the upper bound in MSG-REC-1 (`giftId`
 bytes(0..1024) becomes any length) and MSG-CONST-1 (`MAX_GIFT_ID_LENGTH`).
 Keeping the cap loses no Endo interop. CRYPTO-GIFT-1's 32 bytes differs from
 Endo's 16, which interop doesn't care about.
+
+Ruling (2026-11-26, owner): keep 0 to 1024 bytes accepted, 32 generated.

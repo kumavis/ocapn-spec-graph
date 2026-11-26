@@ -5,7 +5,7 @@ status: decided
 affects: [LOC-SYR-7]
 sources: [locators#D18, divergences#48]
 ---
-# Peer locators are not passable values; sturdyrefs as arguments are an open extension
+# Sturdyrefs are passable values; peer locators are not
 
 ## Decision
 
@@ -19,10 +19,11 @@ admitted both `ocapn-peer` and `ocapn-sturdyref` records "in passable
 positions" and added `locatorFromSyrup` to dispatch on either label. Nothing in
 the drafts supports that for peers.
 
-Still open, for the future passable-value node: whether an `ocapn-sturdyref`
-record may appear as a message argument. Model.md has no such type. The test
-suite's Sturdyref Enlivener sends one as an `op:deliver` argument, and Endo
-accepts exactly that record (and no bare peer) as a tagged value.
+Decided by the owner (2026-11-26): a sturdyref IS part of the Passable type
+hierarchy. An `ocapn-sturdyref` record may appear wherever a passable value
+may, as the test suite's Sturdyref Enlivener and Endo both assume. The
+passable-value node (not yet written) carries the requirement; it decodes the
+record with `sturdyRefFromSyrup`.
 
 The locators node does not yet reflect this; see hole locators-0014.
 
@@ -30,10 +31,9 @@ The locators node does not yet reflect this; see hole locators-0014.
 
 - **Both records are passable extension values**: the earlier working choice.
   Rejected by the owner for peers.
-- **Sturdyrefs are passable extension values, peers are not**: what Endo does.
-  Open.
+- **Sturdyrefs are passable values, peers are not**: what Endo does. Chosen.
 - **Neither**: an enlivener would take a sturdyref some other way (for example
-  as a URI string). Open.
+  as a URI string). Rejected by the owner.
 
 ## Endo
 

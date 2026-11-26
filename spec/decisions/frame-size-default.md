@@ -1,7 +1,7 @@
 ---
 id: frame-size-default
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-OPT-1, MSG-FRAME-3, MSG-FRAME-7]
 sources: [messages#D16, messages#Q6, divergences#49, divergences#60]
 ---
@@ -43,3 +43,5 @@ Endo-change: matching Endo means a `maxFrameBytes` default of 999,999,999 in the
 contract comment behind MSG-OPT-1, a 10-byte header bound in MSG-FRAME-3, and FR20
 and FR21 moved. Each is a one-number change, but one of them is in the Contract
 section. Endo's up-front allocation should not be copied.
+
+Ruling (2026-11-26, owner): raise the default frame limit to 256 MiB (268435456 bytes). The owner hit frame limits sending JS bundles as strings; a streaming transfer would be the better long-term answer. The messages node still says 16 MiB; see hole messages-0009. The Syrup size defaults (decode `maxValueBytes`, and the new encode output limit) are raised to the same value so one large message passes end to end.

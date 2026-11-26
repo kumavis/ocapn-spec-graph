@@ -1,7 +1,7 @@
 ---
 id: strict-syrup-decoding
 kind: decision
-status: needs-owner
+status: decided
 affects: [SYRUP-DEC-4, SYRUP-DEC-5, SYRUP-DEC-14, SYRUP-DEC-16, SYRUP-DEC-17, SYRUP-TYPE-5, SYRUP-ERR-2, SYRUP-PREFIX-4, CRYPTO-VER-5, MSG-RT-1, MSG-SIG-6, MSG-FRAME-4, LOC-RT-2]
 sources: [upstream:syrup-overview, upstream:notation-integer, upstream:syrup-dictionaries, syrup#D3, divergences#4, divergences#5, divergences#6]
 ---
@@ -43,3 +43,5 @@ the bytewise order of encoded keys. So Endo writes `{2"aa1+1"b2+}` and rejects t
 
 Endo-verdict: differs-big
 Endo-change: matching Endo drops LEADING_ZERO, NEGATIVE_ZERO and TRAILING_BYTES (SYRUP-DEC-4/5/16), weakens SYRUP-DEC-17, CRYPTO-VER-5, MSG-RT-1 and LOC-RT-2, and changes the struct key order of SYRUP-ENC-11/DEC-14/TYPE-5 to JS string order. That last change alters the wire format, departs from the Syrup spec ("sorted by the serialized keys") and is probably an Endo bug.
+
+Ruling (2026-11-26, owner): keep the working choice. Endo's key ordering by JS string order and its lenient integer forms are not copied.

@@ -1,7 +1,7 @@
 ---
 id: strict-rfc8032-verification
 kind: decision
-status: needs-owner
+status: decided
 affects: [CRYPTO-VER-1, CRYPTO-VER-2]
 sources: [upstream:captp-signature, crypto#D3, crypto#Q2, divergences#38]
 ---
@@ -39,3 +39,5 @@ Endo calls `ed25519.verify(sigBytes, msgUint8, pkUint8)` with no options
 
 Endo-verdict: differs-big
 Endo-change: CRYPTO-VER-1/VER-2 and the Contract comment "Strict RFC 8032 verification, cofactorless" become ZIP-215: vectors N19-N22 and N25 (non-canonical key/R, cofactored-only) flip to true. Drafts are silent.
+
+Ruling (2026-11-26, owner): keep strict RFC 8032 verification; Endo's ZIP-215 behaviour is not copied.

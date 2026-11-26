@@ -1,7 +1,7 @@
 ---
 id: positions-safe-integer-numbers
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-TYPE-2, MSG-CONST-1, MSG-REC-1, MSG-RT-2]
 sources: [upstream:model-integer, messages#D6]
 ---
@@ -37,3 +37,5 @@ Endo-verdict: differs-big
 Endo-change: the "bigint positions" alternative (MSG-TYPE-2, MSG-CONST-1, MSG-REC-1
 field kinds, MSG-RT-2, every typed interface). No wire bytes Endo emits are
 affected, because Endo never reaches 2^53.
+
+Ruling (2026-11-26, owner): keep safe-integer numbers.

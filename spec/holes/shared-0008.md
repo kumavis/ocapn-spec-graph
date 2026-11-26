@@ -111,3 +111,5 @@ The owner separately said a failure must throw, not be deferred. So: a failing
 (values handed to a callback as they complete, or carried on the thrown error;
 the node revision picks the form). This changes the contracts of both stream
 decoders (SYRUP-STREAM-2/3, MSG-FRAME-5) and is pending application.
+
+Ruling (2026-11-26, owner): Owner accepted: deliver completed values, then throw in the same call. Pending application.
