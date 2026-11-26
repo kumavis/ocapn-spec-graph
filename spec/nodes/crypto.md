@@ -6,21 +6,23 @@ upstream:
   - ocapn:draft-specifications/CapTP Specification.md
   - ocapn-test-suite:utils/captp.py
   - ocapn-test-suite:utils/captp_types.py
-randomness: true   # systemRandom is the only caller of the CSPRNG (CRYPTO-RAND-1)
+randomness: true   # systemRandom is the only caller of the CSPRNG (D9)
 ---
-# Crypto: Ed25519 keys and signatures, Public Identifiers, Session IDs, gift IDs
+# Crypto: Ed25519 keys and signatures, their wire forms, Public Identifiers, Session IDs, gift IDs
 
 This unit provides the cryptographic primitives that CapTP needs, and nothing
 about sessions, messages or records. It covers Ed25519 per-session key pairs
-(RFC 8032, pure Ed25519) and their byte representations: a public key is 32 raw
-bytes and a signature is 64 raw bytes, R‖S. It signs and verifies byte strings,
-and Syrup values through their canonical encoding. It computes the Public
+(RFC 8032, pure Ed25519). In this API a public key is 32 raw bytes and a
+signature is 64 raw bytes, R‖S; on the wire both are the gcrypt-style Syrup
+lists of the pinned CapTP draft, and this unit converts between the two. It
+signs and verifies byte strings, and Syrup values through their canonical
+encoding, and fully validates a received public key. It computes the Public
 Identifier of a public key, the Session ID of two Public Identifiers, and the
 byte order of Public Identifiers that crossed-hellos resolution uses. It also
-generates 32-byte random gift IDs. Every function except `systemRandom` is
-deterministic given its arguments. Randomness enters only through an explicit `RandomSource` argument,
-whose default is `systemRandom`, the one function that reads the system CSPRNG.
-Later nodes (session, handoff) decide *what* is signed, compared or generated,
+generates 32-byte random gift IDs. Every function is deterministic given its
+arguments, except `systemRandom` and `generateKeyPair` / `generateGiftId`
+called without a `random` (they then use `systemRandom`). Later nodes
+(session, handoff) decide *what* is signed, compared, validated or generated,
 and when.
 
 ## Contract
@@ -40,12 +42,13 @@ export declare const GIFT_ID_LENGTH: 32;
 // ---------- Errors ----------
 
 export type CryptoErrorCode =
-  | 'PUBLIC_KEY_LENGTH'   // a public key argument is not 32 bytes
-  | 'SIGNATURE_LENGTH'    // a signature argument is not 64 bytes
-  | 'SEED_LENGTH'         // a seed argument is not 32 bytes
-  | 'PUBLIC_ID_LENGTH'    // a Public Identifier argument is not 32 bytes
-  | 'RANDOM_SOURCE'       // a RandomSource returned something other than the bytes asked for
-  | 'PRIVATE_KEY_EXPORT'; // an attempt to serialise a PrivateKey (toJSON)
+  | 'PUBLIC_KEY_LENGTH'    // a public key argument is not 32 bytes
+  | 'SIGNATURE_LENGTH'     // a signature argument is not 64 bytes
+  | 'SEED_LENGTH'          // a seed argument is not 32 bytes
+  | 'PUBLIC_ID_LENGTH'     // a Public Identifier argument is not 32 bytes
+  | 'RANDOM_SOURCE'        // a RandomSource returned something other than 32 bytes
+  | 'PRIVATE_KEY_EXPORT'   // an attempt to serialise a PrivateKey (toJSON)
+  | 'MALFORMED_STRUCTURE'; // publicKeyFromSyrup / signatureFromSyrup: not the exact wire structure
 
 export declare class CryptoError extends Error {
   readonly name: 'CryptoError';
@@ -58,14 +61,14 @@ export declare class CryptoError extends Error {
 /** Returns `length` random bytes. Called by this unit only with length 32. */
 export type RandomSource = (length: number) => Uint8Array;
 
-/** The system CSPRNG. The only function in this unit that reads randomness. */
+/** The system CSPRNG. */
 export declare const systemRandom: RandomSource;
 
 // ---------- Keys ----------
 
-/** An Ed25519 private key. Opaque: it holds its key material in state that
- *  no property, reflection, serialisation or inspection exposes. Only
- *  keyPairFromSeed and generateKeyPair create instances. */
+/** An Ed25519 private key. Opaque: its key material cannot be read back
+ *  (CRYPTO-PRIV-2 to CRYPTO-PRIV-5). Only keyPairFromSeed and
+ *  generateKeyPair create instances. */
 export declare class PrivateKey {
   private constructor();
   /** Always throws CryptoError 'PRIVATE_KEY_EXPORT'. */
@@ -87,12 +90,17 @@ export declare function generateKeyPair(random?: RandomSource): KeyPair;
 /** The 32-byte public key that belongs to `privateKey`. */
 export declare function publicKeyOf(privateKey: PrivateKey): Uint8Array;
 
+/** Full validation of a received public key: canonical encoding of a curve
+ *  point in the prime-order subgroup, not the identity (CRYPTO-PKV-1).
+ *  Costs one scalar multiplication: call it once per received key. */
+export declare function isValidPublicKey(publicKey: Uint8Array): boolean;
+
 // ---------- Signatures ----------
 
 /** RFC 8032 Ed25519 signature (pure, no context, no prehash): 64 bytes R‖S. */
 export declare function sign(privateKey: PrivateKey, message: Uint8Array): Uint8Array;
 
-/** Strict RFC 8032 verification, cofactorless (CRYPTO-VER-1). */
+/** Strict RFC 8032 verification, cofactorless, small-order keys rejected (CRYPTO-VER-1). */
 export declare function verify(publicKey: Uint8Array, message: Uint8Array, signature: Uint8Array): boolean;
 
 /** sign(privateKey, encode(value, options)). */
@@ -106,9 +114,23 @@ export declare function verifyValue(
   options?: EncodeOptions,
 ): boolean;
 
+// ---------- Wire representations (CRYPTO-WIRE-1 to CRYPTO-WIRE-5) ----------
+
+/** ['public-key ['ecc ['curve 'Ed25519] ['flags 'eddsa] ['q <32 bytes>]]] */
+export declare function publicKeyToSyrup(publicKey: Uint8Array): SyrupValue;
+
+/** The 32 q bytes of exactly that structure; anything else throws MALFORMED_STRUCTURE. */
+export declare function publicKeyFromSyrup(value: SyrupValue): Uint8Array;
+
+/** ['sig-val ['eddsa ['r <first 32 bytes>] ['s <last 32 bytes>]]] */
+export declare function signatureToSyrup(signature: Uint8Array): SyrupValue;
+
+/** r ‖ s (64 bytes) of exactly that structure; anything else throws MALFORMED_STRUCTURE. */
+export declare function signatureFromSyrup(value: SyrupValue): Uint8Array;
+
 // ---------- Identifiers ----------
 
-/** SHA-256(SHA-256(encode(publicKey))): the 35 bytes 33 32 3a ("32:") then the key. */
+/** SHA-256(SHA-256(encode(publicKeyToSyrup(publicKey)))): a 96-byte preimage. */
 export declare function publicId(publicKey: Uint8Array): Uint8Array;
 
 /** SHA-256(SHA-256("prot0" ‖ lower ‖ higher)), the two IDs ordered by compareBytes. */
@@ -123,85 +145,68 @@ export declare function generateGiftId(random?: RandomSource): Uint8Array;
 
 Observable behaviour that the types do not show:
 
-- **Throws.** This rule covers every function above (including `systemRandom`
-  and `PrivateKey.prototype.toJSON`) except the `CryptoError` constructor,
-  called with *any* arguments, whatever their runtime types. A function throws
-  only these:
-  - `TypeError` for an argument of the wrong runtime kind: a `Uint8Array`
-    parameter that is not `instanceof Uint8Array`, a `privateKey` that is not
-    a genuine `PrivateKey` (CRYPTO-PRIV-1), or a `random` argument that is
-    neither `undefined` nor a function (CRYPTO-RAND-2). `new PrivateKey()`
-    also throws `TypeError`.
-  - `CryptoError` with the codes listed above. It is thrown for a
-    `Uint8Array` of the wrong length, for a bad `RandomSource` result, and by
-    `toJSON`.
-  - `RangeError` from `systemRandom` for a bad length (CRYPTO-RAND-1).
-  - Whatever `encode` throws, unchanged, from `signValue` and `verifyValue`.
-    That is `RangeError` for invalid `options` and `SyrupError` for an
-    unencodable value (syrup contract).
-  - Whatever a caller-supplied `RandomSource` throws, unchanged.
+- **Closed world.** What this Contract and the Requirements do not state is
+  outside the contract (decision `closed-world-contracts`). Arguments are
+  assumed to be genuine values of their declared types. The honest mistakes
+  this unit does detect are listed under Throws.
+- **Throws.** A function throws only these:
+  - `TypeError` for a `Uint8Array` parameter whose argument is not
+    `instanceof Uint8Array`, a `privateKey` that is not a genuine `PrivateKey`
+    (CRYPTO-PRIV-1), or a `random` argument that is neither `undefined` nor a
+    function (CRYPTO-RAND-2);
+  - `CryptoError` with the codes listed above: for a `Uint8Array` of the wrong
+    length, a bad `RandomSource` result, from `toJSON`, and from the two
+    `…FromSyrup` functions;
+  - `RangeError` from `systemRandom` for a bad length (CRYPTO-RAND-1);
+  - from `signValue` and `verifyValue`, whatever syrup `encode` throws,
+    unchanged (`RangeError` for invalid `options`, `SyrupError` for an
+    unencodable value or a size or depth limit);
+  - whatever a caller-supplied `RandomSource` throws, unchanged.
 
-  `message` texts are not part of the contract. `verify` and `verifyValue`
-  never throw for arguments of the right kind and length, whatever their bytes
-  (CRYPTO-VER-3). In particular, they never throw because the platform rejects
-  a key or signature.
+  `message` texts are not part of the contract. `verify` and
+  `isValidPublicKey` never throw for arguments of the right kind and length,
+  whatever their bytes, and `verifyValue` throws for such arguments only what
+  `encode` throws.
 - **Validation order.** Arguments are checked one at a time, in parameter
-  order. Each one is checked completely (kind, then length) before the next.
-  The first failure is thrown. The single exception is `verifyValue`. It checks
-  `publicKey`, then `signature`, and only then calls `encode(value, options)`
-  (CRYPTO-VER-4). Nothing else is computed, and no `RandomSource` is called,
-  before validation succeeds.
-- **Views.** A `Uint8Array` argument means exactly the bytes in the view, from
-  `byteOffset` for `byteLength` bytes. A `Buffer` or any other subclass is
-  accepted.
-- **Results.** Each `Uint8Array` a function returns (`publicKey` in a
-  `KeyPair` included) is a new plain `Uint8Array`
+  order, each completely (kind, then length) before the next, and the first
+  failure is thrown. `verifyValue` checks `publicKey`, then `signature`, and
+  only then calls `encode(value, options)` (CRYPTO-VER-4). No `RandomSource`
+  is called before validation succeeds.
+- **Views.** A `Uint8Array` argument, or a byte array inside a `SyrupValue`
+  argument, means exactly the bytes in its view, from `byteOffset` for
+  `byteLength` bytes. A `Buffer` or any other subclass is accepted.
+- **Results.** Each `Uint8Array` a function returns (the `publicKey` of a
+  `KeyPair` and the byte arrays inside the lists that `publicKeyToSyrup` and
+  `signatureToSyrup` return included) is a new plain `Uint8Array`
   (`Object.getPrototypeOf(x) === Uint8Array.prototype`, never a `Buffer`). It
   owns its `ArrayBuffer` exclusively (`byteOffset === 0`,
-  `byteLength === buffer.byteLength`), and it shares memory with no argument
-  and no other result.
-- **No mutation, no retention.** No function mutates its arguments. No
-  function or object keeps a reference to a caller's `Uint8Array`, or to the
-  array a `RandomSource` returned. Mutating such an array after the call
-  returns changes no later result.
-- **Private keys** cannot be read back. A `PrivateKey` has no own properties,
-  is frozen, throws on `JSON.stringify`, and inspects as
-  `PrivateKey <redacted>` (CRYPTO-PRIV-2 to CRYPTO-PRIV-5). The contract has no
-  function that exports a seed or a private scalar.
-- **Randomness and determinism.** `systemRandom` is the only source of
-  randomness, and the only code in this unit that reaches the platform CSPRNG.
-  `generateKeyPair` and `generateGiftId` use randomness only through their
-  `random` argument, which defaults to `systemRandom`. Every other function,
-  and those two when given a deterministic `random`, returns byte-identical
-  results for the same arguments (CRYPTO-DET-1). Signing is deterministic, as
-  RFC 8032 specifies.
+  `byteLength === buffer.byteLength`) and shares memory with no argument and
+  no other result. Every list returned by `…ToSyrup`, inner lists included,
+  is a new frozen array; a `KeyPair` is a new frozen object.
+- **No mutation, no retention.** No function mutates its arguments. Mutating
+  an argument, or the array a `RandomSource` returned, after the call returns
+  changes neither that call's result nor any later result.
+- **Private keys** cannot be read back: no property, no `JSON.stringify`, no
+  `structuredClone`, no `util.inspect` rendering and no syrup `encode` yields
+  the key material (CRYPTO-PRIV-2 to CRYPTO-PRIV-5). No function exports a
+  seed or a private scalar.
+- **Determinism.** Same arguments, same results; for `generateKeyPair` and
+  `generateGiftId`, sources that return the same bytes (CRYPTO-DET-1).
 - **Timing.** The contract makes no timing guarantees, and checks must not
-  measure timing except for the NQ-1 scaling test. Signing is done by
-  `node:crypto` (OpenSSL), whose Ed25519 signing does not branch on the
-  secret. This unit's own code never reads private key material except to
-  hand it to `node:crypto`. `verify`, `publicId`, `sessionId` and
-  `comparePublicIds` handle only public data and are not constant-time.
+  measure timing except for the NQ-1 scaling test (D13).
 - **Resources (the NQ-1 bound).** Inputs are fixed-size, except the `message`
-  of `sign` and `verify` and the `value` of `signValue` and `verifyValue`.
-  `sign` and `verify` cost O(n) time and O(n) memory in the message length n.
-  `signValue` and `verifyValue` cost what `encode` costs (syrup contract,
-  O(n log n) for fixed options) plus O(n) in the encoded length.
-  `systemRandom(n)` costs O(n), with n ≤ 65536. Every other function costs
-  O(1). The only recursion is inside `encode`, bounded by
-  `maxDepth` (NQ-2).
-- **Outside the contract.** Behaviour is unspecified, and checks must not
-  exercise it, for:
-  - `Uint8Array` arguments whose `ArrayBuffer` is detached, or is a
-    `SharedArrayBuffer` that is modified during the call;
-  - accessor properties or `Proxy` objects in arguments or `options` (as in
-    the syrup contract);
-  - subclasses of `PrivateKey`;
-  - code that modifies `PrivateKey.prototype`, `node:crypto` or other globals;
-  - timing;
-  - calling the `CryptoError` constructor with arguments that violate its
-    parameter types.
-
-  The **Throws** rule applies to everything else.
+  of `sign` and `verify` and the `value` of `signValue`, `verifyValue`,
+  `publicKeyFromSyrup` and `signatureFromSyrup`. `sign` and `verify` cost O(n)
+  time and memory in the message length n. `signValue` and `verifyValue` cost
+  what `encode` costs (syrup contract) plus O(n) in the encoded length.
+  `publicKeyFromSyrup` and `signatureFromSyrup` look only at the fixed
+  structure (lengths first), so they cost O(1) whatever the size of `value`. `systemRandom(n)` costs O(n), with
+  n ≤ 65536. Every other function costs O(1); `isValidPublicKey` is the most
+  expensive of these (CRYPTO-PKV-3). The only recursion is inside `encode`,
+  bounded by `maxDepth` (NQ-2).
+- **Outside the contract**, besides what the closed-world rule excludes:
+  `Uint8Array` arguments whose `ArrayBuffer` is detached, or is a
+  `SharedArrayBuffer` modified during the call.
 
 ## Requirements
 
@@ -213,9 +218,8 @@ Observable behaviour that the types do not show:
 - **CRYPTO-ERR-1** `CryptoError` is a subclass of `Error`. Its `name` is
   `'CryptoError'`. Its `code` and `message` are the constructor arguments.
 - **CRYPTO-ERR-2** Each failure throws the error class and code that the
-  requirement describing it names. The contract's **Throws** rule lists every
-  error that can be thrown. When several arguments are faulty, the first one in
-  the contract's validation order is reported.
+  requirement describing it names. When several arguments are faulty, the
+  first one in the contract's validation order is reported.
 
 ### Key pairs
 
@@ -225,16 +229,15 @@ Observable behaviour that the types do not show:
   - the scalar s is the first 32 bytes of h, with bits 0–2 cleared, bit 255
     cleared and bit 254 set, read little-endian;
   - `publicKey` is the 32-byte encoding of [s]B.
-  
+
   Every 32-byte seed is valid. Vectors R1–R5 and I6–I8.
 - **CRYPTO-KEY-2** `keyPairFromSeed(seed)` throws `TypeError` if `seed` is not
   `instanceof Uint8Array`, and `CryptoError` `SEED_LENGTH` if its
   `byteLength` is not 32.
-- **CRYPTO-KEY-3** A `KeyPair` result is a new frozen object with prototype
-  `Object.prototype` and exactly the own enumerable properties `publicKey` and
-  `privateKey`, in that order. `publicKey` is a 32-byte plain `Uint8Array` as
-  in the contract's **Results**, and it is not frozen. `privateKey` is a
-  genuine `PrivateKey`.
+- **CRYPTO-KEY-3** A `KeyPair` result is a new frozen object whose own
+  properties (`Reflect.ownKeys`) are exactly `publicKey` and `privateKey`, in
+  any order. `publicKey` is a 32-byte plain `Uint8Array` as in the contract's
+  **Results**. `privateKey` is a genuine `PrivateKey`.
 - **CRYPTO-KEY-4** A `PrivateKey` holds its own copy of everything it needs.
   Mutating the seed passed to `keyPairFromSeed`, or the `publicKey` of the
   returned `KeyPair`, after the call does not change what that `privateKey`
@@ -252,33 +255,28 @@ Observable behaviour that the types do not show:
 ### Private key representation
 
 - **CRYPTO-PRIV-1** A *genuine* `PrivateKey` is an object that
-  `keyPairFromSeed` or `generateKeyPair` returned as `privateKey`. Every
-  genuine key satisfies `instanceof PrivateKey`. `sign`, `signValue` and
-  `publicKeyOf` throw `TypeError` for any other value in the `privateKey`
-  position. That includes `{}`, `null`, `Object.create(PrivateKey.prototype)`
-  and `structuredClone(k)` of a genuine key `k`. Calling the constructor
-  (for example `Reflect.construct(PrivateKey, [])`) throws `TypeError`.
-- **CRYPTO-PRIV-2** A genuine key `k` satisfies all of these:
-  - `Reflect.ownKeys(k)` is empty;
-  - `Object.isFrozen(k)` is true;
-  - `Object.getPrototypeOf(k) === PrivateKey.prototype`;
-  - `Reflect.ownKeys(PrivateKey.prototype)` holds exactly `'constructor'`,
-    `'toJSON'`, `Symbol.toStringTag` and
-    `Symbol.for('nodejs.util.inspect.custom')`, in any order;
-  - `Reflect.ownKeys(PrivateKey)` holds exactly `'length'`, `'name'` and
-    `'prototype'`, in any order.
-  
-  `structuredClone(k)` therefore yields an empty plain object.
+  `keyPairFromSeed` or `generateKeyPair` returned as `privateKey`; it
+  satisfies `instanceof PrivateKey`. `sign`, `signValue` and `publicKeyOf`
+  throw `TypeError` for any other value in the `privateKey` position, for
+  example `{}`, `null`, or `structuredClone(k)` of a genuine key `k`.
+- **CRYPTO-PRIV-2** A genuine key `k` has no own properties
+  (`Reflect.ownKeys(k)` is empty), and `structuredClone(k)` returns an object
+  with no own properties.
 - **CRYPTO-PRIV-3** `k.toJSON()` throws `CryptoError` `PRIVATE_KEY_EXPORT`.
   So `JSON.stringify(k)`, and `JSON.stringify` of any value that contains `k`,
   throws that error.
-- **CRYPTO-PRIV-4** `Object.prototype.toString.call(k)`, `String(k)` and
-  `` `${k}` `` are each `'[object PrivateKey]'`. `util.inspect(k)` (from
-  `node:util`) is exactly `'PrivateKey <redacted>'`, and
-  `util.inspect({ k })` is exactly `'{ k: PrivateKey <redacted> }'`.
-- **CRYPTO-PRIV-5** A `PrivateKey` has no `kind` property, own or inherited.
-  So syrup `encode(k)` (through `unknown`) throws `SyrupError`
-  `INVALID_VALUE`, and a key cannot be sent as data by accident.
+- **CRYPTO-PRIV-4** No rendering of a genuine key contains its key material.
+  Check, for `k = keyPairFromSeed(hex(R1.seed)).privateKey`: each of
+  `util.inspect(k)`, `util.inspect(k, { showHidden: true, depth: Infinity,
+  getters: true })`, `util.inspect({ k })`, `util.format('%o', k)` and
+  `String(k)` (`util` from `node:util`) returns a string that, after every
+  whitespace character is removed, contains none of the 12 strings of vector
+  K3. They are the first 8 bytes of the seed, of h[0..32), of h[32..64) and of
+  the clamped scalar s (CRYPTO-KEY-1), each written as lowercase hex, as
+  decimal numbers joined by `,`, and as the first 8 characters of the base64
+  encoding of the whole 32 bytes.
+- **CRYPTO-PRIV-5** Syrup `encode(k)` (through `unknown`) throws `SyrupError`
+  `INVALID_VALUE`, so a key cannot be sent as data by accident.
 
 ### Signing
 
@@ -292,64 +290,85 @@ Observable behaviour that the types do not show:
   (checked first) or `message` is not `instanceof Uint8Array`.
 - **CRYPTO-SIGN-3** `signValue(privateKey, value, options)` first checks
   `privateKey` as `sign` does. It then calls syrup `encode(value, options)`
-  and lets anything that throws propagate unchanged. Finally it returns
-  `sign(privateKey, thoseBytes)`. Because `encode` is canonical, the entry
-  order of a struct in `value` does not affect the signature (vectors SV4,
-  SV5).
+  and lets anything that throws propagate unchanged, `LIMIT_SIZE` from
+  `maxOutputBytes` included. Finally it returns `sign(privateKey,
+  thoseBytes)`. Because `encode` is canonical, the entry order of a struct in
+  `value` does not affect the signature (vectors SV4, SV5).
 
 ### Verification
 
-Notation for CRYPTO-VER-1: p = 2^255 − 19; L = 2^252 +
+Notation for CRYPTO-VER-1 and CRYPTO-PKV-1: p = 2^255 − 19; L = 2^252 +
 27742317777372353535851937790883648493; d = −121665/121666 mod p; B is the
-RFC 8032 base point. `R` = `signature[0..32)`, `Sb` = `signature[32..64)`, and
-`A` = the 32 `publicKey` bytes, each exactly as given.
+RFC 8032 base point; the identity point is (0, 1). `R` = `signature[0..32)`,
+`Sb` = `signature[32..64)`, and `A` = the 32 `publicKey` bytes, each exactly
+as given.
+
+The **small-order encodings** Z1–Z8 are the canonical encodings of the 8
+points of order dividing 8 (order in brackets):
+
+| # | encoding | order |
+|---|---|---|
+| Z1 | `01` `00{31}` (the identity) | 1 |
+| Z2 | `ec` `ff{30}` `7f` | 2 |
+| Z3 | `00{32}` | 4 |
+| Z4 | `00{31}` `80` | 4 |
+| Z5 | `26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05` | 8 |
+| Z6 | `26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85` | 8 |
+| Z7 | `c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a` | 8 |
+| Z8 | `c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa` | 8 |
+
+These points also have 6 non-canonical encodings: `ed` `ff{30}` `7f`,
+`ed` `ff{31}`, `ee` `ff{30}` `7f`, `ee` `ff{31}`, `01` `00{30}` `80` and
+`ec` `ff{31}`. All 6 already fail strict decoding (condition 2 below), so
+`verify` compares only against Z1–Z8.
 
 - **CRYPTO-VER-1** For a 32-byte `publicKey` and a 64-byte `signature`,
   `verify(publicKey, message, signature)` returns `true` if and only if all
-  three conditions hold, and `false` otherwise.
-  1. S, the little-endian integer of `Sb`, satisfies S < L.
-  2. `A` decodes to a point A′ by RFC 8032 section 5.1.3, strictly. Let y be
+  four conditions hold, and `false` otherwise.
+  1. `A` is none of Z1–Z8, compared byte for byte.
+  2. S, the little-endian integer of `Sb`, satisfies S < L.
+  3. `A` decodes to a point A′ by RFC 8032 section 5.1.3, strictly. Let y be
      the little-endian integer of `A` with bit 255 cleared, and x₀ bit 255.
      Decoding fails if y ≥ p, if (y² − 1)/(d·y² + 1) has no square root mod p,
      or if that root is x = 0 and x₀ = 1. Otherwise A′ = (x, y), where x is
      the root with x mod 2 = x₀.
-  3. Let k = SHA-512(`R` ‖ `A` ‖ `message`), read as a little-endian integer,
+  4. Let k = SHA-512(`R` ‖ `A` ‖ `message`), read as a little-endian integer,
      mod L. The 32-byte RFC 8032 encoding of the point [S]B − [k]A′ equals
      `R` byte for byte. This is the *cofactorless* equation. It is equivalent
      to "`R` decodes strictly to a point R′ and [S]B = R′ + [k]A′".
-  
-  No other check is made. In particular, there is no check that A′ or R′ has
-  prime order, so a small-order or mixed-order key verifies whenever the
-  equation holds (vectors P1–P5).
+
+  No other check is made. In particular a mixed-order key (a prime-order
+  point plus a small-order point) passes `verify` whenever the equation
+  holds (vector P5), although `isValidPublicKey` rejects it (vector V14).
+  Callers that must exclude such keys call `isValidPublicKey` once when the
+  key is received.
 - **CRYPTO-VER-2** CRYPTO-VER-1 implies the following, and each item is a
-  checked property (vectors N1–N25, P1–P5). `verify` returns `false`:
+  checked property (vectors N1–N25, P1–P10). `verify` returns `false`:
+  - for each of Z1–Z8, even when the equation holds (P1–P4, P6–P10);
   - when S ≥ L, including S + L, S + 8L and 2^256 − 1 for a valid S;
   - when `R` is not the canonical encoding of the computed point, including
-    non-canonical encodings of the right point;
+    non-canonical encodings of the right point (N23, N24);
   - for an off-curve key;
   - for a signature that satisfies only the cofactored equation
-    [8][S]B = [8]R′ + [8][k]A′;
+    [8][S]B = [8]R′ + [8][k]A′ (N25);
   - for the 40 non-canonical public key encodings, even when the equation
-    would hold for the point they decode to under a lenient decoder. As a
-    byte test, these are exactly the keys for which either of these holds:
+    would hold for the point they decode to under a lenient decoder
+    (N19–N22). As a byte test, these are exactly the keys for which either of
+    these holds:
     - `(A[31] & 0x7f) === 0x7f`, `A[1]` to `A[30]` are all `0xff`, and
       `A[0] >= 0xed` (y ≥ p, 38 encodings);
     - `A` is `01 00…00 80` or `ec ff…ff ff` (x = 0 with x₀ = 1).
-  
-  Platform note, normative for implementers: on Node 22, `node:crypto`
-  Ed25519 verification (OpenSSL) enforces S < L and condition 3, but decodes
-  `A` leniently. It reduces y mod p and ignores x₀ when x = 0. So the
-  implementation must apply the byte test above before calling `node:crypto`
-  and return `false` when it matches. `node:crypto` does all the rest.
+
+  D3 says how this maps onto `node:crypto`.
 - **CRYPTO-VER-3** `verify` throws, in this order:
   - `TypeError` if `publicKey` is not `instanceof Uint8Array`;
   - `CryptoError` `PUBLIC_KEY_LENGTH` if its `byteLength` is not 32;
   - `TypeError` if `message` is not `instanceof Uint8Array`;
   - `TypeError` if `signature` is not `instanceof Uint8Array`;
   - `CryptoError` `SIGNATURE_LENGTH` if its `byteLength` is not 64.
-  
-  For arguments that pass these checks it never throws. If the platform
-  throws while importing the key or verifying, `verify` returns `false`.
+
+  For arguments that pass these checks it never throws: every byte string
+  gives `true` or `false` (vectors N, P).
 - **CRYPTO-VER-4** `verifyValue(publicKey, value, signature, options)` checks
   `publicKey` as `verify` does (`TypeError`, then `PUBLIC_KEY_LENGTH`). It
   then checks `signature` (`TypeError`, then `SIGNATURE_LENGTH`). Next it calls
@@ -364,12 +383,103 @@ RFC 8032 base point. `R` = `signature[0..32)`, `Sb` = `signature[32..64)`, and
   `verifyValue(pk, decode(b), s)` equals `verify(pk, b, s)` for every 64-byte
   `s` (by SYRUP-DEC-17).
 
+### Public key validation
+
+- **CRYPTO-PKV-1** For a 32-byte `publicKey`, `isValidPublicKey(publicKey)`
+  returns `true` if and only if
+  1. `A` decodes strictly to a point A′ (CRYPTO-VER-1 condition 3);
+  2. A′ is not the identity; and
+  3. [L]A′ is the identity.
+
+  So it returns `false` for Z1–Z8, for mixed-order keys, for off-curve
+  encodings and for the 40 non-canonical encodings (vectors V1–V25). An
+  implementation needs point arithmetic that `node:crypto` does not expose;
+  with `bigint`, all mod p:
+  - *Decoding* (RFC 8032 §5.1.3): with u = y² − 1 and v = d·y² + 1, let
+    x = u·v³·(u·v⁷)^((p−5)/8). If v·x² = u, keep x; if v·x² = −u, set
+    x = x·2^((p−1)/4); otherwise decoding fails. Then fail if x = 0 and
+    x₀ = 1, and replace x by p − x if x mod 2 ≠ x₀.
+  - *Points* are on −x² + y² = 1 + d·x²·y². Use extended coordinates
+    (X, Y, Z, T) with x = X/Z, y = Y/Z, x·y = T/Z; A′ is (x, y, 1, x·y) and
+    the identity (0, 1, 1, 0).
+  - *Addition* (RFC 8032 §5.1.4, complete, also used for doubling):
+    A = (Y1−X1)(Y2−X2), B = (Y1+X1)(Y2+X2), C = 2d·T1·T2, D = 2·Z1·Z2,
+    E = B−A, F = D−C, G = D+C, H = B+A; the sum is
+    (E·F, G·H, F·G, E·H).
+  - *[L]A′*: double-and-add over the bits of L from bit 252 down to bit 0,
+    starting from the identity.
+  - *Identity test* without inversion: X ≡ 0 and Y ≡ Z (mod p).
+- **CRYPTO-PKV-2** For every 32-byte `seed`,
+  `isValidPublicKey(keyPairFromSeed(seed).publicKey)` is `true` (vectors
+  V26–V33, G11; V34 is the base point). If `isValidPublicKey(A)` is `true`, `A` passes conditions 1
+  and 3 of CRYPTO-VER-1, so `verify` with that key depends only on S < L and
+  the equation.
+- **CRYPTO-PKV-3** `isValidPublicKey` throws `TypeError` if `publicKey` is not
+  `instanceof Uint8Array`, and `CryptoError` `PUBLIC_KEY_LENGTH` if its
+  `byteLength` is not 32. Its cost is one decoding and one scalar
+  multiplication by L (about 253 doublings and 130 additions; about 1.5 ms
+  with the formulas above on Node 22). It is meant to be called once, when a
+  key is first received (the session key at session start, a
+  `receiver-key` in a handoff), not once per signature. It handles only
+  public data and is not constant-time.
+
+### Wire representations
+
+Notation: `sym(n)` is `Symbol.for(n)` (syrup `symbol(n)`). A *list* is a value
+for which `Array.isArray` is true. "Is `sym(n)`" means `===`.
+
+- **CRYPTO-WIRE-1** `publicKeyToSyrup(publicKey)` returns the list
+  `[sym('public-key'), [sym('ecc'), [sym('curve'), sym('Ed25519')],
+  [sym('flags'), sym('eddsa')], [sym('q'), q]]]`, where `q` is a new plain
+  `Uint8Array` holding the 32 key bytes. Every list in it is new and frozen.
+  It does not check that the bytes are a valid point. Its syrup `encode` is
+  the 96 bytes
+  `[10'public-key[3'ecc[5'curve7'Ed25519][5'flags5'eddsa][1'q32:` ‖ key ‖
+  `]]]` (vector W1). It throws `TypeError` if `publicKey` is not `instanceof
+  Uint8Array`, and `CryptoError` `PUBLIC_KEY_LENGTH` if its `byteLength` is
+  not 32.
+- **CRYPTO-WIRE-2** `publicKeyFromSyrup(value)` returns a new plain 32-byte
+  `Uint8Array` with the bytes of `q` if all of these hold, and throws
+  `CryptoError` `MALFORMED_STRUCTURE` otherwise:
+  - `value` is a list of length 2, and `value[0]` is `sym('public-key')`;
+  - `e = value[1]` is a list of length 4, and `e[0]` is `sym('ecc')`;
+  - `e[1]` is a list of length 2 whose elements are, in order, `sym('curve')` and
+    `sym('Ed25519')`;
+  - `e[2]` is a list of length 2 whose elements are, in order, `sym('flags')` and
+    `sym('eddsa')`;
+  - `e[3]` is a list of length 2 whose first element is `sym('q')` and whose
+    second, `q`, is `instanceof Uint8Array` with `byteLength` 32.
+
+  Nothing else is checked: `q` need not be a valid point (callers use
+  `isValidPublicKey`), and frozen and unfrozen lists are treated alike.
+  Vectors W2, W3, W6.
+- **CRYPTO-WIRE-3** `signatureToSyrup(signature)` returns the list
+  `[sym('sig-val'), [sym('eddsa'), [sym('r'), r], [sym('s'), s]]]`, where `r`
+  and `s` are new plain `Uint8Array`s holding bytes 0–31 and 32–63 of
+  `signature`. Every list in it is new and frozen. Its syrup `encode` is the
+  100 bytes `[7'sig-val[5'eddsa[1'r32:` ‖ r ‖ `][1's32:` ‖ s ‖ `]]]` (vector
+  W4). It throws `TypeError` if `signature` is not `instanceof Uint8Array`,
+  and `CryptoError` `SIGNATURE_LENGTH` if its `byteLength` is not 64.
+- **CRYPTO-WIRE-4** `signatureFromSyrup(value)` returns a new plain 64-byte
+  `Uint8Array`, `r` followed by `s`, if all of these hold, and throws
+  `CryptoError` `MALFORMED_STRUCTURE` otherwise:
+  - `value` is a list of length 2, and `value[0]` is `sym('sig-val')`;
+  - `e = value[1]` is a list of length 3, and `e[0]` is `sym('eddsa')`;
+  - `e[1]` is a list of length 2 whose first element is `sym('r')` and whose
+    second, `r`, is `instanceof Uint8Array` with `byteLength` 32;
+  - `e[2]` is the same with `sym('s')` and `s`.
+
+  The bytes are not checked (S ≥ L is `verify`'s concern). Vectors W5, W7.
+- **CRYPTO-WIRE-5** For every 32-byte `pk` and 64-byte `sig`,
+  `publicKeyFromSyrup(publicKeyToSyrup(pk))` equals `pk` and
+  `signatureFromSyrup(signatureToSyrup(sig))` equals `sig`; the same holds
+  after a round trip through syrup `encode` and `decode`.
+
 ### Identifiers
 
 - **CRYPTO-ID-1** `publicId(publicKey)` is SHA-256(SHA-256(P)), where P is
-  the 35 bytes `33 32 3a` (ASCII `32:`) followed by the 32 key bytes. P is
-  syrup `encode(publicKey)`, the Syrup ByteArray encoding of the key. The
-  result has 32 bytes. Vectors I1–I8.
+  syrup `encode(publicKeyToSyrup(publicKey))`, the 96 bytes of
+  CRYPTO-WIRE-1. The result has 32 bytes. Vectors I1–I8.
 - **CRYPTO-ID-2** `publicId` throws `TypeError` if `publicKey` is not
   `instanceof Uint8Array`, and `CryptoError` `PUBLIC_KEY_LENGTH` if its
   `byteLength` is not 32. It does not check that the bytes are a valid or
@@ -392,47 +502,43 @@ RFC 8032 base point. `R` = `signature[0..32)`, `Sb` = `signature[32..64)`, and
 
 ### Randomness and gift IDs
 
-- **CRYPTO-RAND-1** `systemRandom(n)` takes a `number` n for which
-  `Number.isInteger(n)` holds and 0 ≤ n ≤ 65536 (`-0` counts as 0). It
-  returns a new plain `Uint8Array` of n bytes from the platform CSPRNG
-  (`node:crypto`). For any other argument, including a `bigint`, a numeric
-  string, `NaN`, `1.5`, `-1` and `65537`, it throws `RangeError`.
+- **CRYPTO-RAND-1** `systemRandom(n)`, for a `number` n with
+  `Number.isInteger(n)` and 0 ≤ n ≤ 65536 (`-0` counts as 0), returns a new
+  plain `Uint8Array` of n bytes from the platform CSPRNG (`node:crypto`). For
+  any other `number`, including `NaN`, `Infinity`, `-Infinity`, `1.5`, `-1`
+  and `65537`, it throws `RangeError`.
 - **CRYPTO-RAND-2** In `generateKeyPair(random)` and `generateGiftId(random)`,
   `random` is `systemRandom` when it is omitted or `undefined`. It is used as
-  given when `typeof random === 'function'`. Anything else throws `TypeError`
-  before any randomness is requested.
+  given when `typeof random === 'function'`. Anything else throws `TypeError`.
 - **CRYPTO-RAND-3** *Obtaining 32 bytes from `random`*:
-  1. call `random` exactly once, as a plain function (`this` is `undefined`),
-     with the single argument 32;
+  1. call `random` exactly once, with the single argument 32;
   2. if that call throws, propagate the exception unchanged;
   3. if the result is not `instanceof Uint8Array`, or its `byteLength` is not
      32, throw `CryptoError` `RANDOM_SOURCE`;
-  4. otherwise copy the 32 bytes in its view immediately, and never refer to
-     the returned array again.
-  
+  4. otherwise use the 32 bytes in its view. Mutating the returned array
+     after the call returns has no effect on the result or on later results.
+
   A `Buffer` or a 32-byte view into a larger buffer is accepted.
 - **CRYPTO-GIFT-1** `generateGiftId(random)` validates `random`
   (CRYPTO-RAND-2) and obtains 32 bytes as in CRYPTO-RAND-3. It returns them as
   a new plain `Uint8Array`, never the array `random` returned. With the
   default source, two calls return different bytes, except with probability
   2^-256.
-- **CRYPTO-DET-1** Calling `keyPairFromSeed`, `publicKeyOf`, `sign`,
-  `signValue`, `verify`, `verifyValue`, `publicId`, `sessionId` or
-  `comparePublicIds` twice with the same argument bytes and values gives
-  byte-identical (or equal boolean or number) results. Calling
-  `generateKeyPair` or `generateGiftId` twice with sources that return the
-  same bytes does the same. Only `systemRandom` reads the platform's
-  randomness. No function of this unit reads the clock.
+- **CRYPTO-DET-1** Calling `keyPairFromSeed`, `publicKeyOf`,
+  `isValidPublicKey`, `sign`, `signValue`, `verify`, `verifyValue`, the four
+  wire functions, `publicId`, `sessionId` or `comparePublicIds` twice with
+  the same argument bytes and values gives byte-identical (or equal boolean
+  or number) results. Calling `generateKeyPair` or `generateGiftId` twice
+  with sources that return the same bytes does the same.
 
 ### Results and arguments
 
-- **CRYPTO-OUT-1** Every `Uint8Array` returned, including `KeyPair.publicKey`,
-  satisfies the contract's **Results** rule:
-  - its prototype is `Uint8Array.prototype`;
-  - `byteOffset === 0` and `byteLength === buffer.byteLength`;
-  - it is a new object on every call;
-  - it shares no memory with any argument, with the array a `RandomSource`
-    returned, or with any other result.
+- **CRYPTO-OUT-1** Every `Uint8Array` returned satisfies the contract's
+  **Results** rule: prototype `Uint8Array.prototype`, `byteOffset === 0`,
+  `byteLength === buffer.byteLength`, a new object on every call, and no
+  memory shared with any argument (byte arrays inside a `SyrupValue`
+  argument included), with the array a `RandomSource` returned, or with any
+  other result.
 - **CRYPTO-OUT-2** Only the bytes inside each argument view count, and a
   `Buffer` or other `Uint8Array` subclass is accepted wherever a `Uint8Array`
   is. For example, a 64-byte `subarray` of a larger buffer is a valid
@@ -448,24 +554,30 @@ Notation:
 - `hex('…')` is a test-side helper that returns a plain `Uint8Array` from hex
   digits;
 - `symbol`, `struct`, `record`, `encode`, `decode` and `compareBytes` are
-  from the syrup contract;
+  from the syrup contract; `symbol(n)` is `Symbol.for(n)`;
 - `00{31}` means the byte `00` repeated 31 times, and `ff{30}` the byte `ff`
-  repeated 30 times;
+  repeated 30 times; juxtaposed hex parts are concatenated, so `01` `00{63}`
+  is 64 bytes;
 - `R2.publicKey`, `R1.seed`, `R2.signature`, `I1.publicId`, `SV1.signature`,
-  `SV3.encoded` and similar mean the hex string in that row and column of
-  these tables. For example, `hex(R2.publicKey + '00')` is R2's public key
+  `W1.encoded`, `Z3` and similar mean the hex string in that row and column
+  of these tables. For example, `hex(R2.publicKey + '00')` is R2's public key
   followed by one zero byte.
 
-All byte columns are hex. Every vector is self-contained. How they were
-checked: every vector was produced or checked by scripts run on Node v22.23.5
-(bundled OpenSSL 3.5.9) using only `node:crypto`. Signatures, public keys and
-`verify` results were checked twice. Once against `node:crypto` with the
-CRYPTO-VER-2 byte test in front of it. Once against an independent BigInt
-transcription of RFC 8032 sections 5.1.3–5.1.7, strict decoding,
-cofactorless. The two agreed on every row. They also agreed on 4536 further
-special-encoding cases, all 198 64-byte Wycheproof `ed25519_test.json` cases
-and 900 random and mutated signatures. Syrup encodings were checked against a
-hand encoder and against the generated syrup unit.
+All byte columns are hex. How they were checked: every vector was produced
+or checked by scripts run on Node v22.23.5 (bundled OpenSSL 3.5.9) with
+`node:crypto`, and on Python 3 with `cryptography` and the ocapn-test-suite
+Syrup encoder (`contrib/syrup.py`). Signatures, public keys and `verify`
+results were checked twice: against `node:crypto` with the Z1–Z8 comparison
+and the CRYPTO-VER-2 byte test in front of it, and against an independent
+BigInt transcription of RFC 8032 sections 5.1.3–5.1.7 (strict decoding,
+cofactorless). `isValidPublicKey` results were checked by two independent
+BigInt implementations (affine and extended coordinates). Syrup encodings
+were checked against the test suite's encoder (and, for public keys, its
+`CapTPPublicKey.to_syrup`) and a separate JS encoder that uses
+`Symbol.for` symbols. The structures were compared by reading Endo's
+`packages/ocapn/src/codecs/components.js` and `cryptography.js` (04974c8),
+and I1's Public Identifier equals the value derived for Endo in decision
+`public-id-preimage-syrup`.
 
 ### R — RFC 8032 section 7.1 test vectors
 
@@ -502,32 +614,78 @@ d78ff4ef5d63653a65040cf9bfd4aca7984a74d37145986780fc0b16ac451649de6188a7dbdf191f
 b2eaaa707b4c4185c32eddcdd306705e4dc1ffc872eeee475a64dfac86aba41c0618983f8741c5ef68d3a101e8a3b8cac60c905c15fc910840b94c00a0b9d0
 ```
 
+### W — wire representations
+
+| # | call | result |
+|---|---|---|
+| W1 | `encode(publicKeyToSyrup(hex(R1.publicKey)))` | `5b3130277075626c69632d6b65795b33276563635b352763757276653727456432353531395d5b3527666c616773352765646473615d5b31277133323ad75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a5d5d5d` (96 bytes) |
+| W2 | `publicKeyFromSyrup(decode(hex(W1.encoded)))` | R1's public key |
+| W3 | `publicKeyFromSyrup(publicKeyToSyrup(hex('02' + '00'.repeat(31))))` (off-curve) | `02` `00{31}` (no point check) |
+| W4 | `encode(signatureToSyrup(hex(R1.signature)))` | `5b37277369672d76616c5b352765646473615b31277233323ae5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555d5b31277333323a5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b5d5d5d` (100 bytes) |
+| W5 | `signatureFromSyrup(decode(hex(W4.encoded)))` | R1's signature |
+| W8 | `publicKeyToSyrup(new Uint8Array(31))`, `publicKeyToSyrup(new Uint8Array(33))` | `CryptoError` `PUBLIC_KEY_LENGTH` |
+| W9 | `signatureToSyrup(new Uint8Array(63))`, `signatureToSyrup(new Uint8Array(65))` | `CryptoError` `SIGNATURE_LENGTH` |
+| W10 | `publicKeyToSyrup('00'.repeat(32))`, `signatureToSyrup([0])` (through `unknown`) | `TypeError` |
+| W11 | `const v = publicKeyToSyrup(hex(R1.publicKey))`: `Object.isFrozen(v)`, `Object.isFrozen(v[1])`, `Object.isFrozen(v[1][3])`, `v[0] === Symbol.for('public-key')`, `v[1][3][1]` is a plain `Uint8Array` | `true` each |
+| W12 | `const q = Buffer.from(hex(R1.publicKey))`; `publicKeyFromSyrup([symbol('public-key'), [symbol('ecc'), [symbol('curve'), symbol('Ed25519')], [symbol('flags'), symbol('eddsa')], [symbol('q'), q]]])` (plain, unfrozen arrays) | a plain `Uint8Array` equal to R1's public key, not `q`; `q.fill(0)` afterwards leaves it unchanged |
+
+W6 — each of these throws `CryptoError` `MALFORMED_STRUCTURE` from
+`publicKeyFromSyrup`. `q = hex(R1.publicKey)`, `C = [symbol('curve'),
+symbol('Ed25519')]`, `F = [symbol('flags'), symbol('eddsa')]`,
+`Q = [symbol('q'), q]`, `E = [symbol('ecc'), C, F, Q]`:
+
+- `q` itself (raw bytes, not the structure);
+- `[symbol('public-key')]`; `[symbol('public-key'), E, true]`;
+- `[symbol('public_key'), E]`; `['public-key', E]`;
+  `[Symbol('public-key'), E]` (not registered);
+- `record(symbol('public-key'), [E])`;
+- `[symbol('public-key'), [symbol('ecc'), C, F]]`;
+  `[symbol('public-key'), [symbol('ecc'), C, F, Q, Q]]`;
+- `[symbol('public-key'), [symbol('ecc'), F, C, Q]]` (order);
+- `[symbol('public-key'), [symbol('ecc'), [symbol('curve'), symbol('ed25519')], F, Q]]`;
+- `[symbol('public-key'), [symbol('ecc'), C, F, [symbol('q'), q.subarray(0, 31)]]]`;
+  the same with `hex(R1.publicKey + '00')`;
+- `[symbol('public-key'), [symbol('ecc'), C, F, [symbol('q'), R1.publicKey]]]`
+  (a string);
+- `[symbol('public-key'), [symbol('ecc'), C, F, [symbol('q'), q, q]]]`.
+
+W7 — each of these throws `CryptoError` `MALFORMED_STRUCTURE` from
+`signatureFromSyrup`. `r` and `s` are the first and last 32 bytes of
+`hex(R1.signature)`:
+
+- `hex(R1.signature)` itself;
+- `[symbol('sig-val'), [symbol('eddsa'), [symbol('r'), r]]]` (no `s`);
+- `[symbol('sig-val'), [symbol('eddsa'), [symbol('s'), s], [symbol('r'), r]]]` (order);
+- `[symbol('sig-val'), [symbol('ed25519'), [symbol('r'), r], [symbol('s'), s]]]`;
+- `[symbol('sig-val'), [symbol('eddsa'), [symbol('r'), r.subarray(0, 31)], [symbol('s'), s]]]`;
+- `[symbol('sig-val'), [symbol('eddsa'), [symbol('r'), r], [symbol('s'), s]], true]`.
+
 ### I — Public Identifiers
 
-`publicKey` = `keyPairFromSeed(hex(seed)).publicKey`. `inner` =
-SHA-256(`33323a` ‖ `publicKey`), the 35-byte Syrup encoding of the key.
-`publicId(publicKey)` equals `publicId`. Seeds I1–I5 are R1–R5.
+`publicKey` = `keyPairFromSeed(hex(seed)).publicKey`. P is
+`5b3130277075626c69632d6b65795b33276563635b352763757276653727456432353531395d5b3527666c616773352765646473615d5b31277133323a`
+(61 bytes) ‖ `publicKey` ‖ `5d5d5d`, the 96 bytes of W1's form. `inner` =
+SHA-256(P). `publicId(publicKey)` equals `publicId`. Seeds I1–I5 are R1–R5.
 
 | # | seed | publicKey | inner | publicId |
 |---|---|---|---|---|
-| I1 | `9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60` | `d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a` | `9b366b629639066f9993d1187b177aa44deb0e3fd5969485575bee151458fe16` | `51a54b65d5447aaab9bc99d31ed408d7c3d7db3a861ea14b1d42cc38362a0487` |
-| I2 | `4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb` | `3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c` | `5bb967db2e92b7fde993461812eff10563fe822339438b28debbe25d422d8a26` | `0a3c065c8ff70a264ad3b319f04f8e25afc6f5ceb63a2655c389577eb2d96609` |
-| I3 | `c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7` | `fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025` | `577a3d39dfb3d64433f678bb69ae540faad55e7683055e1224d53165c6f5b0a6` | `9022a02f34e2921a496e98a15457cf84ea611532c98e1b7b40be33e32ce7151c` |
-| I4 | `f5e5767cf153319517630f226876b86c8160cc583bc013744c6bf255f5cc0ee5` | `278117fc144c72340f67d0f2316e8386ceffbf2b2428c9c51fef7c597f1d426e` | `2481aab966fb68b979acc6430786ab105f340966a970794708bf7bd1d25ed5dc` | `76056ff50ffac65e662ebd98c796a9c9e93728d667a69fbb1c662698c0cc260f` |
-| I5 | `833fe62409237b9d62ec77587520911e9a759cec1d19755b7da901b96dca3d42` | `ec172b93ad5e563bf4932c70e1245034c35467ef2efd4d64ebf819683467e2bf` | `05109f84710d43b39f261cbef3d5893a6ead9c5544662a19b3e26bdf22275667` | `e845ba21d685fe683511c3e1950392ccd2994879c2e54e6b16627a59baa80572` |
-| I6 | `0000000000000000000000000000000000000000000000000000000000000000` | `3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29` | `3e3add588a32939d249eced34373ebdc2af1743c22c2c307508a87609d3d4953` | `ddf108202d501e4a86dff1b0e5bf95ab4dfe1a2a7f4835242b508b38bda7dee0` |
-| I7 | `0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20` | `79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664` | `0aaba576ca077556fdce9366ba4906fd9196e93943950f329cac7bc4d02c6edb` | `ddcab291e843f64ab05bf79f0deef1ab80600109ea3b63c19e4cff3c4e7c0cf3` |
-| I8 | `ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff` | `76a1592044a6e4f511265bca73a604d90b0529d1df602be30a19a9257660d1f5` | `9c2264fd7c2bffba7c89640203fffd5eee90a84f459cf7a45ea1a32f2d17ccea` | `1d5f8f8be11e44e7b2804b702b2edd11ce1d9888d326da999fc067a1f395264d` |
+| I1 | `9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60` | `d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a` | `21e25209f73804a113d7f6b8db56651fa631f89ffc6ac28e344b4c36c6529214` | `1759110845e57d2058d531c139077e9cac59b03f118a42f7e83dd2259ec3038c` |
+| I2 | `4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb` | `3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c` | `e7c8a49e349bdebedc9958b80c4bb7af95010cf847e8e56517e9a3daeb351e3c` | `12ce5287a57bb3ab1aded4cff62fc2cbb0a329181d0e21c720b318a63674c07e` |
+| I3 | `c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7` | `fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025` | `58e362d52aeb8b97181c2d3a75b0c80b1aaee8bd7ece6f226fd70e95943a98b0` | `e6f7a2503c250740784f413565048c4fe00988d76413e9c8e29a3b1f06ea4817` |
+| I4 | `f5e5767cf153319517630f226876b86c8160cc583bc013744c6bf255f5cc0ee5` | `278117fc144c72340f67d0f2316e8386ceffbf2b2428c9c51fef7c597f1d426e` | `47a18b23800eb7ccb5357948e6933f63440d575ac933d7c13689eab5dd07b169` | `41b0ba24b63464c576203630b713164998e3dc0daa58cc9c2366d7848a98d19e` |
+| I5 | `833fe62409237b9d62ec77587520911e9a759cec1d19755b7da901b96dca3d42` | `ec172b93ad5e563bf4932c70e1245034c35467ef2efd4d64ebf819683467e2bf` | `3944b743d390429e5bd43052068aa0605c46f63a481d60b27039bda6152eb5cc` | `838052a73a81d494352d7890cb3744270b3ba1de857a0a7acfaadd6a2b54cfda` |
+| I6 | `0000000000000000000000000000000000000000000000000000000000000000` | `3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29` | `ca4608c44dc656ee2956cf8b2d9b6ec85e2b64f4b358d22c6d98afbd3c8eddac` | `739d8b53677170739304a8b4feb6eb98f4ed24845059afb375981734e4a36e8b` |
+| I7 | `0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20` | `79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664` | `d8f90e25d79dd8ba383fbe9c74ccdf31e56a0557b841637ff1b3e33ca05e4432` | `8fce07f9027e4dde5f34013c7455949969fcc329fcf51c0c7645734f5cc1108d` |
+| I8 | `ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff` | `76a1592044a6e4f511265bca73a604d90b0529d1df602be30a19a9257660d1f5` | `9aac7376e47fb86c8ff1aeea732d99fa99ae03dfe9c60eb9dfde4a2a3f2f75c5` | `b64adabaa330d943f4cd6e24d0150a92667fbb22b0a63052ee3bd404f267c006` |
 
 I9 (CRYPTO-ID-2): `publicId(hex('02' + '00'.repeat(31)))`, where the key is
-an off-curve point, does not throw. The inner hash, SHA-256(`33323a02`
-‖ `00{31}`), is
-`a7f3ed5881e58b1c7d980eb75922e421c97237601e7199ba5b5d1499f5e025f4`. The
-result is `d4ca39dc408afecdfd1b8a5e5f6c6bc7aab45593023a37899ad405502e4750bb`.
+an off-curve point, does not throw. The inner hash is
+`1882970afa5cfb96142028ccffb179886541af10eabef46c5ca29824b3b620de`. The result is `4fcaffa11feec442906b48a0fec6d5e0e5223880a79caab280973d0d1180424e`.
 
-For Q1 only, not normative: hashing the raw 32 key bytes instead,
-SHA-256(SHA-256(`publicKey`)), would give
-`88d25bd4c15a334e9e34745730612a0c010eed4ab239e2b5fbca02c959c958be` for I1.
+Not normative, for implementers: the readings this node does not use give
+other IDs for I1. SHA-256(SHA-256(`publicKey`)) is
+`88d25bd4c15a334e9e34745730612a0c010eed4ab239e2b5fbca02c959c958be`, and SHA-256(SHA-256(`33323a` ‖ `publicKey`)), the previous
+revision's rule, is `51a54b65d5447aaab9bc99d31ed408d7c3d7db3a861ea14b1d42cc38362a0487`.
 
 ### D — Session IDs
 
@@ -538,23 +696,23 @@ then lower, then higher). `inner` = SHA-256(Q). `sessionId(a, b)` equals
 
 | # | a | b | cmp | Q | inner | sessionId |
 |---|---|---|---|---|---|---|
-| D1 | I1 | I2 | 1 | `70726f74300a3c065c8ff70a264ad3b319f04f8e25afc6f5ceb63a2655c389577eb2d9660951a54b65d5447aaab9bc99d31ed408d7c3d7db3a861ea14b1d42cc38362a0487` | `fdaa65d6972b69ab707a3093ebe8ce7a51fcb98ca512e155477a524068da17ea` | `b27d1dbcd7c1a12807c0b5e198e746cd6c43b59a67564d744023653090cbe527` |
-| D2 | I2 | I1 | -1 | same as D1 | same as D1 | `b27d1dbcd7c1a12807c0b5e198e746cd6c43b59a67564d744023653090cbe527` |
-| D3 | I1 | I3 | -1 | `70726f743051a54b65d5447aaab9bc99d31ed408d7c3d7db3a861ea14b1d42cc38362a04879022a02f34e2921a496e98a15457cf84ea611532c98e1b7b40be33e32ce7151c` | `72fdafe82f98cb6a06c9219f2ab64898569ecacb264b3a2af1db879d30d2e621` | `013219f8bf3893758dcf5a186bd3a57f6fc5958ee935a956576e863ae190430b` |
-| D4 | I2 | I3 | -1 | `70726f74300a3c065c8ff70a264ad3b319f04f8e25afc6f5ceb63a2655c389577eb2d966099022a02f34e2921a496e98a15457cf84ea611532c98e1b7b40be33e32ce7151c` | `9f66920b936151c7fcad3aa5d8184e56488dd6ac3338750f5d85e33a74e5e8ce` | `09599e851f2fe924ef391530aa4f5b1eaaadfc01e5a8793b8cefff96268bc4a3` |
-| D5 | I4 | I5 | -1 | `70726f743076056ff50ffac65e662ebd98c796a9c9e93728d667a69fbb1c662698c0cc260fe845ba21d685fe683511c3e1950392ccd2994879c2e54e6b16627a59baa80572` | `b32422b4873fc599e78f8aa66cc4d7ca4c500c1f69bf8e982b20b167e2c041a0` | `1303ce441a5a7ef1f1b003b1de364bb4ad3504122a3d94588690fe82a5d62602` |
-| D6 | I6 | I7 | 1 | `70726f7430ddcab291e843f64ab05bf79f0deef1ab80600109ea3b63c19e4cff3c4e7c0cf3ddf108202d501e4a86dff1b0e5bf95ab4dfe1a2a7f4835242b508b38bda7dee0` | `6afcf0941eddd88d452ee8bb8a7bd1b3b3d846911834323ee84867bc3e962ca3` | `84300ff198f620411b7e8c388987e82132379ee66745cd9d700d3a254839998b` |
-| D7 | I7 | I8 | 1 | `70726f74301d5f8f8be11e44e7b2804b702b2edd11ce1d9888d326da999fc067a1f395264dddcab291e843f64ab05bf79f0deef1ab80600109ea3b63c19e4cff3c4e7c0cf3` | `8ab2ca013d0012afbb30a58a52aee0159c3a13f9fd78b97c235a5e5cfd2b40c5` | `e070a7a9356dd1826e2898e3eb6bb52d4247e9ff23d1b6562f997e7b486c12ff` |
-| D8 | I1 | I1 | 0 | `70726f743051a54b65d5447aaab9bc99d31ed408d7c3d7db3a861ea14b1d42cc38362a048751a54b65d5447aaab9bc99d31ed408d7c3d7db3a861ea14b1d42cc38362a0487` | `ba2039067ffc2453e1705412842a484e127a503a5a66a9045219f245607531f1` | `b7b93abaf37bea66d66eecd20a93eba0db9a2734afc1a913935148aa909c3a38` |
+| D1 | I1 | I2 | 1 | `70726f743012ce5287a57bb3ab1aded4cff62fc2cbb0a329181d0e21c720b318a63674c07e1759110845e57d2058d531c139077e9cac59b03f118a42f7e83dd2259ec3038c` | `d7cbef848d4a88c71c05f533f6247e4d2c4bea721695744e4167f2e8f1d62b09` | `57a5b2c5ee611789dc4abbeefbf52443055a397d98aa7cc43bb2e5c7f4c492c7` |
+| D2 | I2 | I1 | -1 | same as D1 | same as D1 | `57a5b2c5ee611789dc4abbeefbf52443055a397d98aa7cc43bb2e5c7f4c492c7` |
+| D3 | I1 | I3 | -1 | `70726f74301759110845e57d2058d531c139077e9cac59b03f118a42f7e83dd2259ec3038ce6f7a2503c250740784f413565048c4fe00988d76413e9c8e29a3b1f06ea4817` | `b269744b7619a0c4984c96bf2595be1ed78c959a6b627cddcc658282bc92ab74` | `61098ef523574980f543a7a024c2267e4b55ee45bb7aa52a19b54dc2ba2248a1` |
+| D4 | I2 | I3 | -1 | `70726f743012ce5287a57bb3ab1aded4cff62fc2cbb0a329181d0e21c720b318a63674c07ee6f7a2503c250740784f413565048c4fe00988d76413e9c8e29a3b1f06ea4817` | `14f160fa74b1e3fd19ae690fe1a5ab0f6c9522d4eb8a74905b1d5d26bb82b35d` | `d28760d0fd75226ec44b74a22c69a3ae4c602a73390fe91019b10771090a88c4` |
+| D5 | I4 | I5 | -1 | `70726f743041b0ba24b63464c576203630b713164998e3dc0daa58cc9c2366d7848a98d19e838052a73a81d494352d7890cb3744270b3ba1de857a0a7acfaadd6a2b54cfda` | `d33816272b10d36065019b811f6670030d83f598c1a15d85754d23767a94b692` | `467572c4ba7c1cc9347ef35414c5f74ba40b4052d72ce23e72ae01a6d0e6346b` |
+| D6 | I6 | I7 | -1 | `70726f7430739d8b53677170739304a8b4feb6eb98f4ed24845059afb375981734e4a36e8b8fce07f9027e4dde5f34013c7455949969fcc329fcf51c0c7645734f5cc1108d` | `44564923ef7c2377428bbb1d427bcbc21bce76d517c18e167e35e777f17d5b89` | `967a652147e97f48360e48006acaf27fb84c34ca108dea4eee57107c7ee63d0c` |
+| D7 | I7 | I8 | -1 | `70726f74308fce07f9027e4dde5f34013c7455949969fcc329fcf51c0c7645734f5cc1108db64adabaa330d943f4cd6e24d0150a92667fbb22b0a63052ee3bd404f267c006` | `f23bec06757aff2c7cb0474fe0a80fe488ca1dd01d2032ca8cff4509d7501784` | `c32e3a7a761c9402ba500c073b4127b6f3e2e3b8ae6f3332d52debd12dd04134` |
+| D8 | I1 | I1 | 0 | `70726f74301759110845e57d2058d531c139077e9cac59b03f118a42f7e83dd2259ec3038c1759110845e57d2058d531c139077e9cac59b03f118a42f7e83dd2259ec3038c` | `399024dd6311822c48249b3493c04418bbbe85957fca3c895f4fda50654b4242` | `b7035353c4e8577ceec71ed1296e8bcb54da43344b338433e1e3524587144d20` |
 
-D6 shows that the order depends on the IDs and not on the seeds: I6's seed
-sorts below I7's, but I6's ID sorts above I7's.
+D5 shows that the order depends on the IDs and not on the seeds: I4's seed
+sorts above I5's, but I4's ID sorts below I5's.
 
 ### C — comparePublicIds
 
 | # | call | result |
 |---|---|---|
-| C1 | `comparePublicIds(hex(I1.publicId), hex(I2.publicId))` | `1` (first bytes `51` > `0a`) |
+| C1 | `comparePublicIds(hex(I1.publicId), hex(I2.publicId))` | `1` (first bytes `17` > `12`) |
 | C2 | `comparePublicIds(hex(I2.publicId), hex(I1.publicId))` | `-1` |
 | C3 | `comparePublicIds(hex(I3.publicId), hex(I3.publicId))` | `0` |
 | C4 | `comparePublicIds(hex('80' + '00'.repeat(31)), hex('7f' + 'ff'.repeat(31)))` | `1` (unsigned) |
@@ -571,16 +729,19 @@ For each row:
 - `verifyValue(hex(R2.publicKey), value, hex(signature))` is `false`.
 
 Here `loc` stands for
-`record(symbol("ocapn-peer"), [symbol("tcp-testing-only"), "a1b2c3", struct([["port", "4000"], ["host", "127.0.0.1"]])])`.
+`record(symbol('ocapn-peer'), [symbol('tcp-testing-only'), "a1b2c3", struct([["port", "4000"], ["host", "127.0.0.1"]])])`.
+The symbols are `Symbol.for` symbols; the encodings and signatures of SV1–SV5
+and SV7 are byte-identical to those of the previous revision, which used
+symbol objects.
 
 | # | value | encoded | signature |
 |---|---|---|---|
 | SV1 | `"hello"` | `352268656c6c6f` (`5"hello`) | `a3627446889d4ab22b950b8312ade0d58a7ac4abe33cc43eecbe27f50485749d2be64f440adf66a0843a5ff038b4c2d4789edfd6b6642bd7121db729528ec403` |
 | SV2 | `[1n, 2n, 3n]` | `5b312b322b332b5d` (`[1+2+3+]`) | `d3048fbf6369b5ef846ea7c609b5776770c08f323ebfb13be26e284ba42e148b38ca0754b5949e47eda109a03a02770a29ddba3322dd13189709ffa128258c08` |
-| SV3 | `record(symbol("my-location"), [loc])` | `3c3131276d792d6c6f636174696f6e3c3130276f6361706e2d706565723136277463702d74657374696e672d6f6e6c7936226131623263337b3422686f737439223132372e302e302e313422706f72743422343030307d3e3e` (`<11'my-location<10'ocapn-peer16'tcp-testing-only6"a1b2c3{4"host9"127.0.0.14"port4"4000}>>`) | `ec36ec26635508466ff35297ce4f151a5917987368964767ce129e4a839842c867df98fe6ad27d314469449b8a349c49d19581d19584d969d8029bba0ec2fd02` |
-| SV4 | `struct([[symbol("b"), true], [symbol("a"), hex('00ff')]])` | `7b312761323a00ff312762747d` | `57c911874090e2623230bf58aad69bea8f662235050ec4f9becee33235440941058d1dabd87386fcda5ab5df208dba6764d87ef0dffcba2bfdda4e78a1ef490f` |
-| SV5 | `struct([[symbol("a"), hex('00ff')], [symbol("b"), true]])` | same as SV4 | same as SV4 |
-| SV6 | `record(symbol("desc:handoff-give"), [hex(R2.publicKey), loc, hex('11'.repeat(32)), hex(I1.publicId), hex('22'.repeat(32))])` | `3c313727646573633a68616e646f66662d6769766533323a3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c3c3130276f6361706e2d706565723136277463702d74657374696e672d6f6e6c7936226131623263337b3422686f737439223132372e302e302e313422706f72743422343030307d3e33323a111111111111111111111111111111111111111111111111111111111111111133323a51a54b65d5447aaab9bc99d31ed408d7c3d7db3a861ea14b1d42cc38362a048733323a22222222222222222222222222222222222222222222222222222222222222223e` (235 bytes) | `72b53fba174205df4f35d4bcd0df944f034214b12f5b108a62a460830c31f5b5ebc75e86d94e669fd820a42915879d61f9e8909022fb504b4f7ef89e50b2870a` |
+| SV3 | `record(symbol('my-location'), [loc])` | `3c3131276d792d6c6f636174696f6e3c3130276f6361706e2d706565723136277463702d74657374696e672d6f6e6c7936226131623263337b3422686f737439223132372e302e302e313422706f72743422343030307d3e3e` (`<11'my-location<10'ocapn-peer16'tcp-testing-only6"a1b2c3{4"host9"127.0.0.14"port4"4000}>>`) | `ec36ec26635508466ff35297ce4f151a5917987368964767ce129e4a839842c867df98fe6ad27d314469449b8a349c49d19581d19584d969d8029bba0ec2fd02` |
+| SV4 | `struct([[symbol('b'), true], [symbol('a'), hex('00ff')]])` | `7b312761323a00ff312762747d` | `57c911874090e2623230bf58aad69bea8f662235050ec4f9becee33235440941058d1dabd87386fcda5ab5df208dba6764d87ef0dffcba2bfdda4e78a1ef490f` |
+| SV5 | `struct([[symbol('a'), hex('00ff')], [symbol('b'), true]])` | same as SV4 | same as SV4 |
+| SV6 | `record(symbol('desc:handoff-give'), [publicKeyToSyrup(hex(R2.publicKey)), loc, hex('11'.repeat(32)), hex(I1.publicId), hex('22'.repeat(32))])` | `3c313727646573633a68616e646f66662d676976655b3130277075626c69632d6b65795b33276563635b352763757276653727456432353531395d5b3527666c616773352765646473615d5b31277133323a3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c5d5d5d3c3130276f6361706e2d706565723136277463702d74657374696e672d6f6e6c7936226131623263337b3422686f737439223132372e302e302e313422706f72743422343030307d3e33323a111111111111111111111111111111111111111111111111111111111111111133323a1759110845e57d2058d531c139077e9cac59b03f118a42f7e83dd2259ec3038c33323a22222222222222222222222222222222222222222222222222222222222222223e` (296 bytes) | `411d4d5c2d1af33f8b09d138c2cd47d6e9e4e3f425bb9f144e2f9d44aa0bad2d65dbbb8fcd17c134cc0adfbb48806ef79756e3cdfb2def545ac99e7f4a54b40a` |
 | SV7 | `hex('')` | `303a` (`0:`) | `4a904702ac65e623520fa0f9c69f6c78788199b0e75bd0938bdf3c763bd4e1b37e6e61afbec24ed068cec75332a88059f3e063a80931f9371b06bc60512fe00c` |
 
 SV-E1 (CRYPTO-VER-5): `verifyValue(pk, decode(hex(SV3.encoded)), hex(SV3.signature))` is `true`.
@@ -589,7 +750,7 @@ SV-E2 (CRYPTO-SIGN-3 and CRYPTO-VER-4, errors propagate):
 - `signValue(k, undefined)` (through `unknown`) throws `SyrupError`
   `INVALID_VALUE`;
 - `signValue(k, [[]], { maxDepth: 1 })` throws `SyrupError` `LIMIT_DEPTH`;
-- `signValue(k, "x", null)` (through `unknown`) throws `RangeError`;
+- `signValue(k, "x", { maxDepth: -1 })` throws `RangeError`;
 - `verifyValue(pk, undefined, hex(SV1.signature))` (through `unknown`)
   throws `SyrupError` `INVALID_VALUE`.
 
@@ -598,13 +759,19 @@ hex(SV1.signature))` (through `unknown`) throws `CryptoError`
 `PUBLIC_KEY_LENGTH`. `verifyValue(pk, undefined, hex('00'))` throws
 `CryptoError` `SIGNATURE_LENGTH`, not `SyrupError`.
 
+SV-E4 (`maxOutputBytes` passes through; SV1's encoding is 7 bytes):
+`signValue(k, "hello", { maxOutputBytes: 7 })` equals SV1's signature, and
+`verifyValue(pk, "hello", hex(SV1.signature), { maxOutputBytes: 7 })` is
+`true`. With `{ maxOutputBytes: 6 }`, both throw `SyrupError` `LIMIT_SIZE`.
+
 ### N — verify returns false
 
 Each row: `verify(hex(publicKey), hex(message), hex(signature))` is `false`,
 and it does not throw. Rows N1–N16 modify R2 (key `3d40…660c`, message `72`,
 signature `92a0…0c00`). The "node:crypto alone" column is what
-`crypto.verify(null, …)` returns without the CRYPTO-VER-2 byte test. It is
-given for implementers and is not itself checked.
+`crypto.verify(null, …)` returns without the Z1–Z8 comparison and the
+CRYPTO-VER-2 byte test. It is given for implementers and is not itself
+checked.
 
 | # | case | publicKey | message | signature | node:crypto alone |
 |---|---|---|---|---|---|
@@ -630,26 +797,82 @@ given for implementers and is not itself checked.
 | N20 | key = identity with x₀ = 1 | `01` `00{30}` `80` | `72` | `01` `00{63}` | **true** |
 | N21 | key = order-2 point (y = p − 1) with x₀ = 1 | `ec` `ff{31}` | `6d31` | `01` `00{63}` | **true** |
 | N22 | key = order-4 point encoded non-canonically (y = p) | `ed` `ff{30}` `7f` | `6e30` | `01` `00{63}` | **true** |
-| N23 | R = identity encoded non-canonically (y = p + 1); key = identity, S = 0 | `01` `00{31}` | `72` | `ee` `ff{30}` `7f` `00{32}` | false |
-| N24 | R = identity with x₀ = 1; key = identity, S = 0 | `01` `00{31}` | `72` | `01` `00{30}` `80` `00{32}` | false |
+| N23 | R = identity encoded non-canonically (y = p + 1); R1's key, S = k·s | `d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a` | `72` | `eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f00957010ab00bf4edbe5e59942ba7dae570c88ad5e7aa070cb498dd027f9740d` | false |
+| N24 | R = identity with x₀ = 1; R1's key, S = k·s | `d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a` | `72` | `01000000000000000000000000000000000000000000000000000000000000803c41fb8d298843bed1024085db1ab66f68c576c765a320decf1589024fa07d08` | false |
 | N25 | mixed-order key, signature valid only under the cofactored equation (k ≡ 6 mod 8) | `9158312a9a8d6e3b34c891d6d61444f8b8211c5117ebad15bdb0bd68b07e0245` | `7130` | `2c7a9b7149d718607b35164e1cdc3fb4c326eb37e20e9723b50b00f6724ddc5d71c46dc991405fb93119adf471912eb65421c919c8183847dcb4b87e0482b100` | false |
 
-In N17–N24, juxtaposed hex parts are concatenated: `01` `00{63}` is 64 bytes,
-the identity encoding followed by S = 0. N19–N22 are the cases where the
-CRYPTO-VER-2 byte test changes the platform's answer. N25's key is
-[s]B + T, where s is R1's scalar and T is the order-8 point
-`c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a`. Its
-signature was made with s over that key's bytes.
+N19–N22 are the cases where the CRYPTO-VER-2 byte test changes the
+platform's answer. N23 and N24 use R1's key: S = k·s mod L for R1's scalar
+s, so [S]B − [k]A′ is the identity and only the non-canonical encoding of R
+makes them fail. N25's key is [s]B + Z7, with s R1's scalar; its signature
+was made with s over that key's bytes.
 
-### P — verify returns true (edge classes, CRYPTO-VER-1 "no other check")
+### P — verify on small-order and mixed-order keys
 
-| # | case | publicKey | message | signature |
-|---|---|---|---|---|
-| P1 | key = identity (small order), R = identity, S = 0 | `01` `00{31}` | `` | `01` `00{63}` |
-| P2 | same, another message (any message verifies) | `01` `00{31}` | `72` | `01` `00{63}` |
-| P3 | key = order-4 point `00{32}` (k ≡ 0 mod 4) | `00{32}` | `6e35` | `01` `00{63}` |
-| P4 | key = order-2 point `ec ff{30} 7f` (k even) | `ec` `ff{30}` `7f` | `6d31` | `01` `00{63}` |
-| P5 | mixed-order key (as N25), k ≡ 0 mod 8 | `9158312a9a8d6e3b34c891d6d61444f8b8211c5117ebad15bdb0bd68b07e0245` | `713131` | `31aed49828d2be86d024fab9f84cd3a3fd47106c4cff24580943e5133debfc02e4b3a461967b95eb1ef8660b020e175ba9fa5adda4f5dd4a685f5ea0c57cc90b` |
+Each row: `verify(hex(publicKey), hex(message), hex(signature))` equals
+`verify`. In every row the cofactorless equation holds, so without the Z1–Z8
+comparison the result would be `true` (that is also what `node:crypto` alone
+returns). P1–P4 were `true` in the previous revision.
+
+| # | case | publicKey | message | signature | verify |
+|---|---|---|---|---|---|
+| P1 | key = Z1 (identity), R = identity, S = 0 | `01` `00{31}` | `` | `01` `00{63}` | false |
+| P2 | same, another message | `01` `00{31}` | `72` | `01` `00{63}` | false |
+| P3 | key = Z3 (order 4) | `00{32}` | `6e35` | `01` `00{63}` | false |
+| P4 | key = Z2 (order 2) | `ec` `ff{30}` `7f` | `6d31` | `01` `00{63}` | false |
+| P5 | mixed-order key (as N25), k ≡ 0 mod 8 | `9158312a9a8d6e3b34c891d6d61444f8b8211c5117ebad15bdb0bd68b07e0245` | `713131` | `31aed49828d2be86d024fab9f84cd3a3fd47106c4cff24580943e5133debfc02e4b3a461967b95eb1ef8660b020e175ba9fa5adda4f5dd4a685f5ea0c57cc90b` | **true** (`isValidPublicKey` is false: V14) |
+| P6 | key = Z4 (order 4) | `00{31}` `80` | `6d31` | `01` `00{63}` | false |
+| P7 | key = Z5 (order 8) | `26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05` | `6d38` | `01` `00{63}` | false |
+| P8 | key = Z6 (order 8) | `26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85` | `6d33` | `01` `00{63}` | false |
+| P9 | key = Z7 (order 8) | `c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a` | `6d30` | `01` `00{63}` | false |
+| P10 | key = Z8 (order 8) | `c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa` | `6d3136` | `01` `00{63}` | false |
+
+### V — isValidPublicKey
+
+Each row: `isValidPublicKey(hex(publicKey))` equals `result`. V9–V15 are
+R1's public key plus the named small-order point.
+
+| # | case | publicKey | result |
+|---|---|---|---|
+| V1 | Z1, small order | `0100000000000000000000000000000000000000000000000000000000000000` | false |
+| V2 | Z2, small order | `ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f` | false |
+| V3 | Z3, small order | `0000000000000000000000000000000000000000000000000000000000000000` | false |
+| V4 | Z4, small order | `0000000000000000000000000000000000000000000000000000000000000080` | false |
+| V5 | Z5, small order | `26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05` | false |
+| V6 | Z6, small order | `26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85` | false |
+| V7 | Z7, small order | `c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a` | false |
+| V8 | Z8, small order | `c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa` | false |
+| V9 | mixed order: R1 + Z2 | `16a567fe7d4ef5482ab4012c369bf8c5f11e8d0c2559dcda50fde59708f8aee5` | false |
+| V10 | mixed order: R1 + Z3 | `40c7570f4dd54835b9131184410ed4a0cc93e7d9ad053cbc6d07a62426999582` | false |
+| V11 | mixed order: R1 + Z4 | `ad38a8f0b22ab7ca46ecee7bbef12b5f336c182652fac34392f859dbd9666a7d` | false |
+| V12 | mixed order: R1 + Z5 | `3b5b475c4b82dd1572799fc546f4c6c03e478c6654aa4c7f945b347ea32af60d` | false |
+| V13 | mixed order: R1 + Z6 | `5ca7ced5657291c4cb376e2929ebbb0747dee3aee81452ea424f42974f81fdba` | false |
+| V14 | mixed order: R1 + Z7 (the N25 / P5 key) | `9158312a9a8d6e3b34c891d6d61444f8b8211c5117ebad15bdb0bd68b07e0245` | false |
+| V15 | mixed order: R1 + Z8 | `b2a4b8a3b47d22ea8d86603ab90b393fc1b87399ab55b3806ba4cb815cd509f2` | false |
+| V16 | on the curve, canonical, not small order, not in the prime-order subgroup (y = 3) | `0300000000000000000000000000000000000000000000000000000000000000` | false |
+| V17 | non-canonical encoding of a small-order point | `edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f` | false |
+| V18 | non-canonical encoding of a small-order point | `edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff` | false |
+| V19 | non-canonical encoding of a small-order point | `eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f` | false |
+| V20 | non-canonical encoding of a small-order point | `eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff` | false |
+| V21 | non-canonical encoding of a small-order point | `0100000000000000000000000000000000000000000000000000000000000080` | false |
+| V22 | non-canonical encoding of a small-order point | `ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff` | false |
+| V23 | non-canonical encoding (y = p + 3) of the V16 point | `f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f` | false |
+| V24 | off the curve (y = 2) | `0200000000000000000000000000000000000000000000000000000000000000` | false |
+| V25 | off the curve: R1's key with byte 0 bit 0 flipped | `d65a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a` | false |
+| V26 | I1's public key (= R1) | `d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a` | true |
+| V27 | I2's public key (= R2) | `3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c` | true |
+| V28 | I3's public key (= R3) | `fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025` | true |
+| V29 | I4's public key (= R4) | `278117fc144c72340f67d0f2316e8386ceffbf2b2428c9c51fef7c597f1d426e` | true |
+| V30 | I5's public key (= R5) | `ec172b93ad5e563bf4932c70e1245034c35467ef2efd4d64ebf819683467e2bf` | true |
+| V31 | I6's public key | `3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29` | true |
+| V32 | I7's public key | `79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664` | true |
+| V33 | I8's public key | `76a1592044a6e4f511265bca73a604d90b0529d1df602be30a19a9257660d1f5` | true |
+| V34 | the base point B | `5866666666666666666666666666666666666666666666666666666666666666` | true |
+
+V35: `isValidPublicKey(new Uint8Array(31))` and
+`isValidPublicKey(new Uint8Array(33))` throw `CryptoError`
+`PUBLIC_KEY_LENGTH`; `isValidPublicKey(Array.from(hex(R1.publicKey)))`
+(through `unknown`) throws `TypeError`.
 
 ### T — argument errors
 
@@ -675,21 +898,20 @@ private key.
 | T15 | `sessionId(new Uint8Array(31), new Uint8Array(32))`, `sessionId(new Uint8Array(32), new Uint8Array(64))` | `CryptoError` `PUBLIC_ID_LENGTH` |
 | T16 | `sessionId(new Uint8Array(31), 5)` (through `unknown`) | `CryptoError` `PUBLIC_ID_LENGTH` (first argument checked first) |
 | T17 | `comparePublicIds(new Uint8Array(32), new Uint8Array(33))` | `CryptoError` `PUBLIC_ID_LENGTH` |
-| T18 | `sign({}, m2)`, `sign(Object.create(PrivateKey.prototype), m2)`, `sign(structuredClone(k), m2)`, `publicKeyOf(null)` (through `unknown`) | `TypeError` |
+| T18 | `sign({}, m2)`, `sign(structuredClone(k), m2)`, `publicKeyOf(null)` (through `unknown`) | `TypeError` |
 | T19 | `sign(k, [0x72])` (through `unknown`) | `TypeError` |
 | T20 | `signValue({}, undefined)` (through `unknown`) | `TypeError` (key checked before encoding) |
-| T21 | `Reflect.construct(PrivateKey, [])` | `TypeError` |
 | T22 | `verify(pk2, Buffer.from('r'), Buffer.from(s2))` | `true` (Buffers accepted) |
 | T23 | `verify(hex('00' + R2.publicKey + '00').subarray(1, 33), hex('007200').subarray(1, 2), s2)` | `true` (views) |
 
 ### G — randomness, key generation and gift IDs
 
-`fixed(h)` is a test-side `RandomSource` that records its calls (`this` and
-the arguments) and returns `hex(h)`. `seedR1` is R1's seed.
+`fixed(h)` is a test-side `RandomSource` that records the arguments of its
+calls and returns `hex(h)`. `seedR1` is R1's seed.
 
 | # | call | result |
 |---|---|---|
-| G1 | `generateKeyPair(fixed(seedR1))` | `publicKey` equals R1's public key; `sign(privateKey, hex(''))` equals R1's signature; the source was called once, with `this === undefined` and arguments `[32]` |
+| G1 | `generateKeyPair(fixed(seedR1))` | `publicKey` equals R1's public key; `sign(privateKey, hex(''))` equals R1's signature; the source was called once, with arguments `[32]` |
 | G2 | `generateKeyPair(fixed('00'.repeat(31)))`, `generateKeyPair(fixed('00'.repeat(33)))` | `CryptoError` `RANDOM_SOURCE` |
 | G3 | `generateKeyPair(() => [1, 2])`, `generateKeyPair(() => undefined)` (through `unknown`) | `CryptoError` `RANDOM_SOURCE` |
 | G4 | `generateKeyPair(() => { throw e })` for some `e = new Error('x')` | throws `e` itself (`===`) |
@@ -699,9 +921,9 @@ the arguments) and returns `hex(h)`. `seedR1` is R1's seed.
 | G8 | `generateGiftId(() => Buffer.alloc(32, 9))` | 32 bytes `09`, with prototype `Uint8Array.prototype` |
 | G9 | `generateGiftId(fixed('07'.repeat(16)))` | `CryptoError` `RANDOM_SOURCE` |
 | G10 | `generateGiftId()`, twice | two 32-byte plain arrays with different bytes |
-| G11 | `generateKeyPair()` | a `KeyPair`; `verify(kp.publicKey, m, sign(kp.privateKey, m))` is `true` for `m = hex('72')` |
+| G11 | `generateKeyPair()` | a `KeyPair`; `verify(kp.publicKey, m, sign(kp.privateKey, m))` is `true` for `m = hex('72')`; `isValidPublicKey(kp.publicKey)` is `true` |
 | G12 | `systemRandom(0)`, `systemRandom(-0)`, `systemRandom(32)`, `systemRandom(65536)` | plain `Uint8Array`s of lengths 0, 0, 32 and 65536 |
-| G13 | `systemRandom(-1)`, `systemRandom(1.5)`, `systemRandom(65537)`, `systemRandom(NaN)`, `systemRandom(32n)`, `systemRandom('32')` (through `unknown` where needed) | `RangeError` |
+| G13 | `systemRandom(-1)`, `systemRandom(1.5)`, `systemRandom(65537)`, `systemRandom(NaN)`, `systemRandom(Infinity)`, `systemRandom(-Infinity)` | `RangeError` |
 
 ### K — private key representation
 
@@ -709,151 +931,126 @@ the arguments) and returns `hex(h)`. `seedR1` is R1's seed.
 
 | # | expression | result |
 |---|---|---|
-| K1 | `Reflect.ownKeys(k)`, `Object.isFrozen(k)`, `k instanceof PrivateKey` | `[]`, `true`, `true` |
+| K1 | `Reflect.ownKeys(k)`, `k instanceof PrivateKey` | `[]`, `true` |
 | K2 | `JSON.stringify(k)`, `JSON.stringify({ a: [k] })` | each throws `CryptoError` `PRIVATE_KEY_EXPORT` |
-| K3 | `util.inspect(k)`, `util.inspect({ k })` | `'PrivateKey <redacted>'`, `'{ k: PrivateKey <redacted> }'` |
-| K4 | `String(k)`, `Object.prototype.toString.call(k)` | `'[object PrivateKey]'` each |
+| K3 | the five renderings of CRYPTO-PRIV-4, whitespace removed | contain none of ``9d61b19deffd5a60`, `157,97,177,157,239,253,90,96`, `nWGxne/9`, `357c83864f2833cb`, `53,124,131,134,79,40,51,203`, `NXyDhk8o`, `9b4f0afe280b746a`, `155,79,10,254,40,11,116,106`, `m08K/igL`, `307c83864f2833cb`, `48,124,131,134,79,40,51,203`, `MHyDhk8o`` |
 | K5 | `encode(k)` (through `unknown`) | throws `SyrupError` `INVALID_VALUE` |
 | K6 | `structuredClone(k)` | an object with no own properties; `sign` of it throws `TypeError` |
-| K7 | `Object.keys(kp)`, `Object.isFrozen(kp)`, `Object.getPrototypeOf(kp)` | `['publicKey', 'privateKey']`, `true`, `Object.prototype` |
+| K7 | `Reflect.ownKeys(kp)` as a set, `Object.isFrozen(kp)` | `{'publicKey', 'privateKey'}`, `true` |
 | K8 | `const s = hex(seedR1); const kp2 = keyPairFromSeed(s); s.fill(0); kp2.publicKey.fill(0);` then `sign(kp2.privateKey, hex(''))` and `publicKeyOf(kp2.privateKey)` | R1's signature and R1's public key |
 | K9 | `publicKeyOf(k) !== publicKeyOf(k)`, and both equal R1's public key | `true` |
 
 ## Decisions
 
-- **D1: Follow the Nov 2026 drafts. There is no test-suite compatibility
-  profile (owner).** The older ocapn-test-suite uses gcrypt s-expression lists
-  for keys and signatures, and hashes those lists for IDs
-  (`utils/captp_types.py`, `utils/captp.py`). We do not follow it.
-  (upstream-divergences items 37, 38, 58.)
-- **D2: A public key is the raw 32 bytes and a signature is the raw 64 bytes
-  R‖S (owner).** This is RFC 8032 pure Ed25519, with no context and no
-  prehash. Source: CapTP §Public Key and §Signature.
-- **D3: Verification is strict RFC 8032, cofactorless.** It enforces S < L,
-  decodes the public key strictly per §5.1.3, and checks R by its canonical
-  encoding. The cofactorless equation and the S check are what Node 22's
-  `node:crypto` (OpenSSL) does. Strict key decoding is not. OpenSSL decodes
-  keys leniently, so the spec adds a byte test (CRYPTO-VER-2) that needs no
-  point arithmetic and no dependency. There is no prime-order or small-order
-  check: RFC 8032 does not require one, and the platform does not do one
-  (see Q3). The drafts are silent on strictness (divergences item 38).
-  Strictness gives each key point exactly one accepted encoding. That matters
-  because the Public Identifier hashes the key bytes.
-- **D4: Public Identifier = SHA-256(SHA-256(Syrup ByteArray encoding of the
-  key)) (owner).** The preimage is the 35 bytes `32:`‖key. (Divergences item
-  39 says "34 bytes", which is a miscount: 3 + 32 = 35.) The draft's
-  "serialize" is ambiguous (Q1).
-- **D5: Session ID = SHA-256(SHA-256(ASCII "prot0" ‖ lower ‖ higher))
-  (owner).** The order is ascending unsigned bytewise (`compareBytes`), and
-  "prot0" is 5 raw bytes, not a Syrup string. This agrees with the test suite
-  (divergences item 40). Equal IDs are computed, not rejected. Whether a peer
-  that presents our own key is an error is a decision for the session node.
-- **D6: The crossed-hellos comparison is `comparePublicIds`.** CapTP compares
-  the two Public Identifiers "in their syrup serialization" bytewise. Both
+Each item names its decision record and that record's status (`decided`: the
+owner chose; `convention`: a working choice with no wire effect, see the
+README).
+
+- **D1: Follow the CapTP draft as it stood before September 2026.**
+  (`target-pre-september-drafts`, decided; it supersedes
+  `follow-nov-2026-drafts` and makes `no-test-suite-profile` moot) The pin is
+  ocapn/ocapn d05fd19 (2026-08-16), the dialect that Endo, Goblins and the
+  ocapn-test-suite speak. Its §Cryptography gives public keys and signatures
+  as gcrypt-style Syrup lists, and says itself that "these representations
+  are considered temporary", probably to be replaced by records. When
+  upstream replaces them (PR #288), CRYPTO-WIRE-1 to CRYPTO-WIRE-4,
+  CRYPTO-ID-1 and tables W, I, D, C and SV6 change.
+- **D2: Raw bytes in the API, lists on the wire.** (part of
+  `target-pre-september-drafts`, decided) Inside the API a public key is the
+  raw 32 bytes and a signature the raw 64 bytes R‖S (RFC 8032 pure Ed25519,
+  no context, no prehash), because that is what signing, verifying and
+  hashing need. Only the four wire functions see the lists. They are strict:
+  every list length, every symbol and the 32-byte length of `q`, `r` and `s`
+  are checked, as Endo's `exactList` codecs do
+  (`codecs/components.js`); the test suite's `from_syrup_record` checks the
+  symbols but not every length. A malformed structure is
+  `MALFORMED_STRUCTURE`, one code for both functions, since the caller knows
+  which it called.
+- **D3: Verification is strict RFC 8032, cofactorless, and rejects the 8
+  small-order keys.** (`strict-rfc8032-verification`, decided;
+  `reject-small-order-keys`, decided, final ruling) S < L, strict key
+  decoding (§5.1.3), R checked by its canonical encoding, and a byte
+  comparison against Z1–Z8. Endo (noble, ZIP-215) is more lenient; the owner
+  chose not to copy it. Strictness gives each key point one accepted
+  encoding, which matters because the Public Identifier hashes key bytes.
+  Implementation note (not a requirement): on Node 22, `node:crypto` Ed25519
+  verification (OpenSSL) enforces S < L and the cofactorless equation but
+  decodes `A` leniently (it reduces y mod p and ignores x₀ when x = 0). So
+  an implementation compares `A` against Z1–Z8, applies the CRYPTO-VER-2 byte
+  test, returns `false` on a match, and otherwise calls `crypto.verify`,
+  returning `false` if importing the key or verifying throws.
+- **D4: Mixed-order keys are rejected by a separate full check.**
+  (`reject-small-order-keys`, decided, final ruling) The owner expects
+  well-generated keys and wants anything odd rejected. The subgroup test
+  needs a scalar multiplication that `node:crypto` does not offer, so it is
+  `isValidPublicKey` (BigInt arithmetic, about 1.5 ms), run once when a key
+  is first received (session start, handoff), and not inside `verify`. Which
+  callers must run it is for the session and handoff nodes.
+- **D5: Public Identifier = SHA-256(SHA-256(encode(publicKeyToSyrup(key)))).**
+  (`target-pre-september-drafts`, decided; it overrides
+  `public-id-preimage-syrup`, whose `32:`‖key rule followed the November
+  drafts' raw-ByteArray key) The pinned draft says to "serialize the per
+  session public key as described here", i.e. the public-key list. The test
+  suite (`utils/captp.py` `our_side_id`: `sha256(public_key.to_syrup())`
+  twice) and Endo (`cryptography.js` `makePublicKeyIdFromDescriptor`) hash
+  exactly those 96 bytes.
+- **D6: Session ID = SHA-256(SHA-256(ASCII "prot0" ‖ lower ‖ higher)).**
+  (`session-id-construction`, decided) Ascending unsigned bytewise order
+  (`compareBytes`); "prot0" is 5 raw bytes. Endo and the test suite do the
+  same. Equal IDs are computed, not rejected; whether a peer presenting our
+  own key is an error is for the session node.
+- **D7: The crossed-hellos comparison is `comparePublicIds`.**
+  (`equality-by-canonical-encoding`, convention) CapTP compares the two
+  Public Identifiers "in their syrup serialization" bytewise. Both
   serializations start with the same `32:`, so this equals comparing the raw
-  IDs, and the helper adds length validation. Which two IDs are compared, and
-  which session is aborted, belongs to the session node (divergences item 41).
-- **D7: A wrong length throws. Wrong content returns `false`.** Key and
-  signature lengths are fixed by the wire format, and later nodes must check
-  them when they parse messages (divergences item 37: abort). A wrong length
-  is a malformed message, not a failed verification. One rule covers every
-  function that takes a key, ID or signature, including `publicId`, which has
-  no boolean to return. Once lengths are right, `verify` never throws, so a
-  forged or garbage signature can never become an exception.
-- **D8: A private key is an opaque class instance whose key material lives in
-  `#private` state.** Raw seed bytes were rejected. A seed in a `Uint8Array`
-  is indistinguishable from data: it would be logged, `JSON.stringify`d
-  (as `{"0":…}`), Syrup-encoded as a ByteArray and sent. The class has no own
-  properties, its `toJSON` throws, `util.inspect` shows only
-  `PrivateKey <redacted>`, `structuredClone` loses it, and syrup `encode`
-  rejects it. Node does not show `#private` fields even with `showHidden`
-  (checked on Node 22). Nothing exports the key. Per-session keys are
-  ephemeral, and tests that need known keys derive them from known seeds. The
-  brand check (CRYPTO-PRIV-1) makes forged look-alikes fail loudly.
-- **D9: Randomness is injected through `RandomSource`, and key generation is
-  derivation from a seed.** `generateKeyPair(random)` is
+  IDs. Which IDs are compared and which session is aborted belongs to the
+  session node.
+- **D8: A wrong length throws; wrong content returns `false`.**
+  (`crypto-wrong-length-throws`, convention) Lengths are fixed by the wire
+  format, so a wrong length is a malformed message, not a failed
+  verification. Once lengths are right, `verify` never throws, so a forged or
+  garbage signature never becomes an exception.
+- **D9: Randomness is injected; key generation is derivation from a seed.**
+  (`injected-randomness`, convention) `generateKeyPair(random)` is
   `keyPairFromSeed(random(32))`, so key generation is deterministic under
-  test (DET-2). The unit never calls platform key generation
-  (`generateKeyPairSync`). `systemRandom` is the only CSPRNG call, which is
-  why the frontmatter says `randomness: true`. Later nodes that need
-  randomness should take a `RandomSource` and default it to `systemRandom`.
-- **D10: Signing a value means signing `encode(value)`, and verifying a value
-  means re-encoding it.** This follows CapTP §desc:sig-envelope ("The OCapN
-  encoding provides canonicalization") and divergences item 6. By
-  SYRUP-DEC-17, the re-encoding of a decoded value equals the received bytes.
-  `EncodeOptions` pass through, so a caller that decodes deeper than the
-  default can re-encode just as deep. What is signed in each protocol
-  position (for example `<my-location …>`, item 17) is decided by later nodes.
-- **D11: Arguments are validated at runtime even though the types already
-  say so.** Later nodes pass fields of decoded messages (`SyrupValue`), so a
-  missed type check upstream must fail as a `TypeError` here, not as a
-  platform exception or a wrong hash.
-- **D12: Gift IDs are always generated as exactly 32 bytes** (CapTP
-  §Depositing the gift, §desc:handoff-give). Which lengths are accepted when
-  a gift ID is received (divergences item 53) is for the handoff node.
-- **D13: No timing guarantees in the contract.** Signing relies on OpenSSL's
-  constant-time Ed25519. Everything else handles public data. Timing cannot
-  be checked reliably in this framework.
-- **D14: Results are plain, fresh `Uint8Array`s,** as in the syrup contract,
-  even though `node:crypto` returns `Buffer`s. Callers can then compare
-  results, freeze them and pass them to syrup uniformly.
-- **D15: Out of scope here:** the `crypto-version` string (divergences item
-  14), what signatures cover, and session or handoff validation. Those belong
-  to the session and handoff nodes.
+  test (DET-2). Design rules, not observable through the contract: the unit
+  never calls platform key generation; `systemRandom` is its only call of the
+  CSPRNG (hence `randomness: true`); no function reads the clock; the bytes a
+  `RandomSource` returns are copied as soon as they are checked. Later nodes
+  that need randomness take a `RandomSource` defaulting to `systemRandom`.
+- **D10: A private key is an opaque class instance whose key material lives
+  in `#private` state.** (`opaque-private-key`, convention) A seed in a
+  `Uint8Array` would be indistinguishable from data: logged, stringified,
+  Syrup-encoded and sent. Node shows no `#private` fields, even with
+  `showHidden` (checked on Node 22.23.5). Only the guarantee is pinned (no
+  property, serialisation, clone or rendering yields the key); the exact
+  `util.inspect` form, the prototype's shape and freezing are not.
+- **D11: Signing a value means signing `encode(value)`; verifying means
+  re-encoding.** (`sign-canonical-encoding`, decided) CapTP §desc:sig-envelope
+  ("Syrup itself provides canonicalization"). By SYRUP-DEC-17 the
+  re-encoding of a decoded value equals the received bytes. `EncodeOptions`
+  pass through, so a caller can match its decode limits, and
+  `maxOutputBytes` bounds what is encoded.
+- **D12: Arguments are validated at runtime.** (`runtime-argument-checks`,
+  convention) Later nodes pass fields of decoded messages, so a missed type
+  check upstream fails here as a `TypeError`, not as a platform exception or
+  a wrong hash. Only the checks listed under Throws are made.
+- **D13: No timing guarantees.** (no separate record) Signing relies on
+  OpenSSL's constant-time Ed25519; the unit's own code reads private key
+  material only to hand it to `node:crypto`. Everything else handles public
+  data. Timing cannot be checked reliably in this framework.
+- **D14: Results are plain, fresh `Uint8Array`s; returned containers are
+  frozen.** (`fresh-byte-arrays`, convention; `frozen-returned-values`,
+  decided) As in the syrup contract, even though `node:crypto` returns
+  `Buffer`s.
+- **D15: Gift IDs are always generated as exactly 32 bytes** (no separate
+  record; CapTP §desc:handoff-give "a randomly generated 32 byte
+  bytearray"). Which lengths are accepted on receipt is for the handoff node.
+- **D16: Out of scope here:** what signatures cover, which keys must pass
+  `isValidPublicKey` and when, and session or handoff validation.
 
 ## Open questions
 
-- **Q1: Public Identifier preimage.** CapTP §Public Identifier says
-  "serialize the per session public key", then hash twice. We hash the Syrup
-  encoding `32:`‖key (owner decision, D4). The other plausible reading hashes
-  the raw 32 bytes. For I1 that would give `88d25bd4…c958be` instead of
-  `51a54b65…2a0487`. This must be confirmed with upstream and other
-  implementations (Goblins, Endo). A change affects CRYPTO-ID-1, all of table
-  I, and through the IDs all of table D, C1–C3 and SV6.
-- **Q2: Verification strictness and interoperability.** We verify strictly
-  (RFC 8032 cofactorless, strict key decoding, S < L). Other OCapN
-  implementations may use other rules, such as cofactored verification,
-  ZIP-215 or lenient key decoding. Their verification libraries were not
-  surveyed for this node. With those rules, a signature that one peer accepts
-  could be rejected by another. Only adversarially constructed signatures are
-  affected, never honestly generated ones. Should OCapN pin one rule? A
-  change affects CRYPTO-VER-1 and CRYPTO-VER-2, vectors N19–N22 and N25, and
-  possibly P1–P5.
-- **Q3: Small-order and mixed-order public keys.** `verify` accepts them
-  whenever the cofactorless equation holds (P1–P5). With the identity key,
-  `01 00…00`, the signature R = identity, S = 0 verifies every message.
-  Honest key generation never produces such keys. A peer that uses one only
-  makes its own signatures forgeable, for example the `desc:handoff-receive`
-  that its `receiver-key` authorises. Should this node reject small-order keys
-  in `verify`, or should the session node reject them at `op:start-session`?
-  If this node rejects them, the rejection needs an order-8 multiplication
-  test, which `node:crypto` does not offer. The test could be done with
-  BigInt arithmetic or by comparing against the 8 known small-order
-  encodings. Mixed-order keys would need a full scalar multiplication by L.
-  A change affects CRYPTO-VER-1 and CRYPTO-VER-2, and vectors P1–P5.
-
-### Pending corrections (found by generation 1; apply at the next revision)
-
-Defects in this node, not owner decisions. Parked here so the locked unit
-stays fresh.
-
-- **CRYPTO-ERR-1:** unpinned whether `name` and `code` are own enumerable
-  properties. (Same gap in `syrup` and `locators`; settle once for all nodes.)
-- **CRYPTO-PRIV-2:** unpinned whether `Symbol.toStringTag` is a getter or a
-  data property, whether `PrivateKey` and its prototype are frozen, and the
-  constructor's `length`.
-- **`toJSON` with a non-genuine receiver:** say explicitly that it throws
-  `PRIVATE_KEY_EXPORT` for any `this`.
-- **CRYPTO-KEY-3:** silent on non-enumerable own properties of a `KeyPair`.
-- **CRYPTO-PRIV-4:** exact `util.inspect` output is pinned for two forms only;
-  other options are covered only by "no seed bytes appear".
-- **Throws rule:** an object that passes `instanceof Uint8Array` without being
-  a real typed array is neither covered nor declared outside the contract.
-- **CRYPTO-RAND-1:** list `Infinity`, `undefined` and symbols explicitly.
-- **Intro:** "every function except `systemRandom` is deterministic given its
-  arguments" contradicts the defaulted `generateKeyPair()` / `generateGiftId()`;
-  the Contract and CRYPTO-DET-1 have it right.
-- **Not observable within the contract:** CRYPTO-DET-1 (no clock, only
-  `systemRandom` reads randomness), CRYPTO-RAND-2 ordering, CRYPTO-RAND-3
-  "copy immediately", CRYPTO-VER-3 "platform throws → false". Either restate
-  them in observable terms or mark them as design rules outside Requirements.
+None for this node. Earlier questions are settled: the Public Identifier
+preimage (D5), verification strictness (D3) and small-order and mixed-order
+keys (D3, D4).
