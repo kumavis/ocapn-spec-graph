@@ -210,9 +210,10 @@ test('MSG-SIG-5: envelope validated first, then the key by the crypto contract',
     assert.throws(() => verifyEnvelope(new Uint8Array(n), e), (x: unknown) => x instanceof C.CryptoError && x.code === 'PUBLIC_KEY_LENGTH');
     throwsMsg(() => verifyEnvelope(new Uint8Array(n), { ...e, signature: new Uint8Array(63) }), 'BAD_LENGTH');
   }
-  assert.ok(e.signed.type === 'desc:handoff-give');
-  throwsMsg(() => verifyEnvelope(new Uint8Array(1), { ...e, signed: { ...e.signed, session: new Uint8Array(1) } }), 'BAD_LENGTH');
-  throwsMsg(() => signEnvelope(kp(SEED_A).privateKey, { ...e.signed, exporterLocation: { kind: 'peer', transport: 'tcp', designator: 'a', hints: [['h', '1'], ['h', '2']] } }), 'BAD_LOCATOR', 'DUPLICATE_HINT');
+  const g = e.signed;
+  assert.ok(g.type === 'desc:handoff-give');
+  throwsMsg(() => verifyEnvelope(new Uint8Array(1), { ...e, signed: { ...g, session: new Uint8Array(1) } }), 'BAD_LENGTH');
+  throwsMsg(() => signEnvelope(kp(SEED_A).privateKey, { ...g, exporterLocation: { kind: 'peer', transport: 'tcp', designator: 'a', hints: [['h', '1'], ['h', '2']] } }), 'BAD_LOCATOR', 'DUPLICATE_HINT');
   assert.throws(() => verifyEnvelope(new Uint8Array(0), e), (x: unknown) => !(x instanceof MessageError));
 });
 

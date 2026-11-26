@@ -198,7 +198,9 @@ test('MSG-OPT-1: traversal options', () => {
   let v: SyrupValue = [];
   for (let i = 1; i < 128; i++) v = [v];
   assert.deepStrictEqual(collectDescriptors(v), []);
-  assert.deepStrictEqual(collectDescriptors(v, { maxDepth: undefined }), []);
+  const undef: unknown = { maxDepth: undefined };
+  // narrow: an explicit undefined property means the default (MSG-OPT-1)
+  assert.deepStrictEqual(collectDescriptors(v, undef as { maxDepth?: number }), []);
   throwsMsg(() => collectDescriptors([v]), 'TOO_DEEP');
   throwsMsg(() => mapDescriptors([v], () => 0n), 'TOO_DEEP');
 });

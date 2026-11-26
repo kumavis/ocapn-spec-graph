@@ -78,7 +78,7 @@ export function checkTypeShape(x: unknown, label = 'value', args?: unknown): voi
   assert.ok(row !== undefined, `${label}: known type ${String(type)}`);
   assert.deepEqual(Object.keys(x).sort(), ['type', ...row.map(([n]) => n)].sort(), `${label}: own enumerable properties`);
   for (const [name, kind] of row) {
-    const v = x[name];
+    const v: unknown = x[name];
     const l = `${label}.${name}`;
     switch (kind.k) {
       case 'bytes': case 'pubkey': case 'sig': checkBytes(v, l); break;

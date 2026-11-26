@@ -140,8 +140,8 @@ function run(r: Rng, a: StreamAnalysis | null, chunks: readonly Uint8Array[], gi
   const isFailed = (): boolean => obs.some((o) => o.threw && o.err instanceof MessageError && ![...thrown.values()].includes(o.err));
   for (const c0 of chunks) {
     if (b.junkPushes && r.bool(0.2)) {
-      const p = d.pending;
-      const before = log.length;
+      const p: number = d.pending;
+      const before: number = log.length;
       const junk: unknown[] = [null, undefined, 'ab', [1, 2], new ArrayBuffer(2), new DataView(new ArrayBuffer(1))];
       let jerr: unknown;
       // narrow: deliberately not a Uint8Array
