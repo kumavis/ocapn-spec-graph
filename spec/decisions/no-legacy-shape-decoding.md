@@ -50,3 +50,5 @@ is the item 58 profile, which goes further than this decision's lenient-decode
 alternative, because Endo rejects the draft shapes in turn.
 
 Ruling (2026-11-26, PM judgment at the owner's direction): keep. The codec emits and accepts only the Nov 2026 draft shapes. If interoperability with the older dialect is wanted, it is a separate profile, not leniency in this codec.
+
+Ruling (2026-11-26, owner): superseded by `target-pre-september-drafts` (CapTP draft pinned at d05fd19). REVERSED: the shapes this record called legacy are now the target shapes; the November shapes are the ones not accepted.

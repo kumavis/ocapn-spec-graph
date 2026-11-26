@@ -1,7 +1,7 @@
 ---
 id: no-test-suite-profile
 kind: decision
-status: needs-owner
+status: decided
 affects: [MSG-REC-1, MSG-ENC-1, MSG-CONST-1, MSG-SIG-2, CRYPTO-ID-1, CRYPTO-SIGN-1]
 sources: [upstream:ts-op-start-session, upstream:ts-op-deliver, upstream:ts-op-listen, upstream:ts-captp-public-key, upstream:ts-desc-sig-envelope, crypto#D1, messages#D1, messages#Q1, locators#D1, divergences#13, divergences#18, divergences#19, divergences#20, divergences#37, divergences#38, divergences#58]
 ---
@@ -51,3 +51,5 @@ Endo-change: matching Endo means adopting the `ts-2026-08` dialect (item 58) as 
 emitted shape, or as a per-session profile: MSG-REC-1, MSG-ENC-1, MSG-CONST-1,
 MSG-SIG-2, CRYPTO-ID-1, CRYPTO-SIGN-1, and vectors MF46, MF47, MF56, MF79, MF85,
 MF92 and MF133. Without it, we cannot start a session with Endo.
+
+Ruling (2026-11-26, owner): superseded by `target-pre-september-drafts` (CapTP draft pinned at d05fd19). The question is moot: the spec's single dialect is now the one the test suite speaks.

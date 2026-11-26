@@ -42,3 +42,5 @@ Endo-verdict: conflicts-with-drafts
 Endo-change: to match Endo, CRYPTO-ID-1's P becomes the 96-byte descriptor encoding above, and all of tables I, D, C1-C3 and SV6 change. Doing so means adopting Endo's pre-draft key representation, which the messages unit would also be affected by.
 
 Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo differs because it follows an older dialect or is narrower than the drafts; the drafts win, so the working choice stands.
+
+Ruling (2026-11-26, owner): superseded by `target-pre-september-drafts` (CapTP draft pinned at d05fd19). REVERSED: the Public Identifier hashes the Syrup encoding of the gcrypt-style public-key structure, as the d05fd19 draft, the test suite and Endo do.

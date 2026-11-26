@@ -45,3 +45,5 @@ which is the test-suite dialect (see no-test-suite-profile). Vectors OP1-OP3,
 SG1, SG2 and SV5 change.
 
 Ruling (2026-11-26, PM judgment at the owner's direction): keep. The draft contradicts itself, so send `Ed25519_SHA256` (the 'constructing' text) and accept either string (the 'receiving' text says `Ed25519`).
+
+Ruling (2026-11-26, owner): superseded by `target-pre-september-drafts` (CapTP draft pinned at d05fd19). VOID: `op:start-session` has no `crypto-version` field at this pin.

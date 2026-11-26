@@ -9,6 +9,6 @@ fetch() { # name url sha
   GIT_LFS_SKIP_SMUDGE=1 git fetch -q --depth 1 origin "$3" && git checkout -q FETCH_HEAD
   cd - >/dev/null
 }
-fetch ocapn https://github.com/ocapn/ocapn 5b68f2c69c98fd2b98cd637c5cffe074c5674d1f
+fetch ocapn https://github.com/ocapn/ocapn d05fd192be530b448e6d80c14714b9ff16644c4e
 fetch syrup https://github.com/ocapn/syrup 931fa528b8ddda976febba577fb09ee0726845d4
 fetch ocapn-test-suite https://github.com/ocapn/ocapn-test-suite 31f0b806108a55d76a6ede5af7e413818dfb9221

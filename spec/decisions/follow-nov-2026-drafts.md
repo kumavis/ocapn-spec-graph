@@ -29,3 +29,5 @@ its own `default` record.
 - **Follow the Implementation Guide or minutes where they are newer**:
   designator-first `ocapn-peer` (LOC-SYR-1), `op:resolve`/`op:break` resolver
   ops. Not chosen: non-normative or not yet merged.
+
+Ruling (2026-11-26, owner): superseded by `target-pre-september-drafts` (CapTP draft pinned at d05fd19). The November drafts are no longer the target.
