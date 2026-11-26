@@ -246,9 +246,11 @@ export function randomValue(rng: Rng, o: GenOptions, depth = 0): SyrupValue {
       const keys: string[] = [];
       for (let i = 0; i < n; i++) {
         const k = rng.bool(0.3) ? randomValue(rng, o, depth + 1) : rng.bool() ? randomString(rng, 3) : Symbol.for(randomString(rng, 3));
-        const kh = hexOf(refBytes(k));
-        if (o.allowDuplicates !== true && keys.includes(kh)) continue;
-        keys.push(kh);
+        if (o.allowDuplicates !== true) {
+          const kh = hexOf(refBytes(k));
+          if (keys.includes(kh)) continue;
+          keys.push(kh);
+        }
         entries.push([k, randomValue(rng, o, depth + 1)]);
       }
       return struct(entries);
