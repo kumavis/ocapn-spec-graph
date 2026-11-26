@@ -39,3 +39,5 @@ Endo-verdict: silent
 Endo-change: none (but note the comment's base64url assumption, the alternative our decision rejected)
 
 Ruling (2026-11-26, PM judgment at the owner's direction): keep percent-encoding. It round-trips every byte string and writes an ASCII swiss number as itself, which is how the test suite's fixtures appear. Caveat: Endo has no URI code and one Endo comment assumes base64url; to be checked against Goblins' sturdyref URIs when that source is read.
+
+Ruling (2026-11-26, PM judgment, REVISED after reading Goblins `goblins/ocapn/ids.scm` at 2771da6, identical at d42d3a4): REVERSED. The swiss number is written in the URI path as UNPADDED BASE64URL of its bytes, and parsed by base64url-decoding the path segment, as Goblins does (`ids.scm:233-241`, `:188-194`). Goblins is the only implementation found that reads or writes sturdyref URIs, the drafts specify no encoding, and a percent-encoded or raw-ASCII swiss number would be decoded by Goblins into different bytes. This overrides the earlier 'keep percent-encoding' ruling above. A segment that is not valid unpadded base64url is BAD_SWISS; an empty segment is the empty swiss number.

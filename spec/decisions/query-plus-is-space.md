@@ -31,3 +31,5 @@ Endo-verdict: silent
 Endo-change: none
 
 Ruling (2026-11-26, PM judgment at the owner's direction): REVERSE the working choice: `+` in a query is a literal plus, as RFC 3986 says and as it already is in the path. `ocapn://` URIs are not HTML forms. The formatter is unaffected (it writes `%20` and `%2B`, never `+`), so round trip holds; only parsing of foreign URIs changes. The locators node still says space.
+
+Ruling (2026-11-26, PM judgment, REVISED after reading Goblins `goblins/ocapn/ids.scm` at 2771da6, identical at d42d3a4): REVERSED BACK to the original working choice: `+` in a query value decodes to a space. Goblins (`uri-decode` with Guile's default `decode-plus-to-space? #t`, `ids.scm:176`) and the Python test suite (`parse_qsl`) both do this. The formatter still writes `%20` for a space and `%2B` for a plus, as Goblins' `uri-encode` does. This overrides the 'literal plus' ruling above.
