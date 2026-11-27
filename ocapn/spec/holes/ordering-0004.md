@@ -4,7 +4,7 @@ kind: hole
 about: [ORD-SES-1]
 found-by: spec-author
 class: clarification
-status: open
+status: resolved
 evidence: []
 ---
 # In-order delivery is "reliable, in-order" in CapTP but only "should" in Netlayers
@@ -17,6 +17,6 @@ reorder or drop, and CapTP must cope.
 
 ## Resolution
 
-Proposed: reading (1), the intent of CapTP's overview, as ORD-SES-1 (decision
-`ordering-sessions-fifo`). Under reading (2) ORD-P2P-1 would fail for every
-workload with two messages on one session; no vector beyond that is needed.
+Applied: reading (1), as ORD-SES-1 (decision `ordering-sessions-fifo`).
+ORD-P2P-1 passing in every workload is the check that tells the readings
+apart: under reading (2) it would fail.

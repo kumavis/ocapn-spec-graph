@@ -4,7 +4,7 @@ kind: hole
 about: [ORD-RES-5, ORD-ABS-1]
 found-by: spec-author
 class: clarification
-status: open
+status: resolved
 evidence: []
 ---
 # The Receiver's local promise and its withdraw promise are two promises in the text
@@ -18,8 +18,6 @@ withdraw answer by pipelining (op-flush §2.1 step 8 assumes so).
 
 ## Resolution
 
-Proposed: one promise, the withdraw question; messages on the handed-off
-reference are pipelined on the withdraw answer (ORD-RES-5, decision
-`ordering-handoff-abstraction`). A local promise forwarded to the question
-would route every message the same way, one step later, so the order of
-deliveries is the same under both readings.
+Applied: one promise, the withdraw question (ORD-RES-5, decision
+`ordering-handoff-abstraction`); no vector tells the readings apart, since
+the order of deliveries is the same under both.
