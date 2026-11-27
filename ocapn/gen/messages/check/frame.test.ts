@@ -330,11 +330,51 @@ test('MSG-FRAME-4: payload decoded with the decoder maxDepth and maxIntegerDigit
   throwsMsg(() => createFrameDecoder(() => undefined).push(frameOf(hexOf('MF61'))), 'BAD_LOCATOR', 'BAD_HINT');
 });
 
-test('MSG-FRAME-4: a payload never fails with LIMIT_SIZE (inner length prefix beyond N is TRUNCATED)', () => {
-  // "2:9:" — a 2-byte payload "9:" announcing a 9-byte ByteArray: incomplete, not oversized.
-  throwsMsg(() => createFrameDecoder(() => undefined).push(ascii('2:9:')), 'SYRUP', 'TRUNCATED');
-  throwsMsg(() => createFrameDecoder(() => undefined, { maxFrameBytes: 5 }).push(ascii('4:100:')), 'SYRUP', 'TRUNCATED');
-  throwsMsg(() => createFrameDecoder(() => undefined).push(ascii('3:20"')), 'SYRUP', 'TRUNCATED');
+test('MSG-FRAME-4: an inner length prefix beyond N is TRUNCATED, except LIMIT_SIZE past 2^52 (SYRUP-DEC-2) or for a string/symbol over 536870888 (SYRUP-DEC-7)', () => {
+  // [stream, cause]; every stream is one complete frame whose payload is short, so the
+  // expected outcome is reached without allocating anything large.
+  const cases: readonly (readonly [string, string])[] = [
+    // "2:9:" -- a 2-byte payload "9:" announcing a 9-byte ByteArray: incomplete, not oversized.
+    ['2:9:', 'TRUNCATED'],
+    ['4:100:', 'TRUNCATED'],
+    ['3:20"', 'TRUNCATED'],
+    // the examples of the text
+    ['18:99999999999999999:', 'LIMIT_SIZE'],
+    ['10:999999999"', 'LIMIT_SIZE'],
+    ['10:999999999:', 'TRUNCATED'],
+    ['10:536870888"', 'TRUNCATED'],
+    // the SYRUP-DEC-7 boundary, string and symbol; byte arrays have no such limit
+    ['10:536870889"', 'LIMIT_SIZE'],
+    ["10:536870888'", 'TRUNCATED'],
+    ["10:536870889'", 'LIMIT_SIZE'],
+    ["10:999999999'", 'LIMIT_SIZE'],
+    ['10:536870889:', 'TRUNCATED'],
+    // nested inside a list: the same rule, not only for a top-level value
+    ['12:[t536870889"', 'LIMIT_SIZE'],
+    ['12:[t536870888"', 'TRUNCATED'],
+    ['12:[t536870889:', 'TRUNCATED'],
+    // the SYRUP-DEC-2 boundary: "<L>:" is 17 bytes, so its encoding ends at 17 + L; 2^52 - 17 = 4503599627370479
+    ['17:4503599627370479:', 'TRUNCATED'],
+    ['17:4503599627370480:', 'LIMIT_SIZE'],
+    ['17:4503599627370480"', 'LIMIT_SIZE'],
+  ];
+  for (const [s, cause] of cases) {
+    const n = Number(s.slice(0, s.indexOf(':')));
+    // maxFrameBytes plays no part: the tightest frame limit, the default and the largest
+    const optss: (FrameDecoderOptions | undefined)[] = [undefined, { maxFrameBytes: n }, { maxFrameBytes: 1073741824 }];
+    for (const opts of optss) {
+      throwsMsg(() => createFrameDecoder(() => undefined, opts).push(ascii(s)), 'SYRUP', cause, `${s} ${JSON.stringify(opts)}`);
+    }
+    // the reference agrees
+    const a = analyzeStream(ascii(s));
+    assert.equal(a.fault?.err.cause, cause, `${s}: reference`);
+    // raised when the payload's last byte arrives, not before
+    const d = createFrameDecoder(() => undefined);
+    const b = ascii(s);
+    for (let i = 0; i < b.length - 1; i++) d.push(b.subarray(i, i + 1));
+    assert.equal(d.pending, b.length - 1, `${s}: nothing raised before the last byte`);
+    throwsMsg(() => d.push(b.subarray(b.length - 1)), 'SYRUP', cause, `${s} byte by byte`);
+  }
 });
 
 test('MSG-FRAME-8: a failed decoder rethrows the identical error without examining its argument', () => {

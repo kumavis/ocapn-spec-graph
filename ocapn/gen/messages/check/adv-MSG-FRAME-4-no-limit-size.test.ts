@@ -1,7 +1,10 @@
-// MSG-FRAME-4: the payload is decoded with maxValueBytes = 2^52, so it never fails with LIMIT_SIZE,
-// whatever maxFrameBytes is -- also with the DEFAULT maxFrameBytes and an inner length prefix larger
-// than syrup's default maxValueBytes (256 MiB). Kills F17 (payload decoded with syrup's default
-// maxValueBytes). The suite only probes inner lengths below 256 MiB with the default options.
+// MSG-FRAME-4: the payload is decoded with maxValueBytes = 2^52 whatever maxFrameBytes is, so an
+// inner length prefix that runs past the payload's end is TRUNCATED -- also with the DEFAULT
+// maxFrameBytes and an inner length larger than syrup's default maxValueBytes (256 MiB). Kills F17
+// (payload decoded with syrup's default maxValueBytes). The only LIMIT_SIZE exceptions are syrup's
+// own checks made before availability: a declared length ending beyond 2^52 (SYRUP-DEC-2) and a
+// string or symbol longer than 536870888 bytes (SYRUP-DEC-7). (The file name predates the second
+// exception; the tests below follow the current text.) No test allocates a large payload.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../index.ts';
@@ -20,6 +23,13 @@ function code(opts: FrameDecoderOptions | undefined, s: string): [string, string
 
 test('MSG-FRAME-4: inner ByteArray length 999999999 in a 10-byte payload is TRUNCATED, not LIMIT_SIZE', () => {
   assert.deepEqual(code(undefined, '10:999999999:'), ['SYRUP', 'TRUNCATED']);
+  assert.deepEqual(code({ maxFrameBytes: 10 }, '10:999999999:'), ['SYRUP', 'TRUNCATED']);
   assert.deepEqual(code({ maxFrameBytes: 1073741824 }, '10:999999999:'), ['SYRUP', 'TRUNCATED']);
-  assert.deepEqual(code(undefined, '10:999999999"'), ['SYRUP', 'TRUNCATED']);
+});
+
+test('MSG-FRAME-4: inner string or symbol length 999999999 in a 10-byte payload is LIMIT_SIZE (SYRUP-DEC-7)', () => {
+  for (const opts of [undefined, { maxFrameBytes: 10 }, { maxFrameBytes: 1073741824 }]) {
+    assert.deepEqual(code(opts, '10:999999999"'), ['SYRUP', 'LIMIT_SIZE']);
+    assert.deepEqual(code(opts, "10:999999999'"), ['SYRUP', 'LIMIT_SIZE']);
+  }
 });
