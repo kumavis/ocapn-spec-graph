@@ -76,18 +76,6 @@
           "k": "obj",
           "vat": "B"
         },
-        "[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]": {
-          "k": "res",
-          "for": [
-            "q",
-            "A",
-            [
-              "m",
-              "x"
-            ]
-          ],
-          "vat": "A"
-        },
         "[\"q\",\"A\",[\"m\",\"x\"]]": {
           "k": "remote",
           "to": {
@@ -103,7 +91,7 @@
           "isProm": true,
           "vat": "A",
           "peer": "B",
-          "listened": true
+          "listened": false
         },
         "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
           "k": "remote",
@@ -140,16 +128,7 @@
               "x"
             ],
             "rm": [
-              "res",
-              "A",
-              [
-                "q",
-                "A",
-                [
-                  "m",
-                  "x"
-                ]
-              ]
+              "none"
             ]
           }
         ],
@@ -187,16 +166,7 @@
                 "x"
               ],
               "rm": [
-                "res",
-                "A",
-                [
-                  "q",
-                  "A",
-                  [
-                    "m",
-                    "x"
-                  ]
-                ]
+                "none"
               ]
             }
           ],
@@ -260,18 +230,6 @@
           "k": "obj",
           "vat": "B"
         },
-        "[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]": {
-          "k": "res",
-          "for": [
-            "q",
-            "A",
-            [
-              "m",
-              "x"
-            ]
-          ],
-          "vat": "A"
-        },
         "[\"q\",\"A\",[\"m\",\"x\"]]": {
           "k": "remote",
           "to": {
@@ -287,28 +245,12 @@
           "isProm": true,
           "vat": "A",
           "peer": "B",
-          "listened": true
+          "listened": false
         },
         "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
           "k": "pending",
           "ls": {
-            "$set": [
-              [
-                "A",
-                [
-                  "res",
-                  "A",
-                  [
-                    "q",
-                    "A",
-                    [
-                      "m",
-                      "x"
-                    ]
-                  ]
-                ]
-              ]
-            ]
+            "$set": []
           },
           "vat": "B",
           "q": []
@@ -367,16 +309,7 @@
                 "x"
               ],
               "rm": [
-                "res",
-                "A",
-                [
-                  "q",
-                  "A",
-                  [
-                    "m",
-                    "x"
-                  ]
-                ]
+                "none"
               ]
             }
           ],
@@ -406,16 +339,7 @@
                 "x"
               ],
               "rm": [
-                "res",
-                "A",
-                [
-                  "q",
-                  "A",
-                  [
-                    "m",
-                    "x"
-                  ]
-                ]
+                "none"
               ]
             }
           ],
@@ -423,6 +347,15 @@
           "type": "deliver",
           "proc": "B",
           "label": "op:deliver x on A:bob",
+          "flow": "A:bob",
+          "seq": 1
+        },
+        {
+          "msg": [],
+          "peer": "B",
+          "type": "local",
+          "proc": "B",
+          "label": "route x",
           "flow": "A:bob",
           "seq": 1
         }
@@ -497,17 +430,18 @@
           "k": "obj",
           "vat": "B"
         },
-        "[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]": {
+        "[\"res\",\"B\",[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]]": {
           "k": "res",
           "for": [
-            "q",
+            "ans",
+            "B",
             "A",
             [
               "m",
               "x"
             ]
           ],
-          "vat": "A"
+          "vat": "B"
         },
         "[\"q\",\"A\",[\"m\",\"x\"]]": {
           "k": "remote",
@@ -524,19 +458,20 @@
           "isProm": true,
           "vat": "A",
           "peer": "B",
-          "listened": true
+          "listened": false
         },
         "[\"q\",\"B\",[\"m\",\"y\"]]": {
           "k": "pending",
           "ls": {
             "$set": [
               [
-                "A",
+                "B",
                 [
                   "res",
-                  "A",
+                  "B",
                   [
-                    "q",
+                    "ans",
+                    "B",
                     "A",
                     [
                       "m",
@@ -551,16 +486,12 @@
           "q": []
         },
         "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
-          "k": "fwd",
-          "to": [
-            "q",
-            "B",
-            [
-              "m",
-              "y"
-            ]
-          ],
-          "vat": "B"
+          "k": "pending",
+          "ls": {
+            "$set": []
+          },
+          "vat": "B",
+          "q": []
         },
         "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
           "k": "remote",
@@ -618,16 +549,7 @@
                 "x"
               ],
               "rm": [
-                "res",
-                "A",
-                [
-                  "q",
-                  "A",
-                  [
-                    "m",
-                    "x"
-                  ]
-                ]
+                "none"
               ]
             }
           ],
@@ -657,16 +579,7 @@
                 "x"
               ],
               "rm": [
-                "res",
-                "A",
-                [
-                  "q",
-                  "A",
-                  [
-                    "m",
-                    "x"
-                  ]
-                ]
+                "none"
               ]
             }
           ],
@@ -674,6 +587,15 @@
           "type": "deliver",
           "proc": "B",
           "label": "op:deliver x on A:bob",
+          "flow": "A:bob",
+          "seq": 1
+        },
+        {
+          "msg": [],
+          "peer": "B",
+          "type": "local",
+          "proc": "B",
+          "label": "route x",
           "flow": "A:bob",
           "seq": 1
         },

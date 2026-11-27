@@ -491,6 +491,15 @@
           "label": "op:deliver x on A:bob",
           "flow": "A:bob",
           "seq": 1
+        },
+        {
+          "msg": [],
+          "peer": "B",
+          "type": "local",
+          "proc": "B",
+          "label": "route x",
+          "flow": "A:bob",
+          "seq": 1
         }
       ],
       "runq": {
@@ -804,6 +813,15 @@
           "peer": "B",
           "type": "local",
           "proc": "B",
+          "label": "route x",
+          "flow": "A:bob",
+          "seq": 1
+        },
+        {
+          "msg": [],
+          "peer": "B",
+          "type": "local",
+          "proc": "B",
           "label": "deliver x to bob",
           "flow": "A:bob",
           "seq": 1,
@@ -1177,6 +1195,15 @@
           "peer": "B",
           "type": "local",
           "proc": "B",
+          "label": "route x",
+          "flow": "A:bob",
+          "seq": 1
+        },
+        {
+          "msg": [],
+          "peer": "B",
+          "type": "local",
+          "proc": "B",
           "label": "deliver x to bob",
           "flow": "A:bob",
           "seq": 1,
@@ -1271,6 +1298,15 @@
           "type": "deliver",
           "proc": "A",
           "label": "op:deliver y on B:a",
+          "flow": "B:a",
+          "seq": 1
+        },
+        {
+          "msg": [],
+          "peer": "A",
+          "type": "local",
+          "proc": "A",
+          "label": "route y",
           "flow": "B:a",
           "seq": 1
         }
@@ -1575,6 +1611,15 @@
           "peer": "B",
           "type": "local",
           "proc": "B",
+          "label": "route x",
+          "flow": "A:bob",
+          "seq": 1
+        },
+        {
+          "msg": [],
+          "peer": "B",
+          "type": "local",
+          "proc": "B",
           "label": "deliver x to bob",
           "flow": "A:bob",
           "seq": 1,
@@ -1669,6 +1714,15 @@
           "type": "deliver",
           "proc": "A",
           "label": "op:deliver y on B:a",
+          "flow": "B:a",
+          "seq": 1
+        },
+        {
+          "msg": [],
+          "peer": "A",
+          "type": "local",
+          "proc": "A",
+          "label": "route y",
           "flow": "B:a",
           "seq": 1
         },
@@ -2043,6 +2097,15 @@
           "peer": "B",
           "type": "local",
           "proc": "B",
+          "label": "route x",
+          "flow": "A:bob",
+          "seq": 1
+        },
+        {
+          "msg": [],
+          "peer": "B",
+          "type": "local",
+          "proc": "B",
           "label": "deliver x to bob",
           "flow": "A:bob",
           "seq": 1,
@@ -2137,6 +2200,15 @@
           "type": "deliver",
           "proc": "A",
           "label": "op:deliver y on B:a",
+          "flow": "B:a",
+          "seq": 1
+        },
+        {
+          "msg": [],
+          "peer": "A",
+          "type": "local",
+          "proc": "A",
+          "label": "route y",
           "flow": "B:a",
           "seq": 1
         },
@@ -2536,6 +2608,15 @@
           "peer": "B",
           "type": "local",
           "proc": "B",
+          "label": "route x",
+          "flow": "A:bob",
+          "seq": 1
+        },
+        {
+          "msg": [],
+          "peer": "B",
+          "type": "local",
+          "proc": "B",
           "label": "deliver x to bob",
           "flow": "A:bob",
           "seq": 1,
@@ -2630,6 +2711,15 @@
           "type": "deliver",
           "proc": "A",
           "label": "op:deliver y on B:a",
+          "flow": "B:a",
+          "seq": 1
+        },
+        {
+          "msg": [],
+          "peer": "A",
+          "type": "local",
+          "proc": "A",
+          "label": "route y",
           "flow": "B:a",
           "seq": 1
         },

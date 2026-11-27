@@ -222,12 +222,6 @@ OrdRoute(S, v, c, m) ==
                                       ans |-> None, rm |-> None])}
        [] OTHER -> {}
 
-\* req: ORD-REF-3 — routing several messages, one after another, in order
-RECURSIVE OrdRouteAll(_, _, _, _)
-OrdRouteAll(S, v, c, q) ==
-  IF q = <<>> THEN {S}
-  ELSE OrdThen(OrdRoute(S, v, c, Head(q)), LAMBDA s : OrdRouteAll(s, v, c, Tail(q)))
-
 -----------------------------------------------------------------------------
 (* Listening *)
 
@@ -245,9 +239,9 @@ OrdAddListener(S, v, e, l) ==
      THEN OrdListenOn(S1, v, e) ELSE S1
 
 -----------------------------------------------------------------------------
-(* Notification (ORD-RES-1 to ORD-RES-4) *)
+(* Notification (ORD-RES-1 to ORD-RES-4, ORD-RES-6) *)
 
-\* req: ORD-RES-1, ORD-RES-2, ORD-RES-3, ORD-RES-4, ORD-REF-2
+\* req: ORD-RES-1, ORD-RES-2, ORD-RES-3, ORD-RES-4, ORD-RES-6, ORD-REF-2
 OrdNotify(S, v, l, c) ==
   LET u  == l[1]
       r  == l[2]
@@ -263,11 +257,13 @@ OrdNotify(S, v, l, c) ==
                         [t |-> "give", gift |-> g, exporter |-> ce.peer])}
               ELSE {Ful(S, [t |-> ce.to.t, pos |-> ce.to.pos])}
       Defer == {OrdAddListener(S, v, e, l)}
-  IN CASE ce.k = "obj"                 -> {Ful(S, [t |-> "import-object", pos |-> e])}
-       [] ce.k = "pending"             -> {Ful(S, [t |-> "import-promise", pos |-> e])} \cup Defer
-       [] ce.k = "remote" /\ ce.isProm -> Hand \cup Defer
-       [] ce.k = "remote"              -> Hand
-       [] OTHER                        -> {}
+  IN IF u = v \* ORD-RES-6: a listener of v's own is notified through v's run queue only
+     THEN {OrdPush(S, v, [k |-> "resolve", res |-> r, val |-> e])}
+     ELSE CASE ce.k = "obj"                 -> {Ful(S, [t |-> "import-object", pos |-> e])}
+            [] ce.k = "pending"             -> {Ful(S, [t |-> "import-promise", pos |-> e])} \cup Defer
+            [] ce.k = "remote" /\ ce.isProm -> Hand \cup Defer
+            [] ce.k = "remote"              -> Hand
+            [] OTHER                        -> {}
 
 \* req: ORD-PROM-2 — several listeners notified in any order
 RECURSIVE OrdNotifyAll(_, _, _, _)
@@ -275,18 +271,31 @@ OrdNotifyAll(S, v, L, c) ==
   IF L = {} THEN {S}
   ELSE UNION {OrdThen(OrdNotify(S, v, l, c), LAMBDA s : OrdNotifyAll(s, v, L \ {l}, c)) : l \in L}
 
+\* req: ORD-PROM-2, ORD-REF-3 — the routings of q, in queue order, interleaved in any way with the notifications of L, in any order
+RECURSIVE OrdRouteNotify(_, _, _, _, _)
+OrdRouteNotify(S, v, c, q, L) ==
+  IF q = <<>> THEN OrdNotifyAll(S, v, L, c)
+  ELSE OrdThen(OrdRoute(S, v, c, Head(q)), LAMBDA s : OrdRouteNotify(s, v, c, Tail(q), L))
+       \cup UNION {OrdThen(OrdNotify(S, v, l, c), LAMBDA s : OrdRouteNotify(s, v, c, q, L \ {l})) : l \in L}
+
 -----------------------------------------------------------------------------
 (* Promise resolution *)
 
-\* req: ORD-PROM-1, ORD-PROM-2
+\* req: ORD-PROM-1, ORD-PROM-2, ORD-PROM-5
 OrdResolvePending(S, v, p, c) ==
   LET q  == S.cells[p].q
       L  == S.cells[p].ls
+      e  == End(S.cells, c)
+      r  == <<"res", v, p>>
       S1 == [S EXCEPT !.cells[p] = [k |-> "fwd", vat |-> v, to |-> c]]
+      S2 == IF r \in DOMAIN S.cells THEN S
+            ELSE OrdNewCell(S, r, [k |-> "res", vat |-> v, for |-> p])
+      \* ORD-PROM-5: when c ends at an unresolved promise, the step may hold p's queue instead
+      Hold == IF S.cells[e].k = "pending" \/ (S.cells[e].k = "remote" /\ S.cells[e].isProm)
+              THEN {OrdAddListener(S2, v, e, <<v, r>>)}
+              ELSE {}
   IN IF S.cells[p].k # "pending" THEN {}
-     ELSE \* route the queued messages first, or notify first (ORD-PROM-2)
-          OrdThen(OrdRouteAll(S1, v, c, q), LAMBDA s : OrdNotifyAll(s, v, L, c))
-          \cup OrdThen(OrdNotifyAll(S1, v, L, c), LAMBDA s : OrdRouteAll(s, v, c, q))
+     ELSE OrdRouteNotify(S1, v, c, q, L) \cup Hold
 
 \* req: ORD-PROM-3
 OrdResolveRemote(S, v, c, c2) ==
@@ -364,16 +373,17 @@ OrdTarget(v, u, d) == IF d.t = "export" THEN d.pos ELSE <<"ans", v, u, d.pos>>
 
 OrdListeners(u, rm) == IF rm = None THEN {} ELSE {<<u, rm>>}
 
-\* req: ORD-RECV-1
+\* req: ORD-RECV-1, ORD-HIST-1
 OrdRecvDeliver(S, u, v, M) ==
   LET t == OrdTarget(v, u, M.to)
   IN IF M.ans = None THEN OrdRoute(S, v, t, M.msg)
      ELSE LET a == <<"ans", v, u, M.ans>>
               o == End(S.cells, t)
           IN IF S.cells[o].k # "obj" THEN {}
-             ELSE {OrdPush(OrdNewCell(S, a, [k |-> "pending", vat |-> v, q |-> <<>>,
-                                             ls |-> OrdListeners(u, M.rm)]),
-                           v, [k |-> "app", obj |-> o, msg |-> M.msg, ans |-> a])}
+             ELSE {[OrdPush(OrdNewCell(S, a, [k |-> "pending", vat |-> v, q |-> <<>>,
+                                              ls |-> OrdListeners(u, M.rm)]),
+                            v, [k |-> "app", obj |-> o, msg |-> M.msg, ans |-> a])
+                      EXCEPT !.history = Append(@, OrdRouteRec(S, v, M.msg))]}
 
 \* req: ORD-RECV-2
 OrdRecvFulfill(S, u, v, M) ==
@@ -430,7 +440,10 @@ OrdDeliverApp(S, v, it) ==
 \* req: ORD-DLV-2
 OrdDeliverResolve(S, v, it) ==
   IF it.res \in DOMAIN S.cells /\ S.cells[it.res].k = "res"
-  THEN OrdResolveRemote(OrdLocal(S, v, "resolve"), v, S.cells[it.res].for, it.val)
+  THEN LET f  == S.cells[it.res].for
+           S1 == OrdLocal(S, v, "resolve")
+       IN IF S.cells[f].k = "pending" THEN OrdResolvePending(S1, v, f, it.val)
+          ELSE OrdResolveRemote(S1, v, f, it.val)
   ELSE {}
 
 \* req: ORD-GIFT-1

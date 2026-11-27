@@ -144,3 +144,24 @@ lands end to end. Usage figures are in `agent-usage.tsv` (see caveats at the end
 - How much of the node, model, properties and TypeScript changed; which tier the
   tool chose; whether the expected-violation checks flipped to passing for the
   right reason; what the adversary found; total cost of the change.
+
+## Log: TLA+ baseline, second review round (selective path on a model)
+
+- Review of generation 2: 69 mutants, 49 killed, 6 equivalent, 14 gaps; no model
+  fault; no reachable defensive guard. One coordinator ruling (that a state
+  witness pinned the route/notify order) was refuted by the reviewer: identical
+  reachable state sets, so only a step-level witness can tell the orders apart.
+- The reviewer compared the node with Endo and found a place where the node
+  modelled only one of two readings the draft allows (forward queued messages at
+  once, or hold until the promise chain settles). Both are now modelled.
+- The revision was written to leave the Contract section alone, and the tool
+  offered the selective path: 15 of 73 requirements changed (21%). Red-first on
+  the old model: 195/196, only the new hold witness failing, as the reviser and
+  the check writer had each predicted. Model patch: one file, about 40 lines.
+  Locked with 196 checks. Agents: reviser 249k tokens, check writer 151k, model
+  patch 143k. For comparison the full regeneration of generation 2 was
+  reviser 344k (cumulative), property writer 142k, model author 181k.
+- TLA+ selective lock had no mutation gate (not supported for that target).
+- Owner correction: PR #277 does cover two vats (Holder may be the Terminator);
+  what it leaves out is resolution to an object. The coordinator had stated this
+  wrongly from a research summary and corrected it after reading the PR text.

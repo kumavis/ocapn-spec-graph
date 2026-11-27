@@ -75,3 +75,7 @@ Spec reviser: ordering review findings	finished	320964	69	40.8
 Spec reviser: ordering review findings	finished	344153	8	5.7
 Property writer: ordering generation 2	finished	142358	18	6.0
 Model author: ordering generation 2	finished	181021	23	12.0
+Adversarial review: ordering generation 2	finished	285760	94	66.8
+Spec reviser: ordering review round 2	finished	249171	79	24.0
+Selective checks: ordering round 2	finished	150792	13	3.6
+Selective model patch: ordering hold option	finished	142594	14	6.9
