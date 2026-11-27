@@ -1,0 +1,204 @@
+{
+  "implHash": "9103786a9d2f3ba8f603469e7aa15152c5d128a4660bc77918c7c4b089f1ee7a",
+  "checkHash": "9cb251a420214a922fbfb2b0748a108577de3d498ee77d1ce7b562aa940fd116",
+  "baselineMs": 9508,
+  "operators": {
+    "cmp": 180,
+    "num": 430,
+    "arith": 45,
+    "cond": 232,
+    "guard": 105,
+    "str": 28,
+    "call": 25,
+    "swap": 1
+  },
+  "generated": 1046,
+  "mutants": [
+    {
+      "id": "cmp-80513605",
+      "file": "core.ts",
+      "line": 260,
+      "op": "cmp",
+      "original": ">",
+      "replacement": "<",
+      "outcome": "killed",
+      "killedBy": [
+        "SYRUP-HELP-3: struct() makes new pairs even from frozen entries",
+        "SYRUP-DEC-11: maxDepth D accepts exactly the inputs with at most D containers open at once",
+        "SYRUP-DEC-14: swapping two entries of a canonical struct gives UNSORTED_KEYS at the later-placed smaller key",
+        "SYRUP-DEC-16: a complete value followed by anything is TRAILING_BYTES at its end; inner errors come first",
+        "SYRUP-DEC-17: random byte strings: whatever decode accepts re-encodes to exactly the input"
+      ],
+      "class": null,
+      "note": ""
+    },
+    {
+      "id": "cmp-ea8fef3e",
+      "file": "core.ts",
+      "line": 260,
+      "op": "cmp",
+      "original": "!==",
+      "replacement": "===",
+      "outcome": "killed",
+      "killedBy": [
+        "SYRUP-DEC-2, SYRUP-DEC-7, SYRUP-ERR-2: the SYRUP-DEC-2 size check comes before the string limit, and the digit checks before both",
+        "SYRUP-DEC-2, SYRUP-DEC-7, SYRUP-ERR-3: the size check uses the exact declared end, before any payload arrives",
+        "SYRUP-DEC-6, SYRUP-DEC-7: byte arrays have no fixed limit: lengths over 536870888 wait for their payload",
+        "SYRUP-DEC-7, SYRUP-ERR-3: the string limit's offset is the run start r, wherever the run lies; in a stream it is absolute",
+        "SYRUP-DEC-7, SYRUP-OPT-2: the string limit is not an option: the largest limits and unknown option names leave it in place"
+      ],
+      "class": null,
+      "note": ""
+    },
+    {
+      "id": "cmp-f414b197",
+      "file": "core.ts",
+      "line": 260,
+      "op": "cmp",
+      "original": ">",
+      "replacement": ">=",
+      "outcome": "killed",
+      "killedBy": [
+        "SYRUP-DEC-2, SYRUP-DEC-7, SYRUP-ERR-2: the SYRUP-DEC-2 size check comes before the string limit, and the digit checks before both",
+        "SYRUP-DEC-7, SYRUP-ERR-3: the string limit's offset is the run start r, wherever the run lies; in a stream it is absolute",
+        "SYRUP-DEC-7, SYRUP-PREFIX-4: a string or symbol length over 536870888 throws LIMIT_SIZE at the run start in every decoder; 536870888 and below do not",
+        "SYRUP-LIM-3, SYRUP-DEC-7: a declared length far beyond the data is not allocated (incomplete / TRUNCATED / pending)",
+        "SYRUP-DEC-7, SYRUP-DEC-1: M80 TRUNCATED: a length of exactly 536870888 is within the string limit"
+      ],
+      "class": null,
+      "note": ""
+    },
+    {
+      "id": "cond-6bd5ac35",
+      "file": "core.ts",
+      "line": 260,
+      "op": "cond",
+      "original": "type !== PAY_BYTES && L > 536870888",
+      "replacement": "true",
+      "outcome": "killed",
+      "killedBy": [
+        "SYRUP-HELP-3: struct() makes new pairs even from frozen entries",
+        "SYRUP-STREAM-6: after a large value, the buffer is O(pending), not a fraction of the old capacity",
+        "SYRUP-DEC-11: maxDepth D accepts exactly the inputs with at most D containers open at once",
+        "SYRUP-DEC-14: swapping two entries of a canonical struct gives UNSORTED_KEYS at the later-placed smaller key",
+        "SYRUP-DEC-16: a complete value followed by anything is TRAILING_BYTES at its end; inner errors come first"
+      ],
+      "class": null,
+      "note": ""
+    },
+    {
+      "id": "cond-da7bb86d",
+      "file": "core.ts",
+      "line": 260,
+      "op": "cond",
+      "original": "type !== PAY_BYTES && L > 536870888",
+      "replacement": "false",
+      "outcome": "killed",
+      "killedBy": [
+        "SYRUP-DEC-2, SYRUP-DEC-7, SYRUP-ERR-2: the SYRUP-DEC-2 size check comes before the string limit, and the digit checks before both",
+        "SYRUP-DEC-2, SYRUP-DEC-7, SYRUP-ERR-3: the size check uses the exact declared end, before any payload arrives",
+        "SYRUP-DEC-7, SYRUP-ERR-3: the string limit's offset is the run start r, wherever the run lies; in a stream it is absolute",
+        "SYRUP-DEC-7, SYRUP-OPT-2: the string limit is not an option: the largest limits and unknown option names leave it in place",
+        "SYRUP-DEC-7, SYRUP-PREFIX-4: a string or symbol length over 536870888 throws LIMIT_SIZE at the run start in every decoder; 536870888 and below do not"
+      ],
+      "class": null,
+      "note": ""
+    },
+    {
+      "id": "guard-2d2a3a2e",
+      "file": "core.ts",
+      "line": 260,
+      "op": "guard",
+      "original": "if (type !== PAY_BYTES && L > 536870888) throw err('LIMIT_SIZE', 'string exceeds 536870888 bytes', r);",
+      "replacement": "",
+      "outcome": "killed",
+      "killedBy": [
+        "SYRUP-DEC-2, SYRUP-DEC-7, SYRUP-ERR-2: the SYRUP-DEC-2 size check comes before the string limit, and the digit checks before both",
+        "SYRUP-DEC-2, SYRUP-DEC-7, SYRUP-ERR-3: the size check uses the exact declared end, before any payload arrives",
+        "SYRUP-DEC-7, SYRUP-ERR-3: the string limit's offset is the run start r, wherever the run lies; in a stream it is absolute",
+        "SYRUP-DEC-7, SYRUP-OPT-2: the string limit is not an option: the largest limits and unknown option names leave it in place",
+        "SYRUP-DEC-7, SYRUP-PREFIX-4: a string or symbol length over 536870888 throws LIMIT_SIZE at the run start in every decoder; 536870888 and below do not"
+      ],
+      "class": null,
+      "note": ""
+    },
+    {
+      "id": "num-0ca92ba5",
+      "file": "core.ts",
+      "line": 260,
+      "op": "num",
+      "original": "536870888",
+      "replacement": "536870887",
+      "outcome": "killed",
+      "killedBy": [
+        "SYRUP-DEC-2, SYRUP-DEC-7, SYRUP-ERR-2: the SYRUP-DEC-2 size check comes before the string limit, and the digit checks before both",
+        "SYRUP-DEC-7, SYRUP-ERR-3: the string limit's offset is the run start r, wherever the run lies; in a stream it is absolute",
+        "SYRUP-DEC-7, SYRUP-PREFIX-4: a string or symbol length over 536870888 throws LIMIT_SIZE at the run start in every decoder; 536870888 and below do not",
+        "SYRUP-LIM-3, SYRUP-DEC-7: a declared length far beyond the data is not allocated (incomplete / TRUNCATED / pending)",
+        "SYRUP-DEC-7, SYRUP-DEC-1: M80 TRUNCATED: a length of exactly 536870888 is within the string limit"
+      ],
+      "class": null,
+      "note": ""
+    },
+    {
+      "id": "num-9eb9f4c6",
+      "file": "core.ts",
+      "line": 260,
+      "op": "num",
+      "original": "536870888",
+      "replacement": "536870889",
+      "outcome": "killed",
+      "killedBy": [
+        "SYRUP-DEC-2, SYRUP-DEC-7, SYRUP-ERR-2: the SYRUP-DEC-2 size check comes before the string limit, and the digit checks before both",
+        "SYRUP-DEC-7, SYRUP-ERR-3: the string limit's offset is the run start r, wherever the run lies; in a stream it is absolute",
+        "SYRUP-DEC-7, SYRUP-OPT-2: the string limit is not an option: the largest limits and unknown option names leave it in place",
+        "SYRUP-DEC-7, SYRUP-PREFIX-4: a string or symbol length over 536870888 throws LIMIT_SIZE at the run start in every decoder; 536870888 and below do not",
+        "SYRUP-DEC-7, SYRUP-PREFIX-4, SYRUP-PREFIX-3: P30 throws LIMIT_SIZE at the run's start"
+      ],
+      "class": null,
+      "note": ""
+    },
+    {
+      "id": "str-9d65bfd8",
+      "file": "core.ts",
+      "line": 260,
+      "op": "str",
+      "original": "'LIMIT_SIZE'",
+      "replacement": "'INVALID_UTF8'",
+      "outcome": "killed",
+      "killedBy": [
+        "SYRUP-DEC-2, SYRUP-DEC-7, SYRUP-ERR-2: the SYRUP-DEC-2 size check comes before the string limit, and the digit checks before both",
+        "SYRUP-DEC-2, SYRUP-DEC-7, SYRUP-ERR-3: the size check uses the exact declared end, before any payload arrives",
+        "SYRUP-DEC-7, SYRUP-ERR-3: the string limit's offset is the run start r, wherever the run lies; in a stream it is absolute",
+        "SYRUP-DEC-7, SYRUP-OPT-2: the string limit is not an option: the largest limits and unknown option names leave it in place",
+        "SYRUP-DEC-7, SYRUP-PREFIX-4: a string or symbol length over 536870888 throws LIMIT_SIZE at the run start in every decoder; 536870888 and below do not"
+      ],
+      "class": null,
+      "note": ""
+    }
+  ],
+  "retained": [],
+  "changed": {
+    "ref": "6d7069e686e226641d6f343840a76fc496fcd982",
+    "commit": "6d7069e686e226641d6f343840a76fc496fcd982",
+    "ids": [
+      "cmp-80513605",
+      "cmp-ea8fef3e",
+      "cmp-f414b197",
+      "cond-6bd5ac35",
+      "cond-da7bb86d",
+      "guard-2d2a3a2e",
+      "num-0ca92ba5",
+      "num-9eb9f4c6",
+      "str-9d65bfd8"
+    ],
+    "lines": {
+      "core.ts": [
+        [
+          259,
+          260
+        ]
+      ]
+    }
+  }
+}

@@ -256,6 +256,8 @@ export class Parser {
       tooBig = L > this.M || rel + L > this.M;
     }
     if (tooBig) throw err('LIMIT_SIZE', 'value exceeds maxValueBytes', this.s + this.M);
+    // req: SYRUP-DEC-7, SYRUP-PREFIX-4 — fixed string/symbol limit at the run start, before availability
+    if (type !== PAY_BYTES && L > 536870888) throw err('LIMIT_SIZE', 'string exceeds 536870888 bytes', r);
     this.mode = MODE_PAYLOAD;
     this.payType = type;
     this.payStart = i + 1;

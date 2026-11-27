@@ -585,10 +585,13 @@ Observable behaviour that the types do not show:
   `maxFrameBytes` plays no part in the payload decode. A length prefix inside
   the payload that runs past the payload's end is therefore `SYRUP` with cause
   code `TRUNCATED` whatever `maxFrameBytes` is (the stream `2:9:` gives
-  `TRUNCATED`), with one exception that follows from syrup's own rule
-  (SYRUP-DEC-2 checks size before availability): a declared length that ends
-  beyond 2^52 bytes is `SYRUP` with cause code `LIMIT_SIZE` (the stream
-  `18:99999999999999999:` gives `LIMIT_SIZE`). A
+  `TRUNCATED`), with two exceptions that follow from syrup's own rules, both
+  checked before availability: a declared length that ends beyond 2^52 bytes
+  (SYRUP-DEC-2) is `SYRUP` with cause code `LIMIT_SIZE` (the stream
+  `18:99999999999999999:` gives `LIMIT_SIZE`), and so is a string or symbol
+  whose declared length exceeds syrup's fixed limit of 536870888 bytes
+  (SYRUP-DEC-7): the stream `10:999999999"` gives `LIMIT_SIZE`, while
+  `10:999999999:` (a byte array) and `10:536870888"` give `TRUNCATED`. A
   `SyrupError` is thrown as `SYRUP` with that cause (an empty payload is
   `SYRUP` with cause code `TRUNCATED`; bytes after the record are
   `TRAILING_BYTES`). The value is then passed to `opFromSyrup`, whose

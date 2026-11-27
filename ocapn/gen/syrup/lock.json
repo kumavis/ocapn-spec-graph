@@ -1,6 +1,6 @@
 {
   "id": "syrup",
-  "nodeHash": "352b282fbf93824140ffe2c5279a9c3043c0bced950b976807829c418c621415",
+  "nodeHash": "8c729c6dbc34f7d8909baf0ae251645c23ac2e97e21799969d8adbd9a242fee8",
   "requirements": {
     "SYRUP-DEC-1": "e5bece1da51febd813a74963e81fe9db1baeb9f2f7037cabdf4fb34d832ceceb",
     "SYRUP-DEC-10": "07323cc55cbd04f2b4cc67d3b39bba230210d982aa6eedad2e94efd247168caf",
@@ -10,13 +10,13 @@
     "SYRUP-DEC-14": "cfaaa95ad18a17b4d8fc87d7d808066eba46989a3fda26f6f1cf40db88223076",
     "SYRUP-DEC-15": "818a58b3e400419b85d5f3d5c5aa0a975487455b8cf211a2e6cf74732287e108",
     "SYRUP-DEC-16": "840d433659fa178ecae923e30ece0223c205cff602fbcbb560e1b72819b5364c",
-    "SYRUP-DEC-17": "8e9ee9dbb5c89a1832af28ad0fc1572cd7123d098e9fc15a104563b527c02623",
+    "SYRUP-DEC-17": "622b3170fddbd7565bc8bc05093ba0757a0cedb9abcc00037a40291598a137a5",
     "SYRUP-DEC-2": "7a283bcf517beeef56736756046503e531e8bbe13992555d3803fab14ed0b0c3",
     "SYRUP-DEC-3": "f8dcf0392580e084e5adde7a244d4ec5f9c43633a86793bad0a694ec787f81ce",
     "SYRUP-DEC-4": "2872a64da5d5fd9ed433c7211e62ed635ee29c15bfd9b18148c4861d24be52f0",
     "SYRUP-DEC-5": "25ed386004c024b7866fde5f8f91db346dc6147337f4ba6050c1c35df1f52147",
     "SYRUP-DEC-6": "6a720f143b4b81085b755c3322c1c1b71b71785f24f0cf638ec1f229ff25d2cf",
-    "SYRUP-DEC-7": "5c02a7ab104dd46c0472b6427fa7bd0a2fbdbfa036752fa804194ebf82b7d6d9",
+    "SYRUP-DEC-7": "6333f06ec1b754f917665f9b77ad87b2621ec9d080e6a9d3eca7c919c23f6f29",
     "SYRUP-DEC-8": "fd0b1e9cb6fb982f9a93b5648ea1d1063452a1b2f33639285fb5bb56e767280a",
     "SYRUP-DEC-9": "e613bc476b640672d0f5557f8bf4576444b06d1a278813ba2e52d4c36a8bf3bf",
     "SYRUP-ENC-1": "726f2d31848457ebd015310c278eba89250fcf37802dd0ff81b50be2ee74f4ee",
@@ -56,7 +56,7 @@
     "SYRUP-PREFIX-1": "573b3598393266f672ff84343e31a05ec467bbbf7bcd10dac311770471720a54",
     "SYRUP-PREFIX-2": "075f4930361e8105468a4e047d86072c3bd373303cf8e925df2294249799d97a",
     "SYRUP-PREFIX-3": "b19f60d927c5db16a8b03ba4ebff70a69a6f032f75fc61bfe80912274bb5d9b2",
-    "SYRUP-PREFIX-4": "5a9cab97b205affa6423832373ca0b33245fdc15e1482f37600c18e1ef85b072",
+    "SYRUP-PREFIX-4": "af5f5b74f359fd7bdd9bc63564c6df4841df5a5f7dc39f229a46864f903a104e",
     "SYRUP-STREAM-1": "39d1883b32d375e3ab9c1aa3786bc046f76c1d2475dc28f6c3544bd2ec501535",
     "SYRUP-STREAM-2": "4959574f1aee47f2490329161a56417f58151281e8ae1917192a1322b8a641ca",
     "SYRUP-STREAM-3": "5fbc134824aa63e88486977d557c814588be9cf1184c7e4fc4adab6ab6c650ef",
@@ -74,7 +74,7 @@
   },
   "sections": {
     "contract": "b2ec3da81637441b7d5be8a0fb94102f6fa371be1fdfb972d5b29b96bfac1ec6",
-    "vectors": "a6800b9f74eee716a9dffde4aa7ba8415c838f99d00cebce1f670ed5f2e52e4a",
+    "vectors": "1ac1a966b2546ba2c281f0787fd371aae529597cf2532ddb9af63f9c6499c206",
     "other": "233f98242bccd9d263ee8832a41f5ee34f9f06e78431bafc2cfc2e781142f62d"
   },
   "deps": {},
@@ -91,21 +91,21 @@
     "check/adv-SYRUP-HELP-4.new-fields-for-frozen-array.test.ts": "658af7e1d360f5f45b9626639f7b7a18c2ae2513efc8feacba5a9b4036571721",
     "check/adv-SYRUP-STREAM-6.buffer-after-large-value.test.ts": "0485cbc20e03f2e30daeb4e07f35f0fcfb75734ea458c35d2912f4af0b03e3ce",
     "check/adv-common.ts": "1d002f75cf658c02cc35835700b71da87e6daae0c4b1bbae29911e167aa95af5",
-    "check/decode.test.ts": "4abdb533771398d8ac8cd9ed5d07dfd50f60899829b677c6bc924658ae3d0d64",
+    "check/decode.test.ts": "eb8bc09c01bdb2e768d9c51e69330817dc2d92c0adf12f802868bd9bda310e43",
     "check/encode.test.ts": "4cf5e1a5e1298dcfdbab88883d92ae347c95c40e43ff927e9e8739420f819451",
     "check/extract-vectors.ts": "87fc5d0971c68cbad02efb64819bc5a534a6c0f8dcac49acc63f81738a27a548",
     "check/helpers.test.ts": "b2fdd66a5363af47f38683899e78ac32902c67449ff7833963e5c585c6ab923f",
     "check/helpers.ts": "6a1f156cb25f692428ddc91d4590c3b5489c17a51ac53d6cd3feece0eb5e4ece",
     "check/memory.test.ts": "f3a0f8480f16718fd94d7a25f43139cf7df1031d89b8b428a5664979df06af6e",
     "check/notation.ts": "bb1ce0a574fc6937f89be7e21567c204ba2492b056a2971802668c16c93befe8",
-    "check/options.test.ts": "36b04a0607aa16a2df7432dc994af97cc7c42f28957a9f2bfbac07050f21107e",
+    "check/options.test.ts": "9fcdb709bacc01616fec4fc5a53a23e567ec2aaaab5fdd6d4682034a72f4ef31",
     "check/oracle.ts": "057c4e64e993d07fd9355378b1edccf622aedfbd4233c6aacc20a8267ac37a36",
-    "check/ref.ts": "48c685044e829aeb2ee17f30a1033728066f0e5d125ca3a274da7cad11376960",
+    "check/ref.ts": "4d38bba37017b83d04eebc537a101838d037a47feccf989b31d4fcdd7d3ac87c",
     "check/scaling.test.ts": "4d331d2aef2cc0cbf9b95c4be6d336aace6d95e6c6f62438538ecca0596dd12f",
     "check/stream.test.ts": "1160c699fe26f1ceb190c4bc3cb3e314f1f3b1c68f79c4d71da0e85b173b2c1f",
-    "check/vectors.data.ts": "b9b138d3ef70ea0679255303b214ea14710d2ee7f2641d0fb9b5cc7ad9e1ac23",
-    "check/vectors.test.ts": "f5d43e7837a5ab8eb19336fb268e65b4435235a2def21075d2e48d5cb9dfbe5f",
-    "core.ts": "19b5a03b246d265b03fd8f5f57f14fac415d064f4e0e826d5d2dd1c1261d8b2a",
+    "check/vectors.data.ts": "d2972c98b8aa87f468ec2b9d74f826d9bab7c5545e8aa94b0f90be2232287c68",
+    "check/vectors.test.ts": "091a6e6a35e14d3299af90fe1e762ed9fb3e9ed2042cdc6551c2d7136263cce4",
+    "core.ts": "556892bf109edfe67cfca0b77e5992a0ce7366cf04a3718131f3bf18322d2c7f",
     "decode.ts": "6ff4c57e81492c2f9d695a78432c38df11c0a3895f0a98869473e5ade7512bcc",
     "encode.ts": "7b56c02ded0c51c20520b13d8c69abadccc24c4fbb5fe04ce5bc794d7e6b11ed",
     "helpers.ts": "a630398667bea21be8f4f0401f921f9fd26f41ea9a65316e134748fd88c63d27",
@@ -115,7 +115,11 @@
     "types.ts": "ad2245ab893eafc48c4327f68d6ae1d446a27efb4544db9a62163a0d778e0513"
   },
   "generation": {
-    "patches": 0,
-    "changed": []
+    "patches": 1,
+    "changed": [
+      "SYRUP-DEC-17",
+      "SYRUP-DEC-7",
+      "SYRUP-PREFIX-4"
+    ]
   }
 }

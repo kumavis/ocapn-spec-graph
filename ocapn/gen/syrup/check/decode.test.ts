@@ -272,7 +272,7 @@ test('SYRUP-DEC-7, SYRUP-PREFIX-4: a string or symbol length over 536870888 thro
       allDecodersThrow(ascii(w), o, 'LIMIT_SIZE', 0, w);
       allDecodersThrow(ascii(w), { maxValueBytes: w.length + L }, 'LIMIT_SIZE', 0, `${w} (M just large enough)`);
       // before any payload byte is checked for availability, and whatever the payload holds
-      for (const payload of ['a', 'abc', 'ff', 'c0af', 'eda080']) {
+      for (const payload of ['61', '616263', 'ff', 'c0af', 'eda080']) {
         const b = concat(ascii(w), hex(payload));
         expectSyrupError(() => decode(b, o), 'LIMIT_SIZE', 0, `${w} + ${payload}`);
         expectSyrupError(() => decodePrefix(b, o), 'LIMIT_SIZE', 0, `${w} + ${payload}`);
