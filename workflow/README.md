@@ -16,6 +16,11 @@ It addresses two problems:
   history. Here any unit can be rebuilt from the spec at any time; that the
   rebuild passes the checks is the proof the spec pins the behaviour.
 
+A unit is TypeScript by default. A unit can instead be a TLA+ model of
+behaviour, checked with the TLC model checker (its node says `target: tla`;
+"Targets", below): one spec graph then drives the code and a model of the
+same behaviour, linked only through the spec.
+
 This directory holds the method (this file), a library of constraints
 (`constraints/`), briefs for the agent roles (`briefs/`) and the tooling
 (`tools/`). It refers to no particular project. Every id, requirement ID and
@@ -51,12 +56,18 @@ gen/<id>/check/*.test.ts
                         its checks; adv-*.test.ts are gap-closing tests from adversaries
 gen/<id>/check/compare.ts
                         the cases that compare one generation of the unit with another
+gen/<id>/*.tla          a unit with target: tla instead: the model (see "Targets")
+gen/<id>/check/*.tla, gen/<id>/check/*.cfg
+                        its property modules and TLC configurations
+gen/<id>/traces/        written by the tool for a tla unit: counterexample traces and their diagrams
 gen/<id>/lock.json      written by the tool
 gen/<id>/redfirst.json  written by the tool during a selective change: the red-first evidence
 gen/<id>/mutation.json  written by the tool: the outcomes of mutation testing and the survivors' classes
 gen/<id>/compare.json   written by the tool: the comparison with the previous generation
 .upstream/<name>/       not committed: clones of the pinned sources, written by
                         fetch-upstream, so the tool can verify upstream hashes
+.tools/                 not committed: the pinned TLA+ tools, written by fetch-tools
+                        (only a project with tla units needs them)
 ```
 
 ## Adopting the workflow
@@ -80,6 +91,8 @@ gen/<id>/compare.json   written by the tool: the comparison with the previous ge
    "spec:impact":   "node ../workflow/tools/specgraph.ts --root . impact",
    "spec:holes":    "node ../workflow/tools/specgraph.ts --root . holes",
    "spec:fetch":    "node ../workflow/tools/specgraph.ts --root . fetch-upstream",
+   "spec:fetch-tools": "node ../workflow/tools/specgraph.ts --root . fetch-tools",
+   "spec:diagram":  "node ../workflow/tools/specgraph.ts --root . diagram",
    "check":         "node ../workflow/tools/specgraph.ts --root . check",
    "spec:graph":    "node ../workflow/tools/specgraph-svg.ts --root .",
    "spec:explorer": "node ../workflow/tools/specgraph-explorer.ts --root ."
@@ -95,7 +108,11 @@ The tools need Node 22.18 or later (they run as TypeScript through type
 stripping) and the `typescript` package (compiler API) available to them;
 `fetch-upstream` and `compare` also need `git`, and `compare` needs the
 project to be inside a git repository, since the previous generation of a
-unit is read from its history.
+unit is read from its history. A project with tla units also needs a Java
+runtime (11 or later) and runs `fetch-tools` once, which downloads the pinned
+TLA+ tools into `.tools/` (git-ignored); without them, `check` and `lock` of a
+tla unit fail with a message naming `fetch-tools`, and ts units are
+unaffected.
 
 ## Roles
 
@@ -106,7 +123,9 @@ unit is read from its history.
 | **Spec author / reviser** | Writes or revises a behaviour node from the authored inputs. | `spec-author.md`, `spec-reviser.md` |
 | **Implementer** | Writes `gen/<id>/*.ts` from the spec alone; never reads the checks. | `implementer.md`, `selective-code.md` |
 | **Check writer** | Writes `gen/<id>/check/` from the spec alone; never reads the implementation. | `check-writer.md`, `selective-checks.md`, `port-tests.md` |
-| **Adversarial reviewers** | Read everything, write nothing in the project but the evidence the tool writes for them; one attacks the code, one attacks the checks with `mutate`. | `adversary-code.md`, `adversary-checks.md` |
+| **Model author** | For a tla unit: writes the model `gen/<id>/*.tla` from the spec alone; never reads the properties. | `model-author.md` |
+| **Property writer** | For a tla unit: writes the property modules and TLC configurations in `gen/<id>/check/` from the spec alone; reads the model only as far as the node's `## Contract` fixes it. | `property-writer.md` |
+| **Adversarial reviewers** | Read everything, write nothing in the project but the evidence the tool writes for them; one attacks the code, one attacks the checks with `mutate`; for a tla unit, one attacks the model and its properties (vacuity, bounds, guards). | `adversary-code.md`, `adversary-checks.md`, `adversary-model.md` |
 | **Adjudication reviewer** | A fresh agent that took no part in generating or reviewing the unit; before the lock, reads the coordinator's rulings against the node and reports those it disagrees with. | `adjudication-review.md` |
 
 `briefs/README.md` lists the briefs and when each is used. The blindness rules
@@ -126,11 +145,15 @@ Two kinds of node.
 
 **Behaviour nodes** (`spec/nodes/<id>.md`) say what a unit does. Each owns
 exactly one directory, `gen/<id>/`. A node may use other nodes only through
-their *contract*, and only those listed in `depends`.
+their *contract*, and only those listed in `depends`. Each has a *target*,
+what its unit is written in: `ts` (the default) or `tla` ("Targets"). A tla
+unit depends on tla units only, and a ts unit never on a tla unit: code and a
+model of it are linked through the spec, never through each other.
 
 **Constraint nodes** (`spec/constraints/<id>.md`) say what must be true of
-code. They own no code. Each has a `scope` (`all`, or a list of node ids) and a
-mechanical check.
+code. They own no code. Each has a `scope` (`all`, or a list of node ids), the
+`targets` whose units it applies to (default `[ts]`; `[tla]`, or `[ts, tla]`)
+and a mechanical check.
 
 Invalidation:
 
@@ -406,6 +429,13 @@ Passing checks only prove what the checks cover. Mutation testing of suites
 that were fully green has found real gaps every time it has been run, so
 steps 6 and 7 are not optional; the tool enforces step 6.
 
+For a tla unit the tiers are the same, with two differences while `mutate`
+and `compare` do not support models: a selective patch skips step 6 (the
+lock says so), and its narrow adversarial pass is the model adversary's
+(`briefs/adversary-model.md`), aimed at the changed requirements; a blind
+reimplementation or a full regeneration has no comparison with the old
+generation, so the full adversarial review carries that weight.
+
 An illustrative case: a blind check for `CODEC-DEC-3` disagrees with the
 code; the owner rules on the reading; the node's text is clarified with a
 vector that tells the readings apart. `plan textcodec` lists `CODEC-DEC-3`
@@ -679,6 +709,7 @@ upstream: [codecspec:format.md]   # name:path, see spec/sources.json
 prefix: CODEC               # optional; requirement-ID prefix, default is the id upper-cased
 randomness: false           # optional; true lets the unit call node:crypto random functions (DET-2)
 world: closed               # optional; closed (default) or open, see "Closed world"
+target: ts                  # optional; ts (default) or tla, see "Targets"
 ---
 # Title
 
@@ -709,6 +740,15 @@ that would change.
 The dependant `config` (illustrative) would say `depends: [textcodec]`,
 `prefix: CONFIG`, and use only what `textcodec`'s `## Contract` states.
 
+A node with `target: tla` may also say `models: [<unit>...]` (the ts units
+whose behaviour the model abstracts; informational, shown by `status` and
+`trace`), `checked-only: [<REQ-ID>...]` (the guarantees its checks verify and
+the model does not cite) and `diagram: { history: <variable>, processes: [<p>...] }`
+(the history variable diagrams are drawn from, default `history`, and the
+order of the lifelines); its `## Contract` is prose (with a ```` ```tla ````
+block if useful) and needs no ```` ```ts ```` block ("Targets"). These keys
+on a ts node are graph errors.
+
 Requirement IDs are never renumbered or reused: a requirement is rewritten in
 place, new IDs are added at the end of a topic, and a void requirement becomes
 a one-line "Withdrawn: …" bullet. Retired vector IDs are not reused either.
@@ -727,6 +767,10 @@ gen/<id>/mutation.json       written by mutate: mutant outcomes and the survivor
 gen/<id>/compare.json        written by compare: the comparison with the previous generation
 ```
 
+That is a ts unit. A tla unit has its model (`*.tla`), `check/*.tla` and
+`check/*.cfg`, the same `lock.json` and `redfirst.json`, and `traces/`
+instead of `mutation.json` and `compare.json` ("Targets").
+
 `lock.json` records:
 
 ```
@@ -739,8 +783,8 @@ deps          { "<dependency>": { contract, node } }: the hash of its ## Contrac
               the node hash its own lock records (the node its code was built from; its current
               node hash if it has no lock). An old lock has the contract hash alone, as a
               string: its node then counts as matching until the next lock or recheck writes it
-constraints   { "<constraint>": hash of each in-scope constraint node }
-files         { "<unit-relative path>": hash of each file, the four records excepted }
+constraints   { "<constraint>": hash of each constraint node in scope for the unit and its target }
+files         { "<unit-relative path>": hash of each file, the four records and traces/ excepted }
 generation    { patches, changed }: the selective patches since the last full lock,
               and the requirement IDs they changed, added or removed (a sorted set)
 ```
@@ -806,8 +850,9 @@ bench              [ { name, sizes, oldCpuUs, newCpuUs, ratio, slowdown } ]
 verdict            clean | differences to rule on
 ```
 
-These files are evidence, not code: like `lock.json` they are excluded from
-the lock's file hashes and from hand-edit detection. The next lock deletes
+These files, and a tla unit's `traces/`, are evidence, not code: like
+`lock.json` they are excluded from the lock's file hashes and from hand-edit
+detection. The next lock deletes
 `redfirst.json`; `mutation.json` and `compare.json` stay, and are judged by
 their hashes. A locked unit whose files differ from its lock fails `check`
 (HAND-EDIT) unless `--allow-unlocked-changes` is given while it is being
@@ -845,6 +890,16 @@ regenerated.
    rulings it disagrees with (`briefs/adjudication-review.md`); the
    coordinator settles each disagreement with the owner.
 6. **Lock** with a full lock, `lock <unit>`.
+
+For a tla unit, step 2 is the model author (`briefs/model-author.md`) and the
+property writer (`briefs/property-writer.md`), in parallel and blind to each
+other, the property writer reading the model only as far as the node's
+Contract fixes it; a disagreement (a property violated, a witness not found, a
+name the property modules use that the model lacks) is adjudicated from the
+spec in the same way; there is no `compare`. Step 3 is the model adversary
+(`briefs/adversary-model.md`): vacuity, reachability witnesses, bounds, and
+guards stronger than the rules. Its findings are holes like any other, with
+the cfg that shows them as evidence.
 
 Lessons recorded from running this:
 
@@ -954,6 +1009,166 @@ what it checks as a vector or a property in the node, so that the next full
 generation of the checks derives it from the spec alone. A full generation
 may drop a unit's `adv-` tests only once they are promoted.
 
+## Targets
+
+What a unit is written in, and how it is checked, is its node's `target`.
+Everything else is the same for every target: the lock and its hashes,
+`status` and staleness, `plan`, `redfirst`, the three lock forms, `recheck`,
+holes, `trace` and `impact`. Implementation files are, for every target,
+everything in `gen/<id>/` outside `check/` and the tool's records and
+evidence. What differs is behind one small interface in the tool
+(`tools/targets.ts`): which files are read for traceability and how, which
+constraint checks run, how the unit's checks run and how a failing check is
+classified, and which commands a target does not support yet. A constraint
+applies to the targets its `targets:` names; the library's TypeScript
+constraints say nothing, so they apply to `ts` units only, and
+`constraints/tla.md` says `targets: [tla]`.
+
+| Target | Implementation | Checks | Run by |
+|---|---|---|---|
+| `ts` (default) | `index.ts` and internals | `check/*.test.ts` | `node --test` |
+| `tla` | the model, `*.tla` | `check/*.tla` property modules and `check/*.cfg` TLC configurations | SANY and TLC (`tla2tools.jar`, fetched by `fetch-tools`) |
+
+### TLA+ models
+
+Some behaviour is pinned better by a model than by tests: concurrency,
+message ordering, protocols with several parties. A tla unit is a model of
+such behaviour, generated from its node like any unit, and checked
+exhaustively by TLC — **within the bounds its configurations set, and only
+there**. A passing check means that TLC found no counterexample among the
+states those bounds allow; it says nothing about larger instances. Every
+report states the bounds.
+
+```
+gen/<id>/<Module>.tla           the model: constants, variables, Init, Next, the actions
+gen/<id>/check/<Props>.tla      property modules: EXTEND or INSTANCE the model, define the properties
+gen/<id>/check/<Props>[.<variant>].cfg
+                                TLC configurations: constants, SPECIFICATION (or INIT and NEXT),
+                                the INVARIANTs and PROPERTYs to check; each runs module <Props>,
+                                the cfg's name up to its first dot
+gen/<id>/traces/<cfg>.<Property>.json and .svg
+                                written by the tool: every counterexample TLC found, and its diagram
+```
+
+The **blind split** works as for code. The model author writes the model
+from the node; the property writer writes the property modules and the cfgs
+from the node alone, without reading the model. That works only if the node's
+`## Contract` fixes the model's interface: the module name, the constants
+with their types, the variables with their types or shapes, and every
+operator and action a property may name (`Spec`, `Init`, `Next`, the actions,
+helper predicates). Its requirements are of two kinds. **Rules** say what the
+model does (what an action may do, when it is enabled); the model cites them
+with `\* req:`. **Guarantees** say what must hold of every behaviour (an
+order is kept, a value never exceeds another); the node lists them in
+`checked-only`, the model does not cite them (a guarantee built into the
+model's guards would be checked against itself), and the checks verify them.
+The node also names the scenarios that must be **reachable** (a reordering, a
+retry), each witnessed by a cfg that expects a counterexample, and the
+**bounds** under which every check and witness is meaningful.
+`briefs/spec-author.md` lists what such a node contains.
+
+**Traceability** uses TLA+ comments:
+
+- `\* req: <ID>, <ID>` on a definition of the model (the line above it, or at
+  its end); `\* req-none: <ID> — <why>` in the model for a rule that needs no
+  definition of its own;
+- every property a cfg names is a definition in `check/` whose comment line
+  right above it is `\* check: <ID>, <ID>`, the IDs it verifies;
+- every requirement of the node is cited by the model or listed in
+  `checked-only`; a checked-only requirement is cited by at least one check,
+  and never by the model.
+
+**Checks.** Each property a cfg names is one check, named
+`<cfg>: <Property>` (in an illustrative model of a channel,
+`ChanProps.reorder: InOrder`), citing the IDs of its
+`\* check:` line. A cfg's comment lines may say:
+
+```
+\* bound: N = 3 messages, 2 processes     required: the bounds, echoed in every report
+\* expect: violation <Property>           TLC is expected to find a counterexample to <Property>
+\* expect: deadlock                       TLC is expected to reach a deadlock
+\* check: <ID>, <ID>                      the IDs the cfg's deadlock check verifies
+```
+
+An expected violation is a **reachability witness**: it passes if and only if
+TLC finds the counterexample (the state the property denies is reachable),
+and fails if TLC finds none. Deadlock is checked only when the cfg asks for
+it, with `\* expect: deadlock` (passes if and only if one is reached) or
+`CHECK_DEADLOCK TRUE` (fails if one is reached); otherwise the tool runs TLC
+with deadlock checking off, unlike TLC's own default, since a bounded model
+that stops at its bound deadlocks by design. Either way the cfg has a check
+named `<cfg>: deadlock`.
+
+Running a unit's checks: SANY parses every module of the unit first; a
+module that does not parse makes the checks that need it errored, as a test
+file that does not load would. Then TLC runs each cfg, each run in a process
+group of its own, killed whole on exit or timeout, in a temporary directory
+outside the project (with the unit's modules and the models of the units it
+depends on), with `-workers 1` by default so that the counterexamples found
+are the same from run to run. TLC stops at the first violation, so a
+violated property is settled and the cfg runs again without it until every
+property is settled; when TLC refutes a temporal property without saying
+which, those properties run one at a time. Each check comes out as:
+
+| Outcome | When | Counts as |
+|---|---|---|
+| pass | the property holds within the bound; or an expected violation or deadlock was found | — |
+| violated | a counterexample to a property that should hold, an unexpected deadlock, or an expected violation or deadlock that TLC did not find | an assertion failure |
+| errored | a module does not parse, TLC reports an error (an undefined name, an evaluation error), TLC timed out, Java could not run | errored |
+
+`check` lists each cfg with its bound and each property with its outcome,
+states found, distinct states, depth and wall time, and the trace it saved.
+
+**Evidence.** Every counterexample TLC finds, expected or not, is saved as
+`traces/<cfg>.<Property>.json` (`<cfg>.deadlock.json` for a deadlock): an
+array of states, each `{ "action": <the action that led to it, or null for
+the initial state>, "vars": { <variable>: <value> } }`. Values are TLC's,
+as JSON: integers and strings as themselves, `TRUE`/`FALSE` as booleans,
+model values as strings, sequences and tuples as arrays, records and
+functions as objects (a function's keys: strings and model values as
+themselves, integers in decimal, anything else as its JSON), sets as
+`{ "$set": [<elements, sorted>] }`. A behaviour that loops (a temporal
+counterexample) ends with an element that repeats the state it returns to
+and carries `"backTo": <its index>`. Next to each trace whose last state has
+the node's history variable, the tool draws `traces/<cfg>.<Property>.svg`, a
+space-time diagram. `traces/` is written by every run of the checks (stale
+files are removed), is excluded from the lock's hashes and from hand-edit
+detection, and is committed: it is the evidence a reviewer and the owner
+read.
+
+**Diagrams.** By convention the node's Contract requires the model to keep a
+history variable (`history` unless the node's `diagram:` names another): a
+sequence of records `[type |-> "send" | "deliver" | "local", proc |-> <process>,
+peer |-> <process> (optional), msg |-> <id>, label |-> <string>]`, appended to
+by every action that sends, delivers or does something worth showing. A send
+and a deliver with the same `msg` are one message. `diagram <id>` renders
+traces (all of the unit's, or the ones named) as SVG: a lifeline per process
+(in the order `diagram: { processes: [...] }` gives, then in order of
+appearance), time running downward with one row per history event and the
+step and action that produced it in the margin, an arrow per message from its
+send to its delivery (crossing arrows are reorderings), labels on arrows,
+local events as dots, a message still in flight at the end dashed, and a
+message overtaken by a later one on the same sender-receiver pair in a colour
+of its own. The title names the unit, the cfg and the property (and whether
+the counterexample was expected); the bound is under it. The SVG is
+self-contained and deterministic, and readable on light and dark backgrounds.
+
+**What the target does not do yet.** `mutate` and `compare` refuse a tla unit
+(exit 2). So `lock` does not warn about missing mutation or comparison
+evidence for it, and `lock --selective` of a tla unit rests on the red-first
+evidence, the full check and the narrow adversarial pass, without the
+mutation of the changed lines (it says so before writing the lock). Mutation
+of models is planned (see "Status").
+
+**Configuration.** `fetch-tools` downloads the pinned `tla2tools.jar`
+(release v1.7.4, TLC 2.19, checked by its sha256) into
+`.tools/tla2tools-v1.7.4.jar`. A project may override, in `spec/config.json`
+under `"tla"`: `jar` (a path, relative to the project root), `java` (the
+executable), `javaOptions` (default `["-XX:+UseParallelGC"]`), `workers`
+(TLC `-workers`, default 1), `jobs` (how many TLC or SANY processes run at
+once) and `timeoutSeconds` (per TLC run, default 600). An unknown key or a
+bad value is a graph error.
+
 ## Traceability
 
 In both directions:
@@ -963,6 +1178,9 @@ In both directions:
 - implementation code carries `// req: CODEC-DEC-1` on the code that exists
   because of that requirement; a requirement that needs no code of its own is
   listed in a `// req-none: <ID> — <why>` comment in `index.ts`.
+
+A tla unit does the same in TLA+ comments (`\* req:`, `\* req-none:`,
+`\* check:`; "Targets"); a check's name there is `<cfg>: <Property>`.
 
 `trace` follows the links from a requirement to its code and tests, or from a
 file and line back to requirements.
@@ -976,20 +1194,22 @@ node <workflow>/tools/specgraph.ts --root <project> [--json] <command>
 | Command | Does |
 |---|---|
 | `status [--verbose]` | unit staleness (`missing`, `stale-body`, `stale-dep`, `recheck`, `fresh`); for a `stale-body` unit, the requirement IDs changed, added and removed and the sections changed; for a `recheck` unit, the constraints changed and the dependencies changed without changing their contract; patch counts and changed-fraction warnings, graph validation, build order, authored records and open holes; `--json` also gives each node's `world` and each unit's `changes`, `staleDeps` and `recheckDeps` |
-| `check [id...] [--allow-unlocked-changes]` | constraint checks and unit tests (default: every unit in `gen/`); a locked unit whose files differ from `lock.json` fails (HAND-EDIT) |
+| `check [id...] [--allow-unlocked-changes]` | constraint checks and unit tests (default: every unit in `gen/`); a locked unit whose files differ from `lock.json` fails (HAND-EDIT). For a tla unit: SANY and TLC; each cfg with its bound and each property with its outcome, states, distinct states, depth and wall time; writes `traces/` |
 | `plan <id>` | read-only, for a `stale-body` unit: the changed, added and removed requirement IDs, the checks to regenerate, the code to re-check, whether vector data must be re-extracted, and the verdict (selective path available, or full regeneration required, with the reasons and the dependants to recheck) |
 | `redfirst <id> [--accept-errored "<reason>"]` | after the checks for the changed IDs were regenerated and before any code is: run the unit's tests against the old code, classify each failing test as an assertion failure or errored, write `gen/<id>/redfirst.json`, print errored checks / unrelated failures / captured / not captured (exit 1 on the first two); refuses unless the unit is `stale-body`, its implementation files match the lock and `plan` allows the selective path. `--accept-errored` counts the errored tests as failing and records the reason |
 | `lock [--selective \| --clarification] <id>` | write `gen/<id>/lock.json`, only if `check <id>` passes and no blocking hole is open for the unit. Full lock: resets the generation. `--selective`: needs a captured `redfirst.json` for the current node (or, with the node unchanged, a unit in `recheck`), an unchanged contract, the thresholds, and a complete mutation of the changed lines (a current `mutation.json` whose `changed` set, taken against the commit holding the locked generation, has every outcome and no unclassified or `gap` survivor); prints that set's classified survivors before it writes the lock; adds a patch. `--clarification`: needs no implementation file changed and an unchanged contract; keeps the generation. Every form warns, without refusing, when `mutation.json` is missing, stale, or has unclassified or gap survivors; the full form also when the unit replaces a committed generation and has no `compare.json` for the node and implementation as they stand. Every form ends by listing the dependants now in `recheck` or `stale-dep` because of the unit, and the `recheck` command to run |
 | `recheck [id...]` | after a constraint changed, or a dependency (its contract, or its node behind an unchanged contract): run checks and tests; on success rewrite only the lock's constraint and dependency hashes, on failure print what failed and leave the lock (default: every unit in `recheck` and `stale-dep`, in build order, those whose recheck a dependency caused only once it is fresh) |
-| `mutate <id> [--sample <n>] [--seed <s>] [--only <id,...>] [--rerun] [--jobs <n>] [--extra <file.json>]` | mutation testing of the unit's checks: generate the mechanical mutants (and the extras), run the selected ones not yet run for this implementation and these checks (`--jobs`, default 2, in parallel; the baseline first, alone and at that concurrency), confirm alone those killed only by timing or memory checks, write `gen/<id>/mutation.json`, report counts, score and survivors; exits 1 while a survivor is unclassified or a gap |
+| `mutate <id> [--sample <n>] [--seed <s>] [--only <id,...>] [--rerun] [--jobs <n>] [--extra <file.json>]` | (ts units; a tla unit is refused, exit 2) mutation testing of the unit's checks: generate the mechanical mutants (and the extras), run the selected ones not yet run for this implementation and these checks (`--jobs`, default 2, in parallel; the baseline first, alone and at that concurrency), confirm alone those killed only by timing or memory checks, write `gen/<id>/mutation.json`, report counts, score and survivors; exits 1 while a survivor is unclassified or a gap |
 | `mutate <id> --changed [--ref <ref>] [--rerun] [--jobs <n>] [--extra <file.json>]` | every mechanical mutant (never a sample) on a line of an implementation file that differs from the commit at `<ref>` (default `HEAD`), and the extras; records the changed set as `changed` in `mutation.json`; reports the changed lines, the changed set's counts and survivors; exits 1 while a survivor of the changed set (or an extra) is unclassified or a gap. Needs git |
 | `mutate <id> --classify <mutant>=equivalent\|unpromised\|gap [--note <text>] ...` | record the class (and note) of survivors in `mutation.json`, then report |
 | `mutate <id> --show <mutant>` \| `--materialize <mutant> <dir>` \| `--list` | print a mutant as a unified diff \| write the mutated tree (the unit, its dependencies, `package.json`, `tsconfig.json`, `node_modules` linked) into `<dir>`, outside the project \| list every mutant generated for the implementation as it stands, with its outcome when it has one (the ids for `--only`) |
-| `compare <id> [--ref <ref>] [--cases <n>] [--seed <s>]` | compare the generation committed at `<ref>` (default `HEAD`) with the working tree: changed requirements; A, the cases of `check/compare.ts` (default 2000, seed 1) against both, explained and unexplained differences; B, the old checks on the new code; C, the new checks on the old code; the bench; write `gen/<id>/compare.json`; exits 0 only when clean (and for a first generation, with nothing to compare) |
+| `compare <id> [--ref <ref>] [--cases <n>] [--seed <s>]` | (ts units; a tla unit is refused, exit 2) compare the generation committed at `<ref>` (default `HEAD`) with the working tree: changed requirements; A, the cases of `check/compare.ts` (default 2000, seed 1) against both, explained and unexplained differences; B, the old checks on the new code; C, the new checks on the old code; the bench; write `gen/<id>/compare.json`; exits 0 only when clean (and for a first generation, with nothing to compare) |
 | `trace <REQ-ID \| path[:line]>` | requirement ↔ code and tests |
 | `impact <id...>` | blast radius of a decision, upstream record, hole, requirement or node id: requirements, tests and code files |
 | `holes [--owner] [--all]` | open holes by class, with applied and pending units (`--all`: resolved too; `--owner`: what needs the owner) |
 | `fetch-upstream [name...]` | clone the sources in `spec/sources.json` at their pinned commits into `.upstream/<name>/` |
+| `fetch-tools` | download the pinned TLA+ tools (`tla2tools.jar` v1.7.4, verified by sha256) into `.tools/`; nothing to do when they are there; nothing written when the hash does not match |
+| `diagram <id> [<trace.json>...] [--out <dir>]` | render a tla unit's counterexample traces (default: all of `gen/<id>/traces/`) as SVG space-time diagrams, next to each trace or into `<dir>` |
 | `upstream-hash <name>:<path> <a>-<b>` | sha256 of lines a..b of `.upstream/<name>/<path>`, for upstream records |
 
 `--json` gives machine-readable output; `-h` prints the usage. Two more tools
@@ -1006,12 +1226,15 @@ so on.
 What the tool enforces today:
 
 - **graph validity**: frontmatter and required sections of every node and
-  record, unique and well-formed IDs, `depends` that exist and have no cycle,
+  record, unique and well-formed IDs, `depends` that exist and have no cycle
+  and respect targets (a tla unit depends on tla units only, a ts unit on no
+  tla unit), `target`, `models`, `checked-only` and `diagram` values, a
+  constraint's `targets`,
   `affects`, `about` and `applied` references that resolve, evidence files
   that exist, decision statuses, hole classes and `world` values from the
   fixed lists, `blocks-reason` where an open hole overrides its class,
   upstream sources listed in `spec/sources.json`, `spec/config.json`
-  thresholds, upstream hashes against the clones when present;
+  thresholds and `tla` settings, upstream hashes against the clones when present;
 - **staleness** by node hash and by the contract hash of each dependency,
   `recheck` when an in-scope constraint changed since the lock or a
   dependency's node changed behind an unchanged contract (by the dependency
@@ -1020,7 +1243,12 @@ What the tool enforces today:
 - the **mechanical constraint checks** (imports and boundaries, exported
   surface versus contract, typecheck, erasable syntax, casts, clocks and
   randomness, presence of an `NQ-1` test, traceability in both directions),
-  plus the unit's tests;
+  plus the unit's tests; for a tla unit, `TLA-1` to `TLA-7` (layout and
+  module names, a model independent of its checks, what each cfg runs, the
+  stated bound, no side effects in the model, imports, traceability in both
+  directions with `checked-only`), plus SANY and TLC, each property's
+  outcome, expected violations and deadlocks, and the traces and diagrams;
+  the constraints that apply are those whose `targets` include the unit's;
 - **lock refusal** while `check` fails or a blocking hole (by class, or by
   override) is open for the unit;
 - the **selective path's gates**: the red-first evidence (`redfirst` runs the
@@ -1059,9 +1287,19 @@ What the tool enforces today:
   `lock`'s warning when a committed generation is replaced without a
   comparison;
 - **impact, trace, plan and hole queries**, and **fetch-upstream**;
-- **process hygiene**: every test run, mutant and comparison runs in a
-  process group of its own, which is killed when the run ends or times out,
-  so nothing a test started outlives it.
+- **process hygiene**: every test run, mutant, comparison and TLC or SANY
+  run runs in a process group of its own, which is killed when the run ends
+  or times out, so nothing a test started outlives it; TLC runs in temporary
+  directories outside the project;
+- **fetch-tools**: the pinned TLA+ tools, by URL and sha256.
+
+Planned: **mutation testing of models**. `mutate` and `compare` refuse a tla
+unit today. The mutants of a model would weaken a guard, drop a conjunct of
+an action or of `Init`, or widen a set a variable ranges over, and each
+should make some property be violated; a mutant every property survives is a
+property gap, classified like a surviving code mutant. Until then the model
+adversary's review (`briefs/adversary-model.md`) carries that judgment, and
+`lock --selective` of a tla unit has no mutation gate.
 
 What is convention, carried by the briefs and the coordinator, not enforced:
 
@@ -1097,4 +1335,12 @@ What is convention, carried by the briefs and the coordinator, not enforced:
 - what each decision status and each `world` value means, and that
   `world: open` is backed by a decision record;
 - what the scaling test measures (the tool checks only that an `NQ-1` test
-  exists), and the insertion-order clause of `DET-1`.
+  exists), and the insertion-order clause of `DET-1`;
+- for a tla unit: that the model author never read the properties and the
+  property writer read the model only as far as the Contract fixes it; that
+  the bounds are large enough for the scenarios the node names, and that the
+  properties are not vacuous (the model adversary's review; the tool checks
+  that every bound is stated and every expected witness is found); that the
+  model's guards are no stronger than the rules; that a model is right about
+  the code it `models` (nothing compares the two: they agree through the
+  spec).

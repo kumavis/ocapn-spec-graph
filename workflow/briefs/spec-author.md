@@ -27,6 +27,10 @@ code and checks from your node seeing only the node, the `## Contract`
 sections of `<dependencies>` and the constraints, so everything the unit
 promises must be in the node, and nothing else.
 
+If the unit is a TLA+ model (`target: tla` in the frontmatter, decided by
+the coordinator), read "Targets" in the method and follow "A node for a tla
+unit" below as well.
+
 Write the node in this order:
 
 0. **World.** Set `world` in the frontmatter: `closed` (the default) unless
@@ -62,6 +66,43 @@ Write the node in this order:
    alternative. The requirements must already reflect every decision.
 5. **Open questions.** What only the owner can settle, each naming the
    requirement IDs that would change. Not normative.
+
+A node for a tla unit. Two agents generate the model and its properties
+from the node without seeing each other's work, so the node fixes what both
+rely on:
+
+- **Frontmatter**: `target: tla`; `depends` naming tla units only;
+  `models: [<unit>...]`, the ts units whose behaviour the model abstracts;
+  `checked-only: [<ID>...]`, the guarantees (below); and, if the history
+  variable is not called `history` or the lifelines should come in a given
+  order, `diagram: { history: <var>, processes: [<p>, ...] }`.
+- **Contract**: the model's interface, exactly: the module name (and file
+  name); every constant with its type (a natural, a set of model values, a
+  boolean) and what it means; every variable with its type or shape (a
+  sequence of records with these fields, a function from processes to sets
+  of message ids); `Init`, `Next`, `Spec` (with the fairness it carries, if a
+  liveness property needs it) and every action and helper operator a
+  property may name, with its parameters; and the history variable: a
+  sequence of records `[type |-> "send" | "deliver" | "local", proc, peer,
+  msg, label]` that every sending, delivering or noteworthy step appends to.
+  A name the Contract does not fix cannot be used by a property.
+- **Requirements**, each one of two kinds, and say which: **rules** that the
+  model implements (when an action is enabled, what it changes; the model
+  cites them) and **guarantees** that must hold of every behaviour (an order
+  kept, a bound never exceeded, something eventually happening; listed in
+  `checked-only`, verified by properties, never built into the model). State
+  every nondeterministic choice the real system has as something an action
+  *may* do; a model that makes the choice for it hides behaviour.
+- **Bounds**: for each guarantee, the smallest instance (processes,
+  messages, steps, constant values) in which a violation could show, and the
+  bounds the checks should use; a model is checked within its bounds only.
+- **Scenarios that must be reachable**: name each behaviour the system must
+  be able to exhibit (a reordering, a retry, two operations in flight), with
+  an ID; the property writer writes a cfg that expects a counterexample for
+  each, a reachability witness that keeps the other properties from passing
+  vacuously.
+- **Vectors**: short behaviours (a sequence of actions and the states they
+  lead to) that the model must allow, or must not.
 
 Rules:
 - Closed world (unless `world: open`): do not pin incidental shape; say

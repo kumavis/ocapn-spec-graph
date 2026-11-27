@@ -34,6 +34,12 @@
 //   impact <id...>      blast radius of a decision / upstream / hole / requirement / node id
 //   holes [--owner] [--all]
 //   upstream-hash <repo>:<path> <a>-<b>
+//   fetch-tools         download the pinned TLA+ tools into .tools/ (units with target: tla)
+//   diagram <id> [<trace.json>...] [--out <dir>]
+//                       space-time diagrams (SVG) of a tla unit's counterexample traces
+//
+// Units have a target (node frontmatter `target:`): ts (the default) or tla. What differs
+// between targets sits behind the interface of tools/targets.ts; tools/tla.ts is the tla target.
 //
 // spec/decisions, spec/upstream and spec/holes are validated but never hashed
 // into a lock: they are not normative for code.

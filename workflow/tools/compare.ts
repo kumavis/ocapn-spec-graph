@@ -21,7 +21,7 @@ import {
   type FailingTest,
   type RunResult,
   TEST_TIMEOUT_MS,
-  UNIT_RECORDS,
+  isUnitRecord,
   cmp,
   copyUnitTree,
   failingTests,
@@ -259,7 +259,7 @@ function oldGeneration(root: string, unit: string, ref: string): OldGeneration |
         lock = null;
       }
     }
-    if (UNIT_RECORDS.includes(e.file)) continue;
+    if (isUnitRecord(e.file)) continue;
     (isImplFile(e.file) ? impl : check).set(e.file, data);
   }
   if (impl.size === 0) return 'none';

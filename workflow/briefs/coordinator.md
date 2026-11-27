@@ -58,6 +58,22 @@ This is also the third tier of a change (full regeneration, below).
    skipped; go back to it rather than committing the lock (a full lock only
    warns; `lock --selective` refuses on its changed lines). Commit.
 
+**A tla unit** (`target: tla`) takes the same steps with its own roles:
+in step 2, `model-author.md` and `property-writer.md` in parallel, blind to
+each other (the property writer reads the model only as far as the node's
+Contract fixes it), and no `compare`; adjudicate a violated property or a
+witness TLC does not find from the node, with the trace the tool saved in
+`traces/` (and its diagram) as evidence. In steps 3–5, `adversary-model.md`
+in place of the code and check adversaries; its findings (vacuous
+properties, missing witnesses, bounds too small, guards stronger than the
+rules) become holes, and a missing witness becomes a cfg in `check/`
+(`port-tests.md`, for a cfg instead of a test file). Commit `traces/` with
+the unit: it is the evidence. `fetch-tools` once per checkout, before the
+first check of a tla unit. `mutate` and `compare` do not support tla units
+yet, so `lock` does not warn about their evidence, and a selective lock of a
+tla unit has no mutation gate: aim the narrow adversarial pass at the
+changed requirements with particular care.
+
 Units are generated in the build order `status` prints. When a unit's
 `## Contract` changed, the unit itself takes a full generation; once it is
 locked, run `recheck` for its dependants (`plan` names them; `status` shows

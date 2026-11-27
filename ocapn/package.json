@@ -17,6 +17,8 @@
     "spec:impact": "node ../workflow/tools/specgraph.ts --root . impact",
     "spec:holes": "node ../workflow/tools/specgraph.ts --root . holes",
     "spec:fetch-upstream": "node ../workflow/tools/specgraph.ts --root . fetch-upstream",
+    "spec:fetch-tools": "node ../workflow/tools/specgraph.ts --root . fetch-tools",
+    "spec:diagram": "node ../workflow/tools/specgraph.ts --root . diagram",
     "check": "node ../workflow/tools/specgraph.ts --root . check",
     "spec:graph": "node ../workflow/tools/specgraph-svg.ts --root .",
     "spec:explorer": "node ../workflow/tools/specgraph-explorer.ts --root .",
