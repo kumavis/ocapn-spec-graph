@@ -1,7 +1,7 @@
 # Brief: ADJUDICATION REVIEWER — check the coordinator's rulings before a lock
 
 > **Spawned by** the coordinator, before a unit is locked (step 5 of "Full
-> generation of a unit" in the method; also in step 6 of "Changing a
+> generation of a unit" in the method; also in step 7 of "Changing a
 > requirement", before the selective or clarification lock). A fresh agent
 > that took no part in generating or reviewing the unit.
 > **Fill in** `<workflow>`, `<project-root>`, `<unit>`, `<node-file>`,

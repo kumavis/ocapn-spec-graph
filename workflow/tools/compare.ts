@@ -12,7 +12,6 @@
 // This file is also the process that runs the cases (`node compare.ts --runner ...`), so the
 // canonical serialisation lives in one place.
 
-import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -30,6 +29,7 @@ import {
   firstLine,
   fmtIssue,
   git,
+  gitBlobs,
   isImplFile,
   isPlainObject,
   loadSpec,
@@ -224,26 +224,6 @@ async function runner(argv: string[]): Promise<void> {
 // ---------------------------------------------------------------------------
 // Old generation from git
 
-/** Blobs by object id, read in one `git cat-file --batch`. */
-function readBlobs(cwd: string, ids: string[]): Map<string, Buffer> | string {
-  const out = new Map<string, Buffer>();
-  if (ids.length === 0) return out;
-  const r = spawnSync('git', ['cat-file', '--batch'], { cwd, input: ids.join('\n') + '\n', maxBuffer: 1024 * 1024 * 1024 });
-  if (r.error || r.status !== 0) return `git cat-file failed: ${r.error?.message ?? r.stderr.toString()}`;
-  const buf = r.stdout;
-  let at = 0;
-  while (at < buf.length) {
-    const nl = buf.indexOf(10, at);
-    if (nl < 0) break;
-    const m = /^([0-9a-f]+) blob (\d+)$/.exec(buf.subarray(at, nl).toString('utf8'));
-    if (!m) return `git cat-file: unexpected output '${buf.subarray(at, nl).toString('utf8')}'`;
-    const size = Number(m[2]);
-    out.set(m[1] ?? '', buf.subarray(nl + 1, nl + 1 + size));
-    at = nl + 1 + size + 1;
-  }
-  return out;
-}
-
 interface OldGeneration {
   commit: string;
   /** Unit-relative path → content; the records excluded. */
@@ -265,7 +245,7 @@ function oldGeneration(root: string, unit: string, ref: string): OldGeneration |
     const m = /^\d+ blob ([0-9a-f]+)\t(.*)$/.exec(line);
     if (m) entries.push({ id: m[1] ?? '', file: (m[2] ?? '').slice(rel.length + 1) });
   }
-  const blobs = readBlobs(root, [...new Set(entries.map((e) => e.id))]);
+  const blobs = gitBlobs(root, [...new Set(entries.map((e) => e.id))]);
   if (typeof blobs === 'string') return { error: blobs };
   const impl = new Map<string, Buffer>();
   const check = new Map<string, Buffer>();

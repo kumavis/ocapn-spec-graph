@@ -12,6 +12,14 @@ export function runIn(f: Fixture, args: string[], extra: Record<string, unknown>
   return runAsync(['--root', f.root, ...args], f.root, { extra });
 }
 
+/**
+ * The step before a selective lock: `mutate <id> --changed` (against HEAD unless `--ref` is
+ * given), one job, a short timeout floor; the fixture must be a git repository.
+ */
+export function mutateChanged(f: Fixture, id: string, ...more: string[]): Promise<RunResult> {
+  return runIn(f, ['mutate', id, '--changed', '--jobs', '1', ...more], { minTimeoutMs: 4000 });
+}
+
 /** A fresh directory for the temporary trees of one run, so the test can see what is left in it. */
 export function workDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'specgraph-work-'));

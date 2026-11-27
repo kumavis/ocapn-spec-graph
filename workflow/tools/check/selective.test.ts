@@ -2,15 +2,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_SELECTIVE, readLock } from '../specgraph.ts';
-import { type Fixture, makeFixture } from './fixture.ts';
+import { type Fixture, gitCommitAll, makeFixture, mutateChanged } from './fixture.ts';
 
-function withFixture(fn: (f: Fixture) => void, files: Record<string, string> = {}): void {
+async function withFixture(fn: (f: Fixture) => void | Promise<void>, files: Record<string, string> = {}): Promise<void> {
   const f = makeFixture(files);
   try {
-    fn(f);
+    await fn(f);
   } finally {
     f.cleanup();
   }
+}
+
+/**
+ * Commit the locked generation, then change a constraint and run the mutation of the changed
+ * lines: the steps a selective lock after a recheck needs. No implementation line changed, so
+ * the changed set is empty, and it stays current while the code and checks do.
+ */
+async function readyForSelective(f: Fixture): Promise<void> {
+  gitCommitAll(f, 'locked');
+  touchConstraint(f);
+  const r = await mutateChanged(f, 'alpha');
+  assert.equal(r.code, 0, r.stdout + r.stderr);
 }
 
 const patchesOf = (f: Fixture, id: string): number => {
@@ -33,16 +45,16 @@ function setPatches(f: Fixture, id: string, n: number | undefined): void {
  */
 const touchConstraint = (f: Fixture): void => f.edit('spec/constraints/typescript.md', '# TypeScript', '# TypeScript\n\nA sentence added.');
 
-test('selective: a full lock writes patches 0, --selective increments, a full lock resets', () => {
-  withFixture((f) => {
+test('selective: a full lock writes patches 0, --selective increments, a full lock resets', async () => {
+  await withFixture(async (f) => {
     let r = f.run('lock', 'alpha');
     assert.equal(r.code, 0, r.stderr);
     assert.match(r.stdout, /; full lock\)/);
     assert.deepEqual(JSON.parse(f.read('gen/alpha/lock.json')).generation, { patches: 0, changed: [] });
-    touchConstraint(f);
+    await readyForSelective(f);
     r = f.run('lock', '--selective', 'alpha');
     assert.equal(r.code, 0, r.stderr);
-    assert.match(r.stdout, /; selective patch 1 since the last full lock\)/);
+    assert.match(r.stdout, /^mutation of the changed lines \(against HEAD \([0-9a-f]{12}\)\): no implementation line changed, so no changed-line mutant\nlocked gen\/alpha\/ .*; selective patch 1 since the last full lock\)/);
     assert.equal(patchesOf(f, 'alpha'), 1);
     let s = JSON.parse(f.run('status', '--json').stdout);
     assert.equal(s.nodes[0].patches, 1);
@@ -56,8 +68,8 @@ test('selective: a full lock writes patches 0, --selective increments, a full lo
   });
 });
 
-test('selective: --selective refuses when nothing the unit was locked against changed', () => {
-  withFixture((f) => {
+test('selective: --selective refuses when nothing the unit was locked against changed', async () => {
+  await withFixture((f) => {
     assert.equal(f.run('lock', 'alpha').code, 0);
     assert.equal(f.run('lock', 'beta').code, 0);
     const before = f.read('gen/alpha/lock.json');
@@ -74,13 +86,13 @@ test('selective: --selective refuses when nothing the unit was locked against ch
   });
 });
 
-test('selective: a lock.json without generation counts as 0', () => {
-  withFixture((f) => {
+test('selective: a lock.json without generation counts as 0', async () => {
+  await withFixture(async (f) => {
     assert.equal(f.run('lock', 'alpha').code, 0);
     setPatches(f, 'alpha', undefined);
     assert.equal(patchesOf(f, 'alpha'), 0);
     assert.equal(JSON.parse(f.run('status', '--json').stdout).nodes[0].status, 'fresh');
-    touchConstraint(f);
+    await readyForSelective(f);
     assert.equal(f.run('lock', '--selective', 'alpha').code, 0);
     assert.equal(patchesOf(f, 'alpha'), 1);
     // a malformed generation makes the lock unreadable
@@ -89,8 +101,8 @@ test('selective: a lock.json without generation counts as 0', () => {
   });
 });
 
-test('selective: --selective refuses without a previous lock, and above maxPatches; status warns at warnPatches', () => {
-  withFixture((f) => {
+test('selective: --selective refuses without a previous lock, and above maxPatches; status warns at warnPatches', async () => {
+  await withFixture(async (f) => {
     assert.deepEqual(DEFAULT_SELECTIVE, { warnPatches: 3, maxPatches: 5, warnChanged: 0.25, maxChanged: 0.4 });
     let r = f.run('lock', '--selective', 'alpha');
     assert.equal(r.code, 1);
@@ -100,7 +112,7 @@ test('selective: --selective refuses without a previous lock, and above maxPatch
 
     setPatches(f, 'alpha', 2);
     assert.doesNotMatch(f.run('status').stdout, /warning: gen\/alpha/);
-    touchConstraint(f);
+    await readyForSelective(f);
     r = f.run('lock', '--selective', 'alpha');
     assert.equal(r.code, 0);
     assert.match(r.stdout, /warning: alpha has taken 3 selective patches since its last full lock \(warn at 3, refused above 5\)/);
@@ -127,14 +139,14 @@ test('selective: --selective refuses without a previous lock, and above maxPatch
   });
 });
 
-test('selective: spec/config.json overrides the thresholds', () => {
-  withFixture(
-    (f) => {
+test('selective: spec/config.json overrides the thresholds', async () => {
+  await withFixture(
+    async (f) => {
       const s = JSON.parse(f.run('status', '--json').stdout);
       assert.deepEqual(s.selective, { warnPatches: 1, maxPatches: 2, warnChanged: 0.25, maxChanged: 0.5 });
       assert.deepEqual(s.errors, []);
       assert.equal(f.run('lock', 'alpha').code, 0);
-      touchConstraint(f);
+      await readyForSelective(f);
       assert.match(f.run('lock', '--selective', 'alpha').stdout, /warning: alpha has taken 1 selective patch since its last full lock \(warn at 1, refused above 2\)/);
       setPatches(f, 'alpha', 2);
       assert.match(f.run('lock', '--selective', 'alpha').stderr, /selective patch 3 .*\(maxPatches 2\)/);
@@ -159,8 +171,8 @@ test('selective: spec/config.json validation errors', async (t) => {
     ['warnChanged above maxChanged', '{"selective": {"warnChanged": 0.5}}', /selective\.warnChanged \(0\.5\) is above selective\.maxChanged \(0\.4\)/],
   ];
   for (const [name, content, want] of cases) {
-    await t.test(name, () => {
-      withFixture(
+    await t.test(name, async () => {
+      await withFixture(
         (f) => {
           const r = f.run('status');
           assert.equal(r.code, 1, r.stdout);

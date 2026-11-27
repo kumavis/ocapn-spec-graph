@@ -2,7 +2,7 @@
 
 > **Spawned by** the coordinator, after the unit's implementation passes its
 > checks (step 3 of "Full generation of a unit"; also, narrowed to the changed
-> requirements, step 6 of "Changing a requirement"). Run alongside
+> requirements, steps 6–7 of "Changing a requirement"). Run alongside
 > `adversary-code.md`, fresh agents each round.
 > **Fill in** `<workflow>`, `<project-root>`, `<unit>`, `<node-file>`,
 > `<dependencies>`, `<scratch-dir>` (a fresh directory outside the project,
@@ -36,9 +36,14 @@ work; your work is the judgment. Below, `specgraph` is
    `gen/<unit>/mutation.json`. Outcomes accumulate: running again runs only
    what has no outcome yet. Size the sample to your budget (the report gives
    the baseline time; a mutant costs about that much, divided by `<jobs>`).
-   For a narrow pass, `specgraph mutate <unit> --list` lists every mutant
-   with its file and line; run those in the code citing the requirement IDs
-   you were given (`--only <id,...>`).
+   For a narrow pass after a selective patch, the coordinator has run
+   `specgraph mutate <unit> --changed`: every mechanical mutant on the lines
+   the patch changed, never a sample. Run it yourself if `mutation.json` has
+   no current `changed` record (the report of `--changed` lists the changed
+   lines and the changed set's survivors); do not sample instead. Beyond the
+   changed lines, `specgraph mutate <unit> --list` lists every mutant with
+   its file and line; run those in the rest of the code citing the
+   requirement IDs you were given (`--only <id,...>`).
 2. **Write semantic mutants.** Mechanical operators do not make the bugs a
    careful implementer makes. Write at least 40 (a narrow pass: at least 10,
    on the changed requirements) into `<scratch-dir>/extra.json` and run them
@@ -53,7 +58,13 @@ work; your work is the judgment. Below, `specgraph` is
    validation skipped on one entry point only; a canonical-form rule relaxed;
    an error code reused for the wrong fault. A `find` that does not occur
    exactly once comes back invalid; fix it and run again.
-3. **Classify every survivor**, with `specgraph mutate <unit> --classify
+3. **Classify every survivor**, including, in a narrow pass, every survivor
+   of the changed set that the coordinator has not classified: on the
+   selective path the survivors are classified by the coordinator or by you,
+   a fresh agent, never by the agent that wrote the patch, and
+   `lock --selective` refuses while one of the changed set is unclassified or
+   a gap, and prints your classes and notes in the lock's record. Classify
+   with `specgraph mutate <unit> --classify
    <id>=<class> --note "<why, citing the node>"` (repeat `--classify` for
    several). `specgraph mutate <unit> --show <id>` prints a mutant as a diff.
    - `equivalent`: no promised behaviour changes. The note says which

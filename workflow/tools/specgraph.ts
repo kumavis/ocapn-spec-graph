@@ -11,8 +11,9 @@
 //                       fails a locked unit whose files differ from its lock.json
 //   lock [--selective | --clarification] <id>
 //                       write gen/<id>/lock.json (only if `check <id>` passes and no blocking hole is open);
-//                       a full lock resets the generation; --selective (after a captured redfirst) counts
-//                       one more selective patch; --clarification (no code changed) keeps the generation
+//                       a full lock resets the generation; --selective (after a captured redfirst and
+//                       mutate --changed) counts one more selective patch; --clarification (no code
+//                       changed) keeps the generation
 //   plan <id>           for a stale-body unit: what changed since the lock, which checks and code cite
 //                       it, and whether the selective path is available
 //   redfirst <id>       run a stale-body unit's regenerated checks against its old code and record
@@ -21,6 +22,7 @@
 //                       locked unit and, if they pass, rewrite only the constraint and dependency hashes
 //                       of its lock (default: units in recheck, and stale-dep units whose dependencies are fresh)
 //   mutate <id> [--sample <n>] [--seed <s>] [--only <mutant,...>] [--rerun] [--jobs <n>] [--extra <file.json>]
+//   mutate <id> --changed [--ref <ref>] [--rerun] [--jobs <n>] [--extra <file.json>]
 //   mutate <id> --classify <mutant>=<class> [--note <text>] ... | --show <mutant> | --materialize <mutant> <dir> | --list
 //                       mutation testing of the unit's checks (tools/mutate.ts); gen/<id>/mutation.json
 //   compare <id> [--ref <ref>] [--cases <n>] [--seed <s>]
@@ -1345,6 +1347,69 @@ export function evidenceWarnings(spec: Spec, id: string, full: boolean): string[
   return out;
 }
 
+/**
+ * The gate `lock --selective` adds: gen/<id>/mutation.json, current for the implementation and
+ * the checks as they stand, with a `changed` record (written by `mutate <id> --changed`) made
+ * against a commit that holds the generation `prev` (lock.json) records, every mutant of that
+ * changed set with an outcome, and none a survivor unclassified or classed gap. `refusal` says
+ * which of these fails; otherwise `lines` are printed before the lock is written: the classified
+ * survivors of the changed set, or that every changed-line mutant was killed.
+ */
+export function changedMutationGate(spec: Spec, id: string, prev: Lock): { refusal: string } | { lines: string[] } {
+  const { root } = spec;
+  const again = `mutate ${id} --changed`;
+  const m = readUnitRecord(root, id, 'mutation.json');
+  if (m === null) return { refusal: `no gen/${id}/mutation.json: the changed lines have not been mutation-tested (${again})` };
+  if (m === 'invalid') return { refusal: `gen/${id}/mutation.json is unreadable (${again} --rerun)` };
+  const stale = [m['implHash'] !== filesHash(root, id, 'impl') ? 'implementation' : '', m['checkHash'] !== filesHash(root, id, 'check') ? 'checks' : ''].filter((x) => x !== '');
+  if (stale.length > 0) return { refusal: `gen/${id}/mutation.json is stale: the ${stale.join(' and ')} changed since it was recorded (${again})` };
+  const ch = m['changed'];
+  const ids = isPlainObject(ch) && Array.isArray(ch['ids']) && ch['ids'].every((x) => typeof x === 'string') ? (ch['ids'] as string[]) : null;
+  if (!isPlainObject(ch) || ids === null || typeof ch['ref'] !== 'string' || typeof ch['commit'] !== 'string') {
+    return { refusal: `gen/${id}/mutation.json has no changed-line record: the mutants on the lines this patch changed have not been run (${again})` };
+  }
+  const ref = ch['ref'];
+  const commit = ch['commit'];
+  const against = `${ref} (${commit.slice(0, 12)})`;
+  const drift = implDriftAt(root, id, commit, prev);
+  if ('error' in drift) return { refusal: `the changed set was taken against ${against}, which cannot be read: ${drift.error} (${again} --ref <the commit that holds the locked generation>)` };
+  if (drift.length > 0) {
+    return {
+      refusal: `the changed set was taken against ${against}, which does not hold the generation gen/${id}/lock.json records (${drift.join(', ')} differ${drift.length === 1 ? 's' : ''}), so it is not the patch's changed lines: ${again} --ref <the commit that holds the locked generation>`,
+    };
+  }
+  const recs = new Map<string, Record<string, unknown>>();
+  for (const r of Array.isArray(m['mutants']) ? m['mutants'] : []) if (isPlainObject(r) && typeof r['id'] === 'string') recs.set(r['id'], r);
+  const missing = ids.filter((x) => !recs.has(x));
+  if (missing.length > 0) {
+    return { refusal: `${missing.length} of ${plural(ids.length, 'changed-line mutant')} ${missing.length === 1 ? 'has' : 'have'} no outcome in gen/${id}/mutation.json (${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ', …' : ''}): ${again}` };
+  }
+  const inSet = ids.map((x) => recs.get(x) ?? {});
+  const surv = inSet.filter((r) => r['outcome'] === 'survived');
+  const uncl = surv.filter((r) => r['class'] === null || r['class'] === undefined);
+  const gaps = surv.filter((r) => r['class'] === 'gap');
+  if (uncl.length > 0 || gaps.length > 0) {
+    const parts: string[] = [];
+    if (uncl.length > 0) parts.push(`${plural(uncl.length, 'survivor')} on the changed lines ${uncl.length === 1 ? 'is' : 'are'} unclassified (${uncl.map((r) => String(r['id'])).join(', ')}): classify each (mutate ${id} --classify <mutant>=equivalent|unpromised|gap --note "...")`);
+    if (gaps.length > 0) parts.push(`${plural(gaps.length, 'survivor')} on the changed lines ${gaps.length === 1 ? 'is' : 'are'} classed gap (${gaps.map((r) => String(r['id'])).join(', ')}): write a killing test for each, record a check-gap hole, then ${again}`);
+    return { refusal: parts.join('; ') };
+  }
+  const invalid = inSet.filter((r) => r['outcome'] === 'invalid').length;
+  const head = `mutation of the changed lines (against ${against})`;
+  if (ids.length === 0) return { lines: [`${head}: no implementation line changed, so no changed-line mutant`] };
+  const valid = ids.length - invalid;
+  const inv = invalid > 0 ? `; ${invalid} invalid, not counted` : '';
+  if (valid === 0) return { lines: [`${head}: ${plural(invalid, 'changed-line mutant')}, every one invalid (does not parse or load), none to kill`] };
+  if (surv.length === 0) return { lines: [`${head}: ${valid === 1 ? 'the one changed-line mutant was killed' : `all ${valid} changed-line mutants were killed`}${inv}`] };
+  const one = (v: unknown): string => firstLine(String(v ?? '').replace(/\s+/g, ' ').trim(), 60);
+  const lines = [`${head}: ${valid} mutants, ${valid - surv.length} killed; the ${plural(surv.length, 'survivor')}, as classified${inv}:`];
+  for (const r of surv) {
+    const note = typeof r['note'] === 'string' && r['note'] !== '' ? `  — ${r['note']}` : '';
+    lines.push(`  ${String(r['id'])}  ${String(r['file'])}:${String(r['line'])}  ${one(r['original']) || '(nothing)'} → ${one(r['replacement']) || '(deleted)'}  ${String(r['class'])}${note}`);
+  }
+  return { lines };
+}
+
 /** The nearest node_modules directory at or above `root`, or null. */
 export function findNodeModules(root: string): string | null {
   for (let d = path.resolve(root); ; d = path.dirname(d)) {
@@ -2504,7 +2569,8 @@ export interface FetchResult {
   error: string;
 }
 
-export function git(args: string[], cwd: string): { ok: boolean; out: string } {
+/** Run git; `ok` when it exits with one of `okStatus` (default 0; `git diff --no-index` exits 1 on a difference). */
+export function git(args: string[], cwd: string, okStatus: readonly number[] = [0]): { ok: boolean; out: string } {
   const r = spawnSync('git', args, {
     cwd,
     encoding: 'utf8',
@@ -2516,7 +2582,63 @@ export function git(args: string[], cwd: string): { ok: boolean; out: string } {
     const missing = 'code' in r.error && r.error.code === 'ENOENT';
     return { ok: false, out: missing ? 'git is not on the PATH (fetch-upstream needs git)' : r.error.message };
   }
-  return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() };
+  return { ok: r.status !== null && okStatus.includes(r.status), out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() };
+}
+
+/** Blobs by object id, read in one `git cat-file --batch`; a string is the error. */
+export function gitBlobs(cwd: string, ids: string[]): Map<string, Buffer> | string {
+  const out = new Map<string, Buffer>();
+  if (ids.length === 0) return out;
+  const r = spawnSync('git', ['cat-file', '--batch'], { cwd, input: ids.join('\n') + '\n', maxBuffer: 1024 * 1024 * 1024 });
+  if (r.error || r.status !== 0) return `git cat-file failed: ${r.error?.message ?? r.stderr.toString()}`;
+  const buf = r.stdout;
+  let at = 0;
+  while (at < buf.length) {
+    const nl = buf.indexOf(10, at);
+    if (nl < 0) break;
+    const m = /^([0-9a-f]+) blob (\d+)$/.exec(buf.subarray(at, nl).toString('utf8'));
+    if (!m) return `git cat-file: unexpected output '${buf.subarray(at, nl).toString('utf8')}'`;
+    const size = Number(m[2]);
+    out.set(m[1] ?? '', buf.subarray(nl + 1, nl + 1 + size));
+    at = nl + 1 + size + 1;
+  }
+  return out;
+}
+
+/**
+ * The unit's implementation files (records excluded) as committed at `commit`: unit-relative
+ * path → content; a string is the error (not a git repository, git failed).
+ */
+export function implAtCommit(root: string, id: string, commit: string): Map<string, Buffer> | string {
+  const top = git(['rev-parse', '--show-toplevel'], root);
+  if (!top.ok) return top.out.includes('not on the PATH') ? 'git is not on the PATH' : `${root} is not inside a git repository`;
+  const rel = relTo(fs.realpathSync(top.out), fs.realpathSync(unitDirOf(root, id)));
+  const ls = git(['ls-tree', '-r', '--full-tree', commit, '--', `${rel}/`], root);
+  if (!ls.ok) return `git ls-tree failed: ${ls.out}`;
+  const entries: { file: string; blob: string }[] = [];
+  for (const line of ls.out.split('\n')) {
+    const m = /^\d+ blob ([0-9a-f]+)\t(.*)$/.exec(line);
+    if (!m) continue;
+    const file = (m[2] ?? '').slice(rel.length + 1);
+    if (isImplFile(file) && !UNIT_RECORDS.includes(file)) entries.push({ file, blob: m[1] ?? '' });
+  }
+  const blobs = gitBlobs(root, [...new Set(entries.map((e) => e.blob))]);
+  if (typeof blobs === 'string') return blobs;
+  return new Map(entries.map((e) => [e.file, blobs.get(e.blob) ?? Buffer.alloc(0)]));
+}
+
+/**
+ * The implementation files whose content at `commit` differs from what lock.json records
+ * (added, removed or modified), sorted; empty when the commit holds the locked generation.
+ */
+export function implDriftAt(root: string, id: string, commit: string, lock: Lock): string[] | { error: string } {
+  const at = implAtCommit(root, id, commit);
+  if (typeof at === 'string') return { error: at };
+  const locked = new Map(Object.entries(lock.files).filter(([f]) => isImplFile(f)));
+  const out = new Set<string>();
+  for (const [f, h] of locked) if (at.get(f) === undefined || sha256(at.get(f) ?? '') !== h) out.add(f);
+  for (const f of at.keys()) if (!locked.has(f)) out.add(f);
+  return [...out].sort(cmp);
 }
 
 /**
@@ -2574,8 +2696,9 @@ const USAGE = `usage: specgraph [--root <dir>] [--json] <command>
                               a locked unit whose files differ from lock.json fails (HAND-EDIT)
   lock [--selective | --clarification] <id>
                               write gen/<id>/lock.json if check <id> passes and no blocking hole is open;
-                              a full lock resets the generation; --selective (after a captured redfirst)
-                              adds a patch; --clarification (no implementation file changed) keeps it
+                              a full lock resets the generation; --selective (after a captured redfirst
+                              and a complete mutate --changed) adds a patch; --clarification (no
+                              implementation file changed) keeps it
   plan <id>                   for a stale-body unit: changed requirements, the checks and code citing them,
                               and whether the selective path is available
   redfirst <id>               run the regenerated checks of a stale-body unit against its old code; write
@@ -2586,6 +2709,9 @@ const USAGE = `usage: specgraph [--root <dir>] [--json] <command>
   mutate <id> [--sample <n>] [--seed <s>] [--only <mutant,...>] [--rerun] [--jobs <n>] [--extra <file.json>]
                               mutation testing of the unit's checks: run mutants of its implementation against
                               its tests, accumulate the outcomes in gen/<id>/mutation.json, report the survivors
+  mutate <id> --changed [--ref <ref>] [--rerun] [--jobs <n>] [--extra <file.json>]
+                              every mechanical mutant on a line that differs from <ref> (default HEAD, which
+                              holds the locked generation): the evidence lock --selective requires
   mutate <id> --classify <mutant>=equivalent|unpromised|gap [--note <text>] ...
                               record the judgment of a survivor
   mutate <id> --show <mutant> | --materialize <mutant> <dir> | --list
@@ -2918,6 +3044,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     /** Implementation files changed that cite none of the changed IDs (a selective lock warns about them). */
     let unrelated: string[] = [];
     let changes: NodeChanges | null = null;
+    /** What a selective lock prints about the mutation of the changed lines, before the lock is written. */
+    let mutationLines: string[] = [];
     if (selective || clarification) {
       const prev = readLock(root, id);
       if (prev === null) return refuse(`gen/${id}/ has no lock.json; the first lock of a unit is a full lock (lock ${id})`);
@@ -2965,6 +3093,11 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         } else if (st.status !== 'recheck') {
           return refuse(`nothing it was locked against changed (it is ${st.status}): a selective lock follows a captured red-first run (redfirst ${id}) after a node edit, or a failing recheck after a constraint change`);
         }
+        // Mutation of the changed lines: red-first showed the new checks reject the old code; this
+        // shows they reject near-misses of the new code. Refused, unlike the warnings below.
+        const gate = changedMutationGate(spec, id, prev);
+        if ('refusal' in gate) return refuse(gate.refusal);
+        mutationLines = gate.lines;
       }
     }
     const [res] = checkUnits(spec, [id]);
@@ -2979,6 +3112,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const files: Record<string, string> = {};
     for (const [rel, abs] of [...unitFiles(root, id)].sort((a, b) => cmp(a[0], b[0]))) files[rel] = sha256(fs.readFileSync(abs));
     const lock: Lock = { id, nodeHash: node.hash, requirements: node.requirementHashes, sections: node.sectionHashes, deps, constraints, files, generation };
+    out.push(...mutationLines);
     fs.writeFileSync(path.join(unitDirOf(root, id), 'lock.json'), JSON.stringify(lock, null, 2) + '\n');
     // The red-first evidence belongs to the change this lock concludes.
     const hadRedFirst = fs.existsSync(redFirstPath(root, id));

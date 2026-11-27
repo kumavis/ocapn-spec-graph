@@ -2,7 +2,7 @@
 
 > **Spawned by** the coordinator, after the unit's implementation passes its
 > checks (step 3 of "Full generation of a unit"; also, narrowed to the changed
-> requirements, step 6 of "Changing a requirement"). Run alongside
+> requirements, step 7 of "Changing a requirement"). Run alongside
 > `adversary-checks.md`, fresh agents each round.
 > **Fill in** `<workflow>`, `<project-root>`, `<unit>`, `<node-file>`,
 > `<dependencies>`, `<scratch-dir>` (a fresh directory outside the project,

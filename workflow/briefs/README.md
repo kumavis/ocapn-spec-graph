@@ -14,10 +14,10 @@ the role may and may not read.
 | `spec-reviser.md` | spec reviser | an existing node absorbs rulings, decisions, holes, `adv-` tests to promote or a dependency's changed contract (full generation, step 1; the node edit before "Changing a requirement", when delegated) |
 | `implementer.md` | implementer | full generation, step 2, in parallel with the check writer; the code of a blind reimplementation |
 | `check-writer.md` | check writer | full generation, step 2, in parallel with the implementer: the tests and `check/compare.ts` |
-| `adversary-code.md` | adversarial code reviewer | full generation, step 3, each round; narrowed in "Changing a requirement", step 6; may use `compare` against an earlier generation |
-| `adversary-checks.md` | adversarial check reviewer | as `adversary-code.md`, alongside it: runs `mutate`, writes semantic mutants, classifies every survivor, writes a killing test for each gap |
+| `adversary-code.md` | adversarial code reviewer | full generation, step 3, each round; narrowed in "Changing a requirement", step 7; may use `compare` against an earlier generation |
+| `adversary-checks.md` | adversarial check reviewer | as `adversary-code.md`, alongside it: runs `mutate`, writes semantic mutants, classifies every survivor, writes a killing test for each gap; in "Changing a requirement", steps 6–7, works from `mutate --changed` and classifies the changed set's survivors the coordinator has not |
 | `port-tests.md` | check writer | full generation, step 4: accepted adversary tests join the unit's checks as `adv-` files |
-| `adjudication-review.md` | adjudication reviewer | full generation, step 5, and "Changing a requirement", step 6: the coordinator's rulings, read against the node, before the lock |
+| `adjudication-review.md` | adjudication reviewer | full generation, step 5, and "Changing a requirement", step 7: the coordinator's rulings, read against the node, before the lock |
 | `selective-checks.md` | check writer | "Changing a requirement", step 2: new checks (and `check/compare.ts` cases) for the changed IDs `plan` lists, written but not run; the coordinator then runs `redfirst` (selective patch) or, after the code is rewritten, `compare` (blind reimplementation) |
 | `selective-code.md` | implementer | "Changing a requirement", steps 4–5: rewrite the files citing the requirements `redfirst` captured; also the files a failing `recheck` names |
 

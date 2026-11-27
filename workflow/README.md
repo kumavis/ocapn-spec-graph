@@ -149,9 +149,9 @@ dependency and file hashes are untouched. It refuses, changing nothing, if the
 unit is not otherwise fresh, if its files differ from the lock, or if anything
 fails; on failure it prints the failing constraint requirement IDs with
 file:line, and those files are what gets regenerated
-(`briefs/selective-code.md`, then `lock --selective`, which for a unit whose
-node is unchanged needs the unit to be in `recheck`: the failing recheck is
-its red-first evidence). So a loosened or removed constraint costs one
+(`briefs/selective-code.md`, then `mutate --changed` and `lock --selective`,
+which for a unit whose node is unchanged needs the unit to be in `recheck`:
+the failing recheck is its red-first evidence). So a loosened or removed constraint costs one
 `recheck` and no regeneration; a tightened one regenerates only what fails.
 Nobody edits code by hand.
 
@@ -177,7 +177,7 @@ from the cheapest to the most thorough:
 
 | Tier | Code | Checks | Evidence | Lock |
 |---|---|---|---|---|
-| **Selective patch** | only the files citing the changed requirements, rewritten by an implementer who sees them | only the checks citing the changed requirements | red-first: the new checks fail on the old code (`redfirst`) | `lock --selective` (a patch) |
+| **Selective patch** | only the files citing the changed requirements, rewritten by an implementer who sees them | only the checks citing the changed requirements | red-first: the new checks fail on the old code (`redfirst`); mutation of the changed lines: they reject near-misses of the new code (`mutate --changed`) | `lock --selective` (a patch) |
 | **Blind reimplementation** | all of it, from the spec alone, by an implementer who never sees the old code | only the checks for the changed requirements; the rest stand | the comparison with the old generation (`compare`) | `lock`: no old code survives, so the patch counter returns to 0 |
 | **Full regeneration** | all of it | all of them | the comparison with the old generation (`compare`) | `lock` |
 
@@ -200,8 +200,9 @@ The two tiers that regenerate all the code end with a comparison of the new
 generation with the old one ("Comparing generations", below); the rest of
 this section is the selective patch. It regenerates only the checks and the
 code that cite the changed requirements. The tool tells which requirements
-changed, gates the path on red-first evidence, and caps how far a unit may
-drift from its last full generation.
+changed, gates the path on red-first evidence and on the mutation of the
+changed lines, and caps how far a unit may drift from its last full
+generation.
 
 **What the lock records.** Beside the node hash, `lock.json` records a hash of
 each requirement's text (from its bold ID to the next requirement bullet or
@@ -252,7 +253,7 @@ Then:
    | Verdict | Meaning | Next |
    |---|---|---|
    | **captured** | at least one failing test cites a changed ID, and no failing test cites none of them | step 4 |
-   | **not captured** | no test fails | a clarification: `lock --clarification <unit>` (step 6); a behaviour change: the checks did not capture it, so get a distinguishing test written, or regenerate the whole unit |
+   | **not captured** | no test fails | a clarification: `lock --clarification <unit>` (step 7); a behaviour change: the checks did not capture it, so get a distinguishing test written, or regenerate the whole unit |
    | **unrelated failures** | a failing test cites none of the changed IDs | the regenerated checks broke something, or the old code was already wrong; do not proceed selectively until it is explained |
 
    A declared clarification that comes out captured was a behaviour change
@@ -265,10 +266,21 @@ Then:
    (`briefs/selective-code.md`).
 5. **Run the whole unit's suite.** All green, including everything unrelated
    to the change.
-6. **A narrow adversarial pass** aimed at the changed requirements (code and
+6. **`mutate <unit> --changed`** runs every mechanical mutant (no sample)
+   whose replaced text touches a line of an implementation file that differs
+   from the commit holding the previous locked generation (`--ref`, default
+   `HEAD`; so the patch is not committed before its lock), plus any
+   `--extra` mutants. Red-first showed that the new checks reject the old
+   code; this shows that they reject near-misses of the new code, which a
+   patch written against a handful of failing test names can pass with room
+   to spare. Every survivor on the changed lines is classified, by the
+   coordinator or by a fresh check adversary, never by the agent that wrote
+   the patch; a `gap` gets a killing test, ported as an `adv-` file, and the
+   run is repeated (the check hash changed).
+7. **A narrow adversarial pass** aimed at the changed requirements (code and
    checks), the adjudication review of its rulings, then the lock:
    `lock --selective <unit>` after a captured change, `lock --clarification
-   <unit>` after a clarification.
+   <unit>` after a clarification (no code changed, so no step 6).
 
 The lock forms:
 
@@ -282,12 +294,25 @@ The lock forms:
 `lock --selective` refuses unless there is a `redfirst.json` recorded for the
 node as it now stands whose verdict was captured, the `## Contract` section is
 unchanged since the lock, the cumulative changed fraction does not exceed
-`maxChanged`, the patch count would not exceed `maxPatches`, and the full
-check passes. It warns, without refusing, when an implementation file changed
-that cites none of the changed IDs, and lists those files. It writes the new
-lock with `generation.patches` one higher and the changed IDs added to
-`generation.changed`, and deletes `redfirst.json` (every lock form deletes
-it: the evidence belongs to the change the lock concludes).
+`maxChanged`, the patch count would not exceed `maxPatches`, the mutation of
+the changed lines is complete, and the full check passes. The mutation is
+complete when `mutation.json` is current for the implementation and the
+checks as they stand, carries the changed set of a `mutate --changed` run
+taken against a commit whose implementation files are the ones `lock.json`
+records, gives every mutant of that set an outcome, and none of them is a
+survivor left unclassified or classed `gap`; the refusal says which of these
+fails and the command to run. Where every other lock form only warns about
+mutation evidence, this one refuses: a patch is the cheapest tier, and the
+mutation of the lines it touched is what stands in for the full adversarial
+review it skips. Before writing the lock it prints the classified survivors
+of the changed set (id, file:line, original → replacement, class, note),
+or that all of the changed-line mutants were killed, so that the rulings are
+in the record of the lock. It warns, without refusing, when an
+implementation file changed that cites none of the changed IDs, and lists
+those files. It writes the new lock with `generation.patches` one higher and
+the changed IDs added to `generation.changed`, and deletes `redfirst.json`
+(every lock form deletes it: the evidence belongs to the change the lock
+concludes); `mutation.json` stays.
 `lock --clarification` refuses unless the unit is `stale-body` with a lock
 that has per-requirement hashes, the `## Contract` section is unchanged,
 every implementation file is byte-identical to the lock (check files may have
@@ -326,8 +351,8 @@ three; the rest are judged by the coordinator before step 2:
   pins the behaviour.
 
 Passing checks only prove what the checks cover. Mutation testing of suites
-that were fully green has found real gaps every time it has been run, so step
-6 is not optional.
+that were fully green has found real gaps every time it has been run, so
+steps 6 and 7 are not optional; the tool enforces step 6.
 
 An illustrative case: a blind check for `CODEC-DEC-3` disagrees with the
 code; the owner rules on the reading; the node's text is clarified with a
@@ -335,10 +360,14 @@ vector that tells the readings apart. `plan textcodec` lists `CODEC-DEC-3`
 as changed, two tests and one code location citing it, and "selective path
 available". The `CODEC-DEC-3` tests are regenerated; `redfirst textcodec`
 reports them failing on the old code: captured. The one file of `textcodec`
-carrying `// req: CODEC-DEC-3` is regenerated; the whole suite passes; a
+carrying `// req: CODEC-DEC-3` is regenerated; the whole suite passes;
+`mutate textcodec --changed` runs the 14 mutants on the lines the patch
+changed: 13 are killed, and the coordinator classes the survivor, a `<=`
+where `<` cannot differ for the lengths the code reaches, as equivalent; a
 narrow adversarial pass on `CODEC-DEC-3` finds nothing, the adjudication
-reviewer agrees with the rulings, and `lock --selective textcodec` takes the
-patch counter from 0 to 1 and `generation.changed` to `[CODEC-DEC-3]`. Had
+reviewer agrees with the rulings, and `lock --selective textcodec` prints
+that classification, takes the patch counter from 0 to 1 and
+`generation.changed` to `[CODEC-DEC-3]`. Had
 the owner only reworded `CODEC-DEC-3`, `redfirst` would have found nothing
 failing and `lock --clarification textcodec` would have left both alone.
 
@@ -683,11 +712,16 @@ mutants       [ { id, file, line, op, original, replacement, outcome, killedBy, 
               5; for an invalid mutant, why); class null | equivalent | unpromised | gap
 retained      [ { id, class, note } ]: classes of survivors whose outcomes went stale, kept until the
               mutant runs again
+changed       null, or { ref, commit, ids, lines }: the changed set of the last `mutate --changed` run;
+              ref as given and the commit it named, ids every mechanical mutant on a changed line,
+              lines { "<file>": [[first, last], ...] } the added or modified lines of each
+              implementation file that differs from the commit (a file the commit lacks: all of it)
 ```
 
 When `implHash` or `checkHash` no longer matches, the outcomes are stale and
-are discarded by the next run; the class and note of a survivor that
-survives again are kept.
+are discarded by the next run, the `changed` record with them; the class and
+note of a survivor that survives again are kept. A run without `--changed`
+keeps a current `changed` record.
 
 `compare.json` records the comparison with the previous generation
 ("Comparing generations"):
@@ -814,9 +848,16 @@ the ones that matter.
   it is a survivor.
 - **Selection.** By default every mutant; `--sample <n>` a seeded sample
   stratified over file × operator (`--seed`), extras always; `--only <ids>`
-  exactly those. Outcomes accumulate in `mutation.json` for the
-  implementation and checks they were recorded for: a mutant with an outcome
-  is not run again unless `--rerun`.
+  exactly those; `--changed [--ref <ref>]` every mechanical mutant whose
+  replaced text touches a line of an implementation file that differs from
+  that file at the ref (default `HEAD`): the lines `git diff -U0` reports
+  added or modified, all of a file the ref does not have, none for lines only
+  deleted. It never samples (`--sample` with it is a usage error), extras
+  still run, and the project must be inside a git repository. The changed
+  set is recorded in `mutation.json` as `changed`; when no implementation
+  line differs, the report says so and records an empty set. Outcomes
+  accumulate in `mutation.json` for the implementation and checks they were
+  recorded for: a mutant with an outcome is not run again unless `--rerun`.
 - **Classifying.** Each survivor is classed with `mutate <unit> --classify
   <id>=<class> [--note "..."]`: **equivalent** (no promised behaviour
   changes: say which behaviour the node does not state), **unpromised** (the
@@ -832,8 +873,12 @@ the ones that matter.
   the survivors grouped by class, unclassified first; the mutation score,
   killed ÷ (run − invalid − equivalent − unpromised); and how many generated
   mutants were not run. It exits 0 only when no survivor is unclassified and
-  none is a gap. `lock`, in every form, warns (without refusing) when
-  `mutation.json` is missing or stale, or has unclassified or gap survivors.
+  none is a gap. A `--changed` run also gives the changed lines and the
+  counts of the changed set, lists only the survivors of the changed set and
+  the extras, and decides its exit code by them alone. `lock --selective`
+  refuses while the changed set is incomplete ("Changing a requirement");
+  every lock form warns (without refusing) when `mutation.json` is missing
+  or stale, or has unclassified or gap survivors anywhere in the unit.
 
 Gap-closing tests are written by an agent that saw the code, so they are not
 blind. They are kept, in files named `adv-*.test.ts`, and each must be
@@ -867,9 +912,10 @@ node <workflow>/tools/specgraph.ts --root <project> [--json] <command>
 | `check [id...] [--allow-unlocked-changes]` | constraint checks and unit tests (default: every unit in `gen/`); a locked unit whose files differ from `lock.json` fails (HAND-EDIT) |
 | `plan <id>` | read-only, for a `stale-body` unit: the changed, added and removed requirement IDs, the checks to regenerate, the code to re-check, whether vector data must be re-extracted, and the verdict (selective path available, or full regeneration required, with the reasons and the dependants to recheck) |
 | `redfirst <id>` | after the checks for the changed IDs were regenerated and before any code is: run the unit's tests against the old code, write `gen/<id>/redfirst.json`, print captured / not captured / unrelated failures; refuses unless the unit is `stale-body`, its implementation files match the lock and `plan` allows the selective path |
-| `lock [--selective \| --clarification] <id>` | write `gen/<id>/lock.json`, only if `check <id>` passes and no blocking hole is open for the unit. Full lock: resets the generation. `--selective`: needs a captured `redfirst.json` for the current node (or, with the node unchanged, a unit in `recheck`), an unchanged contract, the thresholds; adds a patch. `--clarification`: needs no implementation file changed and an unchanged contract; keeps the generation. Every form warns, without refusing, when `mutation.json` is missing, stale, or has unclassified or gap survivors; the full form also when the unit replaces a committed generation and has no `compare.json` for the node and implementation as they stand |
+| `lock [--selective \| --clarification] <id>` | write `gen/<id>/lock.json`, only if `check <id>` passes and no blocking hole is open for the unit. Full lock: resets the generation. `--selective`: needs a captured `redfirst.json` for the current node (or, with the node unchanged, a unit in `recheck`), an unchanged contract, the thresholds, and a complete mutation of the changed lines (a current `mutation.json` whose `changed` set, taken against the commit holding the locked generation, has every outcome and no unclassified or `gap` survivor); prints that set's classified survivors before it writes the lock; adds a patch. `--clarification`: needs no implementation file changed and an unchanged contract; keeps the generation. Every form warns, without refusing, when `mutation.json` is missing, stale, or has unclassified or gap survivors; the full form also when the unit replaces a committed generation and has no `compare.json` for the node and implementation as they stand |
 | `recheck [id...]` | after a constraint or a dependency's contract changed: run checks and tests; on success rewrite only the lock's constraint and dependency hashes (default: every unit in `recheck` and every `stale-dep` unit whose dependencies are fresh, in build order) |
 | `mutate <id> [--sample <n>] [--seed <s>] [--only <id,...>] [--rerun] [--jobs <n>] [--extra <file.json>]` | mutation testing of the unit's checks: generate the mechanical mutants (and the extras), run the selected ones not yet run for this implementation and these checks (`--jobs`, default 2, in parallel; the baseline first, alone and at that concurrency), confirm alone those killed only by timing or memory checks, write `gen/<id>/mutation.json`, report counts, score and survivors; exits 1 while a survivor is unclassified or a gap |
+| `mutate <id> --changed [--ref <ref>] [--rerun] [--jobs <n>] [--extra <file.json>]` | every mechanical mutant (never a sample) on a line of an implementation file that differs from the commit at `<ref>` (default `HEAD`), and the extras; records the changed set as `changed` in `mutation.json`; reports the changed lines, the changed set's counts and survivors; exits 1 while a survivor of the changed set (or an extra) is unclassified or a gap. Needs git |
 | `mutate <id> --classify <mutant>=equivalent\|unpromised\|gap [--note <text>] ...` | record the class (and note) of survivors in `mutation.json`, then report |
 | `mutate <id> --show <mutant>` \| `--materialize <mutant> <dir>` \| `--list` | print a mutant as a unified diff \| write the mutated tree (the unit, its dependencies, `package.json`, `tsconfig.json`, `node_modules` linked) into `<dir>`, outside the project \| list every mutant generated for the implementation as it stands, with its outcome when it has one (the ids for `--only`) |
 | `compare <id> [--ref <ref>] [--cases <n>] [--seed <s>]` | compare the generation committed at `<ref>` (default `HEAD`) with the working tree: changed requirements; A, the cases of `check/compare.ts` (default 2000, seed 1) against both, explained and unexplained differences; B, the old checks on the new code; C, the new checks on the old code; the bench; write `gen/<id>/compare.json`; exits 0 only when clean (and for a first generation, with nothing to compare) |
@@ -915,7 +961,12 @@ What the tool enforces today:
   for `redfirst`, `lock --selective` and `lock --clarification`; no
   implementation change for `lock --clarification`; the thresholds
   (`maxPatches` and `maxChanged` refuse, `warnPatches` and `warnChanged`
-  warn), and the warning for changed files that cite none of the changed IDs;
+  warn), the warning for changed files that cite none of the changed IDs;
+  and the mutation of the changed lines (`lock --selective` refuses unless
+  `mutation.json` is current, holds the changed set of a `mutate --changed`
+  run taken against the commit with the locked generation, every mutant of
+  it has an outcome and no survivor of it is unclassified or a gap, and it
+  prints that set's classified survivors);
 - **recheck** without regeneration, after a constraint change or a
   dependency's contract change, refusing on drift, on a dependency that is
   not fresh, or on failure;
@@ -926,8 +977,9 @@ What the tool enforces today:
   sample, the isolated copies, the green baseline alone and at the chosen
   concurrency, the timeout, the outcomes and the confirmation pass, the
   accumulation of outcomes and their staleness by implementation and check
-  hashes, the score and the exit code; and `lock`'s warnings about missing,
-  stale, unclassified or gap evidence;
+  hashes, the score and the exit code, the changed set of `--changed` (lines
+  from `git diff` against the ref, every mutant touching them); and `lock`'s
+  warnings about missing, stale, unclassified or gap evidence;
 - **generation comparison**: the old generation from git, the changed
   requirements from its lock, the three cross-checks with their split into
   explained and unexplained differences and expected failures and findings,
@@ -954,10 +1006,12 @@ What is convention, carried by the briefs and the coordinator, not enforced:
 - in a blind reimplementation: that the implementer saw neither the old code
   nor its history (the tool sees only the comparison);
 - the judgment over the tools' evidence: the classification of every
-  survivor, the semantic mutants, the killing test and the `check-gap` hole
+  survivor (the tool sees that a class was given, not that it is right; on
+  the selective path, that it was not given by the agent that wrote the
+  patch), the semantic mutants, the killing test and the `check-gap` hole
   for every gap, the ruling on every difference `compare` reports, and that
-  the new generation is kept whole; `lock` warns about missing evidence but
-  does not refuse;
+  the new generation is kept whole; `lock` warns about missing evidence but,
+  except for the changed lines of a selective patch, does not refuse;
 - the adversarial loop, and the rule that a unit is locked only after a
   round that finds nothing;
 - the blindness between roles (implementer never reads checks, check writer

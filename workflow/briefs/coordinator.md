@@ -55,7 +55,8 @@ This is also the third tier of a change (full regeneration, below).
 7. **Lock.** `lock <unit>` (a full lock: the patch counter returns to 0).
    Read its warnings: no `mutation.json`, a stale one, unclassified or `gap`
    survivors, or a replaced generation with no comparison mean a step was
-   skipped; go back to it rather than committing the lock. Commit.
+   skipped; go back to it rather than committing the lock (a full lock only
+   warns; `lock --selective` refuses on its changed lines). Commit.
 
 Units are generated in the build order `status` prints. When a unit's
 `## Contract` changed, the unit itself takes a full generation; once it is
@@ -97,7 +98,7 @@ decides.
 5. **Red first.** Run `redfirst <unit>` yourself, before any code is
    regenerated, and follow its verdict (the table in the method):
    - **captured**: go to step 6;
-   - **not captured**: for a declared clarification, go to step 7 and lock
+   - **not captured**: for a declared clarification, go to step 8 and lock
      with `lock --clarification <unit>`; for a behaviour change, the checks do
      not capture it: have a distinguishing test written (`selective-checks.md`
      again) and rerun `redfirst`, or take a blind reimplementation;
@@ -110,19 +111,39 @@ decides.
    `redfirst.json`. If it asks for expected-versus-actual output of a failing
    test, give it that output from your own run, never test source. Run the
    whole suite yourself (`check <unit> --allow-unlocked-changes`).
-7. **Narrow adversarial pass** on the changed requirements (both adversary
+7. **Mutation of the changed lines.** Run `mutate <unit> --changed` yourself,
+   with nothing under `gen/<unit>/` committed since the lock: the changed
+   lines are taken against `HEAD`, which must hold the locked generation (if
+   you committed the patch already, name the commit that holds the locked
+   generation with `--ref`; the report notes when the ref does not hold it,
+   and the lock refuses such a set). It runs every mechanical mutant on those
+   lines, never a sample. Red-first showed the new checks reject the old
+   code; this shows they reject near-misses of the new code. Classify every
+   survivor of the changed set yourself, or have a fresh check adversary do
+   it in step 8 (`adversary-checks.md`, narrowed), never the agent that
+   wrote the patch: it would be judging its own code. Each class is a
+   ruling, as in "Mutation testing" below; for a `gap`, the killing test is
+   ported as an `adv-` file and `mutate <unit> --changed` is run again (the
+   check hash changed, so the outcomes are stale and run anew, classes of
+   survivors that still survive kept).
+8. **Narrow adversarial pass** on the changed requirements (both adversary
    briefs, narrowed), findings as in a full generation, the adjudication
    review of the new rulings, then `lock --selective <unit>` (after a
    captured change) or `lock --clarification <unit>` (after a clarification).
-   Run `mutate <unit>` again first (the check adversary's narrow pass does,
-   with `--only` the mutants of the files it rewrote): the lock warns while
-   `mutation.json` is stale. If `lock --selective` warns that implementation
-   files changed which cite none of the changed IDs, find out why before you
-   commit. Commit.
+   Any test ported in this step makes `mutation.json` stale: run
+   `mutate <unit> --changed` again before the lock, which refuses otherwise.
+   `lock --selective` prints the classified survivors of the changed set
+   before it writes the lock; read them once more as the rulings they are.
+   If it warns that implementation files changed which cite none of the
+   changed IDs, find out why before you commit. Commit.
 
 `lock --selective` refuses without a captured `redfirst.json` for the node as
 it now stands, when the contract changed, when the cumulative changed
-fraction is above `maxChanged` (0.40), or beyond `maxPatches` (5);
+fraction is above `maxChanged` (0.40), or beyond `maxPatches` (5), and
+without a complete mutation of the changed lines (`mutation.json` missing or
+stale, no `changed` set, one taken against a commit that does not hold the
+locked generation, a mutant of the set without an outcome, or a survivor of
+it unclassified or classed `gap`; the refusal names the command to run);
 `lock --clarification` refuses when any implementation file changed. When
 either refuses for a threshold, take a blind reimplementation; for the
 contract, a full regeneration. A full lock resets the patch counter and the
@@ -171,9 +192,11 @@ After a constraint is added, changed or removed, `status` shows the in-scope
 locked units as `recheck`. Run `recheck`. Units that pass are done: only their
 lock's constraint hashes change. For a unit that fails, spawn
 `selective-code.md` with the failing constraint requirement IDs and the files
-`recheck` printed, run the unit's check yourself, then `lock --selective
-<unit>` (with the node unchanged, the failing recheck is the red-first
-evidence; the unit must still be in `recheck`). Commit.
+`recheck` printed, run the unit's check yourself, then
+`mutate <unit> --changed` with its survivors classified as in step 7 of a
+selective patch, then `lock --selective <unit>` (with the node unchanged,
+the failing recheck is the red-first evidence; the unit must still be in
+`recheck`). Commit.
 
 ## Running agents
 
@@ -222,8 +245,10 @@ it again.
 
 ## Mutation testing
 
-`mutate` is run by the check adversary (and by you after porting tests); its
-survivors are classified with `--classify`. Read the classifications in
+`mutate` is run by the check adversary (and by you after porting tests, and
+with `--changed` on the selective path); its survivors are classified with
+`--classify`, on the selective path by you or a fresh check adversary, never
+by the agent that wrote the patch. Read the classifications in
 `mutation.json` as rulings: an `equivalent` must name the behaviour the node
 does not state, an `unpromised` is a spec gap and gets a hole, a `gap` gets a
 `check-gap` hole whose evidence is the killing test, and the test is ported

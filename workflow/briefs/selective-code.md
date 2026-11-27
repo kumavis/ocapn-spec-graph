@@ -54,6 +54,15 @@ and `npx tsc --noEmit -p <project-root>`. You may read failing test names and
 their expected-versus-actual output from that output but must not open the
 test files.
 
+After you report, the coordinator runs `specgraph mutate <unit> --changed`:
+every mechanical mutant on the lines you changed runs against the checks,
+and each survivor is classified by the coordinator or a fresh check
+adversary before the selective lock, never by you. Write no line the node
+and the constraints do not call for, and leave unchanged lines as they are:
+a gratuitous edit only widens the changed set. Do not run `mutate` or
+classify anything yourself, and commit nothing: the changed lines are taken
+against the commit that holds the locked generation.
+
 Report: files rewritten with line counts; the suite result (all green, or
 each failing test name with its requirement ID and output). A failure tells
 you which requirement and which vector the code gets wrong; satisfy the

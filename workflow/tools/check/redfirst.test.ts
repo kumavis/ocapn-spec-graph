@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadSpec, readLock } from '../specgraph.ts';
-import { ALPHA5_FILES, type Fixture, makeFixture } from './fixture.ts';
+import { ALPHA5_FILES, type Fixture, gitCommitAll, makeFixture, mutateChanged, runIn } from './fixture.ts';
 
 function withLocked(fn: (f: Fixture) => void, files: Record<string, string> = {}): void {
   const f = makeFixture({ ...ALPHA5_FILES, ...files });
@@ -11,6 +11,19 @@ function withLocked(fn: (f: Fixture) => void, files: Record<string, string> = {}
     assert.equal(f.run('lock', 'alpha').code, 0);
     assert.equal(f.run('lock', 'beta').code, 0);
     fn(f);
+  } finally {
+    f.cleanup();
+  }
+}
+
+/** withLocked, with the locked generation committed: the ref a selective patch's changed lines are taken against. */
+async function withCommitted(fn: (f: Fixture) => Promise<void>): Promise<void> {
+  const f = makeFixture(ALPHA5_FILES);
+  try {
+    assert.equal(f.run('lock', 'alpha').code, 0);
+    assert.equal(f.run('lock', 'beta').code, 0);
+    gitCommitAll(f, 'locked');
+    await fn(f);
   } finally {
     f.cleanup();
   }
@@ -185,22 +198,33 @@ test('redfirst.json is evidence, not code: excluded from file hashes and from ha
   });
 });
 
-test('lock --selective: the whole path — plan, redfirst, code, lock', () => {
-  withLocked((f) => {
+test('lock --selective: the whole path — plan, redfirst, code, mutate --changed, lock', async () => {
+  await withCommitted(async (f) => {
     const before = lockOf(f);
     editMulReq(f);
     assert.equal(JSON.parse(f.run('plan', 'alpha', '--json').stdout).verdict, 'selective');
     editMulTest(f);
     assert.equal(f.run('redfirst', 'alpha').code, 0);
-    // before the code is regenerated, the check fails
+    // before the code is regenerated: no mutation of the changed lines yet
     let r = f.run('lock', '--selective', 'alpha');
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /refusing to lock alpha --selective: no gen\/alpha\/mutation\.json: the changed lines have not been mutation-tested \(mutate alpha --changed\)/);
+    // no implementation line changed yet, so the changed set is empty; the check still fails
+    assert.equal((await mutateChanged(f, 'alpha')).code, 0);
+    r = f.run('lock', '--selective', 'alpha');
     assert.equal(r.code, 1);
     assert.match(r.stderr, /refusing to lock alpha --selective: check failed/);
     assert.equal(f.exists('gen/alpha/redfirst.json'), true, 'a refused lock keeps the evidence');
     editMulCode(f);
+    // the code changed since the mutation run
+    assert.match(f.run('lock', '--selective', 'alpha').stderr, /refusing to lock alpha --selective: gen\/alpha\/mutation\.json is stale: the implementation changed since it was recorded \(mutate alpha --changed\)/);
+    const m = await mutateChanged(f, 'alpha');
+    assert.equal(m.code, 0, m.stdout + m.stderr);
+    assert.match(m.stdout, /changed lines against HEAD \([0-9a-f]{12}\): mul\.ts 3\n/);
     r = f.run('lock', '--selective', 'alpha');
     assert.equal(r.code, 0, r.stdout + r.stderr);
-    assert.equal(r.stdout, [
+    assert.match(r.stdout, /^mutation of the changed lines \(against HEAD \([0-9a-f]{12}\)\): (the one changed-line mutant was|all \d+ changed-line mutants were) killed\n/);
+    assert.equal(r.stdout.split('\n').slice(1).join('\n'), [
       'locked gen/alpha/ (7 files, 6 tests passed; selective patch 1 since the last full lock)',
       '  requirements changed since the last full lock: ALPHA-MUL-1 (1 of 5)',
       '  removed gen/alpha/redfirst.json',
@@ -218,11 +242,15 @@ test('lock --selective: the whole path — plan, redfirst, code, lock', () => {
     assert.equal(statusOf(f).status, 'fresh');
     assert.equal(statusOf(f, 'beta').status, 'fresh', 'the contract did not change');
 
-    // a second patch grows generation.changed; a full lock resets it
+    // a second patch grows generation.changed; a full lock resets it. The first patch is
+    // committed, as the coordinator commits after each lock: its changed lines are taken against it.
+    gitCommitAll(f, 'patch 1');
     f.edit('spec/nodes/alpha.md', 'returns the negation of x.', 'returns the negation of x, and `neg(0)` is 0, not -0.');
     f.edit('gen/alpha/check/more.test.ts', 'assert.equal(neg(2), -2);', 'assert.equal(neg(2), -2);\n  assert.equal(neg(0), 0);');
     assert.equal(f.run('redfirst', 'alpha').code, 0);
     f.edit('gen/alpha/neg.ts', 'return -x;', 'return 0 - x;');
+    assert.equal((await mutateChanged(f, 'alpha')).code, 0);
+    assert.deepEqual(JSON.parse(f.read('gen/alpha/mutation.json')).changed.lines, { 'neg.ts': [[3, 3]] });
     r = f.run('lock', '--selective', 'alpha');
     assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /requirements changed since the last full lock: ALPHA-MUL-1, ALPHA-NEG-1 \(2 of 5\)/);
@@ -233,8 +261,8 @@ test('lock --selective: the whole path — plan, redfirst, code, lock', () => {
   });
 });
 
-test('lock --selective: warns about changed implementation files that cite none of the changed IDs', () => {
-  withLocked((f) => {
+test('lock --selective: warns about changed implementation files that cite none of the changed IDs', async () => {
+  await withCommitted(async (f) => {
     editMulReq(f);
     editMulTest(f);
     assert.equal(f.run('redfirst', 'alpha').code, 0);
@@ -242,6 +270,13 @@ test('lock --selective: warns about changed implementation files that cite none 
     f.edit('gen/alpha/add.ts', 'return a + b;', 'return b + a;');
     f.write('gen/alpha/util.ts', 'export const one = 1;\n');
     f.rm('gen/alpha/types.ts');
+    // the new file is changed wholly; nothing uses it, so its two num mutants survive until classed
+    let m = await mutateChanged(f, 'alpha');
+    assert.equal(m.code, 1, m.stdout + m.stderr);
+    const surv: { id: string; file: string }[] = JSON.parse(f.read('gen/alpha/mutation.json')).mutants.filter((y: { outcome: string }) => y.outcome === 'survived');
+    assert.deepEqual(surv.map((x) => x.file), ['util.ts', 'util.ts']);
+    m = await runIn(f, ['mutate', 'alpha', ...surv.flatMap((x) => ['--classify', `${x.id}=equivalent`, '--note', 'nothing uses util.ts'])]);
+    assert.equal(m.code, 0, m.stdout + m.stderr);
     const r = f.run('lock', '--selective', 'alpha');
     assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /warning: implementation files changed that cite none of the changed requirements \(ALPHA-MUL-1\): add\.ts \(modified\), types\.ts \(removed\), util\.ts \(added\)/);

@@ -43,7 +43,13 @@ with the new text, touching only what cites `<req-ids>`:
    cases for added IDs, `ids` that name the changed requirements wherever
    they decide an outcome.
 2. For a behaviour change, make sure at least one test tells old from new: it
-   passes only under the new text. Use the vector the edit came with.
+   passes only under the new text. Use the vector the edit came with. Then
+   pin the new text, not only the difference: once the code is rewritten,
+   every mechanical mutant on its changed lines is run against these checks
+   (`mutate <unit> --changed`), and a survivor there blocks the selective
+   lock until it is ruled on. Test the boundaries and the error cases the
+   changed requirements state, so that a near-miss of the new behaviour
+   fails as surely as the old behaviour does.
 3. Typecheck (`npx tsc --noEmit -p <project-root>`; only errors in `check/`
    are yours).
 

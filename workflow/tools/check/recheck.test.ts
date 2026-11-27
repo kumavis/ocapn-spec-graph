@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { loadSpec, readLock } from '../specgraph.ts';
-import { type Fixture, makeFixture } from './fixture.ts';
+import { type Fixture, gitCommitAll, makeFixture, mutateChanged } from './fixture.ts';
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -199,15 +199,22 @@ test('recheck: refuses hand edits, stale or missing units, unknown nodes and an 
   });
 });
 
-test('recheck status: lock and lock --selective clear it (a lock recomputes every hash)', () => {
-  withLocked((f) => {
+test('recheck status: lock and lock --selective clear it (a lock recomputes every hash)', async () => {
+  const f = makeFixture();
+  try {
+    assert.equal(f.run('lock', 'alpha').code, 0);
+    assert.equal(f.run('lock', 'beta').code, 0);
+    gitCommitAll(f, 'locked');
     loosen(f);
+    assert.equal((await mutateChanged(f, 'alpha')).code, 0);
     assert.equal(f.run('lock', '--selective', 'alpha').code, 0);
     assert.equal(f.run('lock', 'beta').code, 0);
     const s = statuses(f);
     assert.deepEqual(s.map((n) => n.status), ['fresh', 'fresh']);
     assert.equal(JSON.parse(f.read('gen/alpha/lock.json')).generation.patches, 1);
-  });
+  } finally {
+    f.cleanup();
+  }
 });
 
 // A dependency's contract changed: the dependant is rechecked, and regenerated only if that fails.

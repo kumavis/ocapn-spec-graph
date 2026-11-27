@@ -359,7 +359,8 @@ test('mutate: mutation.json — contents, accumulation, staleness, classes kept 
     let r = await only(killed, survived, survived2);
     assert.equal(r.code, 1);
     const rec = record(f);
-    assert.deepEqual(Object.keys(rec), ['implHash', 'checkHash', 'baselineMs', 'operators', 'generated', 'mutants', 'retained']);
+    assert.deepEqual(Object.keys(rec), ['implHash', 'checkHash', 'baselineMs', 'operators', 'generated', 'mutants', 'retained', 'changed']);
+    assert.equal(rec.changed, null, 'no --changed run');
     assert.match(rec.implHash, /^[0-9a-f]{64}$/);
     assert.match(rec.checkHash, /^[0-9a-f]{64}$/);
     assert.ok(rec.baselineMs > 0);

@@ -4,8 +4,10 @@
 // the TypeScript AST by named operators, each with a stable id. Each mutant runs in a copy of
 // the unit and the units it depends on, outside the project, under the test supervisor of
 // specgraph.ts. Outcomes accumulate in gen/<unit>/mutation.json, keyed by hashes of the
-// implementation and of the checks. Agents keep the judgment: they classify the survivors
-// and write the tests that kill the ones that are gaps.
+// implementation and of the checks. `--changed` runs every mutant on the lines that differ
+// from a git ref and records that changed set, which `lock --selective` requires complete.
+// Agents keep the judgment: they classify the survivors and write the tests that kill the
+// ones that are gaps.
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -22,11 +24,15 @@ import {
   filesHash,
   firstLine,
   fmtIssue,
+  git,
+  implAtCommit,
+  implDriftAt,
   isImplFile,
   isInside,
   isPlainObject,
   loadSpec,
   plural,
+  readLock,
   runSupervisedAsync,
   sha256,
   testFilesOf,
@@ -90,6 +96,22 @@ export interface MutationRecord {
   mutants: MutantRecord[];
   /** Classifications of survivors whose outcomes were discarded as stale, kept until each mutant runs again. */
   retained: { id: string; class: SurvivorClass; note: string }[];
+  /** The changed set of the last `--changed` run for these hashes; null when there was none. */
+  changed: ChangedRecord | null;
+}
+
+/** Line ranges, 1-based and inclusive, per unit-relative implementation file. */
+export type ChangedLines = Record<string, [number, number][]>;
+
+/** mutation.json `changed`: what `mutate --changed` took as the changed lines, and the mutants on them. */
+export interface ChangedRecord {
+  /** The ref as given (default HEAD), and the commit it named. */
+  ref: string;
+  commit: string;
+  /** Every mechanical mutant whose span touches a changed line, sorted. */
+  ids: string[];
+  /** The added or modified lines of each implementation file that differs from the commit (a new file: all of it). */
+  lines: ChangedLines;
 }
 
 // ---------------------------------------------------------------------------
@@ -572,7 +594,23 @@ export function readMutation(root: string, unit: string): MutationRecord | null 
     const x = ops[o];
     return typeof x === 'number' ? x : 0;
   });
-  return { implHash, checkHash, baselineMs, operators, generated, mutants: recs, retained: kept };
+  const ch = v['changed'];
+  let changed: ChangedRecord | null = null;
+  if (ch !== undefined && ch !== null) {
+    if (!isPlainObject(ch) || typeof ch['ref'] !== 'string' || typeof ch['commit'] !== 'string' || !Array.isArray(ch['ids']) || !ch['ids'].every((x) => typeof x === 'string') || !isPlainObject(ch['lines'])) return 'invalid';
+    const lines: ChangedLines = {};
+    for (const [f, rs] of Object.entries(ch['lines'])) {
+      if (!Array.isArray(rs)) return 'invalid';
+      const ranges: [number, number][] = [];
+      for (const r of rs) {
+        if (!Array.isArray(r) || r.length !== 2 || typeof r[0] !== 'number' || typeof r[1] !== 'number') return 'invalid';
+        ranges.push([r[0], r[1]]);
+      }
+      lines[f] = ranges;
+    }
+    changed = { ref: ch['ref'], commit: ch['commit'], ids: ch['ids'].map(String), lines };
+  }
+  return { implHash, checkHash, baselineMs, operators, generated, mutants: recs, retained: kept, changed };
 }
 
 function writeMutation(root: string, unit: string, rec: MutationRecord): void {
@@ -583,6 +621,83 @@ function writeMutation(root: string, unit: string, rec: MutationRecord): void {
   };
   fs.writeFileSync(mutationPath(root, unit), JSON.stringify(sorted, null, 2) + '\n');
 }
+
+// ---------------------------------------------------------------------------
+// Changed lines (--changed)
+
+const lineCount = (text: string): number => (text === '' ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0));
+
+/** The added and modified lines (new side) of `git diff -U0` output, as merged ranges. */
+export function parseDiffLines(diff: string): [number, number][] {
+  const out: [number, number][] = [];
+  for (const m of diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
+    const start = Number(m[1]);
+    const count = m[2] === undefined ? 1 : Number(m[2]);
+    if (count === 0) continue; // a pure deletion: no line of the working tree is added or modified
+    const end = start + count - 1;
+    const last = out[out.length - 1];
+    if (last !== undefined && start <= last[1] + 1) last[1] = Math.max(last[1], end);
+    else out.push([start, end]);
+  }
+  return out;
+}
+
+/**
+ * The lines of the unit's implementation .ts files (`sources`) that differ from the same files
+ * at `ref`: per file, the ranges of added or modified lines (`git diff -U0`); a file the commit
+ * does not have counts wholly. Files without a changed line are left out.
+ */
+export function changedLines(root: string, unit: string, ref: string, sources: Map<string, string>): { commit: string; lines: ChangedLines } | { error: string } {
+  const top = git(['rev-parse', '--show-toplevel'], root);
+  if (!top.ok) return { error: top.out.includes('not on the PATH') ? 'git is not on the PATH (mutate --changed needs git)' : `the project (${root}) is not inside a git repository: --changed compares the implementation with a git ref, where the previous locked generation is` };
+  const c = git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], root);
+  if (!c.ok || c.out === '') return { error: `'${ref}' is not a commit in the repository (--changed compares with the commit that holds the previous locked generation; --ref names it)` };
+  const commit = c.out;
+  const old = implAtCommit(root, unit, commit);
+  if (typeof old === 'string') return { error: old };
+  const lines: ChangedLines = {};
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'specgraph-changed-'));
+  try {
+    for (const [rel, text] of sources) {
+      const before = old.get(rel);
+      if (before === undefined) {
+        const n = lineCount(text);
+        if (n > 0) lines[rel] = [[1, n]];
+        continue;
+      }
+      const abs = path.join(unitDirOf(root, unit), rel);
+      if (before.equals(fs.readFileSync(abs))) continue;
+      const was = path.join(tmp, 'old');
+      fs.writeFileSync(was, before);
+      const d = git(['diff', '--no-index', '--no-color', '--no-ext-diff', '--no-textconv', '-U0', '--', was, abs], root, [0, 1]);
+      if (!d.ok) return { error: `git diff failed for gen/${unit}/${rel}: ${d.out}` };
+      const ranges = parseDiffLines(d.out);
+      if (ranges.length > 0) lines[rel] = ranges;
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  return { commit, lines };
+}
+
+/** The lines a mutant's replaced text spans (first, last), 1-based. */
+export function mutantSpan(m: Pick<Mutant, 'line' | 'original'>): [number, number] {
+  const body = m.original.endsWith('\n') ? m.original.slice(0, -1) : m.original;
+  return [m.line, m.line + (body.match(/\n/g) ?? []).length];
+}
+
+/** The mechanical mutants whose replaced text touches a changed line. */
+export function changedMutants(mutants: readonly Mutant[], lines: ChangedLines): Mutant[] {
+  return mutants.filter((m) => {
+    const [a, b] = mutantSpan(m);
+    return (lines[m.file] ?? []).some(([s, e]) => s <= b && e >= a);
+  });
+}
+
+const fmtLines = (lines: ChangedLines): string =>
+  Object.entries(lines)
+    .map(([f, rs]) => `${f} ${rs.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(', ')}`)
+    .join('; ');
 
 // ---------------------------------------------------------------------------
 // Report
@@ -634,19 +749,98 @@ function fmtSurvivor(m: MutantRecord): string {
   return `    ${m.id}  ${m.file}:${m.line}  ${m.op}  ${change}${m.note !== '' ? `  — ${m.note}` : ''}`;
 }
 
-function fmtReport(unit: string, rec: MutationRecord, s: MutationSummary, out: string[]): number {
+/** The changed set of a `--changed` run, for the report: its record and the extras run with it. */
+interface ChangedScope {
+  changed: ChangedRecord;
+  extraIds: string[];
+}
+
+/** What the changed set (and the extras run with it) came to; also the --json `changedSet`. */
+export interface ChangedSummary {
+  ref: string;
+  commit: string;
+  lines: ChangedLines;
+  mutants: number;
+  extra: number;
+  killed: number;
+  timeout: number;
+  survived: number;
+  invalid: number;
+  notRun: number;
+  unclassified: string[];
+  gap: string[];
+}
+
+function summarizeChanged(rec: MutationRecord, scope: ChangedScope): { summary: ChangedSummary; survivors: MutantRecord[]; outside: number } {
+  const byId = new Map(rec.mutants.map((m) => [m.id, m]));
+  const ids = [...scope.changed.ids, ...scope.extraIds];
+  const inScope = new Set(ids);
+  const recs = ids.flatMap((id) => {
+    const r = byId.get(id);
+    return r ? [r] : [];
+  });
+  const n = (o: Outcome): number => recs.filter((r) => r.outcome === o).length;
+  const survivors = recs.filter((r) => r.outcome === 'survived');
+  return {
+    summary: {
+      ref: scope.changed.ref,
+      commit: scope.changed.commit,
+      lines: scope.changed.lines,
+      mutants: scope.changed.ids.length,
+      extra: scope.extraIds.length,
+      killed: n('killed'),
+      timeout: n('timeout'),
+      survived: survivors.length,
+      invalid: n('invalid'),
+      notRun: ids.length - recs.length,
+      unclassified: survivors.filter((r) => r.class === null).map((r) => r.id),
+      gap: survivors.filter((r) => r.class === 'gap').map((r) => r.id),
+    },
+    survivors,
+    outside: rec.mutants.filter((m) => m.outcome === 'survived' && !inScope.has(m.id)).length,
+  };
+}
+
+function fmtSurvivorGroups(survivors: MutantRecord[], out: string[]): void {
+  for (const label of ['unclassified', 'gap', 'unpromised', 'equivalent'] as const) {
+    const ms = survivors.filter((m) => (label === 'unclassified' ? m.class === null : m.class === label));
+    if (ms.length === 0) continue;
+    out.push(`  ${label} (${ms.length}):`);
+    for (const m of ms) out.push(fmtSurvivor(m));
+  }
+}
+
+function fmtReport(unit: string, rec: MutationRecord, s: MutationSummary, out: string[], scope: ChangedScope | null = null): number {
   const ops = OPERATORS.map((o) => `${o} ${rec.operators[o]}`).join(', ');
+  if (scope !== null) {
+    const { summary: c } = summarizeChanged(rec, scope);
+    const at = `${c.ref} (${c.commit.slice(0, 12)})`;
+    out.push(Object.keys(c.lines).length > 0 ? `  changed lines against ${at}: ${fmtLines(c.lines)}` : `  changed lines against ${at}: none (no implementation line differs)`);
+    out.push(`  changed set: ${plural(c.mutants, 'mutant')} on those lines${c.extra > 0 ? `, and ${plural(c.extra, 'extra')}` : ''} (invalid ${c.invalid}, killed ${c.killed}, timeout ${c.timeout}, survived ${c.survived}); not run: ${c.notRun}`);
+  }
   out.push(`  generated: ${s.generated} (${ops})${s.extra > 0 ? `, ${plural(s.extra, 'extra')}` : ''}`);
   out.push(`  run: ${s.run} (invalid ${s.invalid}, killed ${s.killed}, timeout ${s.timeout}, survived ${s.survived}); not run: ${s.notRun}`);
   const score = s.score === null ? 'n/a' : `${(s.score * 100).toFixed(1)}%`;
   out.push(`  mutation score: ${s.scoreOf.killed} of ${s.scoreOf.of} = ${score} (killed and timed out, of run minus invalid, equivalent and unpromised)`);
+  const how = `classify every survivor (mutate ${unit} --classify <mutant>=equivalent|unpromised|gap [--note "..."]); for each gap write a killing test (mutate ${unit} --materialize <mutant> <dir>) and record a check-gap hole`;
+  if (scope !== null) {
+    const { summary: c, survivors, outside } = summarizeChanged(rec, scope);
+    if (survivors.length > 0) {
+      out.push(`survivors in the changed set (${survivors.length}):`);
+      fmtSurvivorGroups(survivors, out);
+    }
+    if (outside > 0) out.push(`  (${plural(outside, 'survivor')} outside the changed set: mutate ${unit} --list)`);
+    if (c.unclassified.length === 0 && c.gap.length === 0) {
+      out.push(`verdict: changed set: no unclassified survivor and no gap${c.notRun > 0 ? ` (${plural(c.notRun, 'mutant')} not run)` : ''}`);
+      return 0;
+    }
+    const parts = [c.unclassified.length > 0 ? `${c.unclassified.length} unclassified` : '', c.gap.length > 0 ? `${c.gap.length} gap` : ''].filter((x) => x !== '');
+    out.push(`verdict: changed set: ${parts.join(', ')} — ${how}; lock --selective ${unit} refuses until then`);
+    return 1;
+  }
   if (s.survived > 0) {
     out.push(`survivors (${s.survived}):`);
-    for (const [label, ms] of [['unclassified', s.unclassified], ['gap', s.byClass.gap], ['unpromised', s.byClass.unpromised], ['equivalent', s.byClass.equivalent]] as const) {
-      if (ms.length === 0) continue;
-      out.push(`  ${label} (${ms.length}):`);
-      for (const m of ms) out.push(fmtSurvivor(m));
-    }
+    fmtSurvivorGroups(rec.mutants.filter((m) => m.outcome === 'survived'), out);
   }
   const bad = s.unclassified.length > 0 || s.byClass.gap.length > 0;
   if (!bad) {
@@ -654,7 +848,7 @@ function fmtReport(unit: string, rec: MutationRecord, s: MutationSummary, out: s
     return 0;
   }
   const parts = [s.unclassified.length > 0 ? `${s.unclassified.length} unclassified` : '', s.byClass.gap.length > 0 ? `${s.byClass.gap.length} gap` : ''].filter((x) => x !== '');
-  out.push(`verdict: ${parts.join(', ')} — classify every survivor (mutate ${unit} --classify <mutant>=equivalent|unpromised|gap [--note "..."]); for each gap write a killing test (mutate ${unit} --materialize <mutant> <dir>) and record a check-gap hole`);
+  out.push(`verdict: ${parts.join(', ')} — ${how}`);
   return 1;
 }
 
@@ -756,16 +950,20 @@ interface MutateArgs {
   show: string | null;
   materialize: { id: string; dir: string } | null;
   list: boolean;
+  /** --changed: every mechanical mutant on a line that differs from `ref` (default HEAD). */
+  changed: boolean;
+  ref: string | null;
 }
 
 const USAGE = `usage: specgraph mutate <unit> [--sample <n>] [--seed <s>] [--only <mutant,...>] [--rerun] [--jobs <n>] [--extra <file.json>]
+       specgraph mutate <unit> --changed [--ref <git ref>] [--rerun] [--jobs <n>] [--extra <file.json>]
        specgraph mutate <unit> --classify <mutant>=equivalent|unpromised|gap [--note <text>] ...
        specgraph mutate <unit> --show <mutant>
        specgraph mutate <unit> --list
        specgraph mutate <unit> --materialize <mutant> <dir>`;
 
 function parseArgs(argv: string[]): MutateArgs | string {
-  const a: MutateArgs = { unit: '', sample: null, seed: 1, only: null, rerun: false, jobs: 2, extra: null, classify: [], show: null, materialize: null, list: false };
+  const a: MutateArgs = { unit: '', sample: null, seed: 1, only: null, rerun: false, jobs: 2, extra: null, classify: [], show: null, materialize: null, list: false, changed: false, ref: null };
   const pos: string[] = [];
   const int = (name: string, v: string | undefined, min: number): number | string => {
     if (v === undefined || !/^-?\d+$/.test(v) || Number(v) < min) return `${name} needs an integer >= ${min}`;
@@ -782,6 +980,12 @@ function parseArgs(argv: string[]): MutateArgs | string {
     const value = (): string | undefined => (eq > 0 ? raw.slice(eq + 1) : argv[++i]);
     if (name === '--rerun') a.rerun = true;
     else if (name === '--list') a.list = true;
+    else if (name === '--changed') a.changed = true;
+    else if (name === '--ref') {
+      const v = value();
+      if (v === undefined || v === '' || v.startsWith('--')) return '--ref needs a git ref';
+      a.ref = v;
+    }
     else if (name === '--sample' || name === '--seed' || name === '--jobs') {
       const n = int(name, value(), name === '--seed' ? Number.MIN_SAFE_INTEGER : 1);
       if (typeof n === 'string') return n;
@@ -820,8 +1024,11 @@ function parseArgs(argv: string[]): MutateArgs | string {
   a.unit = pos[0];
   const modes = [a.classify.length > 0, a.show !== null, a.materialize !== null, a.list].filter((x) => x).length;
   if (modes > 1) return '--classify, --show, --materialize and --list are separate uses of mutate';
-  if (modes === 1 && (a.sample !== null || a.only !== null || a.rerun)) return '--sample, --only and --rerun select mutants to run; they do not go with --classify, --show, --materialize or --list';
+  if (modes === 1 && (a.sample !== null || a.only !== null || a.rerun || a.changed)) return '--sample, --only, --changed and --rerun select mutants to run; they do not go with --classify, --show, --materialize or --list';
   if (a.sample !== null && a.only !== null) return '--sample and --only are alternatives';
+  if (a.changed && a.sample !== null) return '--changed runs every mutant on the changed lines; it does not take --sample';
+  if (a.changed && a.only !== null) return '--changed and --only are alternatives';
+  if (a.ref !== null && !a.changed) return '--ref goes with --changed (the ref the changed lines are taken against)';
   return a;
 }
 
@@ -961,7 +1168,25 @@ export async function mutateCommand(ctx: CommandContext, extra: Record<string, u
 
   // Selection
   let selection: Mutant[];
-  if (a.only !== null) {
+  /** --changed: the changed set, recorded in mutation.json once the run is done. */
+  let changed: ChangedRecord | null = null;
+  const notes: string[] = [];
+  if (a.changed) {
+    const ref = a.ref ?? 'HEAD';
+    const c = changedLines(root, unit, ref, sources);
+    if ('error' in c) return fail(`--changed: ${c.error}`);
+    const set = changedMutants(mechanical, c.lines);
+    changed = { ref, commit: c.commit, ids: set.map((m) => m.id).sort(cmp), lines: c.lines };
+    selection = [...set, ...extras];
+    // The changed set is only the patch's when the ref holds the generation lock.json records.
+    const lock = readLock(root, unit);
+    if (lock !== null && lock !== 'invalid') {
+      const drift = implDriftAt(root, unit, c.commit, lock);
+      if (!('error' in drift) && drift.length > 0) {
+        notes.push(`  note: ${ref} (${c.commit.slice(0, 12)}) does not hold the generation gen/${unit}/lock.json records (${drift.join(', ')} differ${drift.length === 1 ? 's' : ''}): lock --selective ${unit} will refuse this changed set; name the commit that holds the locked generation with --ref`);
+      }
+    }
+  } else if (a.only !== null) {
     const unknown = a.only.filter((id) => !byId.has(id));
     if (unknown.length > 0) return { code: 2, stdout: '', stderr: `mutate: unknown mutant ${unknown.join(', ')} (ids are listed by mutate --json, or given in the --extra file)\n` };
     selection = a.only.flatMap((id) => {
@@ -1058,21 +1283,32 @@ export async function mutateCommand(ctx: CommandContext, extra: Record<string, u
     generated: mechanical.length,
     mutants: [...records.values()],
     retained: [...retained].map(([id, x]) => ({ id, class: x.class, note: x.note })),
+    // A run that is not --changed keeps the changed set recorded for these hashes.
+    changed: changed ?? (prev !== null && !stale ? prev.changed : null),
   };
   writeMutation(root, unit, rec);
   const s = summarize(rec, generatedIds, extraCount);
   const discarded = stale ? (prev?.mutants.length ?? 0) : 0;
+  const scope: ChangedScope | null = changed !== null ? { changed, extraIds: extras.map((x) => x.id) } : null;
   if (ctx.json) {
-    out.push(JSON.stringify({ unit, ran: results.length, jobs, baselineMs, timeoutMs, confirmed, discarded, summary: s, mutation: rec }, null, 2));
-    return done(s.unclassified.length > 0 || s.byClass.gap.length > 0 ? 1 : 0);
+    const changedSet = scope !== null ? summarizeChanged(rec, scope).summary : null;
+    const bad = changedSet !== null ? changedSet.unclassified.length > 0 || changedSet.gap.length > 0 : s.unclassified.length > 0 || s.byClass.gap.length > 0;
+    out.push(JSON.stringify({ unit, ran: results.length, jobs, baselineMs, timeoutMs, confirmed, discarded, summary: s, changedSet, mutation: rec }, null, 2));
+    return done(bad ? 1 : 0);
+  }
+  if (changed !== null && changed.ids.length === 0 && Object.keys(changed.lines).length === 0) {
+    out.push(`mutate ${unit} --changed: no implementation line differs from ${changed.ref} (${changed.commit.slice(0, 12)}): the changed set is empty${extras.length > 0 ? `; ${plural(extras.length, 'extra')} selected` : ''}`);
+  } else if (changed !== null && changed.ids.length === 0) {
+    out.push(`mutate ${unit} --changed: no mechanical mutant touches the lines that differ from ${changed.ref} (${changed.commit.slice(0, 12)}): the changed set is empty${extras.length > 0 ? `; ${plural(extras.length, 'extra')} selected` : ''}`);
   }
   if (runnable.length > 0) {
     out.push(`mutate ${unit}: ran ${plural(runnable.length, 'mutant')} with ${plural(jobs, 'job')} (baseline ${(baselineMs / 1000).toFixed(1)} s; timeout ${(timeoutMs / 1000).toFixed(0)} s)${confirmed > 0 ? `; ${confirmed} killed only by timing or memory checks re-run alone` : ''}${unrunnable.length > 0 ? `; ${unrunnable.length} invalid without running` : ''}`);
   } else if (unrunnable.length > 0) out.push(`mutate ${unit}: ${unrunnable.length} invalid without running; nothing else to run`);
-  else out.push(`mutate ${unit}: nothing to run: every selected mutant has an outcome for this implementation and these checks (--rerun runs them again)`);
+  else if (changed === null || selection.length > 0) out.push(`mutate ${unit}: nothing to run: every selected mutant has an outcome for this implementation and these checks (--rerun runs them again)`);
   if (discarded > 0) out.push(`  discarded ${plural(discarded, 'stale outcome')} (the implementation or the checks changed since they were recorded); classifications are kept for survivors that still survive`);
   for (const m of unrunnable) out.push(`  invalid extra ${m.id}: ${m.problem}`);
-  const code = fmtReport(unit, rec, s, out);
+  out.push(...notes);
+  const code = fmtReport(unit, rec, s, out, scope);
   out.splice(out.length - 1, 0, `wrote gen/${unit}/mutation.json`);
   return done(code);
 }
