@@ -31,6 +31,68 @@ Invalidation:
 | A constraint added or tightened | only the in-scope units that fail its check |
 | A constraint loosened or removed | nothing |
 
+## Changing a requirement
+
+The table above is the coarse rule the tool enforces today: any edit to a
+node's normative text marks the whole unit stale. This section is the process
+for making a change cheaply when that is sound. **The tool does not yet
+enforce it**; where a step is done by hand, it says so.
+
+Every edit to a requirement is first declared as one of:
+
+- **clarification**: the text changes, the promised behaviour does not;
+- **behaviour change**: some input now has a different promised outcome. The
+  edit must come with at least one vector that tells old from new (the same
+  rule as for resolving a hole).
+
+Then:
+
+1. **Regenerate the checks** for the changed requirements only: the tests that
+   cite those IDs, and any reference-model rule or generator in the check
+   helpers that encodes the old rule. `npm run spec:impact -- <IDs>` lists
+   them. The check writer still sees the spec and the existing checks, never
+   the implementation.
+2. **Run the regenerated checks against the existing code** (red first).
+
+   | Edit declared as | New checks on old code | Meaning | Next |
+   |---|---|---|---|
+   | behaviour change | some fail | the change is captured by a test | step 3 |
+   | behaviour change | all pass | the checks did not capture the change | get a distinguishing test written; if none can be, regenerate the whole unit |
+   | clarification | all pass | nothing promised has changed | step 5 |
+   | clarification | some fail | it was a behaviour change after all, or the code was already wrong | treat as a behaviour change |
+
+3. **Regenerate only the code that cites the failing requirements**
+   (`// req:` comments; `spec:impact` lists the files). The implementer sees
+   the spec and the existing implementation files, never the checks, and is
+   responsible for the whole file it rewrites.
+4. **Run the whole unit's suite.** All green, including everything unrelated
+   to the change.
+5. **A narrow adversarial pass** aimed at the changed requirements (code and
+   checks), then lock.
+
+**When this path does not apply**, regenerate the whole unit and run the full
+adversarial review instead:
+
+- the requirement is a property over all inputs (round trip, split
+  independence, "nothing else is thrown"): a finite test can pass on code that
+  violates it;
+- the requirement is a resource bound (time, memory);
+- the `## Contract` section changes (dependants are re-checked regardless);
+- the change removes behaviour, so that old tests may all still pass;
+- the same unit has taken several selective changes since its last full
+  regeneration. Code that survives many edits accumulates history; a clean
+  rebuild from the spec is the remedy, and that it still passes is the proof
+  the spec pins the behaviour.
+
+Passing checks only prove what the checks cover. Mutation testing of suites
+that were fully green has found real gaps every time, so step 5 is not
+optional.
+
+Done by hand so far (the tool has no per-requirement hashes, so `status`
+cannot say which requirements changed, and `lock` re-runs everything): one
+trial, the MSG-FRAME-4 ruling, where one file of `messages` was regenerated
+after a blind check disagreed with the code.
+
 ## Authored nodes
 
 Behaviour nodes are derived text: an agent wrote them from the inputs below.
@@ -175,6 +237,36 @@ Implementation and checks are written by **different agents, each seeing only
 the spec** (the node, the contracts of its `depends`, the constraints). When
 they disagree, that is a spec ambiguity: the spec is clarified and both are
 regenerated.
+
+### Full generation of a unit, step by step
+
+1. **Spec.** An agent writes or revises the node from the authored inputs
+   (decisions with their rulings, upstream sections, open holes), verifies
+   every vector by code it ran, and re-reads the node as an implementer and as
+   a test writer.
+2. **Implementation and checks, in parallel and blind to each other.** The
+   implementer reports every place the node promises something unclear; the
+   check writer leaves a disagreeing test failing and reports it. A
+   disagreement is adjudicated from the spec: regenerate the code, or fix the
+   spec and regenerate what it touched.
+3. **Adversarial review** (below): one reviewer attacks the code with its own
+   reference model, one mutates the code to attack the checks.
+4. **Findings become hole records**; gap-closing tests join the checks; spec
+   defects are fixed in the node.
+5. **Lock**, by a person or agent other than the ones who wrote the unit,
+   after running `spec:status` and the unit's full check themselves.
+
+Lessons recorded from running this:
+
+- Timing checks use CPU time (`process.cpuUsage`), not wall-clock time, and
+  must pass with several suites running at once.
+- A harness that runs mutants starts each run in its own process group and
+  kills the whole group on timeout; a hung mutant otherwise keeps a core busy
+  after its agent has finished.
+- An absolute claim in prose ("never", "nothing else is thrown", "does not
+  depend on") is the commonest spec defect found. State the cases, or back the
+  claim with a property check.
+- Write invisible or ambiguous characters in vectors as escapes.
 
 ### Adversarial review
 
