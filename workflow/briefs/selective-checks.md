@@ -42,6 +42,13 @@ with the new text, touching only what cites `<req-ids>`:
    Bring the cases of `check/compare.ts` (see `check-writer.md`) in line too:
    cases for added IDs, `ids` that name the changed requirements wherever
    they decide an outcome.
+   A test must fail by an assertion (`node:assert`), never by its own
+   helpers or set-up throwing: the red-first run counts only assertion
+   failures as capturing a change, and reports a test that throws anything
+   else, times out or does not load as **errored** (the check may be broken),
+   which stops the selective path until it is fixed or explained. Where code
+   that follows the old text makes a correct test throw before its assertion,
+   say so in your report, with the reason, so the coordinator can accept it.
 2. For a behaviour change, make sure at least one test tells old from new: it
    passes only under the new text. Use the vector the edit came with. Then
    pin the new text, not only the difference: once the code is rewritten,

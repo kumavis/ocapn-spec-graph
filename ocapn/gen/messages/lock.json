@@ -50,9 +50,18 @@
     "other": "acf75e14b051ccd8ee395040c3515f136dc508c7bafadf73cf667c1676539f44"
   },
   "deps": {
-    "crypto": "a9435b6958063dc0236546165f4dbf51b2cbc2fc1331f68a1fa2470e7d2bab47",
-    "locators": "66c284c830dd8b7d9f8f63bec176f406536a5e0f1ea488d03f0b4682e906cd97",
-    "syrup": "b2ec3da81637441b7d5be8a0fb94102f6fa371be1fdfb972d5b29b96bfac1ec6"
+    "crypto": {
+      "contract": "a9435b6958063dc0236546165f4dbf51b2cbc2fc1331f68a1fa2470e7d2bab47",
+      "node": "ba90b7d8a641b9748a629dd8026499be17e11d924546cb9cc8161c34c361e3cf"
+    },
+    "locators": {
+      "contract": "66c284c830dd8b7d9f8f63bec176f406536a5e0f1ea488d03f0b4682e906cd97",
+      "node": "bc84a5195c2f5506b9a6dbf6ed9110feddebcf7f120036d7802f60da93f6da0b"
+    },
+    "syrup": {
+      "contract": "b2ec3da81637441b7d5be8a0fb94102f6fa371be1fdfb972d5b29b96bfac1ec6",
+      "node": "8c729c6dbc34f7d8909baf0ae251645c23ac2e97e21799969d8adbd9a242fee8"
+    }
   },
   "constraints": {
     "boundaries": "06e007dbfcc0685df131512d2de6556b86fda98f7049d6dc346013ded52005f7",

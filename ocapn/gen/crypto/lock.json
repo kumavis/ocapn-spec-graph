@@ -53,7 +53,10 @@
     "other": "a0c90b51e7106cc39ee984f92352636a44c32cc59814825fc0c4161ffc669b91"
   },
   "deps": {
-    "syrup": "b2ec3da81637441b7d5be8a0fb94102f6fa371be1fdfb972d5b29b96bfac1ec6"
+    "syrup": {
+      "contract": "b2ec3da81637441b7d5be8a0fb94102f6fa371be1fdfb972d5b29b96bfac1ec6",
+      "node": "8c729c6dbc34f7d8909baf0ae251645c23ac2e97e21799969d8adbd9a242fee8"
+    }
   },
   "constraints": {
     "boundaries": "06e007dbfcc0685df131512d2de6556b86fda98f7049d6dc346013ded52005f7",

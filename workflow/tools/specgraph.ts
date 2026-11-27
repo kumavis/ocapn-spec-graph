@@ -249,7 +249,11 @@ export interface Lock {
   requirements: Record<string, string> | null;
   /** Per-section hashes; null in an old lock. */
   sections: SectionHashes | null;
-  deps: Record<string, string>;
+  /**
+   * Per dependency: the hash of its `## Contract` section, and the node hash its code was built
+   * from (null in a lock written before dependency node hashes were recorded: treated as matching).
+   */
+  deps: Record<string, LockDep>;
   constraints: Record<string, string>;
   files: Record<string, string>;
   /**
@@ -257,6 +261,12 @@ export interface Lock {
    * every requirement ID they changed, added or removed (sorted; [] when absent).
    */
   generation: { patches: number; changed: string[] };
+}
+
+/** What a lock records of one dependency. On disk `{ contract, node }`; an old lock has the contract hash alone, as a string. */
+export interface LockDep {
+  contract: string;
+  node: string | null;
 }
 
 /** What changed in a node since its lock, by requirement and by section. */
@@ -285,6 +295,8 @@ export interface UnitStatus {
   status: StatusKind;
   reasons: string[];
   staleDeps: string[];
+  /** Dependencies whose contract hash matches the lock but whose node hash does not: changed behind an unchanged contract. */
+  recheckDeps: string[];
   /** In-scope constraints whose hash differs from the lock (changed, added or removed). */
   constraintChanges: { id: string; change: 'changed' | 'added' | 'removed' }[];
   /** Selective patches since the last full lock. */
@@ -1487,7 +1499,13 @@ export function readLock(root: string, id: string): Lock | null | 'invalid' {
   const o: Record<string, unknown> = { ...v };
   const { id: lid, nodeHash, requirements, sections, deps, constraints, files, generation } = o;
   if (typeof lid !== 'string' || typeof nodeHash !== 'string') return 'invalid';
-  if (!isStringRecord(deps) || !isStringRecord(constraints) || !isStringRecord(files)) return 'invalid';
+  if (!isPlainObject(deps) || !isStringRecord(constraints) || !isStringRecord(files)) return 'invalid';
+  const depRecs: Record<string, LockDep> = {};
+  for (const [d, v] of Object.entries(deps)) {
+    if (typeof v === 'string') depRecs[d] = { contract: v, node: null };
+    else if (isPlainObject(v) && typeof v['contract'] === 'string' && typeof v['node'] === 'string' && Object.keys(v).length === 2) depRecs[d] = { contract: v['contract'], node: v['node'] };
+    else return 'invalid';
+  }
   // An old lock has neither `requirements` nor `sections`; a lock with one has both.
   if ((requirements === undefined) !== (sections === undefined)) return 'invalid';
   if (requirements !== undefined && !isStringRecord(requirements)) return 'invalid';
@@ -1511,7 +1529,7 @@ export function readLock(root: string, id: string): Lock | null | 'invalid' {
       changed = [...new Set(c.map(String))].sort(cmp);
     }
   }
-  return { id: lid, nodeHash, requirements: requirements ?? null, sections: sec, deps, constraints, files, generation: { patches, changed } };
+  return { id: lid, nodeHash, requirements: requirements ?? null, sections: sec, deps: depRecs, constraints, files, generation: { patches, changed } };
 }
 
 /** The changed, added and removed requirement IDs and the changed sections of a node since its lock. */
@@ -1575,6 +1593,22 @@ function currentConstraintHashes(spec: Spec, id: string): Record<string, string>
   return constraints;
 }
 
+/**
+ * What a lock of `node` records of each dependency: its contract hash now, and the node hash its
+ * code was built from, which is the one its own lock records (its current node hash when it has
+ * no readable lock). So a unit locked while a dependency's edit is not yet locked comes back to
+ * `recheck` once the dependency is locked.
+ */
+export function lockDeps(spec: Spec, node: BehaviourNode): Record<string, LockDep> {
+  const deps: Record<string, LockDep> = {};
+  for (const d of [...node.depends].sort(cmp)) {
+    const dn = spec.nodes.get(d);
+    const dl = readLock(spec.root, d);
+    deps[d] = { contract: dn?.contractHash ?? '', node: dl !== null && dl !== 'invalid' ? dl.nodeHash : (dn?.hash ?? '') };
+  }
+  return deps;
+}
+
 /** Unit files whose content differs from what the lock recorded (unit-relative paths, sorted). */
 export function lockDrift(root: string, id: string, lock: Lock): { file: string; change: 'added' | 'modified' | 'removed' }[] {
   const files = unitFiles(root, id);
@@ -1590,7 +1624,7 @@ export function lockDrift(root: string, id: string, lock: Lock): { file: string;
 
 export function unitStatus(spec: Spec, node: BehaviourNode): UnitStatus {
   const { root } = spec;
-  const res: UnitStatus = { id: node.id, status: 'fresh', reasons: [], staleDeps: [], constraintChanges: [], patches: 0, changes: null, notes: [] };
+  const res: UnitStatus = { id: node.id, status: 'fresh', reasons: [], staleDeps: [], recheckDeps: [], constraintChanges: [], patches: 0, changes: null, notes: [] };
   const blocking = blockingHoles(spec, node.id);
   if (blocking.length > 0) res.notes.push(`cannot be locked while blocking hole(s) are open: ${blocking.map((h) => h.id).join(', ')}`);
   const dir = unitDirOf(root, node.id);
@@ -1607,15 +1641,21 @@ export function unitStatus(spec: Spec, node: BehaviourNode): UnitStatus {
     if (rec === undefined) {
       res.staleDeps.push(d);
       res.reasons.push(`${d}: not recorded in lock`);
-    } else if (rec !== dn.contractHash) {
+    } else if (rec.contract !== dn.contractHash) {
       res.staleDeps.push(d);
       res.reasons.push(`${d}: contract changed`);
+    } else if (rec.node !== null && rec.node !== dn.hash) {
+      // An old lock (no node hash recorded) is treated as matching.
+      res.recheckDeps.push(d);
     }
   }
   res.patches = lock.generation.patches;
   res.changes = nodeChanges(node, lock);
   res.constraintChanges = constraintChanges(spec, node.id, lock);
-  const changes = res.constraintChanges.map((c) => `constraint ${c.id} ${c.change} since lock`);
+  const changes = [
+    ...res.recheckDeps.map((d) => `dependency ${d} changed without changing its contract: re-run this unit's checks`),
+    ...res.constraintChanges.map((c) => `constraint ${c.id} ${c.change} since lock`),
+  ];
   res.status = bodyChanged ? 'stale-body' : res.staleDeps.length > 0 ? 'stale-dep' : changes.length > 0 ? 'recheck' : 'fresh';
   if (res.status === 'recheck') res.reasons.push(...changes);
   else res.notes.push(...changes);
@@ -2048,13 +2088,76 @@ export interface FailingTest {
 
 const unescapeTap = (s: string): string => s.replace(/\\(.)/g, (_, c: string) => (c === 'n' ? '\n' : c));
 
-/** The failing top-level tests of node's TAP output, sorted by file and name. */
-export function failingTests(root: string, output: string): FailingTest[] {
+/**
+ * A failing top-level test, classified: an ASSERTION failure (what failed is a node
+ * `AssertionError`, code `ERR_ASSERTION`, itself or in every failing subtest) or ERRORED
+ * (anything else: another thrown error, a timeout, a cancellation, a hook, a file that does not
+ * load). `error` is the first line of the first non-assertion error, at most 200 characters
+ * ('' for an assertion failure).
+ */
+export interface ClassifiedFailure extends FailingTest {
+  assertion: boolean;
+  error: string;
+}
+
+/** The YAML diagnostics block node's TAP reporter writes after a result line at `indent`. */
+function tapDiagnostics(lines: string[], at: number, indent: number): { failureType: string; code: string; error: string; location: string } {
+  const res = { failureType: '', code: '', error: '', location: '' };
+  const key = new RegExp(`^ {${indent + 2}}([A-Za-z_]+):(?: (.*))?$`);
+  if ((lines[at + 1] ?? '') !== `${' '.repeat(indent + 2)}---`) return res;
+  const seen = new Set<string>();
+  for (let j = at + 2; j < lines.length; j++) {
+    const l = lines[j] ?? '';
+    if (l === `${' '.repeat(indent + 2)}...`) break;
+    const m = key.exec(l);
+    if (!m) continue;
+    const k = m[1] ?? '';
+    // The first occurrence of a key is the test's own; later ones belong to nested values.
+    if (seen.has(k)) continue;
+    seen.add(k);
+    let v = (m[2] ?? '').trim();
+    if (/^[|>][-+]?$/.test(v)) {
+      // A block scalar: its lines are indented further; the first is what we want.
+      v = '';
+      for (let i = j + 1; i < lines.length; i++) {
+        const b = lines[i] ?? '';
+        if (b.trim() === '') continue;
+        if ((/^ */.exec(b)?.[0].length ?? 0) <= indent + 2) break;
+        v = b.trim();
+        break;
+      }
+    } else if (v.startsWith("'") && v.endsWith("'") && v.length >= 2) v = v.slice(1, -1).replace(/''/g, "'");
+    else if (v.startsWith('"') && v.endsWith('"') && v.length >= 2) {
+      try {
+        v = String(JSON.parse(v));
+      } catch {
+        v = v.slice(1, -1);
+      }
+    } else if (v === '~') v = '';
+    if (k === 'failureType') res.failureType = v;
+    else if (k === 'code') res.code = v;
+    else if (k === 'error') res.error = v;
+    else if (k === 'location') res.location = v;
+  }
+  return res;
+}
+
+/** The first line of a message, at most `n` characters. */
+const messageLine = (s: string, n = 200): string => firstLine((s.split('\n')[0] ?? '').trim(), n);
+
+/** The failing top-level tests of node's TAP output, each classified as an assertion failure or errored, sorted by file and name. */
+export function classifiedFailures(root: string, output: string): ClassifiedFailure[] {
   const lines = output.split('\n');
-  const out: FailingTest[] = [];
+  const out: ClassifiedFailure[] = [];
   let pending = new Set<string>();
+  /** Failing nested tests (not the suites or tests that failed only through them) since the last top-level result. */
+  let nested: { assertion: boolean; error: string }[] = [];
+  /** `# ...` lines since the last top-level result: where a file that does not load leaves its error. */
+  let comments: string[] = [];
   for (let i = 0; i < lines.length; i++) {
-    const m = /^( *)(not ok|ok) \d+ - (.*)$/.exec(lines[i] ?? '');
+    const line = lines[i] ?? '';
+    if (/^# /.test(line)) comments.push(line.slice(2));
+    const m = /^( *)(not ok|ok) \d+ - (.*)$/.exec(line);
     if (!m) continue;
     const indent = (m[1] ?? '').length;
     let name = m[3] ?? '';
@@ -2063,25 +2166,45 @@ export function failingTests(root: string, output: string): FailingTest[] {
     name = unescapeTap(name);
     const failed = m[2] === 'not ok' && !(directive && /todo/i.test(directive[1] ?? ''));
     const ids = TEST_NAME_IDS_RE.exec(name)?.[1]?.split(', ') ?? [];
+    const diag = failed ? tapDiagnostics(lines, i, indent) : null;
     if (indent > 0) {
-      if (failed) for (const x of ids) pending.add(x);
+      if (failed && diag) {
+        for (const x of ids) pending.add(x);
+        if (diag.failureType !== 'subtestsFailed') nested.push({ assertion: diag.code === 'ERR_ASSERTION', error: diag.code === 'ERR_ASSERTION' ? '' : messageLine(diag.error || diag.failureType) });
+      }
       continue;
     }
-    if (failed) {
-      let file = '';
-      for (let j = i + 1; j < lines.length && !/^ {2}\.\.\.$/.test(lines[j] ?? ''); j++) {
-        const loc = /^ {2}location: '(.*)'$/.exec(lines[j] ?? '');
-        if (loc) {
-          const abs = (loc[1] ?? '').replace(/''/g, "'").replace(/:\d+:\d+$/, '');
-          file = path.isAbsolute(abs) ? relTo(root, abs) : abs;
-          break;
+    if (failed && diag) {
+      const abs = diag.location.replace(/:\d+:\d+$/, '');
+      const file = abs === '' ? '' : path.isAbsolute(abs) ? relTo(root, abs) : abs;
+      let assertion: boolean;
+      let error = '';
+      if (diag.failureType === 'subtestsFailed') {
+        const bad = nested.find((x) => !x.assertion);
+        assertion = nested.length > 0 && bad === undefined;
+        if (!assertion) error = bad?.error ?? messageLine(diag.error);
+      } else {
+        const bad = nested.find((x) => !x.assertion);
+        assertion = diag.code === 'ERR_ASSERTION' && bad === undefined;
+        if (!assertion) {
+          error = diag.code === 'ERR_ASSERTION' ? (bad?.error ?? '') : messageLine(diag.error || diag.failureType);
+          // A file that does not load: node reports 'test failed'; the error it printed is in the comments before.
+          const thrown = comments.find((c) => /^[A-Za-z]*Error\b/.test(c));
+          if (diag.code !== 'ERR_ASSERTION' && nested.length === 0 && thrown !== undefined && /^test failed$/.test(diag.error)) error = messageLine(thrown);
         }
       }
-      out.push({ name, file, ids: [...new Set([...ids, ...pending])].sort(cmp) });
+      out.push({ name, file, ids: [...new Set([...ids, ...pending])].sort(cmp), assertion, error });
     }
     pending = new Set();
+    nested = [];
+    comments = [];
   }
   return out.sort((a, b) => cmp(a.file, b.file) || cmp(a.name, b.name));
+}
+
+/** The failing top-level tests of node's TAP output, sorted by file and name. */
+export function failingTests(root: string, output: string): FailingTest[] {
+  return classifiedFailures(root, output).map(({ name, file, ids }) => ({ name, file, ids }));
 }
 
 /**
@@ -2472,6 +2595,28 @@ function dependantsOf(spec: Spec, id: string): string[] {
   return spec.order.filter((n) => spec.nodes.get(n)?.depends.includes(id) === true);
 }
 
+/**
+ * The closing lines of every lock form of `id`: the dependants now in `recheck` (or `stale-dep`)
+ * because of it, and the command to run; nothing when there are none.
+ */
+export function dependantsToRecheck(spec: Spec, id: string): string[] {
+  const hit: { id: string; why: string }[] = [];
+  for (const d of dependantsOf(spec, id)) {
+    const n = spec.nodes.get(d);
+    if (!n) continue;
+    const st = unitStatus(spec, n);
+    if (st.status === 'recheck' && st.recheckDeps.includes(id)) hit.push({ id: d, why: `recheck: ${id} changed without changing its contract` });
+    else if (st.status === 'stale-dep' && st.staleDeps.includes(id)) hit.push({ id: d, why: `stale-dep: ${id}'s contract changed` });
+  }
+  if (hit.length === 0) return [];
+  const w = Math.max(...hit.map((h) => h.id.length)) + 2;
+  return [
+    `dependants to recheck because ${id} changed (${hit.length}):`,
+    ...hit.map((h) => `  ${pad(h.id, w)}${h.why}`),
+    `next: recheck ${hit.map((h) => h.id).join(' ')}`,
+  ];
+}
+
 /** What `plan` reports for a unit; also the gate of `redfirst` and `lock --selective`. */
 export function planUnit(spec: Spec, node: BehaviourNode): Plan {
   const st = unitStatus(spec, node);
@@ -2511,25 +2656,38 @@ function changedFraction(c: NodeChanges): string {
   return `${c.cumulative.length} of ${c.total} requirements changed since the last full lock, counting this change (${pct(c.fraction)})`;
 }
 
+/** A failing test of a red-first run that did not reach an assertion: the check itself may be broken. */
+export interface ErroredTest extends FailingTest {
+  /** The first line of the error's message, at most 200 characters. */
+  error: string;
+}
+
 /** gen/<id>/redfirst.json: the red-first run of regenerated checks against the old code. */
 export interface RedFirst {
   nodeHash: string;
   changed: string[];
+  /** The failing tests the verdict counts: the assertion failures, and the errored tests too once accepted. */
   failing: FailingTest[];
+  /** Every failing test that did not reach an assertion (another error, a timeout, a load failure). */
+  errored: ErroredTest[];
+  /** The reason given with --accept-errored, or null: then any errored test makes the verdict 'errored checks'. */
+  acceptedErrored: string | null;
   captured: string[];
   unrelatedFailures: string[];
 }
 
-export type RedFirstVerdict = 'captured' | 'not captured' | 'unrelated failures';
+export type RedFirstVerdict = 'captured' | 'not captured' | 'unrelated failures' | 'errored checks';
 
+/** Errored checks first (nothing else can be read while a check may be broken), then unrelated failures, then captured or not. */
 export function redFirstVerdict(r: RedFirst): RedFirstVerdict {
+  if (r.errored.length > 0 && r.acceptedErrored === null) return 'errored checks';
   if (r.unrelatedFailures.length > 0) return 'unrelated failures';
   return r.captured.length > 0 ? 'captured' : 'not captured';
 }
 
 const redFirstPath = (root: string, id: string): string => path.join(unitDirOf(root, id), 'redfirst.json');
 
-/** gen/<id>/redfirst.json, or null when absent, or 'invalid'. */
+/** gen/<id>/redfirst.json, or null when absent, or 'invalid' (also one written before errored tests were told apart). */
 export function readRedFirst(root: string, id: string): RedFirst | null | 'invalid' {
   const p = redFirstPath(root, id);
   if (!fs.existsSync(p)) return null;
@@ -2541,14 +2699,20 @@ export function readRedFirst(root: string, id: string): RedFirst | null | 'inval
   }
   if (!isPlainObject(v)) return 'invalid';
   const strs = (x: unknown): x is string[] => Array.isArray(x) && x.every((e) => typeof e === 'string');
-  const { nodeHash, changed, failing, captured, unrelatedFailures } = v;
-  if (typeof nodeHash !== 'string' || !strs(changed) || !strs(captured) || !strs(unrelatedFailures) || !Array.isArray(failing)) return 'invalid';
+  const { nodeHash, changed, failing, errored, acceptedErrored, captured, unrelatedFailures } = v;
+  if (typeof nodeHash !== 'string' || !strs(changed) || !strs(captured) || !strs(unrelatedFailures) || !Array.isArray(failing) || !Array.isArray(errored)) return 'invalid';
+  if (acceptedErrored !== null && (typeof acceptedErrored !== 'string' || acceptedErrored.trim() === '')) return 'invalid';
   const fs2: FailingTest[] = [];
   for (const f of failing) {
     if (!isPlainObject(f) || typeof f['name'] !== 'string' || typeof f['file'] !== 'string' || !strs(f['ids'])) return 'invalid';
     fs2.push({ name: f['name'], file: f['file'], ids: f['ids'] });
   }
-  return { nodeHash, changed, failing: fs2, captured, unrelatedFailures };
+  const er: ErroredTest[] = [];
+  for (const f of errored) {
+    if (!isPlainObject(f) || typeof f['name'] !== 'string' || typeof f['file'] !== 'string' || !strs(f['ids']) || typeof f['error'] !== 'string') return 'invalid';
+    er.push({ name: f['name'], file: f['file'], ids: f['ids'], error: f['error'] });
+  }
+  return { nodeHash, changed, failing: fs2, errored: er, acceptedErrored, captured, unrelatedFailures };
 }
 
 /** Implementation files (outside check/) that differ from the lock. */
@@ -2701,11 +2865,14 @@ const USAGE = `usage: specgraph [--root <dir>] [--json] <command>
                               implementation file changed) keeps it
   plan <id>                   for a stale-body unit: changed requirements, the checks and code citing them,
                               and whether the selective path is available
-  redfirst <id>               run the regenerated checks of a stale-body unit against its old code; write
-                              gen/<id>/redfirst.json (captured / not captured / unrelated failures)
-  recheck [id...]             re-run checks + tests of locked units whose constraints or dependency contracts
-                              changed (default: all in recheck, and stale-dep units whose dependencies are
-                              fresh, in build order); if they pass, rewrite only those hashes in lock.json
+  redfirst <id> [--accept-errored "<reason>"]
+                              run the regenerated checks of a stale-body unit against its old code; write
+                              gen/<id>/redfirst.json (errored checks / unrelated failures / captured /
+                              not captured); --accept-errored counts tests that threw before an assertion
+                              as failing, recording the reason
+  recheck [id...]             re-run checks + tests of locked units whose constraints or dependencies changed
+                              (default: all in recheck and stale-dep, in build order, those whose recheck a
+                              dependency caused once it is fresh); if they pass, rewrite only those hashes
   mutate <id> [--sample <n>] [--seed <s>] [--only <mutant,...>] [--rerun] [--jobs <n>] [--extra <file.json>]
                               mutation testing of the unit's checks: run mutants of its implementation against
                               its tests, accumulate the outcomes in gen/<id>/mutation.json, report the survivors
@@ -2727,11 +2894,15 @@ const USAGE = `usage: specgraph [--root <dir>] [--json] <command>
                               sha256 of lines a..b of .upstream/<repo>/<path>, for spec/upstream/ records
   fetch-upstream [name...]    clone each source of spec/sources.json at its pinned commit into .upstream/<name>/`;
 
+/** Options that take a value (`--name <value>` or `--name=<value>`). */
+const VALUE_OPTIONS = ['--accept-errored'];
+
 /** Flags a command accepts (besides the global --root / --json). */
 const COMMAND_FLAGS: Record<string, string[]> = {
   status: ['--verbose'],
   check: ['--allow-unlocked-changes'],
   lock: ['--selective', '--clarification'],
+  redfirst: ['--accept-errored'],
   holes: ['--owner', '--all'],
 };
 
@@ -2898,6 +3069,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   let json = false;
   const pos: string[] = [];
   const flags = new Set<string>();
+  const options = new Map<string, string>();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? '';
     if (a === '--root') {
@@ -2907,7 +3079,14 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     } else if (a.startsWith('--root=')) root = path.resolve(cwd, a.slice(7));
     else if (a === '--json') json = true;
     else if (a === '-h' || a === '--help') return { code: 0, stdout: USAGE + '\n', stderr: '' };
-    else if (a.startsWith('--')) flags.add(a);
+    else if (VALUE_OPTIONS.includes(a.split('=')[0] ?? '')) {
+      // An option with a value: `--name <value>` or `--name=<value>`.
+      const [name = '', ...eq] = a.split('=');
+      const v = eq.length > 0 ? eq.join('=') : argv[++i];
+      if (v === undefined) return { code: 2, stdout: '', stderr: `${name} needs a value\n${USAGE}\n` };
+      flags.add(name);
+      options.set(name, v);
+    } else if (a.startsWith('--')) flags.add(a);
     else pos.push(a);
   }
   const [cmd, ...args] = pos;
@@ -2982,7 +3161,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const todo = spec.order.filter((id) => stale.has(id));
     if (todo.length > 0) out.push(`to (re)generate, in order: ${todo.join(', ')}`);
     const recheck = statuses.filter((s) => s.status === 'recheck').map((s) => s.id);
-    if (recheck.length > 0) out.push(`to recheck (constraints changed; run recheck): ${recheck.join(', ')}`);
+    if (recheck.length > 0) out.push(`to recheck (a constraint changed, or a dependency changed behind an unchanged contract; run recheck, regenerate what fails): ${recheck.join(', ')}`);
     const staleDep = new Set(statuses.filter((s) => s.status === 'stale-dep').map((s) => s.id));
     const depTodo = spec.order.filter((id) => staleDep.has(id));
     if (depTodo.length > 0) out.push(`to recheck once their dependencies are fresh (a dependency's contract changed; run recheck, regenerate what fails): ${depTodo.join(', ')}`);
@@ -3046,6 +3225,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     let changes: NodeChanges | null = null;
     /** What a selective lock prints about the mutation of the changed lines, before the lock is written. */
     let mutationLines: string[] = [];
+    /** What a selective lock prints about errored red-first tests accepted with --accept-errored. */
+    let acceptedLines: string[] = [];
     if (selective || clarification) {
       const prev = readLock(root, id);
       if (prev === null) return refuse(`gen/${id}/ has no lock.json; the first lock of a unit is a full lock (lock ${id})`);
@@ -3078,6 +3259,12 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
           if (rf.nodeHash !== node.hash) return refuse(`gen/${id}/redfirst.json was recorded for another version of the node (it changed since); run redfirst ${id} again`);
           const v = redFirstVerdict(rf);
           if (v !== 'captured') return refuse(`the red-first run was '${v}', not 'captured' (gen/${id}/redfirst.json)`);
+          if (rf.acceptedErrored !== null) {
+            acceptedLines = [
+              `red-first errored tests accepted as failing: ${rf.acceptedErrored}`,
+              ...rf.errored.map((e) => `  ERROR  ${e.name}${e.file !== '' ? `  (${e.file})` : ''}: ${e.error}`),
+            ];
+          }
           generation = { patches: generation.patches, changed: [...new Set([...prev.generation.changed, ...changes.ids])].sort(cmp) };
           const ids = new Set(changes.ids);
           const cites = new Map<string, boolean>();
@@ -3091,7 +3278,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         } else if (st.status === 'stale-dep') {
           return refuse(`the node is unchanged and a dependency's contract changed: recheck ${id}; if its check fails, regenerate it fully`);
         } else if (st.status !== 'recheck') {
-          return refuse(`nothing it was locked against changed (it is ${st.status}): a selective lock follows a captured red-first run (redfirst ${id}) after a node edit, or a failing recheck after a constraint change`);
+          return refuse(`nothing it was locked against changed (it is ${st.status}): a selective lock follows a captured red-first run (redfirst ${id}) after a node edit, or a failing recheck after a constraint change or a dependency's change behind an unchanged contract`);
         }
         // Mutation of the changed lines: red-first showed the new checks reject the old code; this
         // shows they reject near-misses of the new code. Refused, unlike the warnings below.
@@ -3106,13 +3293,12 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       err.push(`refusing to lock ${id}${form}: check failed`);
       return done(1);
     }
-    const deps: Record<string, string> = {};
-    for (const d of [...node.depends].sort(cmp)) deps[d] = spec.nodes.get(d)?.contractHash ?? '';
+    const deps = lockDeps(spec, node);
     const constraints = currentConstraintHashes(spec, id);
     const files: Record<string, string> = {};
     for (const [rel, abs] of [...unitFiles(root, id)].sort((a, b) => cmp(a[0], b[0]))) files[rel] = sha256(fs.readFileSync(abs));
     const lock: Lock = { id, nodeHash: node.hash, requirements: node.requirementHashes, sections: node.sectionHashes, deps, constraints, files, generation };
-    out.push(...mutationLines);
+    out.push(...acceptedLines, ...mutationLines);
     fs.writeFileSync(path.join(unitDirOf(root, id), 'lock.json'), JSON.stringify(lock, null, 2) + '\n');
     // The red-first evidence belongs to the change this lock concludes.
     const hadRedFirst = fs.existsSync(redFirstPath(root, id));
@@ -3132,6 +3318,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     }
     // Evidence of the mutation run and of the comparison with the previous generation: warned, never refused.
     for (const w of evidenceWarnings(spec, id, !selective && !clarification)) err.push(`warning: ${w}`);
+    out.push(...dependantsToRecheck(spec, id));
     return done(0);
   }
 
@@ -3156,19 +3343,29 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       ok: boolean;
       refused: string;
       changes: UnitStatus['constraintChanges'];
+      /** Dependencies whose contract changed. */
       depChanges: string[];
+      /** Dependencies that changed without changing their contract. */
+      depNodeChanges: string[];
       failures: string[];
       check: UnitCheck | null;
     };
     const results: RecheckResult[] = [];
+    /** Units the default run passed over: a dependency of theirs is not fresh. */
+    const skipped: { id: string; deps: { id: string; status: StatusKind }[] }[] = [];
     const graphInvalid = spec.errors.length > 0;
     for (const id of ids) {
       const st = statusOf(id);
+      /** A recheck caused by a dependency (its contract, or its node behind an unchanged contract) waits for the dependency to be fresh. */
+      const depCaused = st !== null && (st.status === 'stale-dep' || st.recheckDeps.length > 0);
       if (!named) {
-        const eligible = st !== null && (st.status === 'recheck' || (st.status === 'stale-dep' && unfreshDeps(id).length === 0));
-        if (!eligible) continue;
+        if (st === null || (st.status !== 'recheck' && st.status !== 'stale-dep')) continue;
+        if (depCaused && unfreshDeps(id).length > 0) {
+          skipped.push({ id, deps: unfreshDeps(id) });
+          continue;
+        }
       }
-      const r: RecheckResult = { id, ok: false, refused: '', changes: [], depChanges: [], failures: [], check: null };
+      const r: RecheckResult = { id, ok: false, refused: '', changes: [], depChanges: [], depNodeChanges: [], failures: [], check: null };
       results.push(r);
       const node = spec.nodes.get(id);
       if (!node || !st) {
@@ -3183,7 +3380,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         r.refused = `it is ${st.status} (${st.reasons.join('; ')}), not otherwise fresh: regenerate it`;
         continue;
       }
-      if (st.status === 'stale-dep') {
+      if (depCaused) {
         const bad = unfreshDeps(id);
         if (bad.length > 0) {
           r.refused = `its ${bad.length === 1 ? 'dependency' : 'dependencies'} ${bad.map((b) => `${b.id} (${b.status})`).join(', ')} not fresh: lock or recheck ${bad.length === 1 ? 'it' : 'them'} first`;
@@ -3202,6 +3399,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       }
       r.changes = st.constraintChanges;
       r.depChanges = st.staleDeps;
+      r.depNodeChanges = st.recheckDeps;
       const [res] = checkUnits(spec, [id]);
       r.check = res ?? null;
       if (!res || !res.ok) {
@@ -3213,37 +3411,52 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       const lockPath = path.join(unitDirOf(root, id), 'lock.json');
       const raw: unknown = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
       const obj: Record<string, unknown> = isPlainObject(raw) ? { ...raw } : {};
-      if (r.depChanges.length > 0) {
-        const deps: Record<string, string> = {};
-        for (const d of [...node.depends].sort(cmp)) deps[d] = spec.nodes.get(d)?.contractHash ?? '';
-        obj['deps'] = deps;
+      // A changed dependency is fresh by now, so its current hashes are the ones the check ran
+      // against; an unchanged one keeps its record, and an old record gains its node hash.
+      const now = lockDeps(spec, node);
+      const deps: Record<string, LockDep> = {};
+      for (const d of Object.keys(now)) {
+        const rec = lock.deps[d];
+        const cur = now[d];
+        if (cur === undefined) continue;
+        deps[d] = rec === undefined || rec.node === null || r.depChanges.includes(d) || r.depNodeChanges.includes(d) ? cur : rec;
       }
+      obj['deps'] = deps;
       obj['constraints'] = currentConstraintHashes(spec, id);
       fs.writeFileSync(lockPath, JSON.stringify(obj, null, 2) + '\n');
       r.ok = true;
     }
     const ok = results.every((r) => r.ok);
     if (json) {
-      out.push(JSON.stringify({ ok, graphErrors: spec.errors, units: results }, null, 2));
+      out.push(JSON.stringify({ ok, graphErrors: spec.errors, units: results, skipped }, null, 2));
       return done(ok ? 0 : 1);
     }
     if (graphInvalid) for (const e of spec.errors) err.push(fmtIssue('error', e));
     if (results.length === 0) out.push('nothing to recheck: no unit is in recheck status, and no stale-dep unit has only fresh dependencies.');
     for (const r of results) {
       if (r.ok) {
-        const what = [...r.depChanges.map((d) => `${d} contract changed`), ...r.changes.map((c) => `${c.id} ${c.change}`)];
-        const hashes = r.depChanges.length > 0 ? (r.changes.length > 0 ? 'dependency and constraint hashes' : 'dependency hashes') : 'constraint hashes';
+        const what = [
+          ...r.depChanges.map((d) => `${d} contract changed`),
+          ...r.depNodeChanges.map((d) => `${d} changed, contract unchanged`),
+          ...r.changes.map((c) => `${c.id} ${c.change}`),
+        ];
+        const dep = r.depChanges.length + r.depNodeChanges.length > 0;
+        const hashes = dep ? (r.changes.length > 0 ? 'dependency and constraint hashes' : 'dependency hashes') : 'constraint hashes';
         out.push(`rechecked gen/${r.id}/ (${what.length > 0 ? what.join(', ') : 'constraints unchanged'}; ${r.check?.tests.pass ?? 0} tests passed): ${hashes} in lock.json updated`);
         continue;
       }
       if (r.failures.length > 0) {
+        const they = (xs: string[]): string => (xs.length === 1 ? 'its' : 'their');
         out.push(r.depChanges.length > 0
           ? `recheck gen/${r.id}/  FAILED against the new contract of ${r.depChanges.join(', ')} — regenerate the unit (code is never fixed by hand):`
-          : `recheck gen/${r.id}/  FAILED — regenerate the files below (code is never fixed by hand):`);
+          : r.depNodeChanges.length > 0
+            ? `recheck gen/${r.id}/  FAILED after ${r.depNodeChanges.join(', ')} changed without changing ${they(r.depNodeChanges)} contract — revise ${r.id}'s node if its text assumed the old behaviour, else regenerate the code below (code is never fixed by hand):`
+            : `recheck gen/${r.id}/  FAILED — regenerate the files below (code is never fixed by hand):`);
         out.push(...r.failures);
       }
       err.push(`refusing to recheck ${r.id}: ${r.refused}; lock.json unchanged`);
     }
+    for (const s of skipped) out.push(`not rechecked: ${s.id} (waits for ${s.deps.map((d) => `${d.id}, ${d.status}`).join('; ')}: lock or recheck ${s.deps.length === 1 ? 'it' : 'them'} first)`);
     return done(ok ? 0 : 1);
   }
 
@@ -3268,7 +3481,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
 
   if (cmd === 'redfirst') {
     const [id, ...rest] = args;
-    if (id === undefined || rest.length > 0) return { code: 2, stdout: '', stderr: 'usage: specgraph redfirst <id>\n' };
+    const accept = options.get('--accept-errored');
+    if (id === undefined || rest.length > 0 || (accept !== undefined && accept.trim() === '')) return { code: 2, stdout: '', stderr: 'usage: specgraph redfirst <id> [--accept-errored "<reason>"]\n' };
     const refuse = (why: string, extra: string[] = []): RunResult => {
       err.push(...extra, `refusing to run redfirst ${id}: ${why}`);
       return done(1);
@@ -3288,27 +3502,43 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     if (tests.message.startsWith('could not run tests') || tests.message.startsWith('timed out') || tests.message.startsWith('no check/')) {
       return refuse(`the tests did not run: ${tests.message}`);
     }
-    const failing = failingTests(root, tests.output);
-    if (!tests.ok && failing.length === 0) failing.push({ name: `(the test run failed without a failing test: ${tests.message})`, file: '', ids: [] });
+    const all = classifiedFailures(root, tests.output);
+    if (!tests.ok && all.length === 0) all.push({ name: `(the test run failed without a failing test: ${tests.message})`, file: '', ids: [], assertion: false, error: messageLine(tests.message) });
+    const errored: ErroredTest[] = all.filter((f) => !f.assertion).map(({ name, file, ids, error }) => ({ name, file, ids, error }));
+    const acceptedErrored = accept !== undefined && errored.length > 0 ? accept.trim() : null;
+    // Only assertion failures capture a change, unless the errored tests were accepted as failing.
+    const failing: FailingTest[] = all.filter((f) => f.assertion || acceptedErrored !== null).map(({ name, file, ids }) => ({ name, file, ids }));
     const changed = new Set(p.changes.ids);
     const rf: RedFirst = {
       nodeHash: node.hash,
       changed: p.changes.ids,
       failing,
+      errored,
+      acceptedErrored,
       captured: p.changes.ids.filter((x) => failing.some((f) => f.ids.includes(x))),
       unrelatedFailures: failing.filter((f) => !f.ids.some((x) => changed.has(x))).map((f) => f.name),
     };
     fs.writeFileSync(redFirstPath(root, id), JSON.stringify(rf, null, 2) + '\n');
     const verdict = redFirstVerdict(rf);
-    const code = verdict === 'unrelated failures' ? 1 : 0;
+    const code = verdict === 'unrelated failures' || verdict === 'errored checks' ? 1 : 0;
     if (json) {
       out.push(JSON.stringify({ ...rf, verdict, tests: { tests: tests.tests, pass: tests.pass, fail: tests.fail } }, null, 2));
       return done(code);
     }
+    const loc = (f: FailingTest): string => (f.file !== '' ? `  (${f.file})` : '');
     out.push(`redfirst ${id}: ${tests.message} on the old code; changed: ${rf.changed.length > 0 ? rf.changed.join(', ') : '(no requirement)'}`);
-    for (const f of rf.failing) out.push(`  FAIL  ${f.name}${f.file !== '' ? `  (${f.file})` : ''}${f.ids.length > 0 && !f.ids.some((x) => changed.has(x)) ? '  — cites none of the changed IDs' : ''}`);
+    for (const f of all.filter((x) => x.assertion)) out.push(`  FAIL  ${f.name}${loc(f)}${!f.ids.some((x) => changed.has(x)) ? '  — cites none of the changed IDs' : ''}`);
+    if (errored.length > 0) {
+      out.push(`errored — failed without reaching an assertion${acceptedErrored !== null ? ' (accepted as failing)' : ''}:`);
+      for (const e of errored) out.push(`  ERROR  ${e.name}${loc(e)}${acceptedErrored !== null && !e.ids.some((x) => changed.has(x)) ? '  — cites none of the changed IDs' : ''}`, `         ${e.error}`);
+    }
+    if (accept !== undefined && acceptedErrored === null) out.push('note: no test errored, so --accept-errored had no effect');
+    if (acceptedErrored !== null) out.push(`accepted: ${acceptedErrored}`);
     out.push(`wrote gen/${id}/redfirst.json`);
-    if (verdict === 'captured') {
+    if (verdict === 'errored checks') {
+      out.push(`verdict: errored checks — ${plural(errored.length, 'test')} failed without reaching an assertion: the check itself may be broken; fix or explain before proceeding`);
+      out.push(`next: fix the check (back to the check writer) and run redfirst ${id} again; if the old code makes a correct test throw, say why: redfirst ${id} --accept-errored "<reason>"`);
+    } else if (verdict === 'captured') {
       out.push(`verdict: captured — ${rf.captured.join(', ')} ${rf.captured.length === 1 ? 'is' : 'are'} captured by failing tests`);
       const uncaptured = rf.changed.filter((x) => !rf.captured.includes(x));
       if (uncaptured.length > 0) out.push(`  not captured by any failing test: ${uncaptured.join(', ')}`);

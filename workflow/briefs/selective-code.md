@@ -4,7 +4,10 @@
 > in the method, after `redfirst` reported the change **captured**; or after a
 > constraint change, for the files a failing `recheck` named (then
 > `<req-ids>` are the failing constraint requirement IDs and `<failures>` is
-> the `recheck` output).
+> the `recheck` output); or after a dependency changed behind its unchanged
+> contract and the unit's node still holds, for the files the failing tests
+> of `recheck` point to (then `<req-ids>` are the IDs those tests cite,
+> `<old-text>` is empty, and `<failures>` is the failing test names).
 > **Fill in** `<workflow>`, `<project-root>`, `<unit>`, `<node-file>`,
 > `<dependencies>`, `<scratch-dir>` (a fresh directory outside the project,
 > used by this agent only), `<req-ids>` (the captured requirement IDs: the

@@ -34,7 +34,7 @@ test('recheck status: a changed, added or removed constraint makes a fresh unit 
     const text = f.run('status').stdout;
     assert.match(text, /alpha\s+recheck\s+constraint typescript changed since lock/);
     assert.match(text, /summary: 0 missing, 0 stale-body, 0 stale-dep, 2 recheck, 0 fresh/);
-    assert.match(text, /to recheck \(constraints changed; run recheck\): alpha, beta/);
+    assert.match(text, /to recheck \(a constraint changed, or a dependency changed behind an unchanged contract; run recheck, regenerate what fails\): alpha, beta/);
     assert.doesNotMatch(text, /to \(re\)generate/);
 
     // removed
@@ -171,6 +171,11 @@ test('recheck: refuses hand edits, stale or missing units, unknown nodes and an 
     assert.equal(r.code, 1);
     assert.match(r.stderr, /refusing to recheck alpha: files differ from lock\.json \(code is never fixed by hand\): add\.ts \(modified\); lock\.json unchanged/);
     assert.equal(f.read('gen/alpha/lock.json'), before);
+    // one refused unit does not stop the others (beta's recheck is a constraint's, not its dependency's)
+    r = f.run('recheck', 'alpha', 'beta');
+    assert.equal(r.code, 1);
+    assert.match(r.stdout, /rechecked gen\/beta\//);
+    assert.match(r.stderr, /refusing to recheck alpha/);
     f.edit('gen/alpha/add.ts', 'return b + a;', 'return a + b;');
 
     // stale-body
@@ -178,11 +183,10 @@ test('recheck: refuses hand edits, stale or missing units, unknown nodes and an 
     r = f.run('recheck', 'alpha');
     assert.equal(r.code, 1);
     assert.match(r.stderr, /refusing to recheck alpha: it is stale-body \(node changed since lock\), not otherwise fresh: regenerate it/);
-    // one refused unit does not stop the others
+    // beta is now to be rechecked because alpha's node changed: that waits for alpha
     r = f.run('recheck', 'alpha', 'beta');
     assert.equal(r.code, 1);
-    assert.match(r.stdout, /rechecked gen\/beta\//);
-    assert.match(r.stderr, /refusing to recheck alpha/);
+    assert.match(r.stderr, /refusing to recheck beta: its dependency alpha \(stale-body\) not fresh: lock or recheck it first/);
     f.edit('spec/nodes/alpha.md', 'Adds two numbers.', 'Adds numbers.');
 
     // missing
@@ -233,8 +237,10 @@ test('recheck stale-dep: a pass rewrites only the dependency contract hashes', (
     assert.equal(r.stdout, 'rechecked gen/beta/ (alpha contract changed; 1 tests passed): dependency hashes in lock.json updated\n');
     const now = readLock(f.root, 'beta');
     assert.ok(before !== null && before !== 'invalid' && now !== null && now !== 'invalid');
-    assert.deepEqual(now.deps, { alpha: loadSpec(f.root).nodes.get('alpha')?.contractHash });
-    assert.notEqual(now.deps['alpha'], before.deps['alpha']);
+    const alpha = loadSpec(f.root).nodes.get('alpha');
+    assert.deepEqual(now.deps, { alpha: { contract: alpha?.contractHash, node: alpha?.hash } });
+    assert.notEqual(now.deps['alpha']?.contract, before.deps['alpha']?.contract);
+    assert.notEqual(now.deps['alpha']?.node, before.deps['alpha']?.node);
     assert.deepEqual({ ...now, deps: {} }, { ...before, deps: {} });
     assert.deepEqual(statuses(f).map((n) => n.status), ['fresh', 'fresh']);
   });

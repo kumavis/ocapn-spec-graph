@@ -19,7 +19,7 @@ the role may and may not read.
 | `port-tests.md` | check writer | full generation, step 4: accepted adversary tests join the unit's checks as `adv-` files |
 | `adjudication-review.md` | adjudication reviewer | full generation, step 5, and "Changing a requirement", step 7: the coordinator's rulings, read against the node, before the lock |
 | `selective-checks.md` | check writer | "Changing a requirement", step 2: new checks (and `check/compare.ts` cases) for the changed IDs `plan` lists, written but not run; the coordinator then runs `redfirst` (selective patch) or, after the code is rewritten, `compare` (blind reimplementation) |
-| `selective-code.md` | implementer | "Changing a requirement", steps 4–5: rewrite the files citing the requirements `redfirst` captured; also the files a failing `recheck` names |
+| `selective-code.md` | implementer | "Changing a requirement", steps 4–5: rewrite the files citing the requirements `redfirst` captured; also the files a failing `recheck` names, after a constraint change or a dependency's change behind its contract |
 
 Blindness rules, common to all briefs:
 

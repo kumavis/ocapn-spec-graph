@@ -8,7 +8,7 @@ import { makeFixture } from './fixture.ts';
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 
-test('lock: writes node, dependency-contract, constraint and file hashes', () => {
+test('lock: writes node, dependency contract and node, constraint and file hashes', () => {
   const f = makeFixture();
   try {
     const r = f.run('lock', 'beta');
@@ -27,7 +27,9 @@ test('lock: writes node, dependency-contract, constraint and file hashes', () =>
     writeFileSync(join(f.root, 'spec/nodes/beta.md'), nodeText.replace('## Requirements', '## Requirements\n\nChanged.'));
     assert.notEqual(loadSpec(f.root).nodes.get('beta')?.hash, lock.nodeHash);
     writeFileSync(join(f.root, 'spec/nodes/beta.md'), nodeText);
-    assert.deepEqual(lock.deps, { alpha: spec.nodes.get('alpha')?.contractHash });
+    // alpha has no lock yet, so its node hash is the current one
+    assert.deepEqual(lock.deps, { alpha: { contract: spec.nodes.get('alpha')?.contractHash, node: spec.nodes.get('alpha')?.hash } });
+    assert.deepEqual(JSON.parse(f.read('gen/beta/lock.json')).deps, { alpha: { contract: spec.nodes.get('alpha')?.contractHash, node: spec.nodes.get('alpha')?.hash } });
     assert.deepEqual(Object.keys(lock.constraints), ['boundaries', 'deterministic', 'no-deps', 'non-quadratic', 'traceability', 'typescript']);
     assert.equal(lock.constraints['typescript'], sha(f.read('spec/constraints/typescript.md')));
     assert.deepEqual(lock.files, {
@@ -37,7 +39,7 @@ test('lock: writes node, dependency-contract, constraint and file hashes', () =>
     // The contract hash covers exactly the ## Contract section.
     const alpha = f.read('spec/nodes/alpha.md');
     const contract = alpha.slice(alpha.indexOf('## Contract'), alpha.indexOf('## Requirements')).trimEnd() + '\n';
-    assert.equal(lock.deps['alpha'], sha(contract));
+    assert.equal(lock.deps['alpha']?.contract, sha(contract));
     // Re-locking is stable and lock.json is never hashed into itself.
     const before = f.read('gen/beta/lock.json');
     assert.equal(f.run('lock', 'beta').code, 0);

@@ -64,6 +64,15 @@ locked, run `recheck` for its dependants (`plan` names them; `status` shows
 them `stale-dep`). A dependant that passes is done: only its lock's
 dependency hashes change. One that fails takes a full generation.
 
+**After any lock, run `recheck`.** Every lock form ends by listing the
+dependants now in `recheck` or `stale-dep` because of the unit just locked,
+with the command; this includes a selective patch or a clarification, which
+leave the contract alone but change the node, so the dependants' tests are
+run again against the new behaviour. Run it before committing the lock, and
+commit the rewritten dependency hashes with it. A dependant whose recheck
+fails after a change behind an unchanged contract is handled as in "A
+dependency changed behind its contract", below.
+
 ## Changing a requirement
 
 First choose the tier (the method, "Changing a requirement"): a **selective
@@ -97,6 +106,17 @@ decides.
    does not run them against the code as proof.
 5. **Red first.** Run `redfirst <unit>` yourself, before any code is
    regenerated, and follow its verdict (the table in the method):
+   - **errored checks**: a test failed without reaching an assertion (it
+     threw from its own helper, timed out, or its file did not load), so it
+     may show only that the check is broken. Read the error each errored test
+     prints. If the check is broken, send it back to the check writer
+     (`selective-checks.md`, with the error lines) and rerun `redfirst`. If
+     the check is correct and the old code makes it throw (it returns
+     something the test rejects before its assertion), rerun with
+     `redfirst <unit> --accept-errored "<reason>"`, the reason saying which
+     old behaviour makes it throw and why the test is right to; the reason is
+     recorded in `redfirst.json` and printed by the lock, as a ruling the
+     adjudication review reads. Never accept an error you have not explained;
    - **captured**: go to step 6;
    - **not captured**: for a declared clarification, go to step 8 and lock
      with `lock --clarification <unit>`; for a behaviour change, the checks do
@@ -138,7 +158,8 @@ decides.
    changed IDs, find out why before you commit. Commit.
 
 `lock --selective` refuses without a captured `redfirst.json` for the node as
-it now stands, when the contract changed, when the cumulative changed
+it now stands (errored checks are refused like any other verdict), when the
+contract changed, when the cumulative changed
 fraction is above `maxChanged` (0.40), or beyond `maxPatches` (5), and
 without a complete mutation of the changed lines (`mutation.json` missing or
 stale, no `changed` set, one taken against a commit that does not hold the
@@ -197,6 +218,31 @@ lock's constraint hashes change. For a unit that fails, spawn
 selective patch, then `lock --selective <unit>` (with the node unchanged,
 the failing recheck is the red-first evidence; the unit must still be in
 `recheck`). Commit.
+
+## A dependency changed behind its contract
+
+After a unit is locked with its node changed and its `## Contract` unchanged
+(a selective patch, a clarification, a reimplementation), `status` shows its
+dependants in `recheck` ("dependency <unit> changed without changing its
+contract"), and the lock listed them. Run `recheck`; it takes them in build
+order once the dependency is fresh. A dependant that passes is done: only its
+lock's dependency hashes change. For one that fails, `recheck` prints the
+failing tests and leaves the lock. Read them against the dependant's node:
+
+- the node assumed the dependency's old behaviour (a requirement or vector
+  states what the old behaviour gave): revise the node (`spec-reviser.md`).
+  The unit is then `stale-body` and takes a tier of "Changing a
+  requirement" like any other node edit; its lock records the dependency's
+  current hashes;
+- the node still holds, and the code relied on the old behaviour: spawn
+  `selective-code.md` with the failing test names and the files they point
+  to, run the unit's check, `mutate <unit> --changed`, and
+  `lock --selective <unit>` (with the node unchanged, the failing recheck is
+  the red-first evidence; the unit must still be in `recheck`), or regenerate
+  the unit fully.
+
+Either way the dependant's lock lists its own dependants if its node changed;
+run `recheck` again until it reports nothing. Commit.
 
 ## Running agents
 

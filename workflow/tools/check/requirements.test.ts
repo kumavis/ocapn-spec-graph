@@ -70,7 +70,8 @@ test('hashes: lock.json records each requirement and the contract, vectors and o
     assert.equal(lock.sections?.contract, n.contractHash);
     const beta = readLock(f.root, 'beta');
     assert.ok(beta !== null && beta !== 'invalid');
-    assert.equal(lock.sections?.contract, beta.deps['alpha']);
+    assert.equal(lock.sections?.contract, beta.deps['alpha']?.contract);
+    assert.equal(lock.nodeHash, beta.deps['alpha']?.node);
     assert.equal(lock.requirements?.['ALPHA-ADD-2'], sha('**ALPHA-ADD-2** `add` is commutative\n  for all finite inputs.'));
     assert.equal(lock.requirements?.['ALPHA-MUL-2'], sha('**ALPHA-MUL-2** `mul(a, 0)` is 0 for every positive a.'));
     assert.equal(lock.sections?.vectors, sha('## Vectors\n- `add(2, 3)` = 5; `neg(2)` = -2; `mul(2, 3)` = 6'));

@@ -41,11 +41,13 @@ test('status: missing (no dir / no lock), fresh, stale-body, stale-dep', () => {
     s = JSON.parse(f.run('status', '--json').stdout);
     assert.deepEqual(s.nodes.map((n: { status: string }) => n.status), ['fresh', 'fresh']);
 
-    // alpha body change outside the contract: alpha stale-body, beta unaffected
+    // alpha body change outside the contract: alpha stale-body, beta to be rechecked, not stale-dep
     f.edit('spec/nodes/alpha.md', 'Adds numbers.', 'Adds two numbers.');
     s = JSON.parse(f.run('status', '--json').stdout);
     assert.equal(s.nodes[0].status, 'stale-body');
-    assert.equal(s.nodes[1].status, 'fresh');
+    assert.equal(s.nodes[1].status, 'recheck');
+    assert.deepEqual(s.nodes[1].staleDeps, []);
+    assert.deepEqual(s.nodes[1].recheckDeps, ['alpha']);
 
     // alpha contract change: beta stale-dep naming alpha
     f.edit('spec/nodes/alpha.md', '`add` never throws.', '`add` never throws and never allocates.');
@@ -68,7 +70,7 @@ test('status: missing (no dir / no lock), fresh, stale-body, stale-dep', () => {
   }
 });
 
-test('status: whitespace after the contract does not invalidate dependents', () => {
+test('status: whitespace after the contract does not make dependents stale-dep (they are only rechecked)', () => {
   const f = makeFixture();
   try {
     assert.equal(f.run('lock', 'alpha').code, 0);
@@ -76,7 +78,8 @@ test('status: whitespace after the contract does not invalidate dependents', () 
     f.edit('spec/nodes/alpha.md', '`add` never throws.\n', '`add` never throws.\n\n\n');
     const s = JSON.parse(f.run('status', '--json').stdout);
     assert.equal(s.nodes[0].status, 'stale-body');
-    assert.equal(s.nodes[1].status, 'fresh');
+    assert.equal(s.nodes[1].status, 'recheck');
+    assert.deepEqual(s.nodes[1].staleDeps, []);
   } finally {
     f.cleanup();
   }
