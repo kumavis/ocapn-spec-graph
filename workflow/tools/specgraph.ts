@@ -1065,7 +1065,7 @@ export function loadSelective(root: string, errors: Issue[]): SelectiveThreshold
       if (typeof x !== 'number' || !Number.isInteger(x) || x < 0) err(`must be an integer >= 0 (got ${JSON.stringify(x)})`);
       else out[k] = x;
     } else if (k === 'warnChanged' || k === 'maxChanged') {
-      if (typeof x !== 'number' || !Number.isFinite(x) || x < 0 || x > 1) err(`must be a fraction between 0 and 1 (got ${JSON.stringify(x)})`);
+      if (typeof x !== 'number' || !Number.isFinite(x) || x <= 0 || x > 1) err(`must be a fraction in (0, 1] (got ${JSON.stringify(x)})`);
       else out[k] = x;
     } else err(`unknown key (expected warnPatches, maxPatches, warnChanged, maxChanged)`);
   }
@@ -1961,7 +1961,10 @@ function git(args: string[], cwd: string): { ok: boolean; out: string } {
     timeout: 10 * 60 * 1000,
     maxBuffer: 64 * 1024 * 1024,
   });
-  if (r.error) return { ok: false, out: r.error.message };
+  if (r.error) {
+    const missing = 'code' in r.error && r.error.code === 'ENOENT';
+    return { ok: false, out: missing ? 'git is not on the PATH (fetch-upstream needs git)' : r.error.message };
+  }
   return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() };
 }
 

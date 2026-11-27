@@ -122,8 +122,9 @@ test('selective: spec/config.json validation errors', async (t) => {
     ['unknown threshold', '{"selective": {"maxPatch": 3}}', /selective\.maxPatch: unknown key/],
     ['negative patches', '{"selective": {"warnPatches": -1}}', /selective\.warnPatches: must be an integer >= 0 \(got -1\)/],
     ['fractional patches', '{"selective": {"maxPatches": 2.5}}', /selective\.maxPatches: must be an integer >= 0/],
-    ['fraction above 1', '{"selective": {"maxChanged": 1.5}}', /selective\.maxChanged: must be a fraction between 0 and 1 \(got 1\.5\)/],
-    ['fraction as string', '{"selective": {"warnChanged": "0.1"}}', /selective\.warnChanged: must be a fraction between 0 and 1/],
+    ['fraction above 1', '{"selective": {"maxChanged": 1.5}}', /selective\.maxChanged: must be a fraction in \(0, 1\] \(got 1\.5\)/],
+    ['zero fraction', '{"selective": {"warnChanged": 0}}', /selective\.warnChanged: must be a fraction in \(0, 1\] \(got 0\)/],
+    ['fraction as string', '{"selective": {"warnChanged": "0.1"}}', /selective\.warnChanged: must be a fraction in \(0, 1\]/],
     ['warn above max', '{"selective": {"warnPatches": 6}}', /selective\.warnPatches \(6\) is above selective\.maxPatches \(5\)/],
     ['warnChanged above maxChanged', '{"selective": {"warnChanged": 0.5}}', /selective\.warnChanged \(0\.5\) is above selective\.maxChanged \(0\.4\)/],
   ];

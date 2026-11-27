@@ -198,3 +198,14 @@ test('recheck: refuses hand edits, stale or missing units, unknown nodes and an 
     assert.equal(f.read('gen/alpha/lock.json'), before);
   });
 });
+
+test('recheck status: lock and lock --selective clear it (a lock recomputes every hash)', () => {
+  withLocked((f) => {
+    loosen(f);
+    assert.equal(f.run('lock', '--selective', 'alpha').code, 0);
+    assert.equal(f.run('lock', 'beta').code, 0);
+    const s = statuses(f);
+    assert.deepEqual(s.map((n) => n.status), ['fresh', 'fresh']);
+    assert.equal(JSON.parse(f.read('gen/alpha/lock.json')).generation.patches, 1);
+  });
+});
