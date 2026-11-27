@@ -1,0 +1,146 @@
+# Notes for the write-up (not the post)
+
+Running notes, appended as things happen. The post is written after `op:flush`
+lands end to end. Usage figures are in `agent-usage.tsv` (see caveats at the end).
+
+## The idea as it started
+
+- "Extreme" spec-driven development: the code is never wrong, only the spec is;
+  generated code affected by a spec change is thrown away and regenerated.
+- The spec is a graph, so a change has a minimal blast radius, and each piece of
+  code is linked to the spec parts it realises.
+- Goals the owner stated along the way: no doc–code drift; not being stuck on
+  the current implementation; spec iteration able to drive architectural change;
+  an adversarial review loop as part of implementation; a protocol for flowing
+  spec holes back into the spec; a graph of arbitrary depth.
+- Reframing midway: the workflow is the product; the OCapN spec graph and the
+  OCapN implementation are one project that uses it and must stay separate.
+
+## What exists now
+
+- `workflow/`: method document, role briefs, constraint library, the tool
+  (status, check, lock in three forms, recheck, plan, redfirst, mutate, compare,
+  trace, impact, holes, fetch-upstream, fetch-tools, diagram).
+- `ocapn/`: four TypeScript units (syrup, crypto, locators, messages) and one
+  TLA+ unit (ordering), with decisions, upstream records and holes as nodes.
+
+## What went well
+
+- Blind split (implementer and check writer never see each other's output).
+  Agreement on first contact is real evidence. TLA+ generation 1: 55/55 on first
+  run; generation 2: 142/142, with state counts matching the spec reviser's
+  independent predictions exactly.
+- Adversarial review found things nothing else did. In the final TypeScript
+  generations: no code faults, 28 check gaps, several spec defects. In TLA+
+  generation 1: 13 of 23 injected faults survived the checks, one real spec
+  defect (a listener that is never answered), four rule branches no workload
+  reached.
+- "Are the counterexamples real?" The reviewer walked each reorder trace against
+  the pinned draft, step by step, and found each step licensed. This was the
+  failure mode of the owner's earlier TLA+ attempt (violations produced by the
+  model's own invented behaviour).
+- Holes as records with a class and a ruling. Findings did not get lost, and
+  owner decisions are distinguishable from the coordinator's conventions.
+- Expected-violation checks: "this bad behaviour is reachable" becomes a passing
+  check, and a guard against vacuous passes.
+- Space-time diagrams generated from the model checker's traces, coloured by
+  application reference, with out-of-order deliveries marked.
+- Selective path, first real use (string length cap): two-line patch, 13 new
+  failing tests on old code, 9/9 changed-line mutants killed.
+- One spec graph, two languages: the TLA+ unit goes through the same lock,
+  staleness and plan machinery as the TypeScript units.
+- Owner rulings were cheap to apply: "promises and answers can be gifts" went
+  from a sentence to a regenerated, checked model in one revision cycle.
+
+## What did not go well
+
+- Coordinator misread terse owner instructions several times: "accept three" for
+  `op:listen`; "we'll likely throw all this away"; a triage instruction turned
+  into a standing rule; the answers-as-gifts sentence (the wrong reading made
+  the state space infinite and needed an artificial bound, which was the clue).
+  Lesson: restate the reading before applying a spec change.
+- Absolute claims in spec prose ("never", "nothing else") are the commonest spec
+  defect. The coordinator wrote one too.
+- Tool bugs that only real use exposed: string constants blanked before reaching
+  TLC; supervisor truncating large output by exiting before the write flushed;
+  red-first counting a crashed test as capturing the change; a dependant staying
+  "fresh" while its test failed because the dependency's contract text had not
+  changed.
+- Old-format locks blocked the selective path until every unit was re-locked.
+- Orphaned test processes from finished agents slowed the machine; led to
+  process-group supervision.
+- First spec graph was too coarse; first SVG of the graph was sent without being
+  looked at.
+- TLA+ compromise: the model checks every interleaving of nine fixed workloads,
+  not every program. A nondeterministic application blew up the state space. The
+  four-vat scenario is still out of reach.
+- Nodes grow. The ordering node went from 713 to 918 lines in one revision; a
+  contract that is sufficient for two blind agents is close to a model itself.
+- Wall-clock: full mutation runs are roughly half an hour to an hour per unit;
+  some check-writing agents ran over two hours.
+- Mid-task snapshots: the stop hook forced commits of unverified agent work,
+  which then had to be labelled WIP and could confuse an agent reading `git log`.
+- External sources not reachable from the sandbox (collapsed issue comments,
+  codeberg, erights.org).
+
+## Method observations
+
+- Three tiers for a change (selective patch; blind reimplementation with
+  comparison; full regeneration) and thresholds for choosing between them
+  (patch count, fraction of requirements changed). Thresholds are guesses so far.
+- Red-first proves the new check rejects one wrong program (the old one).
+  Mutation of the changed lines is what shows it rejects near misses; hence the
+  selective lock refuses without it.
+- Closed-world rule (what a contract does not state is outside it) removed a
+  large class of findings that were about hostile callers the unit never has.
+- Tests written by an adversary who saw the code are kept but must be promoted
+  into the node, so the next blind check writer derives them from the spec.
+- Lock is mechanical; independence is required of adjudication, not of locking.
+- A clarification to any node now costs one recheck run of each dependant.
+- The model author and the property writer both produce useful spec feedback as
+  a by-product ("the contract was not enough to write this without seeing the
+  other side").
+
+## Ideas for improvement and further exploration
+
+- Mutation for TLA+ models (weaken a guard, expect a property to fail); the
+  adversary did this by hand with good results.
+- Comparison of two model generations (refinement check) — not built.
+- Vector rows citing requirement IDs everywhere, so red-first never reports
+  "unrelated failures" for project tests.
+- Nondeterministic workloads with symmetry reduction or a state constraint,
+  instead of fixed programs; the four-vat concurrent-shortening scenario.
+- Linking the two languages: model-checker traces promoted to vectors that the
+  TypeScript runtime replays.
+- Measuring the thresholds instead of guessing them.
+- A third target language to test whether the target interface is really small.
+- Runtime layer in TypeScript, then the Python test suite and live interop.
+- Cost accounting per tier: what a selective patch costs against a full
+  regeneration, as a function of requirement count.
+
+## Open items the post should report honestly
+
+- Guarantee wording goes beyond the pinned draft (owner sign-off pending).
+- `op:flush` exists upstream only on PR branches, in incompatible shapes.
+- TLA+ selective locks skip the mutation gate (not supported for that target).
+- CapTP upstream records still pinned to an older commit in 25 cases.
+
+## Usage data caveats
+
+- `agent-usage.tsv` holds what the harness reported per delegated agent:
+  tokens, tool calls, minutes. What exactly the token figure counts is not
+  documented to me; present it as reported, not as billed cost.
+- An agent resumed with a follow-up reports again with a cumulative figure, so
+  a plain sum double-counts those runs.
+- Coordinator usage is not included; no figure is available for it.
+- At the time of writing: 76 runs, about 17.3 million subagent tokens by plain
+  sum. Rough sizes: implement a unit 140–210k; write its checks 200–390k;
+  author or revise a node 170–400k; adversarial review 160–280k; tool-building
+  tasks 190–470k; the string-cap selective path about 370k in total, of which
+  the code patch was 87k.
+
+## To add after op:flush
+
+- How much of the node, model, properties and TypeScript changed; which tier the
+  tool chose; whether the expected-violation checks flipped to passing for the
+  right reason; what the adversary found; total cost of the change.
