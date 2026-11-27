@@ -212,6 +212,8 @@ class Exhausted {}
 
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const isDigit = (b: number): boolean => b >= 0x30 && b <= 0x39;
+/** SYRUP-DEC-7: the largest string or symbol payload length any decoder accepts, 2^29 − 24. */
+export const REF_MAX_STRING_BYTES = 536870888n;
 
 /** decodePrefix semantics on `bytes`, with s = 0. */
 export function refDecodePrefix(bytes: Uint8Array, options: RefDecodeOptions = {}): RefPrefixResult {
@@ -286,6 +288,9 @@ export function refDecodePrefix(bytes: Uint8Array, options: RefDecodeOptions = {
       const L = BigInt(run);
       const eBig = BigInt(t) + 1n + L;
       if (eBig - BigInt(s) > BigInt(M)) throw new DecFault('LIMIT_SIZE', s + M, t);
+      // SYRUP-DEC-7: the fixed string and symbol limit, after the SYRUP-DEC-2 check and
+      // before availability; offset r, trigger index t (SYRUP-PREFIX-4)
+      if (term !== 0x3a && L > REF_MAX_STRING_BYTES) throw new DecFault('LIMIT_SIZE', r, t);
       const e = Number(eBig);
       if (e > len) throw new Exhausted();
       const payload = bytes.subarray(t + 1, e);

@@ -307,15 +307,16 @@ test('SYRUP-LIM-2: an encoding of exactly M bytes decodes; with M one smaller it
   }
 });
 
-test('SYRUP-LIM-3: a declared length far beyond the data is not allocated (incomplete / TRUNCATED / pending)', () => {
+test('SYRUP-LIM-3, SYRUP-DEC-7: a declared length far beyond the data is not allocated (incomplete / TRUNCATED / pending)', () => {
   for (const type of [':', '"', "'"]) {
-    const b = ascii('999999999999999' + type);
+    // byte arrays: the LIM-3 example; strings and symbols: the largest length SYRUP-DEC-7 lets through
+    const b = ascii((type === ':' ? '999999999999999' : '536870888') + type);
     const o = { maxValueBytes: 2 ** 52 };
     assertIncomplete(decodePrefix(b, o));
-    expectSyrupError(() => decode(b, o), 'TRUNCATED', 16);
+    expectSyrupError(() => decode(b, o), 'TRUNCATED', b.length);
     const r = runPushes([b, ascii('abc')], o);
-    assert.equal(r[0]?.pending, 16);
-    assert.equal(r[1]?.pending, 19);
+    assert.equal(r[0]?.pending, b.length);
+    assert.equal(r[1]?.pending, b.length + 3);
     assert.equal(r[1]?.thrown, NOTHING);
     // with the default limit, a length just under it
     const d = ascii('268435000' + type);

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decode, decodePrefix, encode, SyrupError } from '../index.ts';
 import type { DecodeOptions, SyrupValue } from '../index.ts';
-import { assertIncomplete, assertDecodedShape, assertPlainOwned, describe, expectSyrupError, hexOf, NOTHING, Rng, randomChunking, randomValue, thrownBy } from './helpers.ts';
+import { assertIncomplete, assertDecodedShape, assertPlainOwned, describe, expectSyrupError, hexOf, NOTHING, Rng, randomChunking, randomValue, splitBy, thrownBy } from './helpers.ts';
 import { ascii, concat, hex, isListV, isRecordV, isStructV } from './notation.ts';
 import { checkChunking, planByDecodePrefix, runPushes } from './oracle.ts';
 import { refBytes, refCompare, refDecode, refDecodePrefix, refStreamPlan } from './ref.ts';
@@ -230,6 +230,143 @@ test('SYRUP-DEC-7: string and symbol payloads must be well-formed UTF-8; the BOM
     const input = concat(ascii(`${n}"`), p);
     if (text === null) expectSyrupError(() => decode(input), 'INVALID_UTF8', 0, hexOf(p));
     else assert.equal(decode(input), text, hexOf(p));
+  }
+});
+
+// ---------------------------------------------------------------------------
+// SYRUP-DEC-7's fixed string and symbol limit: L > 536870888 throws LIMIT_SIZE
+// at the run's start r, after the SYRUP-DEC-2 check and before availability.
+// No input here carries more than a few payload bytes.
+
+const STRING_LIMIT = 536870888;
+
+/** decode, decodePrefix and a stream decoder (one chunk, and one byte per push) all throw `code`@`offset` on `b`, triggered by its last byte. */
+function allDecodersThrow(b: Uint8Array, options: DecodeOptions | undefined, code: SyrupError['code'], offset: number, what: string): void {
+  expectSyrupError(() => decode(b, options), code, offset, `${what}: decode`);
+  expectSyrupError(() => decodePrefix(b, options), code, offset, `${what}: decodePrefix`);
+  assertIncomplete(decodePrefix(b.subarray(0, b.length - 1), options), `${what}: decodePrefix without its last byte`);
+  const one = runPushes([b], options);
+  assert.ok(one[0]?.thrown instanceof SyrupError && one[0].thrown.code === code && one[0].thrown.offset === offset, `${what}: stream ${describe(one[0]?.thrown)}`);
+  assert.equal(one[0]?.pending, b.length, `${what}: stream pending`);
+  const bytewise = runPushes(splitBy(b, Array.from(b, () => 1)), options);
+  for (let i = 0; i < b.length - 1; i++) assert.equal(bytewise[i]?.thrown, NOTHING, `${what}: stream push ${i}`);
+  const last = bytewise[b.length - 1]?.thrown;
+  assert.ok(last instanceof SyrupError && last.code === code && last.offset === offset, `${what}: stream last push ${describe(last)}`);
+}
+
+/** decode throws TRUNCATED at the length, decodePrefix is incomplete, a stream decoder buffers everything. */
+function allDecodersWait(b: Uint8Array, options: DecodeOptions | undefined, what: string): void {
+  expectSyrupError(() => decode(b, options), 'TRUNCATED', b.length, `${what}: decode`);
+  assertIncomplete(decodePrefix(b, options), `${what}: decodePrefix`);
+  const r = runPushes([b], options);
+  assert.equal(r[0]?.thrown, NOTHING, `${what}: stream ${describe(r[0]?.thrown)}`);
+  assert.equal(r[0]?.pending, b.length, `${what}: stream pending`);
+  assert.deepEqual(r[0]?.delivered, []);
+}
+
+test('SYRUP-DEC-7, SYRUP-PREFIX-4: a string or symbol length over 536870888 throws LIMIT_SIZE at the run start in every decoder; 536870888 and below do not', () => {
+  const o = { maxValueBytes: 2 ** 52 };
+  for (const type of ['"', "'"]) {
+    for (const L of [STRING_LIMIT + 1, STRING_LIMIT + 2, STRING_LIMIT + 11, 2 ** 29, 2 ** 30, 999999999, 2 ** 52 - 17]) {
+      const w = `${L}${type}`;
+      allDecodersThrow(ascii(w), o, 'LIMIT_SIZE', 0, w);
+      allDecodersThrow(ascii(w), { maxValueBytes: w.length + L }, 'LIMIT_SIZE', 0, `${w} (M just large enough)`);
+      // before any payload byte is checked for availability, and whatever the payload holds
+      for (const payload of ['a', 'abc', 'ff', 'c0af', 'eda080']) {
+        const b = concat(ascii(w), hex(payload));
+        expectSyrupError(() => decode(b, o), 'LIMIT_SIZE', 0, `${w} + ${payload}`);
+        expectSyrupError(() => decodePrefix(b, o), 'LIMIT_SIZE', 0, `${w} + ${payload}`);
+        const r = runPushes([b], o)[0];
+        assert.ok(r?.thrown instanceof SyrupError && r.thrown.code === 'LIMIT_SIZE' && r.thrown.offset === 0, `${w} + ${payload}: stream ${describe(r?.thrown)}`);
+      }
+    }
+    for (const L of [STRING_LIMIT, STRING_LIMIT - 1, STRING_LIMIT - 10, 2 ** 28, 1000]) {
+      const w = `${L}${type}`;
+      allDecodersWait(ascii(w), o, w);
+      allDecodersWait(ascii(w), { maxValueBytes: 2 ** 30 }, `${w} (2^30)`);
+      // within the limit, payload bytes are buffered and validated as they would be for any length
+      allDecodersWait(ascii(`${w}ab`), o, `${w}ab`);
+      expectSyrupError(() => decode(concat(ascii(w), hex('ff')), o), 'TRUNCATED', w.length + 1, `${w} + ff`);
+    }
+  }
+});
+
+test('SYRUP-DEC-6, SYRUP-DEC-7: byte arrays have no fixed limit: lengths over 536870888 wait for their payload', () => {
+  for (const L of [STRING_LIMIT, STRING_LIMIT + 1, STRING_LIMIT + 2, 2 ** 30, 2 ** 52 - 17]) {
+    allDecodersWait(ascii(`${L}:`), { maxValueBytes: 2 ** 52 }, `${L}:`);
+    allDecodersWait(ascii(`${L}:ff`), { maxValueBytes: 2 ** 52 }, `${L}:ff`);
+  }
+  allDecodersWait(ascii(`${STRING_LIMIT + 1}:`), { maxValueBytes: 2 ** 30 }, 'M81');
+});
+
+test("SYRUP-DEC-7, SYRUP-ERR-3: the string limit's offset is the run start r, wherever the run lies; in a stream it is absolute", () => {
+  const o = { maxValueBytes: 2 ** 30 };
+  for (const type of ['"', "'"]) {
+    const over = `${STRING_LIMIT + 1}${type}`;
+    const within = `${STRING_LIMIT}${type}`;
+    for (const [before, r] of [['[', 1], ['[t', 2], ['[[[', 3], ['{', 1], ['{1"a', 4], ['{1"a1+1"b', 9], ['<', 1], ["<1'a", 4], ["<1'at", 5], ['[5:abcde', 8]] as const) {
+      allDecodersThrow(ascii(before + over), o, 'LIMIT_SIZE', r, before + over);
+      allDecodersWait(ascii(before + within), o, before + within);
+    }
+    // stream: the value starts at s > 0; earlier values are delivered first, in the failing push
+    const a = runPushes([ascii('t1+'), ascii(`[t${over}`), ascii('t')], o);
+    assert.deepEqual(a[0]?.delivered, [true, 1n]);
+    assert.ok(a[1]?.thrown instanceof SyrupError && a[1].thrown.code === 'LIMIT_SIZE' && a[1].thrown.offset === 5, describe(a[1]?.thrown));
+    assert.equal(a[1]?.pending, 12);
+    assert.equal(a[2]?.thrown, a[1]?.thrown, 'a failed decoder rethrows the identical error');
+    assert.equal(a[2]?.pending, 12);
+    const b = runPushes([ascii(`t${over}`)], o);
+    assert.deepEqual(b[0]?.delivered, [true]);
+    assert.ok(b[0]?.thrown instanceof SyrupError && b[0].thrown.code === 'LIMIT_SIZE' && b[0].thrown.offset === 1, describe(b[0]?.thrown));
+    assert.equal(b[0]?.pending, 10);
+    // the run split across pushes: the push holding the terminator throws
+    const c = runPushes([ascii('ft'), ascii('5368'), ascii('70889'), ascii(type), ascii('t')], o);
+    assert.deepEqual(c.map((x) => x.delivered), [[false, true], [], [], [], []]);
+    assert.equal(c[1]?.thrown, NOTHING);
+    assert.equal(c[2]?.thrown, NOTHING);
+    assert.ok(c[3]?.thrown instanceof SyrupError && c[3].thrown.code === 'LIMIT_SIZE' && c[3].thrown.offset === 2, describe(c[3]?.thrown));
+    assert.equal(c[3]?.pending, 10);
+    const d = runPushes([ascii(`t${within}`), ascii('ab')], o);
+    assert.deepEqual(d[0]?.delivered, [true]);
+    assert.equal(d[0]?.thrown, NOTHING);
+    assert.equal(d[1]?.thrown, NOTHING);
+    assert.equal(d[1]?.pending, 12);
+  }
+});
+
+test('SYRUP-DEC-2, SYRUP-DEC-7, SYRUP-ERR-2: the SYRUP-DEC-2 size check comes before the string limit, and the digit checks before both', () => {
+  for (const type of ['"', "'"]) {
+    const over = ascii(`${STRING_LIMIT + 1}${type}`);
+    // e = 10 + L = 536870899
+    allDecodersThrow(over, undefined, 'LIMIT_SIZE', 268435456, 'default limit');
+    allDecodersThrow(over, { maxValueBytes: 536870898 }, 'LIMIT_SIZE', 536870898, 'e - s = M + 1');
+    allDecodersThrow(over, { maxValueBytes: 536870899 }, 'LIMIT_SIZE', 0, 'e - s = M');
+    // nested: e = 12 + L = 536870901
+    const nested = ascii(`[t${STRING_LIMIT + 1}${type}`);
+    allDecodersThrow(nested, { maxValueBytes: 536870900 }, 'LIMIT_SIZE', 536870900, 'nested, e - s = M + 1');
+    allDecodersThrow(nested, { maxValueBytes: 536870901 }, 'LIMIT_SIZE', 2, 'nested, e - s = M');
+    // in a stream with s = 1: e = 11 + L = 536870900, e - s = 536870899
+    const s1 = runPushes([ascii('t'), over], { maxValueBytes: 536870898 });
+    assert.ok(s1[1]?.thrown instanceof SyrupError && s1[1].thrown.code === 'LIMIT_SIZE' && s1[1].thrown.offset === 536870899, describe(s1[1]?.thrown));
+    const s2 = runPushes([ascii('t'), over], { maxValueBytes: 536870899 });
+    assert.ok(s2[1]?.thrown instanceof SyrupError && s2[1].thrown.code === 'LIMIT_SIZE' && s2[1].thrown.offset === 1, describe(s2[1]?.thrown));
+    // within the string limit, the SYRUP-DEC-2 boundary alone decides: e = 10 + 536870888 = 536870898
+    allDecodersThrow(ascii(`${STRING_LIMIT}${type}`), { maxValueBytes: 536870897 }, 'LIMIT_SIZE', 536870897, 'within, e - s = M + 1');
+    allDecodersWait(ascii(`${STRING_LIMIT}${type}`), { maxValueBytes: 536870898 }, 'within, e - s = M');
+    // a digit run too long for maxIntegerDigits never reaches its terminator
+    expectSyrupError(() => decode(over, { maxValueBytes: 2 ** 30, maxIntegerDigits: 8 }), 'LIMIT_DIGITS', 8);
+    expectSyrupError(() => decode(ascii(`0${STRING_LIMIT + 1}${type}`), { maxValueBytes: 2 ** 30 }), 'LEADING_ZERO', 0);
+  }
+});
+
+test('SYRUP-DEC-7, SYRUP-OPT-2: the string limit is not an option: the largest limits and unknown option names leave it in place', () => {
+  const opts: DecodeOptions[] = [{ maxValueBytes: 2 ** 52, maxDepth: 1000, maxIntegerDigits: 100000 }];
+  const withUnknown: unknown = { maxValueBytes: 2 ** 52, maxStringBytes: 2 ** 40, maxStringLength: 2 ** 40, maxLength: 2 ** 40 };
+  for (const type of ['"', "'"]) {
+    const b = ascii(`${STRING_LIMIT + 1}${type}`);
+    for (const o of opts) allDecodersThrow(b, o, 'LIMIT_SIZE', 0, JSON.stringify(o));
+    expectSyrupError(() => Reflect.apply(decode, undefined, [b, withUnknown]), 'LIMIT_SIZE', 0, 'decode, unknown names');
+    expectSyrupError(() => Reflect.apply(decodePrefix, undefined, [b, withUnknown]), 'LIMIT_SIZE', 0, 'decodePrefix, unknown names');
   }
 });
 
@@ -470,13 +607,19 @@ test('SYRUP-DEC-17: random byte strings: whatever decode accepts re-encodes to e
   }
 });
 
-test('SYRUP-DEC-2, SYRUP-ERR-3: the size check uses the exact declared end, before any payload arrives', () => {
+test('SYRUP-DEC-2, SYRUP-DEC-7, SYRUP-ERR-3: the size check uses the exact declared end, before any payload arrives', () => {
   const M = 2 ** 52;
   // `${L}:` has its terminator at t = 16, so e = 17 + L; e > M iff L > 2^52 - 17
   for (const type of [':', '"', "'"]) {
     expectSyrupError(() => decodePrefix(ascii(`4503599627370480${type}`), { maxValueBytes: M }), 'LIMIT_SIZE', M);
-    assertIncomplete(decodePrefix(ascii(`4503599627370479${type}`), { maxValueBytes: M }));
-    expectSyrupError(() => decode(ascii(`4503599627370479${type}ab`), { maxValueBytes: M }), 'TRUNCATED', 19);
+    if (type === ':') {
+      assertIncomplete(decodePrefix(ascii(`4503599627370479${type}`), { maxValueBytes: M }));
+      expectSyrupError(() => decode(ascii(`4503599627370479${type}ab`), { maxValueBytes: M }), 'TRUNCATED', 19);
+    } else {
+      // SYRUP-DEC-7: past the SYRUP-DEC-2 check, L = 2^52 - 17 > 536870888 throws at the run's start
+      expectSyrupError(() => decodePrefix(ascii(`4503599627370479${type}`), { maxValueBytes: M }), 'LIMIT_SIZE', 0);
+      expectSyrupError(() => decode(ascii(`4503599627370479${type}ab`), { maxValueBytes: M }), 'LIMIT_SIZE', 0);
+    }
     // far beyond any safe integer, with enough digits allowed
     expectSyrupError(() => decode(ascii('9'.repeat(60) + type), { maxValueBytes: M, maxIntegerDigits: 100 }), 'LIMIT_SIZE', M);
     // small limits: exactly at and one past

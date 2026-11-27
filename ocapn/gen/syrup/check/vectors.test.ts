@@ -174,7 +174,10 @@ function checkM(r: MRow): void {
   mStreamCheck(r, bytes);
 }
 
-const byCode = (code: string) => (r: MRow): boolean => r.code === code;
+// Rows M77–M82 are the vectors of SYRUP-DEC-7's fixed string limit; each gets a
+// test named by the requirements its row cites (below), not by its code.
+const STRING_LIMIT_M = new Set(['M77', 'M78', 'M79', 'M80', 'M81', 'M82']);
+const byCode = (code: string) => (r: MRow): boolean => r.code === code && !STRING_LIMIT_M.has(r.id);
 for (const r of rowsWhere(M, byCode('UNEXPECTED_BYTE'))) test(`SYRUP-DEC-3, SYRUP-DEC-9, SYRUP-ERR-3: ${r.id} UNEXPECTED_BYTE`, () => checkM(r));
 for (const r of rowsWhere(M, byCode('TRAILING_BYTES'))) test(`SYRUP-DEC-16, SYRUP-DEC-9: ${r.id} TRAILING_BYTES`, () => checkM(r));
 for (const r of rowsWhere(M, byCode('LEADING_ZERO'))) test(`SYRUP-DEC-4, SYRUP-ERR-2: ${r.id} LEADING_ZERO`, () => checkM(r));
@@ -188,6 +191,11 @@ for (const r of rowsWhere(M, byCode('UNSUPPORTED_TYPE'))) test(`SYRUP-DEC-10: ${
 for (const r of rowsWhere(M, byCode('LIMIT_DEPTH'))) test(`SYRUP-DEC-11, SYRUP-LIM-1: ${r.id} LIMIT_DEPTH`, () => checkM(r));
 for (const r of rowsWhere(M, byCode('LIMIT_DIGITS'))) test(`SYRUP-DEC-4, SYRUP-LIM-4: ${r.id} LIMIT_DIGITS`, () => checkM(r));
 for (const r of rowsWhere(M, byCode('LIMIT_SIZE'))) test(`SYRUP-DEC-1, SYRUP-DEC-2, SYRUP-LIM-2: ${r.id} LIMIT_SIZE`, () => checkM(r));
+// SYRUP-DEC-7's fixed limit: decode, decodePrefix and the stream decoder (mStreamCheck)
+for (const r of rows(M, ['M77', 'M78', 'M79'])) test(`SYRUP-DEC-7, SYRUP-PREFIX-4: ${r.id} LIMIT_SIZE at the run's start for a string or symbol length over 536870888`, () => checkM(r));
+for (const r of rows(M, ['M80'])) test(`SYRUP-DEC-7, SYRUP-DEC-1: ${r.id} TRUNCATED: a length of exactly 536870888 is within the string limit`, () => checkM(r));
+for (const r of rows(M, ['M81'])) test(`SYRUP-DEC-6, SYRUP-DEC-7: ${r.id} TRUNCATED: byte arrays have no fixed limit`, () => checkM(r));
+for (const r of rows(M, ['M82'])) test(`SYRUP-DEC-2, SYRUP-DEC-7: ${r.id} LIMIT_SIZE at s + M: the SYRUP-DEC-2 check comes first`, () => checkM(r));
 
 test('SYRUP-LIM-2, SYRUP-DEC-11: the same bytes with a limit one larger (notes under table M)', () => {
   assert.deepStrictEqual(decode(hex('5b312b322b5d'), { maxValueBytes: 6 }), [1n, 2n]);
@@ -223,9 +231,14 @@ function checkP(r: PRow): void {
   assertDecodedShape(p.value, [bytes]);
 }
 
+// Rows P30–P32 are the vectors of SYRUP-DEC-7's fixed string limit.
+const STRING_LIMIT_P = new Set(['P30', 'P31', 'P32']);
 for (const r of rowsWhere(P, (x) => x.result.status === 'ok')) test(`SYRUP-PREFIX-1: ${r.id} ok`, () => checkP(r));
-for (const r of rowsWhere(P, (x) => x.result.status === 'incomplete')) test(`SYRUP-PREFIX-2, SYRUP-PREFIX-1: ${r.id} incomplete`, () => checkP(r));
-for (const r of rowsWhere(P, (x) => x.result.status === 'throws')) test(`SYRUP-PREFIX-3, SYRUP-ERR-2: ${r.id} throws`, () => checkP(r));
+for (const r of rowsWhere(P, (x) => x.result.status === 'incomplete' && !STRING_LIMIT_P.has(x.id))) test(`SYRUP-PREFIX-2, SYRUP-PREFIX-1: ${r.id} incomplete`, () => checkP(r));
+for (const r of rowsWhere(P, (x) => x.result.status === 'throws' && !STRING_LIMIT_P.has(x.id))) test(`SYRUP-PREFIX-3, SYRUP-ERR-2: ${r.id} throws`, () => checkP(r));
+for (const r of rows(P, ['P30'])) test(`SYRUP-DEC-7, SYRUP-PREFIX-4, SYRUP-PREFIX-3: ${r.id} throws LIMIT_SIZE at the run's start`, () => checkP(r));
+for (const r of rows(P, ['P31'])) test(`SYRUP-DEC-7, SYRUP-PREFIX-2: ${r.id} incomplete: 536870888 is within the string limit`, () => checkP(r));
+for (const r of rows(P, ['P32'])) test(`SYRUP-PREFIX-4, SYRUP-DEC-7, SYRUP-PREFIX-2: ${r.id} incomplete: the string limit is not raised before the terminator is read`, () => checkP(r));
 
 // ---------------------------------------------------------------------------
 // Trigger index (columns T of tables M and P), monotonicity
@@ -244,7 +257,8 @@ const throwing: Throwing[] = [
 ];
 
 for (const r of throwing) {
-  test(`SYRUP-PREFIX-4, SYRUP-DEC-15: ${r.id} trigger index ${r.T}: b[0, T+1) throws the same, b[0, T) is incomplete, longer inputs throw the same`, () => {
+  const cites = STRING_LIMIT_M.has(r.id) || STRING_LIMIT_P.has(r.id) ? 'SYRUP-PREFIX-4, SYRUP-DEC-15, SYRUP-DEC-7' : 'SYRUP-PREFIX-4, SYRUP-DEC-15';
+  test(`${cites}: ${r.id} trigger index ${r.T}: b[0, T+1) throws the same, b[0, T) is incomplete, longer inputs throw the same`, () => {
     expectSyrupError(() => decodePrefix(r.bytes.subarray(0, r.T + 1), r.options), r.code, r.offset, `${r.id} b[0,T+1)`);
     assertIncomplete(decodePrefix(r.bytes.subarray(0, r.T), r.options), `${r.id} b[0,T)`);
     for (const tail of ['', '74', '5d', '7d', '3e', '00ff']) {

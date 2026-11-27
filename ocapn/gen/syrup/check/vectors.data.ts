@@ -420,6 +420,12 @@ export const M: readonly MRow[] = [
   { id: "M74", hex: "44ffffffffffffffff", note: "all ones", options: undefined, code: "NON_CANONICAL_NAN", offset: 0, T: 8, tNote: "" },
   { id: "M75", hex: "5b447ff80000000000085d", note: "nested, low bit only", options: undefined, code: "NON_CANONICAL_NAN", offset: 1, T: 9, tNote: "" },
   { id: "M76", hex: "3236383433353434363a", note: "`268435446:` (no payload; e = 268435456 = M exactly)", options: undefined, code: "TRUNCATED", offset: 10, T: null, tNote: "" },
+  { id: "M77", hex: "35333638373038383922", note: "SYRUP-DEC-7: `536870889\"` (no payload; L = 2^29 \\u2212 23)", options: { maxValueBytes: 2 ** 30 }, code: "LIMIT_SIZE", offset: 0, T: 9, tNote: "" },
+  { id: "M78", hex: "35333638373038383927", note: "SYRUP-DEC-7: `536870889'` (symbol, no payload)", options: { maxValueBytes: 2 ** 30 }, code: "LIMIT_SIZE", offset: 0, T: 9, tNote: "" },
+  { id: "M79", hex: "5b7435333638373038383922", note: "SYRUP-DEC-7: `[t536870889\"` (offset is the run's start `r`, not `s`)", options: { maxValueBytes: 2 ** 30 }, code: "LIMIT_SIZE", offset: 2, T: 11, tNote: "" },
+  { id: "M80", hex: "35333638373038383822", note: "SYRUP-DEC-7: `536870888\"` (no payload; L = 2^29 \\u2212 24 exactly is within the limit)", options: { maxValueBytes: 2 ** 30 }, code: "TRUNCATED", offset: 10, T: null, tNote: "" },
+  { id: "M81", hex: "3533363837303838393a", note: "SYRUP-DEC-6: `536870889:` (byte arrays have no such limit)", options: { maxValueBytes: 2 ** 30 }, code: "TRUNCATED", offset: 10, T: null, tNote: "" },
+  { id: "M82", hex: "35333638373038383922", note: "SYRUP-DEC-2 before SYRUP-DEC-7: `536870889\"` with the default limit", options: undefined, code: "LIMIT_SIZE", offset: 268435456, T: 9, tNote: "" },
 ];
 
 export const P: readonly PRow[] = [
@@ -452,6 +458,9 @@ export const P: readonly PRow[] = [
   { id: "P27", hex: "7b312261312b312261", options: undefined, result: { status: 'throws', code: "DUPLICATE_KEY", offset: 6, T: 8 } },
   { id: "P28", hex: "3236383433353434363a", options: undefined, result: { status: 'incomplete' } },
   { id: "P29", hex: "323638343335343437", options: undefined, result: { status: 'incomplete' } },
+  { id: "P30", hex: "35333638373038383922", options: { maxValueBytes: 2 ** 30 }, result: { status: 'throws', code: "LIMIT_SIZE", offset: 0, T: 9 } },
+  { id: "P31", hex: "35333638373038383822", options: { maxValueBytes: 2 ** 30 }, result: { status: 'incomplete' } },
+  { id: "P32", hex: "353336383730383839", options: { maxValueBytes: 2 ** 30 }, result: { status: 'incomplete' } },
 ];
 
 export const S: readonly SRow[] = [
@@ -614,8 +623,8 @@ export const O: readonly ORow[] = [
 export const ROW_IDS: Readonly<Record<string, readonly string[]>> = {
   V: ["V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9", "V10", "V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21", "V22", "V23", "V24", "V25", "V26", "V27", "V28", "V29", "V30", "V31", "V32", "V33", "V34", "V35", "V36", "V37", "V38", "V39", "V40", "V41", "V42", "V43", "V44", "V45", "V46", "V47", "V48", "V49", "V50", "V51", "V52", "V54", "V55", "V56", "V57", "V53"],
   E: ["E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E10", "E11", "E12", "E13", "E14", "E15", "E16", "E17", "E18", "E19", "E20", "E21", "E22", "E23", "E24", "E25", "E26", "E27", "E28", "E29", "E37", "E38", "E39", "E40", "E42", "E43", "E44", "E46", "E47", "E48", "E49", "E55", "E63", "E64", "E65", "E66", "E67", "E68", "E69", "E70", "E71", "E72", "E73", "E74", "E75", "E76", "E77", "E78"],
-  M: ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "M18", "M19", "M20", "M21", "M22", "M23", "M24", "M25", "M26", "M27", "M28", "M29", "M30", "M31", "M32", "M33", "M34", "M35", "M36", "M37", "M38", "M39", "M40", "M41", "M42", "M43", "M44", "M45", "M46", "M47", "M48", "M49", "M50", "M51", "M52", "M53", "M54", "M55", "M56", "M57", "M58", "M59", "M60", "M61", "M62", "M63", "M64", "M65", "M66", "M67", "M68", "M69", "M70", "M71", "M72", "M73", "M74", "M75", "M76"],
-  P: ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15", "P16", "P17", "P18", "P19", "P20", "P21", "P22", "P23", "P24", "P25", "P26", "P27", "P28", "P29"],
+  M: ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "M18", "M19", "M20", "M21", "M22", "M23", "M24", "M25", "M26", "M27", "M28", "M29", "M30", "M31", "M32", "M33", "M34", "M35", "M36", "M37", "M38", "M39", "M40", "M41", "M42", "M43", "M44", "M45", "M46", "M47", "M48", "M49", "M50", "M51", "M52", "M53", "M54", "M55", "M56", "M57", "M58", "M59", "M60", "M61", "M62", "M63", "M64", "M65", "M66", "M67", "M68", "M69", "M70", "M71", "M72", "M73", "M74", "M75", "M76", "M77", "M78", "M79", "M80", "M81", "M82"],
+  P: ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15", "P16", "P17", "P18", "P19", "P20", "P21", "P22", "P23", "P24", "P25", "P26", "P27", "P28", "P29", "P30", "P31", "P32"],
   S: ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19", "S20", "S21", "S22", "S23", "S24", "S26", "S27", "S28", "S29"],
   R: ["R1", "R2", "R3", "R4", "R5", "R6", "R7"],
   C: ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"],
