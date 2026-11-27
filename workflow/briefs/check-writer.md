@@ -29,10 +29,14 @@ to find faults your suite misses.
 
 Read, completely, and treat as your ONLY sources of truth:
 - `<workflow>/README.md` (note "Closed world": what the node does not state is
-  outside the contract and checks MUST NOT assert it — no tests of incidental
-  shape, imitation objects, receivers or property placement)
-- `<node-file>` (contract, requirements, ALL vector tables with their notation,
-  decisions; ignore `## Open questions`)
+  outside the contract and checks MUST NOT assert it. The node's `world`
+  (default `closed`) decides what that covers: in a closed-world unit, no
+  tests of incidental shape, imitation objects, receivers or property
+  placement; in an open-world unit, how arguments are read and the shape of
+  results are promised as far as the node states them, and you test exactly
+  that, with arguments any untrusted caller could construct)
+- `<node-file>` (frontmatter `world`, contract, requirements, ALL vector
+  tables with their notation, decisions; ignore `## Open questions`)
 - ONLY the `## Contract` section of each of `<dependencies>`; check files may
   import `../../<dep>/index.ts` to build values and `../index.ts` for the unit
   under test — nothing else from `gen/`

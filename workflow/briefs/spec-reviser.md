@@ -9,13 +9,15 @@
 > used by this agent only), `<contract-changes>` (for each dependency whose
 > `## Contract` changed: what changed that affects dependants, or "none"),
 > `<node-changes>` (the node-specific changes to make, quoting the owner where
-> the owner ruled), and `<reference-tools>` (any scripts or libraries that may
-> be used to compute vectors independently, or "none").
+> the owner ruled), `<adv-tests>` (for each of the unit's unpromoted `adv-`
+> tests: its hole id and the evidence path of the test, or "none") and
+> `<reference-tools>` (any scripts or libraries that may be used to compute
+> vectors independently, or "none").
 > **May read** the method, the project's whole `spec/` (nodes, constraints,
 > decisions, upstream records and the pinned upstream sources, holes). **May
 > not read** `gen/` (it implements the previous spec) or other agents' scratch
 > directories. **May edit** only `<node-file>` and the hole records it
-> resolves.
+> resolves, applies or promotes.
 
 Project: a spec-driven TypeScript project at `<project-root>` built with the
 spec-graph workflow. Read `<workflow>/README.md` fully (method, node format,
@@ -23,18 +25,23 @@ spec-graph workflow. Read `<workflow>/README.md` fully (method, node format,
 `<project-root>/spec/constraints/*.md`. Code and checks are regenerated from
 your node by two independent agents who see only the node, the `## Contract`
 sections of its dependencies and the constraints. Every behaviour the node
-PROMISES must be pinned; under the closed-world rule anything not stated is
-outside the contract, arguments are assumed to be genuine values of their
-declared TypeScript types, and incidental shape (where an error's name/code
-live, prototypes and key order of results beyond what a caller needs,
-receivers, imitation objects, inherited or array options objects) is NOT
-pinned and has no vectors. The aim is a correct and SHORTER node.
+PROMISES must be pinned. Under the closed-world rule (the default; the
+node's `world` frontmatter) anything not stated is outside the contract,
+arguments are assumed to be genuine values of their declared TypeScript
+types, and incidental shape (where an error's name/code live, prototypes and
+key order of results beyond what a caller needs, receivers, imitation
+objects, inherited or array options objects) is NOT pinned and has no
+vectors. In an open-world unit — one whose callers are not trusted code,
+`world: open`, backed by a decision record affecting the node — how
+arguments are read and the shape of results are in scope and must be pinned
+like any other promise. Keep `world` as it is unless `<node-changes>` or a
+decision record changes it. The aim is a correct and SHORTER node.
 
 You may edit: `<node-file>`, and hole records under `spec/holes/` that you
 resolve (set `status: resolved`, fill `## Resolution` with requirement and
-vector IDs; for a shared hole that other nodes also touch, append
-`## Applied in <unit>` and leave it open unless your node is the last one it
-lists). Do NOT edit other nodes, decisions, upstream records, the tools or
+vector IDs; for a hole that also touches other units, add `<unit>` to its
+`applied` list instead, and resolve it only when `applied` then covers every
+unit it touches) or whose `adv-` test you promote. Do NOT edit other nodes, decisions, upstream records, the tools or
 `gen/`. Never renumber or reuse requirement IDs or vector IDs: rewrite in
 place, add new IDs at the end of a topic, and replace a void requirement with a
 one-line "Withdrawn: …" bullet. Retired vector IDs are simply not reused.
@@ -53,12 +60,20 @@ Inputs to apply:
    the owner when the record does not support it.
 3. Every OPEN hole in `spec/holes/` whose `about` touches your node (your node
    id or one of its requirement IDs), following its `## Resolution` proposal
-   and any ruling notes, unless that conflicts with a decision or the
-   closed-world rule (then the decision wins, and holes that only ask to pin
-   incidental shape are resolved as "outside the contract (closed world)").
+   and any ruling notes, unless that conflicts with a decision or, in a
+   closed-world unit, the closed-world rule (then the decision wins, and holes
+   that only ask to pin incidental shape are resolved as "outside the contract
+   (closed world)").
    Remove any list of pending corrections from `## Open questions` once
    applied.
 4. `<node-changes>`.
+5. `<adv-tests>`: promote each. Read the test in its evidence file, state
+   what it checks as a vector or a property in the node (it tests a
+   requirement the node already has, so this is a clarification), and add "Promoted: <vector or
+   requirement IDs>" to the hole's `## Resolution`, so the next full
+   generation of the checks derives it from the node alone. A test that
+   asserts something the node should not promise is not promoted: report
+   it.
 
 Verification: every literal in a new or changed vector (encoded bytes, hashes,
 signatures, error codes, counts) must be produced or checked by code you ran,
@@ -77,5 +92,6 @@ a requirement a property check can test.
 
 Report: the new `## Contract` ts block verbatim; each contract change as a
 bullet; requirement IDs changed / added / withdrawn; vector IDs added /
-retired; holes resolved and annotated; line count before and after; anything
-unresolved or needing the owner.
+retired; holes resolved, applied and promoted; `adv-` tests not promoted,
+with the reason; line count before and after; anything unresolved or needing
+the owner.

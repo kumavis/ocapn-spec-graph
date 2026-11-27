@@ -104,12 +104,12 @@ test('authored: a resolved hole with a Resolution section is valid', () => {
   });
 });
 
-test('authored: warnings for default/open decisions, blocks mismatch, unknown upstream source', () => {
+test('authored: warnings for default/open decisions, unknown upstream source', () => {
   withFixture(
     {
       'spec/decisions/d1.md': decisionMd('d1', { status: 'needs-owner' }),
       'spec/decisions/d2.md': decisionMd('d2', { status: 'open', sources: ['upstream:nope'] }),
-      'spec/holes/h.md': holeMd('h', { cls: 'contradiction', blocks: 'false' }),
+      'spec/holes/h.md': holeMd('h', { cls: 'contradiction', blocks: 'false', blocksReason: 'only our own code can reach it' }),
     },
     (f) => {
       const r = f.run('status');
@@ -117,7 +117,7 @@ test('authored: warnings for default/open decisions, blocks mismatch, unknown up
       assert.match(r.stdout, /warning: spec\/decisions\/d1\.md:1: decision d1 is 'needs-owner': awaiting the owner/);
       assert.match(r.stdout, /warning: spec\/decisions\/d2\.md:1: decision d2 is 'open': awaiting the owner/);
       assert.match(r.stdout, /warning: .*d2\.md:1: source 'upstream:nope' names no spec\/upstream\/ record/);
-      assert.match(r.stdout, /hole h is a contradiction but has blocks: false/);
+      assert.doesNotMatch(r.stdout, /hole h /);
     },
   );
 });
@@ -225,7 +225,7 @@ test('lock: refuses while a blocking hole about the node is open', () => {
       assert.equal(f.run('lock', 'beta').code, 0);
       f.write('spec/holes/alpha-0002.md', holeMd('alpha-0002', { cls: 'contradiction', blocks: 'true', status: 'resolved' }));
       assert.match(f.run('lock', 'alpha').stderr, /blocking hole\(s\) open: alpha-0003$/m);
-      f.write('spec/holes/alpha-0003.md', holeMd('alpha-0003', { cls: 'code-fault', blocks: 'false', about: ['alpha'] }));
+      f.write('spec/holes/alpha-0003.md', holeMd('alpha-0003', { cls: 'code-fault', blocks: 'false', blocksReason: 'fixed in the next generation', about: ['alpha'] }));
       const ok = f.run('lock', 'alpha');
       assert.equal(ok.code, 0, ok.stderr);
     },

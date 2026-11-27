@@ -28,6 +28,8 @@ interface HoleInfo {
   about: string[];
   status: string;
   blocks: boolean;
+  /** Touched units that have not applied the resolution; the only units the hole blocks. */
+  pending?: string[];
 }
 interface ConstraintInfo {
   id: string;
@@ -171,6 +173,7 @@ const statusLabel: Record<string, string> = {
   missing: 'not generated',
   'stale-body': 'stale: spec changed',
   'stale-dep': 'stale: dependency contract changed',
+  recheck: 'constraints changed: recheck',
 };
 
 const parts: string[] = [];
@@ -256,7 +259,7 @@ for (const n of status.nodes) {
 <text class="mute" x="${p.x + 20}" y="${p.y + 90}" font-size="12">${impl} code lines · ${checks} check lines</text>
 </g>`);
   const mine = holes.filter((h) => h.status === 'open' && unitsOf(h.about).has(n.id));
-  const blocking = mine.filter((h) => h.blocks).length;
+  const blocking = mine.filter((h) => h.blocks && (h.pending ?? [n.id]).includes(n.id)).length;
   parts.push(`<text class="mute" x="${p.x + 8}" y="${p.y + BOX_H + 14}" font-size="11">${mine.length} open hole${mine.length === 1 ? '' : 's'} (<tspan class="${blocking > 0 ? 'warn' : 'mute'}">${blocking} blocking</tspan>)</text>`);
 }
 

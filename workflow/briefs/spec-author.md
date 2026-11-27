@@ -8,13 +8,16 @@
 > `<dependencies>` (the node ids it may use, or "none"), `<scratch-dir>` (a
 > fresh directory outside the project, used by this agent only), `<purpose>`
 > (what the unit is for, in the owner's words), `<inputs>` (the upstream
-> records and sections, decision records and holes that bear on it) and
-> `<reference-tools>` (scripts or libraries usable to compute vectors
-> independently, or "none").
+> records and sections, decision records and holes that bear on it, and,
+> when the node replaces an earlier one, the hole ids and evidence of the
+> unit's unpromoted `adv-` tests) and `<reference-tools>` (scripts or
+> libraries usable to compute vectors independently, or "none").
 > **May read** the method, the project's whole `spec/` and the pinned upstream
 > sources. **May not read** `gen/` or other agents' scratch directories.
 > **May create** `<node-file>`, and decision records of status `convention`,
-> `needs-owner` or `open` for choices it had to make (never `decided`).
+> `needs-owner` or `open` for choices it had to make (never `decided`); and
+> it may add a "Promoted: …" line to the `## Resolution` of a hole whose
+> `adv-` test it promoted.
 
 Project: a spec-driven TypeScript project at `<project-root>` built with the
 spec-graph workflow. Read `<workflow>/README.md` fully (node format, "Closed
@@ -26,6 +29,13 @@ promises must be in the node, and nothing else.
 
 Write the node in this order:
 
+0. **World.** Set `world` in the frontmatter: `closed` (the default) unless
+   the unit's callers are not trusted code — anything reachable by guest or
+   third-party code — then `open`, backed by a decision record whose
+   `affects` names the node (create it as `needs-owner` if none exists). In
+   an open-world unit, how arguments are read and the shape of what is
+   returned are part of the contract: state them as requirements, with
+   vectors.
 1. **Contract first.** The exact exported surface of `gen/<unit>/index.ts` as
    a `ts` block of declarations, then prose for everything observable that the
    types cannot say: errors thrown (class and code), ordering, mutation and
@@ -45,16 +55,22 @@ Write the node in this order:
 4. **Decisions.** Where `<inputs>` are silent, contradict each other, or leave
    a legitimate choice: what the node does and why, each item naming its
    decision record id and status. Create a record for a choice that has none:
-   `convention` if it has no effect on interoperability and no credible
-   alternative, `needs-owner` if it departs from or goes beyond upstream,
-   affects interoperability or security, or sets a limit a caller can hit.
-   The requirements must already reflect every decision.
+   `needs-owner` if it departs from or goes beyond an upstream source, affects
+   compatibility with other implementations or stored data, is
+   security-relevant, or sets a limit reachable by untrusted input;
+   otherwise `convention` if it is internal shape or style with no credible
+   alternative. The requirements must already reflect every decision.
 5. **Open questions.** What only the owner can settle, each naming the
    requirement IDs that would change. Not normative.
 
 Rules:
-- Closed world: do not pin incidental shape; say "outside the contract"
-  explicitly only where a reader would otherwise assume a promise.
+- Closed world (unless `world: open`): do not pin incidental shape; say
+  "outside the contract" explicitly only where a reader would otherwise
+  assume a promise.
+- Promote every `adv-` test in `<inputs>`: state what it checks as a vector
+  or a property in the node, and name the vector or requirement in the hole's
+  `## Resolution` ("Promoted: …"), so the next full generation of the checks
+  derives it from the node alone.
 - No absolute claim in prose ("never", "nothing else is thrown", "does not
   depend on") unless a requirement backs it that a property check can test;
   otherwise state the cases.
@@ -72,5 +88,6 @@ test writer, each with only what that role may read; fix anything either
 would have to guess, and keep the node as short as precision allows.
 
 Report: the `## Contract` block verbatim; the requirement IDs by topic; the
-vector tables and how each was verified; decision records created, with
+vector tables and how each was verified; the `world` and its decision
+record; `adv-` tests promoted, and to what; decision records created, with
 status; open questions; anything in `<inputs>` you could not reconcile.

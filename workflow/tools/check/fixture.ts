@@ -188,7 +188,11 @@ One-line summary of ${id}.
 `;
 }
 
-export function holeMd(id: string, o: { about?: string[]; foundBy?: string; cls?: string; status?: string; blocks?: string; evidence?: string[]; title?: string; resolution?: boolean; extra?: string } = {}): string {
+/** A hole record. `blocks` is omitted (the class default applies) unless given. */
+export function holeMd(
+  id: string,
+  o: { about?: string[]; foundBy?: string; cls?: string; status?: string; blocks?: string; blocksReason?: string; applied?: string[]; evidence?: string[]; title?: string; resolution?: boolean; extra?: string } = {},
+): string {
   const status = o.status ?? 'open';
   return `---
 id: ${id}
@@ -197,8 +201,7 @@ about: ${fmList(o.about ?? ['ALPHA-ADD-2'])}
 found-by: ${o.foundBy ?? 'adversary-code'}
 class: ${o.cls ?? 'clarification'}
 status: ${status}
-blocks: ${o.blocks ?? 'false'}
-${o.evidence ? `evidence: ${fmList(o.evidence)}\n` : ''}${o.extra ?? ''}---
+${o.blocks !== undefined ? `blocks: ${o.blocks}\n` : ''}${o.blocksReason !== undefined ? `blocks-reason: ${o.blocksReason}\n` : ''}${o.applied ? `applied: ${fmList(o.applied)}\n` : ''}${o.evidence ? `evidence: ${fmList(o.evidence)}\n` : ''}${o.extra ?? ''}---
 # ${o.title ?? `Hole ${id}`}
 
 What was found.

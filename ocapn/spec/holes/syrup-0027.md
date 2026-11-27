@@ -6,6 +6,7 @@ found-by: adversary-code
 class: contradiction
 status: open
 blocks: false
+blocks-reason: default limits (256 MiB) cannot reach it; only a caller raising maxValueBytes beyond the engine maximum string length can
 evidence: []
 ---
 # A well-formed string longer than the engine's maximum string length is reported as INVALID_UTF8

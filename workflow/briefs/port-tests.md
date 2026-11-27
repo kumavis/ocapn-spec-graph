@@ -21,7 +21,11 @@ spec-graph workflow. Read `<workflow>/README.md` ("Adversarial review",
 `<project-root>/spec/constraints/`.
 
 Task: move each test in `<tests>` into `gen/<unit>/check/` so that it runs as
-part of the unit's suite, **without changing what it asserts**:
+part of the unit's suite, **without changing what it asserts**. These tests
+were written by an agent that saw the code, so they are kept apart from the
+blind checks, in files whose names start with `adv-`, until the node's next
+revision promotes each into a vector or a stated property; a full
+regeneration of the checks may drop an `adv-` test only after that.
 
 - Same inputs, same expected values, same error codes. If a test cannot be
   ported without changing an assertion, do not port it: report it.
@@ -29,14 +33,18 @@ part of the unit's suite, **without changing what it asserts**:
   for dependencies) instead of absolute paths; names start with the
   requirement ID(s) (TRACE-1, TRACE-3); constraint violations are fixed (TS-3
   casts, no npm imports, fixed seeds, CPU time for timing). Put a test in the
-  existing file for its topic when there is one, otherwise a new file; reuse
-  existing helpers rather than duplicating them.
+  `adv-<topic>.test.ts` file for its topic when there is one, otherwise a new
+  `adv-` file; never into a blind check file. Reuse existing helpers rather
+  than duplicating them.
 - Check each against the node: a test asserting behaviour no requirement
-  states is not ported (report it as a spec gap for the coordinator).
+  states is not ported (report it as a spec gap for the coordinator). The
+  node's `world` decides what is stated: in an open-world unit, how arguments
+  are read and the shape of results count where the node says them.
 - Run the suite (`node --test "gen/<unit>/check/*.test.ts"` from
   `<project-root>`, with a timeout) and typecheck
   (`npx tsc --noEmit -p <project-root>`). Each ported test must have the
   expected outcome given in `<tests>`; a code-fault test stays failing.
 
-Report: for each hole id, the file and test name it became and its result;
-tests not ported, with the reason; the suite totals before and after.
+Report: for each hole id, the `adv-` file and test name it became and its
+result, so the hole record can name it for promotion; tests not ported, with
+the reason; the suite totals before and after.

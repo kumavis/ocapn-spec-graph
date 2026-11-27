@@ -42,15 +42,16 @@ spec/constraints/<id>.md
                         constraint nodes (copied from this library, or the project's own)
 spec/decisions/<id>.md  decision records
 spec/upstream/<id>.md   upstream records: one section of a pinned external document
-spec/upstream.md        the table of pinned external sources (repository, commit, use)
+spec/sources.json       the pinned upstream repositories (url, commit, use)
+spec/config.json        optional: overrides of the tool's thresholds
 spec/holes/<id>.md      findings; spec/holes/evidence/<unit>/ holds their test files
 gen/<id>/index.ts       the generated unit: exactly the node's contract
 gen/<id>/*.ts           its internals
 gen/<id>/check/*.test.ts
-                        its checks
+                        its checks; adv-*.test.ts are gap-closing tests from adversaries
 gen/<id>/lock.json      written by the tool
-.upstream/<repo>/       optional, not committed: clones of the pinned sources, so the
-                        tool can verify upstream hashes
+.upstream/<name>/       not committed: clones of the pinned sources, written by
+                        fetch-upstream, so the tool can verify upstream hashes
 ```
 
 ## Adopting the workflow
@@ -65,38 +66,48 @@ gen/<id>/lock.json      written by the tool
    ```json
    "spec:status":   "node ../workflow/tools/specgraph.ts --root . status",
    "spec:lock":     "node ../workflow/tools/specgraph.ts --root . lock",
+   "spec:recheck":  "node ../workflow/tools/specgraph.ts --root . recheck",
    "spec:trace":    "node ../workflow/tools/specgraph.ts --root . trace",
    "spec:impact":   "node ../workflow/tools/specgraph.ts --root . impact",
    "spec:holes":    "node ../workflow/tools/specgraph.ts --root . holes",
+   "spec:fetch":    "node ../workflow/tools/specgraph.ts --root . fetch-upstream",
    "check":         "node ../workflow/tools/specgraph.ts --root . check",
    "spec:graph":    "node ../workflow/tools/specgraph-svg.ts --root .",
    "spec:explorer": "node ../workflow/tools/specgraph-explorer.ts --root ."
    ```
 
-3. If the spec is derived from external documents, list them with their
-   pinned commits in `spec/upstream.md` and provide a script that clones them
-   into `.upstream/<repo>/` (the tool's notes suggest `tools/fetch-upstream.sh`).
+3. If the spec is derived from external documents, list their repositories
+   with pinned commits in `spec/sources.json` ("Authored nodes") and run
+   `fetch-upstream`.
 4. Write the first behaviour node (`briefs/spec-author.md`) and run a full
    generation of it (below).
 
 The tools need Node 22.18 or later (they run as TypeScript through type
-stripping) and the `typescript` package (compiler API) available to them.
+stripping) and the `typescript` package (compiler API) available to them;
+`fetch-upstream` also needs `git`.
 
 ## Roles
 
 | Role | Does | Brief |
 |---|---|---|
-| **Owner** | A human. Makes the decisions between legitimate alternatives; rules on `needs-owner` decisions and on holes of class `decision` and `upstream-gap`. | — |
-| **Coordinator** | The session that runs the workflow: spawns the other roles, adjudicates findings from the spec, records holes, runs the tool, locks, commits. | `coordinator.md` |
+| **Owner** | A human. Makes the decisions between legitimate alternatives; rules on `needs-owner` decisions, on holes of class `decision` and `upstream-gap`, and on rulings the adjudication reviewer disputes. | — |
+| **Coordinator** | The session that runs the workflow: spawns the other roles, adjudicates findings from the spec and records every ruling as a hole, runs the tool, locks, commits. | `coordinator.md` |
 | **Spec author / reviser** | Writes or revises a behaviour node from the authored inputs. | `spec-author.md`, `spec-reviser.md` |
 | **Implementer** | Writes `gen/<id>/*.ts` from the spec alone; never reads the checks. | `implementer.md`, `selective-code.md` |
-| **Check writer** | Writes `gen/<id>/check/` from the spec alone; never reads the implementation. | `check-writer.md`, `selective-checks.md` |
-| **Adversarial reviewers** | Read everything, write nothing in the project; one attacks the code, one attacks the checks. | `adversary-code.md`, `adversary-checks.md`, `port-tests.md` |
+| **Check writer** | Writes `gen/<id>/check/` from the spec alone; never reads the implementation. | `check-writer.md`, `selective-checks.md`, `port-tests.md` |
+| **Adversarial reviewers** | Read everything, write nothing in the project; one attacks the code, one attacks the checks. | `adversary-code.md`, `adversary-checks.md` |
+| **Adjudication reviewer** | A fresh agent that took no part in generating or reviewing the unit; before the lock, reads the coordinator's rulings against the node and reports those it disagrees with. | `adjudication-review.md` |
 
 `briefs/README.md` lists the briefs and when each is used. The blindness rules
 are the point of the roles: implementer and check writer each see only the
 spec, so a disagreement between them exposes a spec ambiguity instead of a
 shared assumption; no agent reads another agent's scratch directory.
+
+The lock is mechanical: the tool decides whether a unit may be locked, so it
+does not matter who runs it. Independence is required of **adjudication**
+instead. The coordinator decides which findings count, and a coordinator that
+is wrong in a consistent direction would otherwise go unnoticed; so every
+ruling is written down and read by an agent that did not make it.
 
 ## Graph
 
@@ -112,20 +123,33 @@ mechanical check.
 
 Invalidation:
 
-| Change | What regenerates |
-|---|---|
-| A node's body (requirements, vectors, decisions) | that node's unit |
-| A node's `## Open questions` section | nothing (it is not normative) |
-| A node's `## Contract` section | that unit and every unit that depends on it |
-| A constraint added or tightened | only the in-scope units that fail its check |
-| A constraint loosened or removed | nothing |
+| Change | Status | What regenerates |
+|---|---|---|
+| A node's body (requirements, vectors, decisions) | `stale-body` | that node's unit |
+| A node's `## Open questions` section | — | nothing (it is not normative) |
+| A node's `## Contract` section | `stale-body`, and `stale-dep` for every dependant | that unit and every unit that depends on it |
+| A constraint added, changed or removed | `recheck` for every in-scope locked unit | only the files that fail the constraint's check or the tests |
+
+A unit in `recheck` is otherwise fresh: `missing`, `stale-body` and
+`stale-dep` take precedence, and the status detail names the constraints that
+changed. `recheck [unit...]` (default: every unit in `recheck`) runs the
+unit's constraint checks and tests. If all pass, it rewrites only the
+constraint hashes in `lock.json`; the node, dependency and file hashes are
+untouched. It refuses, changing nothing, if the unit is not otherwise fresh,
+if its files differ from the lock, or if anything fails; on failure it prints
+the failing constraint requirement IDs with file:line, and those files are
+what gets regenerated (`briefs/selective-code.md`, then a selective lock). So
+a loosened or removed constraint costs one `recheck` and no regeneration; a
+tightened one regenerates only what fails. Nobody edits code by hand.
 
 ## Changing a requirement
 
-The table above is the coarse rule the tool enforces today: any edit to a
-node's normative text marks the whole unit stale. This section is the process
-for making a change cheaply when that is sound. **The tool does not yet
-enforce it**; where a step is done by hand, it says so.
+The table above is the coarse rule: any edit to a node's normative text marks
+the whole unit `stale-body`. This section is the process for making a change
+cheaply when that is sound. The tool counts selective changes and caps them;
+it cannot yet say which requirements changed (per-requirement hashes are the
+next tool step), so the declaration below and the red-first evidence are kept
+by the coordinator.
 
 Every edit to a requirement is first declared as one of:
 
@@ -138,7 +162,7 @@ Then:
 
 1. **Regenerate the checks** for the changed requirements only: the tests that
    cite those IDs, and any reference-model rule or generator in the check
-   helpers that encodes the old rule. `spec:impact <IDs>` lists them. The
+   helpers that encodes the old rule. `impact <IDs>` lists them. The
    check writer still sees the spec and the existing checks, never the
    implementation (`briefs/selective-checks.md`).
 2. **Run the regenerated checks against the existing code** (red first).
@@ -151,13 +175,29 @@ Then:
    | clarification | some fail | it was a behaviour change after all, or the code was already wrong | treat as a behaviour change |
 
 3. **Regenerate only the code that cites the failing requirements**
-   (`// req:` comments; `spec:impact` lists the files). The implementer sees
-   the spec and the existing implementation files, never the checks, and is
-   responsible for the whole file it rewrites (`briefs/selective-code.md`).
+   (`// req:` comments; `impact` lists the files). The implementer sees the
+   spec, the existing implementation files, and the names of the failing
+   tests with their expected-versus-actual output (both derive from spec
+   vectors), never test source; it is responsible for the whole file it
+   rewrites (`briefs/selective-code.md`).
 4. **Run the whole unit's suite.** All green, including everything unrelated
    to the change.
 5. **A narrow adversarial pass** aimed at the changed requirements (code and
-   checks), then lock.
+   checks), the adjudication review of its rulings, then a **selective lock**.
+
+`lock <unit>` is a **full lock**, for a unit whose code and checks were
+generated whole; it resets the unit's patch counter (`generation.patches` in
+`lock.json`) to 0. `lock --selective <unit>` is a **selective lock**, for a
+unit changed by this path; it adds one. `status` shows a non-zero count in
+the unit's detail and warns at or above `warnPatches` (default 3);
+`lock --selective` refuses when the count would exceed `maxPatches` (5), and
+the unit then takes a full generation. Two more thresholds bound the size of
+one selective change, as the share of the node's requirements it touches:
+above `warnChanged` (0.25) a full generation is advised, above `maxChanged`
+(0.40) it is required. Those two take effect with per-requirement hashes;
+until then the tool only validates them. A project overrides any threshold in
+`spec/config.json`, for example `{ "selective": { "maxPatches": 4 } }`; an
+unknown key or an out-of-range value is a graph error.
 
 **When this path does not apply**, regenerate the whole unit and run the full
 adversarial review instead:
@@ -168,49 +208,53 @@ adversarial review instead:
 - the requirement is a resource bound (time, memory);
 - the `## Contract` section changes (dependants are re-checked regardless);
 - the change removes behaviour, so that old tests may all still pass;
-- the same unit has taken several selective changes since its last full
-  regeneration. Code that survives many edits accumulates history; a clean
-  rebuild from the spec is the remedy, and that it still passes is the proof
-  the spec pins the behaviour.
+- the unit is at `maxPatches`, or past `warnPatches` with a full generation
+  due anyway. Code that survives many edits
+  accumulates history; a clean rebuild from the spec is the remedy, and that
+  it still passes is the proof the spec pins the behaviour.
 
 Passing checks only prove what the checks cover. Mutation testing of suites
 that were fully green has found real gaps every time it has been run, so step
 5 is not optional.
 
-Done by hand today: the tool has no per-requirement hashes, so `status` cannot
-say which requirements changed, and `lock` re-runs everything. An
-illustrative case: a blind check for `CODEC-DEC-3` disagrees with the code;
-the owner rules on the reading; the node's text is clarified with a vector
-that tells the readings apart; the regenerated `CODEC-DEC-3` tests fail on the
-old code; the one file of `textcodec` carrying `// req: CODEC-DEC-3` is
-regenerated; the whole suite passes; a narrow adversarial pass on
-`CODEC-DEC-3` finds nothing; the unit is locked.
+An illustrative case: a blind check for `CODEC-DEC-3` disagrees with the
+code; the owner rules on the reading; the node's text is clarified with a
+vector that tells the readings apart; the regenerated `CODEC-DEC-3` tests fail
+on the old code; the one file of `textcodec` carrying `// req: CODEC-DEC-3`
+is regenerated; the whole suite passes; a narrow adversarial pass on
+`CODEC-DEC-3` finds nothing, the adjudication reviewer agrees with the
+rulings, and `lock --selective textcodec` takes the patch counter from 0 to 1.
 
 ## Closed world
 
 Requirements must be precise enough that two independent implementations agree
-on every behaviour the node promises. **Closed world:** what a node's Contract
-and Requirements do not state is outside the contract; callers must not depend
-on it and checks must not assert it. This covers the incidental shape of what
-a unit returns (where an error's fields live, prototypes, key order beyond
-what a caller needs) and how a unit reads its arguments (receivers, overridden
-methods, objects that only imitate a declared type). Arguments are assumed to
-be genuine values of their declared types — every value of those types. A node
-says "outside the contract" explicitly only where a reader would otherwise
-assume a promise.
+on every behaviour the node promises. **Closed world**, the method's default:
+what a node's Contract and Requirements do not state is outside the contract;
+callers must not depend on it and checks must not assert it. This covers the
+incidental shape of what a unit returns (where an error's fields live,
+prototypes, key order beyond what a caller needs) and how a unit reads its
+arguments (receivers, overridden methods, objects that only imitate a declared
+type). Arguments are assumed to be genuine values of their declared types —
+every value of those types. A node says "outside the contract" explicitly only
+where a reader would otherwise assume a promise.
 
-A project should record this rule as a decision of its own (for example
-`closed-world-contracts`, status `decided`), so nodes and holes can cite it,
-and revisit it for any unit whose surface is reachable by untrusted code:
-there, how arguments are read is a real property and needs requirements.
+**Open world.** A unit whose callers are not trusted code — anything
+reachable by guest or third-party code — says `world: open` in its
+frontmatter, backed by a decision record whose `affects` names that node. For
+such a unit, how arguments are read (which properties, how often, what an
+imitation object or a hostile getter gets) and the shape of what is returned
+are in scope: the node states them as requirements, checks assert them, and
+adversaries may report them as findings. Everything else about the unit is as
+in a closed world. The tool validates the value and reports it; what it means
+is carried by the briefs.
 
 ## Authored nodes
 
 Behaviour nodes are derived text: an agent wrote them from the inputs below.
 The inputs are **authored nodes**. They are the only places a human decision
 or an external fact enters the graph, and each carries `affects` edges to what
-was derived from it. `spec:impact <id>` follows those edges. Authored nodes
-are validated but never hashed into a lock: they are not normative for code.
+was derived from it. `impact <id>` follows those edges. Authored nodes are
+validated but never hashed into a lock: they are not normative for code.
 
 **Decision** (`spec/decisions/<id>.md`) — one choice between legitimate
 alternatives.
@@ -221,12 +265,14 @@ id: codec-reject-overlong
 kind: decision
 status: decided        # decided:     the owner chose
                        # convention:  chosen by an agent; internal shape or style, no effect on
-                       #              interoperability, no credible alternative. Recorded so
-                       #              requirements have a reason.
+                       #              compatibility with other implementations or with stored
+                       #              data, no credible alternative. Recorded so requirements
+                       #              have a reason.
                        # needs-owner: chosen by an agent as a working default, but it departs from
-                       #              or goes beyond upstream, affects interoperability or security,
-                       #              or sets a limit a caller or peer can hit. Stands until the
-                       #              owner rules.
+                       #              or goes beyond an upstream source, affects compatibility
+                       #              with other implementations or stored data, is
+                       #              security-relevant, or sets a limit reachable by untrusted
+                       #              input. Stands until the owner rules.
                        # open:        no working choice yet
 affects: [CODEC-DEC-3, CONFIG-PARSE-2]   # requirement IDs; a bare node id means the whole node
 sources: [upstream:codec-format-decoding]
@@ -247,18 +293,31 @@ document.
 ---
 id: codec-format-decoding
 kind: upstream
-source: codecspec:format.md      # <repo>:<path>; <repo> is listed in spec/upstream.md
+source: codecspec:format.md      # <name>:<path>; <name> is a key of spec/sources.json
 section: Decoding                # heading text at the pinned commit
 lines: 120-188
-sha256: <hash of those lines>    # changes when upstream changes; specgraph upstream-hash computes it
+sha256: <hash of those lines>    # changes when upstream changes; upstream-hash computes it
 affects: [CODEC-DEC-1, CODEC-DEC-3]
 ---
 One-line summary.
 ```
 
+The repositories are pinned in `spec/sources.json`:
+
+```json
+{ "codecspec": { "url": "https://example.org/codecspec.git",
+                 "commit": "<full sha>", "use": "the format textcodec implements" } }
+```
+
+Once the file exists, an upstream record whose `source` names a repository
+missing from it is a graph error. `fetch-upstream [name...]` clones each
+source at its pinned commit into `.upstream/<name>/`, skipping one already at
+that commit and re-fetching one at another. `status` then checks every upstream record's hash
+against the clone. To move a pin, change `commit`, run `fetch-upstream`, and
+read the records whose hash no longer matches.
+
 Once a node exists, the node wins over upstream: upstream changes are adopted
-by editing nodes, and `status` reports upstream records whose hash no longer
-matches the clone in `.upstream/`.
+by editing nodes, never by the code following upstream directly.
 
 ## Holes
 
@@ -269,36 +328,59 @@ the checks. Holes are not normative and never invalidate a unit.
 ---
 id: textcodec-0007
 kind: hole
-about: [CODEC-DEC-3]           # requirement IDs or node ids
+about: [CODEC-DEC-3, CONFIG-PARSE-2]   # requirement IDs or node ids
 found-by: adversary-code       # spec-author | tool-builder | implementer | checker | adversary-code | adversary-checks | differential
-class: contradiction           # see table
+class: contradiction           # see table; the class decides whether it blocks
 status: open                   # open | resolved
-blocks: true                   # true: the unit may not be locked while this is open
+applied: [textcodec]           # optional: touched units whose nodes applied the resolution
+# blocks: false                # optional: overrides the class default ...
+# blocks-reason: <one line>    # ... and then, while open, must say why
 evidence: [spec/holes/evidence/textcodec/dec-3.test.ts]
 ---
 # Title
 What was found: the readings and the input that tells them apart, or the
 failing test / surviving mutant.
 ## Resolution      (proposed while open; what was done once resolved, with the
-                    requirement IDs, vectors or decision it produced)
+                    requirement IDs, vectors or decision it produced, or the
+                    ruling and the node text it rests on)
 ```
 
-| Class | Meaning | Resolved by | Blocks |
+| Class | Meaning | Resolved by | Blocks by default |
 |---|---|---|---|
 | `contradiction` | requirements disagree, or one cannot be met | agent, reviewed | yes |
 | `clarification` | intent is clear, text is not | agent | no |
 | `outside-contract` | nobody may depend on it | agent, by declaring it | no |
-| `decision` | two legitimate behaviours a caller could care about | the owner → a decision node | no, unless security-relevant |
+| `decision` | two legitimate behaviours a caller could care about | the owner → a decision node | no |
 | `upstream-gap` | the upstream documents do not say | the owner → a decision node | no |
 | `code-fault` | code violates a clear requirement | regenerate | yes |
 | `check-gap` | a faulty implementation passes the checks | a new check | no |
 
-Rules: a resolved hole adds a vector or check that tells the readings apart; a
-hole seen in two nodes is lifted into a constraint (or, while it is pending,
-recorded once as a shared hole whose resolution is applied node by node); resolved holes
-stay, so a requirement can be traced to why it exists. `spec:holes` lists the
-open ones; `--owner` lists only those that need the owner, with the decisions
-awaiting a ruling.
+A blocking open hole stops its units from being locked. The class decides
+whether a hole blocks; `blocks` is set only to depart from the class default
+(a security-relevant `decision`, say), and an open hole that does so must
+carry `blocks-reason`, or the graph is invalid.
+
+**Rulings are holes too.** Every finding the coordinator dismisses or rules
+on — outside the contract, not promised, an equivalent mutant, a spec defect
+rather than a code fault — is a hole record whose `## Resolution` gives the
+ruling and the requirement IDs or node text it rests on, and whose evidence
+lets a reader judge it; it is resolved once what the ruling calls for is
+done. These are what the adjudication review reads.
+
+**Holes that span units.** A hole whose `about` touches more than one unit,
+directly or through requirement IDs, is recorded once. As each node applies
+its resolution, that unit is added to `applied`; naming a unit the hole does
+not touch is a graph error. A blocking open hole blocks only the touched units
+not yet in `applied`, and `holes` shows the applied and pending units. The hole
+is resolved when `applied` covers every unit it touches (`holes` warns when
+that is so and the hole is still open). A hole seen in two nodes is a sign the
+rule belongs in a constraint; lift it into one once it is settled.
+
+Rules: a resolved hole adds a vector or check that tells the readings apart,
+or records the ruling that it needed none; resolved holes stay, so a
+requirement can be traced to why it exists. `holes` lists the open ones;
+`--owner` lists only those that need the owner, with the decisions awaiting a
+ruling.
 
 ## Behaviour node format
 
@@ -311,9 +393,10 @@ spelled exactly as below. Subheadings (`###`) are allowed inside any section.
 id: textcodec
 kind: behaviour
 depends: []                 # node ids; only their contracts may be used
-upstream: [codecspec:format.md]   # repo:path, see spec/upstream.md
+upstream: [codecspec:format.md]   # name:path, see spec/sources.json
 prefix: CODEC               # optional; requirement-ID prefix, default is the id upper-cased
 randomness: false           # optional; true lets the unit call node:crypto random functions (DET-2)
+world: closed               # optional; closed (default) or open, see "Closed world"
 ---
 # Title
 
@@ -354,14 +437,15 @@ a one-line "Withdrawn: …" bullet. Retired vector IDs are not reused either.
 gen/<id>/index.ts            exports exactly the contract, nothing else
 gen/<id>/*.ts                internals
 gen/<id>/check/*.test.ts     checks
+gen/<id>/check/adv-*.test.ts gap-closing tests from adversarial review, until promoted
 gen/<id>/lock.json           written by the tool: hashes this unit was built from
 ```
 
 `lock.json` records the node's hash (normative text, without `## Open
 questions`), the contract hash of each dependency, the hash of each in-scope
-constraint and a hash of every file of the unit. A locked unit whose files
-differ from it fails `check` (HAND-EDIT) unless `--allow-unlocked-changes` is
-given while it is being regenerated.
+constraint, a hash of every file of the unit, and the patch counter. A locked
+unit whose files differ from it fails `check` (HAND-EDIT) unless
+`--allow-unlocked-changes` is given while it is being regenerated.
 
 Implementation and checks are written by **different agents, each seeing only
 the spec** (the node, the contracts of its `depends`, the constraints). When
@@ -371,20 +455,26 @@ regenerated.
 ### Full generation of a unit, step by step
 
 1. **Spec.** An agent writes or revises the node from the authored inputs
-   (decisions with their rulings, upstream sections, open holes), verifies
-   every vector by code it ran, and re-reads the node as an implementer and as
-   a test writer.
-2. **Implementation and checks, in parallel and blind to each other.** The
-   implementer reports every place the node promises something unclear; the
-   check writer leaves a disagreeing test failing and reports it. A
+   (decisions with their rulings, upstream sections, open holes, and the
+   unit's `adv-` tests, which it promotes), verifies every vector by code it
+   ran, and re-reads the node as an implementer and as a test writer.
+2. **Implementation and checks, in parallel and blind to each other,** into
+   a fresh `gen/<id>/` (the old one goes, `adv-` tests included now that they
+   are promoted). The implementer reports every place the node promises
+   something unclear; the check writer leaves a disagreeing test failing and
+   reports it. A
    disagreement is adjudicated from the spec: regenerate the code, or fix the
    spec and regenerate what it touched.
 3. **Adversarial review** (below): one reviewer attacks the code with its own
    reference model, one mutates the code to attack the checks.
-4. **Findings become hole records**; gap-closing tests join the checks
-   (`briefs/port-tests.md`); spec defects are fixed in the node.
-5. **Lock**, by a person or agent other than the ones who wrote the unit,
-   after running `status` and the unit's full check themselves.
+4. **Findings become hole records**, dismissed ones included; gap-closing
+   tests join the checks as `adv-` files (`briefs/port-tests.md`); spec
+   defects are fixed in the node.
+5. **Adjudication review.** A fresh agent that took no part in steps 1–4
+   reads the unit's ruled hole records against the node and reports the
+   rulings it disagrees with (`briefs/adjudication-review.md`); the
+   coordinator settles each disagreement with the owner.
+6. **Lock** with a full lock, `lock <unit>`.
 
 Lessons recorded from running this:
 
@@ -401,18 +491,25 @@ Lessons recorded from running this:
 ### Adversarial review
 
 After implementation and checks first pass, fresh agents that see everything
-(spec, code, checks) attack the unit. A finding counts only with mechanical
-evidence:
+(spec, code, checks) attack the unit. The node's `world` decides what counts
+as a promised behaviour. A finding counts only with mechanical evidence:
 
 | Target | Evidence | Outcome |
 |---|---|---|
-| Code violates a requirement | a failing test citing the requirement | test joins the checks; affected code regenerates |
-| Checks miss a fault | a mutant of the code that the suite passes | a new check citing the requirement |
+| Code violates a requirement | a failing test citing the requirement | test joins the checks as an `adv-` file; affected code regenerates |
+| Checks miss a fault | a mutant of the code that the suite passes | a new `adv-` check citing the requirement |
 | Spec leaves behaviour unpinned, and a caller could reasonably depend on it | two readings + an input that tells them apart | the owner pins it or leaves it outside the contract |
 
 A test that asserts behaviour no requirement states is not a finding against
 the code; it is a spec gap. The loop repeats with fresh reviewers until a
-round finds nothing, then the unit is locked.
+round finds nothing; then the adjudication review, then the lock.
+
+Gap-closing tests are written by an agent that saw the code, so they are not
+blind. They are kept, in files named `adv-*.test.ts`, and each must be
+**promoted** at the node's next revision: the spec author or reviser states
+what it checks as a vector or a property in the node, so that the next full
+generation of the checks derives it from the spec alone. A full generation
+may drop a unit's `adv-` tests only once they are promoted.
 
 ## Traceability
 
@@ -435,13 +532,15 @@ node <workflow>/tools/specgraph.ts --root <project> [--json] <command>
 
 | Command | Does |
 |---|---|
-| `status [--verbose]` | unit staleness (`missing`, `stale-body`, `stale-dep`, `fresh`), graph validation, build order, authored records and open holes |
+| `status [--verbose]` | unit staleness (`missing`, `stale-body`, `stale-dep`, `recheck`, `fresh`), patch counts and warnings, graph validation, build order, authored records and open holes; `--json` also gives each node's `world` |
 | `check [id...] [--allow-unlocked-changes]` | constraint checks and unit tests (default: every unit in `gen/`); a locked unit whose files differ from `lock.json` fails (HAND-EDIT) |
-| `lock <id>` | write `gen/<id>/lock.json`, only if `check <id>` passes and no blocking hole is open |
+| `lock [--selective] <id>` | write `gen/<id>/lock.json`, only if `check <id>` passes and no blocking hole is open for the unit; full lock resets the patch counter, `--selective` adds one and refuses beyond `maxPatches` |
+| `recheck [id...]` | after a constraint change: run checks and tests; on success rewrite only the lock's constraint hashes (default: every unit in `recheck`) |
 | `trace <REQ-ID \| path[:line]>` | requirement ↔ code and tests |
 | `impact <id...>` | blast radius of a decision, upstream record, hole, requirement or node id: requirements, tests and code files |
-| `holes [--owner] [--all]` | open holes by class (`--all`: resolved too; `--owner`: what needs the owner) |
-| `upstream-hash <repo>:<path> <a>-<b>` | sha256 of lines a..b of `.upstream/<repo>/<path>`, for upstream records |
+| `holes [--owner] [--all]` | open holes by class, with applied and pending units (`--all`: resolved too; `--owner`: what needs the owner) |
+| `fetch-upstream [name...]` | clone the sources in `spec/sources.json` at their pinned commits into `.upstream/<name>/` |
+| `upstream-hash <name>:<path> <a>-<b>` | sha256 of lines a..b of `.upstream/<name>/<path>`, for upstream records |
 
 `--json` gives machine-readable output; `-h` prints the usage. Two more tools
 take `--root` too: `specgraph-svg.ts` draws the graph as an SVG, and
@@ -457,29 +556,38 @@ What the tool enforces today:
 
 - **graph validity**: frontmatter and required sections of every node and
   record, unique and well-formed IDs, `depends` that exist and have no cycle,
-  `affects` and `about` references that resolve, evidence files that exist,
-  decision statuses and hole classes from the fixed lists, upstream hashes
-  against the clones when present;
-- **staleness** by node hash and by the contract hash of each dependency, with
-  notes when an in-scope constraint changed since the lock;
+  `affects`, `about` and `applied` references that resolve, evidence files
+  that exist, decision statuses, hole classes and `world` values from the
+  fixed lists, `blocks-reason` where an open hole overrides its class,
+  upstream sources listed in `spec/sources.json`, `spec/config.json`
+  thresholds, upstream hashes against the clones when present;
+- **staleness** by node hash and by the contract hash of each dependency, and
+  `recheck` when an in-scope constraint changed since the lock;
 - the **mechanical constraint checks** (imports and boundaries, exported
   surface versus contract, typecheck, erasable syntax, casts, clocks and
   randomness, presence of an `NQ-1` test, traceability in both directions),
   plus the unit's tests;
-- **lock refusal** while `check` fails or a blocking hole is open;
+- **lock refusal** while `check` fails or a blocking hole (by class, or by
+  override) is open for the unit, and for a selective lock beyond
+  `maxPatches`;
+- **recheck** without regeneration, refusing on drift or failure;
 - **hand-edit detection** against `lock.json`;
-- **impact, trace and hole queries**.
+- **impact, trace and hole queries**, and **fetch-upstream**.
 
 What is convention, carried by the briefs and the coordinator, not enforced:
 
-- the selective red-first path for changing a requirement (the tool has no
-  per-requirement hashes);
-- the adversarial loop and the rule that a unit is locked only after a round
-  that finds nothing;
-- the per-role blindness (implementer never reads checks, check writer never
-  reads implementation, adversaries write nothing in the project);
-- who may lock, and that the locker ran `status` and `check` themselves;
-- what each decision status means, and that a hole of a blocking class is
-  marked `blocks: true` (the tool only warns);
+- per-requirement staleness and the red-first evidence of "Changing a
+  requirement" (no per-requirement hashes yet, so `warnChanged` and
+  `maxChanged` are not applied), and that a full lock follows only a full
+  generation;
+- running mutation testing, the adversarial loop, and the rule that a unit is
+  locked only after a round that finds nothing;
+- the blindness between roles (implementer never reads checks, check writer
+  never reads implementation, adversaries write nothing in the project, the
+  adjudication reviewer sees no coordinator messages);
+- that every ruling is recorded as a hole, and the adjudication review;
+- the promotion of `adv-` tests;
+- what each decision status and each `world` value means, and that
+  `world: open` is backed by a decision record;
 - what the scaling test measures (the tool checks only that an `NQ-1` test
   exists), and the insertion-order clause of `DET-1`.

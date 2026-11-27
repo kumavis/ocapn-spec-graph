@@ -6,6 +6,7 @@ found-by: adversary-code
 class: contradiction
 status: open
 blocks: false
+blocks-reason: the cost is linear in the size of the value the caller passed, and the caller is our own code
 evidence: []
 ---
 # The encode cost bound is stated in output bytes, but the struct shape check reads the whole entries array first

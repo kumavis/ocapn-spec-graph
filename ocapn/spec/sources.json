@@ -1,0 +1,17 @@
+{
+  "ocapn": {
+    "url": "https://github.com/ocapn/ocapn",
+    "commit": "d05fd192be530b448e6d80c14714b9ff16644c4e",
+    "use": "draft-specifications/: CapTP, Model, Notation, Locators, Netlayers (pre-September 2026 drafts; decision target-pre-september-drafts)"
+  },
+  "syrup": {
+    "url": "https://github.com/ocapn/syrup",
+    "commit": "931fa528b8ddda976febba577fb09ee0726845d4",
+    "use": "draft-specification.md and test-data/: Syrup encoding"
+  },
+  "ocapn-test-suite": {
+    "url": "https://github.com/ocapn/ocapn-test-suite",
+    "commit": "31f0b806108a55d76a6ede5af7e413818dfb9221",
+    "use": "Conformance reference (older than the drafts; diverges)"
+  }
+}

@@ -27,13 +27,20 @@ You may read everything: `<workflow>/README.md` (note "Closed world" and
 `gen/<unit>/*.ts` and its checks. READ-ONLY on the project: write nothing under
 `<project-root>`. Work in `<scratch-dir>` (import the unit by absolute path).
 
-What counts (closed world): a finding must be about behaviour the node
-PROMISES. Behaviour the node does not state is outside the contract and is not
-a finding — no reports about imitation objects, overridden methods on
-arguments, receivers, property placement, or incidental shape. Arguments are
-genuine values of their declared types, including every value of those types
-(any string, any typed-array view including ones with a non-zero offset, any
-value of a declared union).
+What counts: a finding must be about behaviour the node PROMISES, and the
+node's `world` frontmatter (default `closed`) decides what that covers.
+- Closed world: behaviour the node does not state is outside the contract and
+  is not a finding — no reports about imitation objects, overridden methods
+  on arguments, receivers, property placement, or incidental shape. Arguments
+  are genuine values of their declared types, including every value of those
+  types (any string, any typed-array view including ones with a non-zero
+  offset, any value of a declared union).
+- Open world: the unit's callers are untrusted, so an argument is anything
+  such a caller can construct (proxies, getters, imitation objects, overridden
+  methods), and how arguments are read and the shape of results are in scope.
+  A deviation from what the node states about them is an A finding; such
+  behaviour the node leaves unstated, where a caller could depend on it, is a
+  B finding.
 
 Targets, in priority order:
 A. CODE VIOLATES A REQUIREMENT. Read the implementation line by line against

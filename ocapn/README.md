@@ -14,8 +14,9 @@ draft is pinned at `ocapn/ocapn` commit `d05fd192be530b448e6d80c14714b9ff16644c4
 (decision [`target-pre-september-drafts`](spec/decisions/target-pre-september-drafts.md)).
 All pinned sources (the drafts, the Syrup specification, the test suite, and
 the reference implementation consulted once) are listed in
-[`spec/upstream.md`](spec/upstream.md); `tools/fetch-upstream.sh` clones them
-into `.upstream/` so `spec:status` can verify the upstream records' hashes.
+[`spec/upstream.md`](spec/upstream.md); `npm run spec:fetch-upstream` clones the
+repositories of [`spec/sources.json`](spec/sources.json) into `.upstream/` so
+`spec:status` can verify the upstream records' hashes.
 Known gaps and divergences in the upstream documents are surveyed in
 [`spec/upstream-divergences.md`](spec/upstream-divergences.md).
 

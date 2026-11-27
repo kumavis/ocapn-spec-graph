@@ -48,13 +48,17 @@ Method — real source-level mutation testing, driven by scripts, not by hand:
    never frees; a result that aliases its input; a validation skipped on one
    entry point only; a canonical-form rule relaxed; etc.).
 3. For each SURVIVOR classify: (a) equivalent — no change in promised
-   behaviour (under the closed-world rule, behaviour the node does not state
-   is not promised: say which); (b) the node promises something here but
-   ambiguously; (c) a REAL GAP IN THE CHECKS: the mutant violates a specific
-   requirement and no test notices. For every (c) write the missing test: a
-   minimal `node:test` file under `<scratch-dir>`, name starting with the
-   requirement ID(s), that passes on the original implementation and fails on
-   the mutant; run both and show it.
+   behaviour (behaviour the node does not state is not promised: say which);
+   (b) the node promises something here but ambiguously, or — in an
+   open-world unit (`world: open` in the node's frontmatter) — the mutant
+   changes how arguments are read or the shape of results and the node leaves
+   that unstated: a spec gap, not an equivalent; (c) a REAL GAP IN THE
+   CHECKS: the mutant violates a specific requirement and no test notices.
+   For every (c) write the missing test: a minimal `node:test` file under
+   `<scratch-dir>`, name starting with the requirement ID(s), that passes on
+   the original implementation and fails on the mutant; run both and show it.
+   The coordinator may port it into the unit's checks as an `adv-` file, so
+   write it to stand on the node's text, not on the implementation's.
 
 Final report: totals (generated / invalid / killed / survived; mutation score
 with equivalents removed); a table of every (b) and (c) survivor with

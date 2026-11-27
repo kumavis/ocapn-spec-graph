@@ -11,19 +11,24 @@ the role may and may not read.
 |---|---|---|
 | `coordinator.md` | coordinator | always: the playbook of the session that runs the workflow |
 | `spec-author.md` | spec author | a new behaviour node is written (full generation, step 1) |
-| `spec-reviser.md` | spec reviser | an existing node absorbs rulings, decisions, holes or a dependency's changed contract (full generation, step 1) |
+| `spec-reviser.md` | spec reviser | an existing node absorbs rulings, decisions, holes, `adv-` tests to promote or a dependency's changed contract (full generation, step 1; "Changing a requirement", step 2 when delegated) |
 | `implementer.md` | implementer | full generation, step 2, in parallel with the check writer |
 | `check-writer.md` | check writer | full generation, step 2, in parallel with the implementer |
 | `adversary-code.md` | adversarial code reviewer | full generation, step 3, each round; narrowed in "Changing a requirement", step 5 |
 | `adversary-checks.md` | adversarial check reviewer (mutation testing) | as `adversary-code.md`, alongside it |
-| `port-tests.md` | check writer | full generation, step 4: accepted adversary tests join the unit's checks |
+| `port-tests.md` | check writer | full generation, step 4: accepted adversary tests join the unit's checks as `adv-` files |
+| `adjudication-review.md` | adjudication reviewer | full generation, step 5, and "Changing a requirement", step 5: the coordinator's rulings, read against the node, before the lock |
 | `selective-checks.md` | check writer | "Changing a requirement", steps 1–2: new checks for the changed IDs, run red first |
-| `selective-code.md` | implementer | "Changing a requirement", steps 3–4: rewrite the files citing failing requirements |
+| `selective-code.md` | implementer | "Changing a requirement", steps 3–4: rewrite the files citing failing requirements; also the files a failing `recheck` names |
 
 Blindness rules, common to all briefs:
 
 - the implementer never reads checks;
 - the check writer never reads the implementation (it imports and runs it);
 - adversaries read everything but write nothing in the project;
+- a selective implementer may see failing test names and expected-versus-actual
+  output, never test source;
+- the adjudication reviewer took no part in the unit and sees the node and the
+  hole records, not the coordinator's messages;
 - nobody reads another agent's scratch directory; files are handed over by the
   coordinator.

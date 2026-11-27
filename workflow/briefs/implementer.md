@@ -45,8 +45,10 @@ Write `gen/<unit>/index.ts` (exports exactly the contract names) plus internal
   errors).
 - If the node PROMISES something ambiguous, contradictory or unsatisfiable,
   implement your best reading and report it precisely (requirement ID,
-  readings, which you took). Under the closed-world rule, behaviour the node
-  does not state is yours to choose and need not be reported.
+  readings, which you took). Behaviour the node does not state is yours to
+  choose and need not be reported. In an open-world unit (`world: open`) the
+  node also states how arguments are read and what results look like; that is
+  promised like anything else.
 - Scratch tests ONLY in `<scratch-dir>` (import the unit by absolute path).
   Extract the vector tables from the markdown by script and exercise EVERY row
   of EVERY table, plus the resource behaviour the node states (time scaling
