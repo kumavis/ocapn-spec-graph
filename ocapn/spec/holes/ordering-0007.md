@@ -27,9 +27,8 @@ exported within the given CapTP session" (CapTP:448-449) arguably allow
 depositing an answer promise too.
 
 Resolved by the owner's ruling, decision `ordering-answers-as-gifts`
-(decided): "promises and answers can be gifts". B may now also hand its
-question off (ORD-RES-2, ORD-RES-3), depositing its fresh export of the
-question as `import-promise` (the coordinator's reading, pending the owner's
-confirmation: hole `ordering-0017`); the other two options stay. Witness:
-ORD-SCN-17 in `chain`; vector V7. The re-handoff this allows is bounded by
-decision `ordering-handoff-depth-bound`.
+(decided): "promises and answers can be gifts", with the reading of hole
+`ordering-0017`. B may hand its question off, the deposit naming C's answer
+as `answer` (ORD-RES-2, ORD-RES-3); B no longer exports its question to A as
+a promise of its own. Witness: ORD-SCN-17 in `chain`; vector V7. No bound
+is needed: the state spaces stay finite (node, Bounds).

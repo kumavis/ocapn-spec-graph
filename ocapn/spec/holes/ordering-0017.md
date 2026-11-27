@@ -4,10 +4,10 @@ kind: hole
 about: [ORD-RES-3, ORD-REF-2, ORD-RECV-3]
 found-by: spec-author
 class: upstream-gap
-status: open
+status: resolved
 evidence: []
 ---
-# How the draft's deposit-gift describes the gift is inconsistent; the question-as-gift reading awaits confirmation
+# How a question is named when it is the gift of a handoff
 
 CapTP:334 says "The gift is simply the imported Reference that the Gifter
 holds" (from the Exporter's side, a `desc:export`), and CapTP:448-449 "A
@@ -27,6 +27,12 @@ under the first, `<<"ans", "C", "B", <<"m", "y">>>>` under the second.
 
 ## Resolution
 
-Proposed: the owner confirms the coordinator's reading (the node's current
-rules, ORD-RES-3, V7) or picks the alternative, which would change ORD-RES-3,
-ORD-RECV-3, ORD-SCN-17 and V7.
+Ruling (owner, 2026-11-27): "\"The alternative\" is correct, verify against
+endo". Decision `ordering-answers-as-gifts` records it with the Endo
+evidence and Endo's divergence (it accepts only settled local gifts). The
+node now names the gift as the Exporter's `answer` (ORD-RES-3), decodes it
+as the Exporter's answer cell (ORD-RES-5), and writes a question toward its
+own session peer as `answer` (ORD-RES-4, ORD-REF-2). ORD-SCN-17 and V7 tell
+the readings apart: `deposits["C"]` holds `<<g, <<"ans", "C", "B", <<"m",
+"y">>>>>>`. The draft's inconsistency (CapTP:334 against its examples) is
+left as it is: the model follows Endo's codec.

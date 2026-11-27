@@ -23,13 +23,13 @@ in `handoff`, both Exporter orders (`DepositFirst`, `WithdrawFirst`).
 ## Resolution
 
 New workloads in ORD-WL-1, measured with TLC on a model of the revised rules
-(`VIEW View`, one worker; node, Bounds): `handoffp` (variant A1; 300 716
-distinct states, 70 s, ORD-E2E-1 violated, ORD-SCN-9), `localchain`
+(`VIEW View`, one worker; node, Bounds): `handoffp` (variant A1; 105 729
+distinct states, 30 s, ORD-E2E-1 violated, ORD-SCN-9), `localchain`
 (pending local promise; 423, E2E holds, ORD-SCN-11), `bounce3` (three
 messages; 364, E2E violated, ORD-SCN-10), `twolisten` (two listeners on
 one promise; 6 547, E2E holds, ORD-SCN-12), `bouncep` (a promise of the
-listener's own vat returned by ORD-RES-4; 21 863, E2E violated, ORD-SCN-16).
+listener's own vat returned by ORD-RES-4; 9 548, E2E violated, ORD-SCN-16).
 ORD-SCN-3 now says variant A2. Promoted: ORD-SCN-13 (`LocalRace`,
 `LocalShortDelivered`), ORD-SCN-14 (`DepositFirst`, `WithdrawFirst`).
-The `handoffp` count is above the reviewer's 84 992 because of ORD-LSN-3
-(hole `ordering-0011`) and questions as gifts (hole `ordering-0007`).
+The `handoffp` count differs from the reviewer's 84 992 because of ORD-LSN-3
+(hole `ordering-0011`) and answers as gifts (hole `ordering-0007`).

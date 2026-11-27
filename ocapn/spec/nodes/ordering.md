@@ -141,14 +141,15 @@ Wire messages (`WireMsg`):
 | `"deliver"` | `[op, to : Desc, msg : Msgs, ans : AnswerPos \cup {None}, rm : CellId \cup {None}]` | `op:deliver` of workload message `msg`, `answer-pos` `ans`, `resolve-me-desc` a `desc:import-object` of the sender's resolver `rm` |
 | `"fulfill"` | `[op, to : CellId, val : Val]` | `op:deliver` to the receiver's resolver `to` with args `['fulfill val]` |
 | `"listen"` | `[op, to : Desc, rm : CellId]` | `op:listen` with `listen-desc` the sender's resolver `rm` |
-| `"deposit"` | `[op, gift, val : Val]` | `op:deliver` to the receiver's bootstrap object, `['deposit-gift gift val]`, no answer; `val.t` is `"export"` or `"import-promise"` (ORD-RES-3) |
+| `"deposit"` | `[op, gift, val : Val]` | `op:deliver` to the receiver's bootstrap object, `['deposit-gift gift val]`, no answer; `val.t` is `"export"` or `"answer"` (ORD-RES-3) |
 | `"withdraw"` | `[op, gift, rm : CellId \cup {None}]` | `op:deliver` to the receiver's bootstrap object, `['withdraw-gift <handoff-receive for gift>]`, answer position `gift`, `resolve-me-desc` `rm` |
 
 `Val` is `[t |-> "import-object" | "import-promise", pos |-> k]` (the
 sender's cell `k`, exported at position `k`), `[t |-> "export", pos |-> k]`
-(the receiver's own cell `k`) or `[t |-> "give", gift |-> g, exporter |-> w]`
-(a `desc:handoff-give`). `AnswerPos` is `<<"m", m>>` or a gift id. No value
-is ever a `desc:answer` (ORD-REF-2).
+(the receiver's own cell `k`), `[t |-> "answer", pos |-> n]` (the
+receiver's own answer for position `n` of this session, a `desc:answer`) or
+`[t |-> "give", gift |-> g, exporter |-> w]` (a `desc:handoff-give`).
+`AnswerPos` is `<<"m", m>>` or a gift id.
 
 Run-queue items (`Item`):
 
@@ -376,14 +377,15 @@ if it arose.
   `RefCell(v, n)` is the cell `v` means by `n` (Model:405-422).
 - **ORD-REF-2** *Positions.* The export position of a cell of vat `u` is that
   cell's id; the answer position of workload message `m` is `<<"m", m>>`, and
-  of the withdraw for gift `g` is `g` (decision `ordering-positions`). A
-  `desc:answer` appears only as the target (`to`) of a message on the session
-  that created the answer. Wherever a vat refers in a value (a fulfill, a
-  deposit) to a promise it hosts or a question it holds, it exports that
-  cell at its own export position, the cell id, and describes it as
-  `import-promise`; a presence is referred to toward its exporter as
-  `export` (ORD-RES-3, ORD-RES-4) (decision `ordering-answers-as-gifts`;
-  CapTP:902-915).
+  of the withdraw for gift `g` is `g` (decision `ordering-positions`). In a
+  value (a fulfill, a deposit) sent on the session to `u`, a vat refers to:
+  its own object as `import-object`; its own pending promise or local answer
+  as `import-promise` at the cell's export position (so a local answer is
+  re-exported as an ordinary promise, at a position other than its answer
+  position); a presence or question whose peer is `u` as `export` or
+  `answer` of `u`'s own cell or answer (ORD-RES-4); and a presence or
+  question whose peer is a third vat by a handoff (ORD-RES-3) (decision
+  `ordering-answers-as-gifts`; CapTP:872-925).
   When vat `v` decodes `desc:import-object x` or `desc:import-promise x`
   from `u`, the reference is the cell `<<"imp", v, u, x>>`; if that cell does
   not exist yet it is created as `[k |-> "remote", vat |-> v, peer |-> u, to
@@ -503,32 +505,26 @@ resolves (by ORD-PROM-1 or ORD-PROM-3). `ce.k` is never `"res"`
   with `[t |-> "import-promise", pos |-> e]` or **may** defer. CapTP:696-699
   says a listener "should NOT" be notified with another promise unless it
   has settled; a SHOULD NOT permits it, so both options stay (hole
-  `ordering-0012`). If `ce.k = "remote"` and `ce.to.t = "answer"` (a
-  question of `v`), the step **may** fulfill with `[t |-> "import-promise",
-  pos |-> e]`, **may** defer, or, when `ce.peer # u`, **may** hand the
-  question off by ORD-RES-3. If `ce.k = "remote"`, `ce.to.t = "export"` and
-  `ce.isProm`, the step **may** do what ORD-RES-3 or ORD-RES-4 says, or
-  **may** defer (CapTP:658-664; holes `ordering-0005`, `ordering-0007`).
-- **ORD-RES-3** *Handoff.* If `ce.k = "remote"`, `ce.peer = w # u`, and
-  either `ce.to.t = "export"` (a presence) or the step chose to hand off a
-  question (ORD-RES-2): with gift id `g = <<"g", r>>`, send `[op |->
-  "deposit", gift |-> g, val |-> d]` from `v` to `w`, where `d = [t |->
-  "export", pos |-> ce.to.pos]` for a presence (the Exporter's own cell) and
-  `d = [t |-> "import-promise", pos |-> e]` for a question (ORD-REF-2;
-  decision `ordering-answers-as-gifts`); then fulfill with `[t |-> "give",
-  gift |-> g, exporter |-> w]` (CapTP:323-368). The two sends go on
-  different sessions, so their order within the step is not observable.
-  *Bound*: when `r` is the resolver of a withdraw question (`r[3]` is
-  `<<"q", u, g0>>` with `g0[1] = "g"`), the step does not hand off: for a
-  presence of a promise it defers, and for a question the other options of
-  ORD-RES-2 remain; a presence of an object does not arise there (decision
-  `ordering-handoff-depth-bound`).
-- **ORD-RES-4** *The listener's own reference.* If `ce.k = "remote"`,
-  `ce.to.t = "export"` and `ce.peer = u` (and the step does not defer):
-  fulfill with `[t |-> "export", pos |-> ce.to.pos]` (CapTP:902-908).
+  `ordering-0012`). If `ce.k = "remote"` and `ce.isProm` (a presence of a
+  promise, or a question of `v`), the step **may** do what ORD-RES-3 or
+  ORD-RES-4 says, or **may** defer (CapTP:658-664; holes `ordering-0005`,
+  `ordering-0007`).
+- **ORD-RES-3** *Handoff.* If `ce.k = "remote"` and `ce.peer = w # u` (and
+  the step does not defer): with gift id `g = <<"g", r>>`, send `[op |->
+  "deposit", gift |-> g, val |-> [t |-> ce.to.t, pos |-> ce.to.pos]]` from
+  `v` to `w`, naming the gift as the Exporter's own cell (`export`, for a
+  presence) or its own answer (`answer`, for a question; decision
+  `ordering-answers-as-gifts`); then fulfill with `[t |-> "give", gift |->
+  g, exporter |-> w]` (CapTP:323-368). The two sends go on different
+  sessions, so their order within the step is not observable.
+- **ORD-RES-4** *The listener's own reference.* If `ce.k = "remote"` and
+  `ce.peer = u` (and the step does not defer): fulfill with `[t |->
+  ce.to.t, pos |-> ce.to.pos]`, `u`'s own cell (`export`) or its own answer
+  (`answer`) (CapTP:902-925).
 - **ORD-RES-5** *Decoding a value* (of a fulfill or a deposit) at vat `v`,
   received from `u`: `import-object` and `import-promise` give the presence
-  of ORD-REF-2; `[t |-> "export", pos |-> x]` gives `x`; `[t |-> "give",
+  of ORD-REF-2; `[t |-> "export", pos |-> x]` gives `x`; `[t |-> "answer", pos |-> n]`
+  gives `v`'s answer cell `<<"ans", v, u, n>>`; `[t |-> "give",
   gift |-> g, exporter |-> w]` (in a fulfill only) makes `v` the Receiver:
   the step **may** choose `rm` to be `None` or `<<"res", v, qg>>` with `qg =
   <<"q", v, g>>`; it creates `qg` as `[k |-> "remote", vat |-> v, peer |->
@@ -738,18 +734,20 @@ elements.
   reachable in which `Len(chan[<<"B", "A">>]) >= 2` and its first two
   elements have `op` `"fulfill"` then `"deliver"`, and one in which they
   have `op` `"deliver"` then `"fulfill"`.
-- **ORD-SCN-16** *A promise of the listener's own vat* (ORD-RES-2's presence
-  of an imported promise returned by ORD-RES-4). In `bouncep`: a state
-  violating ORD-E2E-1 is reachable, and so is a state in which `cells[q_x] =
-  [k |-> "fwd", vat |-> "A", to |-> <<"q", "A", <<"m", "y3">>>>]`.
-- **ORD-SCN-17** *A question is handed off* (ORD-RES-3 for a question). In
-  `chain` a state is reachable in which `deposits["C"]` holds `<<g, <<"imp",
-  "C", "B", qy_B>>>>` for some `g`. Vector V7.
+- **ORD-SCN-16** *A promise of the listener's own vat* (ORD-RES-4). In
+  `bouncep`: a state violating ORD-E2E-1 is reachable; so is a state in
+  which `cells[q_x] = [k |-> "fwd", vat |-> "A", to |-> <<"q", "A", <<"m",
+  "y3">>>>]` (a presence of A's promise returned as `export`); and so is one
+  in which `cells[q_x] = [k |-> "fwd", vat |-> "A", to |-> <<"ans", "A",
+  "B", <<"m", "y">>>>]` (B's question to A returned as `answer`).
+- **ORD-SCN-17** *An answer is the gift* (ORD-RES-3 for a question). In
+  `chain` a state is reachable in which `deposits["C"]` holds `<<g, <<"ans",
+  "C", "B", <<"m", "y">>>>>>` for some `g`. Vector V7.
 
 ### Bounds
 
-The bounds are the workloads and the handoff bound of ORD-RES-3: every state
-space is finite by construction and no state constraint is used. Measured
+The bounds are the workloads: every state space is finite by construction
+and no state constraint is used. Measured
 with `VIEW View` and one TLC worker, every guarantee of the workload's cfg
 checked in the run:
 
@@ -759,11 +757,11 @@ checked in the run:
 | `bounce` | 2 | 3 (`z`, `w`) | 143 | 1 s | expected violation, 8 steps |
 | `bounce3` | 2 | 4 (`z`, `w`, `w2`) | 364 | 1 s | expected violation, 8 steps |
 | `handoff` | 3 | 3 (`z`, `w`) | 2 068 | 2 s | expected violation, 13 steps |
-| `chain` | 3 | 4 (`z`, `w`) | 48 804 | 11 s | expected violation, 17 steps |
-| `handoffp` | 3 | 5 (`z`, `w`) | 300 716 | 70 s | expected violation, 18 steps |
+| `chain` | 3 | 4 (`z`, `w`) | 19 995 | 7 s | expected violation, 15 steps |
+| `handoffp` | 3 | 5 (`z`, `w`) | 105 729 | 30 s | expected violation, 16 steps |
 | `localchain` | 2 | 4 (`z`, `w`) | 423 | 1 s | passes |
 | `twolisten` | 2 | 5 (`z`, `w`) | 6 547 | 2 s | passes |
-| `bouncep` | 2 | 5 (`z`, `w`) | 21 863 | 5 s | expected violation, 13 steps |
+| `bouncep` | 2 | 5 (`z`, `w`) | 9 548 | 4 s | expected violation, 11 steps |
 
 So the checks are: for every workload, a cfg with ORD-P2P-1, ORD-SAME-1,
 ORD-NODUP-1, ORD-DONE-1, ORD-DONE-3, ORD-GIFT-3, ORD-TYPE-1, ORD-REF-4,
@@ -845,13 +843,16 @@ sent with `rm = None`; in the same `Deliver("B")` step the deferral of
 `cells[qy_B].listened`, and leaves `chan[<<"B","C">>] = <<deliver y, listen
 qy_B>>`.
 
-**V7 — a question handed off** (`chain`; ORD-SCN-17, ORD-RES-3, ORD-RECV-3):
-in V5's `Deliver("B")`, instead of deferring, B hands `qy_B` off: it sends
-`[op |-> "deposit", gift |-> g, val |-> [t |-> "import-promise", pos |->
-qy_B]]` to C and fulfills A with `[t |-> "give", gift |-> g, exporter |->
-"C"]`; C's receipt of the deposit creates `<<"imp","C","B",qy_B>>`
-(remote, `isProm`), and its deposit turn adds `<<g, <<"imp","C","B",qy_B>>>>`
-to `deposits["C"]`.
+**V7 — an answer as the gift** (`chain`; ORD-SCN-17, ORD-RES-3, ORD-RES-5,
+ORD-RECV-3): in V5's `Deliver("B")`, instead of deferring, B hands `qy_B`
+off: it sends `[op |-> "deposit", gift |-> g, val |-> [t |-> "answer", pos
+|-> <<"m", "y">>]]` to C and fulfills A with `[t |-> "give", gift |-> g,
+exporter |-> "C"]`; C decodes the gift as its own answer `<<"ans", "C",
+"B", <<"m", "y">>>>`, and its deposit turn adds `<<g, <<"ans", "C", "B",
+<<"m", "y">>>>>>` to `deposits["C"]`. When the withdraw answer then
+notifies A while that answer is pending, C may fulfill with `[t |->
+"import-promise", pos |-> <<"ans", "C", "B", <<"m", "y">>>>]` (ORD-RES-2):
+A's messages then go to C directly.
 
 **N1 — no receipt out of order** (ORD-SES-1): in V1 after step 2, no step
 removes `z` from `chan[<<"A","B">>]` while `x` is ahead of it.
@@ -890,15 +891,13 @@ which `<<"A", r_x>> \in cells[qy_B].ls` and `~cells[qy_B].listened`.
   `ordering-termination-check`).** ORD-TERM-1, ORD-DONE-1 to ORD-DONE-3.
 - **D10: The history is outside the view (convention:
   `ordering-history-outside-view`).** ORD-HIST-1; every cfg uses `VIEW View`.
-- **D11: Promises and answers can be gifts (decided:
-  `ordering-answers-as-gifts`; its reading of how an answer is referred to
-  in a value is the coordinator's, pending the owner's confirmation).**
-  ORD-REF-2, ORD-RES-2, ORD-RES-3, ORD-RECV-3; hole `ordering-0007`.
+- **D11: Promises and answers can be gifts; an answer in a value is
+  `desc:answer` toward its session peer and a local answer is re-exported
+  as a promise (decided: `ordering-answers-as-gifts`).** ORD-REF-2,
+  ORD-RES-2 to ORD-RES-5, ORD-RECV-3; holes `ordering-0007`,
+  `ordering-0017`.
 - **D12: A deferral onto a remote promise listens at once (convention:
   `ordering-defer-listens`).** ORD-LSN-3.
-- **D13: A Receiver's gift is not handed off again (convention:
-  `ordering-handoff-depth-bound`).** The bound of ORD-RES-3, which keeps the
-  state spaces finite.
 
 ## Open questions
 
@@ -917,8 +916,3 @@ which `<<"A", r_x>> \in cells[qy_B].ls` and `~cells[qy_B].listened`.
 - **Q4 (ORD-PROM-2, ORD-RES-2):** whether the owner wants any of the
   draft's silences pinned (holes `ordering-0003`, `ordering-0005`) rather
   than left open.
-- **Q5 (ORD-REF-2, ORD-RES-3):** the owner's confirmation of the reading in
-  decision `ordering-answers-as-gifts` (a question is deposited as the
-  Gifter's own export, not as a `desc:answer`; hole `ordering-0017`), and
-  whether the bound of decision `ordering-handoff-depth-bound` is acceptable
-  or should be raised with a larger TLC budget.

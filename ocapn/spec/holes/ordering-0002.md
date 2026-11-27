@@ -1,7 +1,7 @@
 ---
 id: ordering-0002
 kind: hole
-about: [ORD-E2E-1, ORD-SCN-1, ORD-SCN-2, ORD-SCN-3, ORD-PROM-1, ORD-PROM-3, ORD-RES-3, ORD-RES-4, ORD-GIFT-2]
+about: [ORD-E2E-1, ORD-SCN-1, ORD-SCN-2, ORD-SCN-3, ORD-PROM-1, ORD-PROM-3, ORD-RES-3, ORD-RES-4, ORD-GIFT-2, ORD-SCN-9, ORD-SCN-10, ORD-SCN-16]
 found-by: spec-author
 class: contradiction
 status: open
