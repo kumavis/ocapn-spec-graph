@@ -1,12 +1,14 @@
 // Writes the data file for the interactive spec explorer (spec/explorer.html):
 // `node tools/specgraph-explorer.ts [out.json]`.
 import { writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
 import { impact, loadSpec, unitStatus } from './specgraph.ts';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const out = process.argv[2] ?? join(root, 'spec', 'explorer-data.json');
+const argv = process.argv.slice(2);
+const rootAt = argv.indexOf('--root');
+const root = resolve(rootAt >= 0 ? (argv[rootAt + 1] ?? '.') : '.');
+if (rootAt >= 0) argv.splice(rootAt, 2);
+const out = argv[0] ?? join(root, 'spec', 'explorer-data.json');
 const spec = loadSpec(root);
 
 // A reference in `affects` / `about` is a requirement ID, or a node or

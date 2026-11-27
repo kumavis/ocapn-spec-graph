@@ -122,11 +122,14 @@ test('BETA-DBL-1, NQ-1: doubles', () => {
 /** Create a fixture project. `files` overrides/extends GOOD_FILES unless `bare` is set. */
 export function makeFixture(files: Record<string, string> = {}, opts: { bare?: boolean } = {}): Fixture {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'specgraph-'));
-  fs.cpSync(path.join(REPO, 'spec', 'constraints'), path.join(root, 'spec', 'constraints'), { recursive: true });
+  fs.cpSync(path.join(REPO, 'constraints'), path.join(root, 'spec', 'constraints'), { recursive: true });
   fs.mkdirSync(path.join(root, 'spec', 'nodes'), { recursive: true });
   fs.copyFileSync(path.join(REPO, 'tsconfig.json'), path.join(root, 'tsconfig.json'));
   fs.writeFileSync(path.join(root, 'package.json'), '{ "private": true, "type": "module" }\n');
-  fs.symlinkSync(path.join(REPO, 'node_modules'), path.join(root, 'node_modules'), 'dir');
+  // With npm workspaces the dependencies are hoisted to the workspace root.
+  const nm = [path.join(REPO, 'node_modules'), path.join(REPO, '..', 'node_modules')].find((d) => fs.existsSync(path.join(d, 'typescript')));
+  if (nm === undefined) throw new Error('typescript is not installed');
+  fs.symlinkSync(nm, path.join(root, 'node_modules'), 'dir');
   const f: Fixture = {
     root,
     write(rel, content) {

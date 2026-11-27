@@ -45,7 +45,7 @@ interface Status {
 
 const toolsDir = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
-let root = join(toolsDir, '..');
+let root = process.cwd();
 const rootAt = argv.indexOf('--root');
 if (rootAt >= 0) {
   root = resolve(argv[rootAt + 1] ?? '.');

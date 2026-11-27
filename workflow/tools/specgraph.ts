@@ -42,7 +42,7 @@ const RANDOM_RE =
 const GLOBAL_OBJECTS = /^(globalThis|global|self|window)\./;
 const NARROW_RE = /\/\/\s*narrow:/;
 const TS_DIRECTIVE_RE = /(\/\/|\/\*).*@ts-(ignore|expect-error|nocheck)\b/;
-const DEFAULT_ROOT = path.resolve(import.meta.dirname, '..');
+const DEFAULT_ROOT = process.cwd();
 const DECISION_STATUSES = ['decided', 'convention', 'needs-owner', 'open'];
 const HOLE_FOUND_BY = ['spec-author', 'tool-builder', 'implementer', 'checker', 'adversary-code', 'adversary-checks', 'differential'];
 /** In the order of the README table. */
