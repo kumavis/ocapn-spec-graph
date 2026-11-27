@@ -4,19 +4,17 @@ kind: hole
 about: [MSG-REC-1, MSG-RT-1]
 found-by: spec-author
 class: decision
-status: open
-blocks: true
+status: resolved
+blocks: false
 evidence: []
 ---
-# The messages node accepts a two-field `op:listen`; the owner decided three only
+# `op:listen` arity: settled with no change to the node
 
-Decision `op-listen-three-fields`: `op:listen` has exactly three fields. The
-node's listen row accepts two or three, decodes a two-field listen with
-`wantsPartial` false, and MSG-RT-1 carries an exception for it.
+The owner settled decision `op-listen-third-field-optional` as: emit three fields,
+accept two or three. That is what the node already says, so nothing changes.
 
 ## Resolution
 
-Proposed: the listen row requires arity 3 (two fields → `WRONG_ARITY`); drop
-the MSG-RT-1 exception; flip the vectors that accept a two-field listen; close
-Open question Q1. Then regenerate the checks for MSG-REC-1 and MSG-RT-1 and
-re-check the code.
+No requirement or vector changed. The node's Open question Q1 is answered by
+the decision record; its text will say so at the node's next revision (editing
+it now would only invalidate the locked unit).
