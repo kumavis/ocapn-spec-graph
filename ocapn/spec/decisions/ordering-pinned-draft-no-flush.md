@@ -17,6 +17,11 @@ other mechanism that the draft lacks. An `op:flush` design is adopted later
 as a change to the spec, and that change is what the model of this generation
 is compared against.
 
+Applied by the `op:flush` revision (2026-11-27) as the model's `Flush =
+FALSE` configuration. Those checks keep demonstrating the draft's
+reorderings, beside `Flush = TRUE`, which adds the fix (decisions
+`op-flush-pr277`, `ordering-flush-gating`, `ordering-flush-mechanics`).
+
 ## Alternatives
 
 - **Model a fix (PR #277's `op:flush`, Endo PR #3248, or another) now**: the

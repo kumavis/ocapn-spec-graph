@@ -2,7 +2,7 @@
 id: ordering-omitted-mechanisms
 kind: decision
 status: convention
-affects: [ORD-OMIT-1, ORD-E2E-1]
+affects: [ORD-OMIT-1, ORD-E2E-1, ORD-FL-3]
 sources: [upstream:captp-d05-ending-session, upstream:captp-d05-op-abort, upstream:captp-d05-op-get, upstream:captp-d05-op-gc-exports, upstream:captp-d05-op-gc-answers, upstream:captp-d05-promise-resolver-objects, upstream:captp-d05-bootstrap]
 ---
 # What the ordering model leaves out, and why each cannot change the order of deliveries
@@ -38,6 +38,16 @@ cannot hide or create a reordering of messages on one reference:
   notified, which the model already leaves open (ORD-RES-2).
 - **More than one vat per peer, and anything after an object receives a
   message other than what the workload states**: outside the protocol.
+- **`op:flush` gone wrong** (added with the `op:flush` revision; the
+  coordinator's rulings O9, O10, O14): an `op:flush` whose `to-desc` names
+  no resolver of the receiver, or one already notified, and a `confirm-desc`
+  that is not a resolver (the Holder's response is for the session runtime
+  to define); a Shortener's promise broken, or a session aborted, while a
+  flush is outstanding; `op:flush` as an implicit release of the flushed
+  resolver or of an answer position. Every `op:flush` the model sends is
+  well formed, and nothing breaks; a failure only prevents deliveries, as
+  for breaks and aborts above. GC is left out as above, and `op:flush`
+  frees nothing.
 
 Triage: convention — follows from decision `tla-model-relevant-parts`.
 

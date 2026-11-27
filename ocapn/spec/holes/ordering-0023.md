@@ -4,7 +4,7 @@ kind: hole
 about: [ORD-WL-1, ordering]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 evidence: []
 ---
 # Orderings the nine workloads cannot exhibit
@@ -18,16 +18,19 @@ Scenario C (four vats); `break` and `op:abort`.
 
 ## Resolution
 
-Proposed, not applied in this revision. The first is cheap in states: a
-`bounce` variant (`z` asks for an answer, resolved to `a`; A then sends
-`u` on `z`'s answer) has 11 013 distinct states, 15 401 with ORD-PROM-5,
-all guarantees holding, ORD-E2E-1 violated in 8 steps (scratch prototype).
-It is not adopted now because it needs (a) a rule the node does not have,
-how a host routes an answer-requesting message that reaches a promise
-(queue it with its answer; forward it with a question of its own and
-resolve its answer to that question; or hold it, ORD-PROM-5), touching
-ORD-REF-3, ORD-RECV-1 and ORD-SEND-3, and (b) a new name in the Contract's
-`Workload` constant, which closes the selective path. It belongs with the
-next change of the Contract (the ordering fix). The others need more vats
-or messages (Scenario C: more than 3.9 million states, Q2), or mechanisms
-ORD-OMIT-1 leaves out (Q3); they stay in the node's Open questions (Q5).
+Applied in the `op:flush` revision (2026-11-27), the coordinator's ruling O7.
+The first ordering is now exhibited: rule ORD-REF-6 (a host forwards an
+answer-requesting message to a remote reference with a question of its own,
+and resolves its answer cell to it; decision
+`ordering-forward-answer-requests`), the `[msg, ans]` queue entries of
+ORD-REF-3 and ORD-PROM-1, ORD-SEND-3's case of a vat's own pending promise,
+and workload `bounceq` (`z` asks for an answer on `x`'s answer, then `u` and
+`w` are sent on `z`'s answer). It is witnessed by ORD-SCN-30 and ORD-SCN-31.
+ORD-E2E-1 is violated there with `Flush = FALSE` (12 steps) and holds with
+`Flush = TRUE` (11 559 and 26 115 distinct states).
+
+Ruling on the rest: not exhibited in this generation, and recorded as limits
+of the checks in the node's Open question Q5. These are a reference under
+test that is an imported promise, a gift handed on a second time, two
+senders on one target, Scenario C (Q2), `break` and `op:abort` (Q3), and a
+promise cycle (Q8).

@@ -4,9 +4,7 @@ kind: hole
 about: [ORD-E2E-1, ORD-SCN-1, ORD-SCN-2, ORD-SCN-3, ORD-PROM-1, ORD-PROM-3, ORD-RES-3, ORD-RES-4, ORD-GIFT-2, ORD-SCN-9, ORD-SCN-10, ORD-SCN-16]
 found-by: spec-author
 class: contradiction
-status: open
-blocks: false
-blocks-reason: this generation exists to demonstrate the violation; ORD-E2E-1 is checked with expect: violation, and the later op:flush change resolves it
+status: resolved
 evidence: []
 ---
 # End-to-end reference FIFO does not hold under the pinned draft's rules
@@ -32,10 +30,23 @@ under 6 000 distinct states.
 
 ## Resolution
 
-Not resolved in this generation, by design: the property writer checks
-ORD-E2E-1 with `\* expect: violation` cfgs, one per scenario, and as an
-ordinary passing check on workload `local` (resolution on the promise's own
-host), where the rules preserve the order. The contradiction is resolved by
-the later change that adds `op:flush` (or another fix) to the rules; that
-change turns the `expect: violation` cfgs of ORD-SCN-1 to ORD-SCN-3 into
-passing checks of ORD-E2E-1.
+Resolved by the `op:flush` revision (2026-11-27). The node has a constant
+`Flush`, and ORD-E2E-1 is now stated for each setting, so no requirement
+promises what the rules cannot meet:
+
+- `Flush = TRUE`: the rules ORD-FL-1 to ORD-FL-5 (decisions
+  `ordering-flush-gating`, `ordering-flush-trigger`,
+  `ordering-flush-concurrent-shortening`, `ordering-flush-mechanics`) meet
+  ORD-E2E-1 in all twelve workloads. It is an ordinary passing check there,
+  in a scratch prototype and in the checks the node asks for.
+- `Flush = FALSE` (the pinned draft as it is): what remains is by design.
+  ORD-E2E-1 is expected to be violated in `bounce`, `bounce3`, `handoff`,
+  `chain`, `handoffp`, `bouncep`, `pingpong`, `pingpong3` and `bounceq`
+  (shortest counterexamples of 8, 8, 13, 15, 16, 11, 12, 14 and 12 steps),
+  checked as `expect: violation` cfgs with the witnesses ORD-SCN-1, -2, -3,
+  -9, -10 and -16. It holds in `local`, `localchain` and `twolisten`. The
+  same reorderings are what a deployment gets on any path where a Shortener
+  has flush disabled toward its Holder (decision `ordering-flush-gating`).
+
+The working default for concurrent shortening departs from PR #277 and
+awaits the owner (hole `ordering-0025`).

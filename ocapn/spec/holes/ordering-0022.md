@@ -44,3 +44,8 @@ identical with and without the option. States grow in `chain` (19 995 to
 22 204), `handoffp` (105 729 to 176 355), `localchain`, `twolisten` and
 `bouncep`; the largest run takes 38 s with one worker. Left open for the
 owner, who may pin one reading (Open question Q4).
+
+With `Flush = TRUE` (`op:flush` revision, 2026-11-27) both options stay
+reachable (ORD-SCN-28) and ORD-E2E-1 holds under both, as this hole asked of
+a fix. The hold option also stays at the Holder's new promise (ORD-SCN-29;
+decision `ordering-flush-mechanics`, O6).

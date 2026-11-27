@@ -2,7 +2,7 @@
 id: ordering-history-outside-view
 kind: decision
 status: convention
-affects: [ORD-HIST-1, ORD-E2E-1]
+affects: [ORD-HIST-1, ORD-HIST-2, ORD-E2E-1]
 sources: []
 ---
 # The history variable is for diagrams only and is left out of the checked view
@@ -23,14 +23,16 @@ A spec author's prototype measured the effect on the handoff workload: about
 2 000 distinct states with the view, and more than two minutes without
 finishing without it.
 
-Dedicated history checks (the generation-2 review's `HistFlow`: route
-records carry the right `flow`; `HistBalanced`: every receipt is recorded;
-hole `ordering-0021`) were considered and not adopted for now. Under the
-view they would check one representative history per state, which still
-catches a model that writes every history wrongly; but the Contract states
-that no property reads `history`, and changing that closes the selective
-path, for a defect that can only mislead a diagram, never a verdict. To be
-reconsidered at the next change of the node's Contract.
+Dedicated history checks were deferred to the next change of the node's
+Contract (hole `ordering-0021`). That change (the `op:flush` revision,
+2026-11-27) adopts them as ORD-HIST-2: every receipt record has an earlier
+send record of the same message, no wire message is sent twice, and every
+send or receipt record of an `op:deliver` carries its flow (the
+generation-2 review's `HistBalanced` and `HistFlow`). These are the only
+properties that read `history`. Under the view they are checked on the one
+history TLC keeps for each state, which still catches a model that writes
+every history wrongly, as mutants M54 and M55 did. A scratch prototype
+measured no change in distinct states and no measurable cost.
 
 Triage: convention — a model-checking device.
 

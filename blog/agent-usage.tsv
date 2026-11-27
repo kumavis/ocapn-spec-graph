@@ -79,3 +79,9 @@ Adversarial review: ordering generation 2	finished	285760	94	66.8
 Spec reviser: ordering review round 2	finished	249171	79	24.0
 Selective checks: ordering round 2	finished	150792	13	3.6
 Selective model patch: ordering hold option	finished	142594	14	6.9
+Flush design document from PR 277	finished	263669	16	16.5
+Spec reviser: messages op:flush record	finished	199710	47	7.0
+Selective checks: messages op:flush	finished	280628	39	13.4
+Implementer: messages blind reimplementation	finished	271056	60	15.0
+Selective checks: messages op:flush	finished	289088	8	1.5
+Spec reviser: ordering node adds op:flush	finished	498581	111	59.6

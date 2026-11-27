@@ -30,10 +30,11 @@ model author's view. A table in the node is read by both.
 
 Every workload is finite by construction (each message is sent once, and
 every protocol message is caused by one), so no state constraint is needed.
-Workload programs send answer-requesting messages only on references that
-are, at every time, an object or a presence of an object, so forwarding of an
-answer-requesting message through a promise never arises and the model does
-not define it.
+The first nine workloads send answer-requesting messages only on references
+to objects. Workload `bounceq` (added with the `op:flush` revision, with
+`pingpong` and `pingpong3`; decision `ordering-flush-mechanics`) sends one on
+a promise, which the host forwards by ORD-REF-6 (decision
+`ordering-forward-answer-requests`).
 
 Triage: convention — scope of the check, stated as bounds.
 

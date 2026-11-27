@@ -191,3 +191,26 @@ lands end to end. Usage figures are in `agent-usage.tsv` (see caveats at the end
 - Observation: "a type gained a member" forcing the Contract-changed path is
   blunt. An additive Contract change with no dependants could have been a
   selective patch; worth a tool rule.
+
+## Log: op:flush added to the ordering node (spec revision only; not yet regenerated)
+
+- The reviser was told to prototype before finalising and not to patch silently.
+  Its prototype found the end-to-end guarantee violated under PR #277's own
+  concurrent-shortening rule (as amended by 7db1e2f) when three shortenings are
+  chained, in a two-vat chain where every link is promise-to-promise, i.e.
+  inside the PR's own trigger. Shortest traces 22 to 32 steps. Of five rule
+  variants tried, one holds in all twelve workloads. UNREVIEWED: this is one
+  agent's scratch model; it has not been through blind regeneration or
+  adversarial review, and the reading of the PR's sentences is the agent's.
+- Flush off reproduces the pinned-draft model exactly (nine state counts and
+  all verdicts unchanged) — the constraint that a fix may not change baseline
+  semantics held.
+- The owner had accepted "no parking, follow the PR" an hour earlier on the
+  coordinator's recommendation; the model contradicted that recommendation
+  within one revision. Decisions were committed before the impact was known, at
+  the owner's request, and the impact is revisited separately.
+- Size: node 1,051 → 1,354 lines; 45 of 93 requirements changed (48%); Contract
+  changed; tool verdict: full regeneration.
+- The reviser also caught a false claim the previous revision had made (two
+  whole orders reach the same states as every interleaving: false in one
+  workload, 17,828 against 17,904).
