@@ -1,0 +1,77 @@
+task	state	subagent_tokens	tool_uses	minutes
+Upstream divergence report	finished	318533	48	11.8
+Author syrup spec node	finished	179424	22	12.4
+Build specgraph tool	finished	186778	29	15.4
+Implement syrup unit	finished	161723	28	9.8
+Write syrup checks	finished	239499	52	20.1
+Revise syrup spec node	finished	169835	55	9.0
+Implement syrup unit gen2	finished	179058	24	10.2
+Author locators spec node	finished	238149	35	14.9
+Implement locators unit	finished	151150	28	6.4
+Author crypto spec node	finished	288700	45	22.3
+Write syrup checks gen2	finished	267764	38	22.4
+Implement crypto unit	finished	141144	19	6.1
+Write crypto checks	finished	199729	32	13.5
+Write locators checks	finished	260975	45	22.5
+Author captp-messages spec node	finished	308936	52	20.7
+Implement messages unit	finished	190318	38	9.6
+Write messages checks	finished	290984	53	21.9
+Adversarial code review syrup	finished	202289	33	16.0
+Adversarial check review syrup	finished	281463	88	97.8
+Tool: authored nodes, holes, impact	finished	191799	41	11.9
+Migrate findings into hole records	finished	210542	39	12.9
+Extract decisions and upstream nodes	finished	340166	46	16.2
+Re-triage default decisions	finished	109865	10	2.3
+Endo comparison: locators	finished	144987	45	5.5
+Endo comparison: messages and session	finished	214260	62	7.7
+Endo comparison: syrup and crypto	finished	212204	62	7.9
+Research: test suite and Goblins vs drafts	finished	185652	77	11.4
+Revise syrup node: decided changes	finished	405377	63	35.6
+Research: test suite and Goblins vs drafts	finished	201179	85	13.1
+Implement syrup unit gen3	finished	207050	36	13.6
+Revise crypto node	finished	258369	51	16.0
+Revise locators node	finished	265982	46	16.5
+Implement locators unit gen2	finished	143803	25	4.6
+Implement crypto unit gen2	finished	151401	22	5.0
+Revise messages node	finished	391800	70	23.4
+Implement messages unit gen2	finished	206563	35	11.5
+Write locators checks gen2	is waiting on its own background work	240510	47	21.8
+Write crypto checks gen2	finished	248502	51	23.3
+Adversarial code review: locators	finished	163696	21	7.4
+Write locators checks gen2	finished	244236	47	34.2
+Adversarial check review: crypto	finished	257855	57	31.6
+Adversarial code review: crypto	finished	179398	38	32.5
+Write messages checks gen2	finished	314397	72	50.3
+Regenerate messages frame.ts	finished	116926	15	3.3
+Adversarial check review: locators	finished	206217	49	40.3
+Adversarial code review: messages	finished	254185	52	17.6
+Adversarial check review: messages	is waiting on its own background work	230093	78	41.4
+Port messages gap tests into checks	finished	89724	10	4.0
+Adversarial check review: messages	finished	233948	78	49.3
+Write syrup checks gen3	finished	389501	100	137.5
+Adversarial code review: syrup gen3	finished	199796	30	14.5
+Adversarial check review: syrup gen3	finished	225777	75	39.0
+Port syrup gap tests into checks	finished	75709	7	1.2
+Revise messages node: op:listen arity	finished	101861	11	1.5
+Make workflow project-agnostic	finished	147337	44	9.5
+Method text: step 1 and review rules	finished	164138	39	7.3
+Tool step 1: recheck, blocking, sources, patches	finished	224810	49	12.3
+Tool step 2: per-requirement selective path	finished	326451	77	25.1
+Tool step 3: mutate and compare	finished	441573	92	41.0
+mutate --changed, selective lock gate	finished	286711	60	18.1
+Selective checks for syrup string cap	finished	171840	35	5.3
+Selective code patch for syrup string cap	finished	86816	24	3.9
+Selective checks for syrup string cap	finished	177008	3	0.6
+Selective checks for messages MSG-FRAME-4	finished	107328	18	2.5
+Tool fixes: redfirst errors, dependant recheck	finished	280851	50	20.8
+Research op:flush and prior TLA+ attempt	finished	415369	108	15.3
+Tool support for TLA+ units	finished	467561	113	38.7
+Spec author: ordering node (TLA+)	finished	373796	66	32.9
+Property writer: ordering checks	finished	121457	12	4.0
+Model author: ordering TLA+ model	finished	169184	29	9.0
+Tool follow-ups: regression tests, diagram	finished	247604	73	20.2
+Adversarial review of ordering model	finished	214012	38	25.4
+Spec reviser: ordering review findings	finished	320964	69	40.8
+Spec reviser: ordering review findings	finished	344153	8	5.7
+Property writer: ordering generation 2	finished	142358	18	6.0
+Model author: ordering generation 2	finished	181021	23	12.0
