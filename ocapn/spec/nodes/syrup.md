@@ -477,7 +477,17 @@ The top-level value starts at index `s`. For `decode` and `decodePrefix`,
   After the SYRUP-DEC-2 size check and the availability check, the next L
   bytes are the byte array (L = 0 gives an empty array).
 - **SYRUP-DEC-7** **String and symbol.** With terminator `"` (string) or `'`
-  (symbol), the run is a length L. After the SYRUP-DEC-2 check, the next L
+  (symbol), the run is a length L. After the SYRUP-DEC-2 check, if
+  L > 536870888 (2^29 − 24) the decoder throws `LIMIT_SIZE` with offset `r`,
+  before checking whether any payload byte is available and whatever the
+  payload's content. This limit is fixed: it is not an option, and it applies
+  to every decoder. (No JS string longer than that many UTF-16 units is
+  guaranteed to exist, and a UTF-8 payload of at most that many bytes always
+  fits.) It is reachable only when `maxValueBytes` has been raised above the
+  default. Byte arrays (SYRUP-DEC-6) have no such limit. `encode` applies no
+  matching limit, so a string whose UTF-8 form is longer than 536870888 bytes
+  can be encoded (given a large enough `maxOutputBytes`) but not decoded; this
+  is one of the decode limits SYRUP-DEC-17 refers to. Otherwise the next L
   bytes must all be available before they are validated. They must be
   well-formed UTF-8 as defined by the Unicode Standard (WHATWG `TextDecoder`
   with `fatal: true`). That rejects:
@@ -546,7 +556,8 @@ The top-level value starts at index `s`. For `decode` and `decodePrefix`,
 - **SYRUP-DEC-17** **Round trip.** For every `b` that `decode` accepts,
   `encode(decode(b))` is byte-identical to `b`. For every `v` that `encode`
   accepts, `decode(encode(v))` equals `v`. This holds when `v`'s depth and
-  size are within the decode limits used. The normative equality here is
+  size are within the decode limits used, the fixed string limit of
+  SYRUP-DEC-7 included. The normative equality here is
   re-encoding: `a` equals `b` iff `compareBytes(encode(a), encode(b)) === 0`
   (as in D13). For shallow values this gives the same verdict as
   `node:assert` `deepStrictEqual` after three normalisations of `v`:
@@ -586,7 +597,8 @@ The top-level value starts at index `s`. For `decode` and `decodePrefix`,
     byte r + 1. For `LIMIT_DIGITS`, `UNEXPECTED_BYTE`, `UNSUPPORTED_TYPE`,
     `LIMIT_DEPTH`, `STRUCT_MISSING_VALUE` and `RECORD_MISSING_LABEL` it is
     the error's offset. For SYRUP-DEC-2's `LIMIT_SIZE` it is the `D` or the
-    length terminator.
+    length terminator, and for SYRUP-DEC-7's `LIMIT_SIZE` it is the `"` or `'`
+    terminator.
   Testable form: if `decodePrefix(b)` throws an error with trigger index T,
   then `decodePrefix(b.subarray(0, T + 1))` throws the same `code` and
   `offset`, and `decodePrefix(b.subarray(0, T))` does not throw. Its running
@@ -1051,6 +1063,12 @@ becomes `ok`).
 | M74 | `44ffffffffffffffff` | all ones | | `NON_CANONICAL_NAN` | 0 | 8 |
 | M75 | `5b447ff80000000000085d` | nested, low bit only | | `NON_CANONICAL_NAN` | 1 | 9 |
 | M76 | `3236383433353434363a` | `268435446:` (no payload; e = 268435456 = M exactly) | | `TRUNCATED` | 10 | – |
+| M77 | `35333638373038383922` | SYRUP-DEC-7: `536870889"` (no payload; L = 2^29 − 23) | `{ maxValueBytes: 2 ** 30 }` | `LIMIT_SIZE` | 0 | 9 |
+| M78 | `35333638373038383927` | SYRUP-DEC-7: `536870889'` (symbol, no payload) | `{ maxValueBytes: 2 ** 30 }` | `LIMIT_SIZE` | 0 | 9 |
+| M79 | `5b7435333638373038383922` | SYRUP-DEC-7: `[t536870889"` (offset is the run's start `r`, not `s`) | `{ maxValueBytes: 2 ** 30 }` | `LIMIT_SIZE` | 2 | 11 |
+| M80 | `35333638373038383822` | SYRUP-DEC-7: `536870888"` (no payload; L = 2^29 − 24 exactly is within the limit) | `{ maxValueBytes: 2 ** 30 }` | `TRUNCATED` | 10 | – |
+| M81 | `3533363837303838393a` | SYRUP-DEC-6: `536870889:` (byte arrays have no such limit) | `{ maxValueBytes: 2 ** 30 }` | `TRUNCATED` | 10 | – |
+| M82 | `35333638373038383922` | SYRUP-DEC-2 before SYRUP-DEC-7: `536870889"` with the default limit | | `LIMIT_SIZE` | 268435456 | 9 |
 
 "Float byte k" counts the 8 bytes after `D` from 1. Together with M21 (byte 8,
 bit 0), M22 (sign bit) and M23 (signalling, `7ff0…01`), M63–M75 cover a set
@@ -1108,6 +1126,9 @@ M60 with `maxValueBytes: 5` throws `TRUNCATED` at offset 4.
 | P27 | `7b312261312b312261` (`{1"a1+1"a`) | | throws `DUPLICATE_KEY` @6, T 8 |
 | P28 | `3236383433353434363a` (`268435446:`) | | `incomplete` |
 | P29 | `323638343335343437` (`268435447`: P17 cut to its first T = 9 bytes) | | `incomplete` |
+| P30 | `35333638373038383922` (`536870889"`, SYRUP-DEC-7) | `{ maxValueBytes: 2 ** 30 }` | throws `LIMIT_SIZE` @0, T 9 |
+| P31 | `35333638373038383822` (`536870888"`, SYRUP-DEC-7) | `{ maxValueBytes: 2 ** 30 }` | `incomplete` |
+| P32 | `353336383730383839` (`536870889`: P30 cut to its first T = 9 bytes) | `{ maxValueBytes: 2 ** 30 }` | `incomplete` |
 
 Each `ok` and `incomplete` result above is also checked to be frozen
 (SYRUP-PREFIX-1).
