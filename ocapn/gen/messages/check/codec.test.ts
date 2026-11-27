@@ -11,13 +11,13 @@ import {
   opFromSyrup, opToSyrup, descFromSyrup, descToSyrup, encodeOp, decodeOp, frame,
 } from '../index.ts';
 import type { Op, Descriptor } from '../index.ts';
-import { Rng, genOp, genDesc, mutate, genPeer } from './gen.ts';
+import { Rng, genOp, genBaseOp, genDesc, mutate, mutateBase, genPeer, genBadFlush, genOpFlushBiased } from './gen.ts';
 import type { Typed } from './gen.ts';
 import {
   attempt, refOpFromSyrup, refDescFromSyrup, refOpToSyrup, refDescToSyrup, refNF, refDecodeOp, refEncodeOp,
-  MAXP, OP_LABELS, DESC_LABELS,
+  MAXP, OP_LABELS, DESC_LABELS, RefError,
 } from './ref.ts';
-import { assertMsgErr, throwsMsg, compareWithRef, checkTypeShape, allBytes, sharesMemory } from './helpers.ts';
+import { assertMsgErr, throwsMsg, compareWithRef, checkTypeShape, allBytes, sharesMemory, noThrow } from './helpers.ts';
 import { hex, toHex, hexOf, typed } from './notation.ts';
 
 function isOp(x: unknown): x is Op {
@@ -88,7 +88,7 @@ test('MSG-OPT-1: options of encodeOp / decodeOp are syrup options, errors unchan
 test('MSG-TYPE-1: decoded values are new frozen plain objects with fresh byte copies', () => {
   const r = new Rng(11);
   for (let i = 0; i < N; i++) {
-    const x = genOp(r);
+    const x = genBaseOp(r);
     const v = refOpToSyrup(x);
     const bytes = S.encode(v);
     const a = opFromSyrup(v);
@@ -232,19 +232,23 @@ test('MSG-REC-2: typed key / signature / bytes lengths are BAD_LENGTH; peers BAD
 
 // ---------- decoding: property tests against the reference ----------
 
-test('MSG-DEC-1, MSG-DEC-2, MSG-DEC-3, MSG-REC-2: random valid ops and descriptors decode as the reference says', () => {
+test('MSG-REC-1, MSG-DEC-1, MSG-DEC-2, MSG-DEC-3, MSG-REC-2: random valid ops of all ten rows and descriptors decode as the reference says', () => {
   const r = new Rng(101);
+  const seen = new Set<string>();
   for (let i = 0; i < N; i++) {
     const x = genOp(r);
+    seen.add(String(x['type']));
     const v = refOpToSyrup(x);
-    assert.deepStrictEqual(opFromSyrup(v), refOpFromSyrup(v), `op ${i}`);
+    const want = refOpFromSyrup(v);
+    assert.deepStrictEqual(compareWithRef(() => opFromSyrup(v), { ok: true, value: want }, `op ${i}`), want, `op ${i}`);
     const d = genDesc(r);
     const dv = refDescToSyrup(d);
-    assert.deepStrictEqual(descFromSyrup(dv), refDescFromSyrup(dv), `desc ${i}`);
+    assert.deepStrictEqual(compareWithRef(() => descFromSyrup(dv), { ok: true, value: refDescFromSyrup(dv) }, `desc ${i}`), refDescFromSyrup(dv), `desc ${i}`);
   }
+  assert.deepStrictEqual([...seen].sort(), [...OP_LABELS].sort(), 'every row drawn');
 });
 
-test('MSG-DEC-1, MSG-DEC-2, MSG-DEC-3, MSG-REC-2, MSG-ERR-1: Syrup-level mutations give the reference code or value', () => {
+test('MSG-REC-1, MSG-DEC-1, MSG-DEC-2, MSG-DEC-3, MSG-REC-2, MSG-ERR-1: Syrup-level mutations (all ten rows) give the reference code or value', () => {
   const r = new Rng(202);
   let failures = 0;
   for (let i = 0; i < 3000; i++) {
@@ -271,7 +275,7 @@ test('MSG-DEC-1, MSG-DEC-2, MSG-DEC-3, MSG-REC-2, MSG-ERR-1: Syrup-level mutatio
   assert.ok(failures > 1000, `mutations mostly fail (${failures})`);
 });
 
-test('MSG-DEC-1, MSG-BYTES-2, MSG-ERR-1: byte-level mutations give the reference code or value', () => {
+test('MSG-REC-1, MSG-DEC-1, MSG-BYTES-2, MSG-ERR-1: byte-level mutations (all ten rows) give the reference code or value', () => {
   const r = new Rng(303);
   for (let i = 0; i < 3000; i++) {
     const bytes = refEncodeOp(genOp(r));
@@ -288,10 +292,17 @@ test('MSG-DEC-1, MSG-BYTES-2, MSG-ERR-1: byte-level mutations give the reference
   }
 });
 
-test('MSG-DEC-3: listen-mode, crypto-version and deliver-only shapes are rejected', () => {
+test('MSG-DEC-3, MSG-DEC-1, MSG-REC-1: listen-mode, crypto-version, deliver-only and Endo op:flush shapes are rejected', () => {
   throwsMsg(() => decodeOp(hexOf('MF46')), 'WRONG_ARITY');
   throwsMsg(() => decodeOp(hexOf('MF47')), 'WRONG_ARITY');
   throwsMsg(() => decodeOp(hexOf('MF137')), 'UNKNOWN_OP');
+  // the Endo draft's <op:flush position resolve-me-desc>: a known label whose `to` is a bare position
+  throwsMsg(() => decodeOp(hexOf('MF153')), 'BAD_FIELD_TYPE');
+  for (const p of [0n, 4n, BigInt(MAXP)]) {
+    for (const rm of ['desc:import-object', 'desc:import-promise']) {
+      throwsMsg(() => opFromSyrup(S.record(S.symbol('op:flush'), [p, S.record(S.symbol(rm), [12n])])), 'BAD_FIELD_TYPE', undefined, `endo ${p}`);
+    }
+  }
   // any extra field on any row is WRONG_ARITY
   const r = new Rng(9);
   for (const t of OP_LABELS) {
@@ -323,7 +334,7 @@ test('MSG-DEC-1: gc-exports element errors in either list win over a length mism
 test('MSG-ENC-1, MSG-ENC-2: random typed values encode as the reference says', () => {
   const r = new Rng(404);
   for (let i = 0; i < N; i++) {
-    const x = genOp(r);
+    const x = genBaseOp(r);
     const got = opToSyrup(op(x));
     const want = refOpToSyrup(x);
     assert.deepStrictEqual(got, want, `op ${i}`);
@@ -386,7 +397,7 @@ test('MSG-ENC-1, MSG-BYTES-1, MSG-FRAME-1, MSG-ERR-1: typed mutations give the r
   let failures = 0;
   for (let i = 0; i < 2000; i++) {
     const useOp = r.bool(0.6);
-    let x = useOp ? genOp(r) : genDesc(r);
+    let x = useOp ? genBaseOp(r) : genDesc(r);
     x = invalidate(r, x);
     if (r.bool(0.3)) x = invalidate(r, x);
     const ref = attempt(() => (useOp ? refOpToSyrup(x) : refDescToSyrup(x)));
@@ -422,7 +433,7 @@ test('MSG-ENC-1: objects this unit did not create are accepted; extra properties
 test('MSG-ENC-3, MSG-RT-2: the normal form exists and deep-equals the input up to the stated differences', () => {
   const r = new Rng(606);
   for (let i = 0; i < N; i++) {
-    const x = genOp(r);
+    const x = genBaseOp(r);
     const nf = opFromSyrup(opToSyrup(op(x)));
     assert.deepStrictEqual(nf, refNF(x, true));
     // the generator's values are already normal (plain arrays, normalised peers), so NF(x) deep-equals x
@@ -456,7 +467,7 @@ test('MSG-BYTES-1: encodeOp is encode(opToSyrup(op)); MessageError precedes the 
   throwsMsg(() => encodeOp(op(typed('OP10')), { maxOutputBytes: 28 }), 'SYRUP', 'LIMIT_SIZE');
   const r = new Rng(707);
   for (let i = 0; i < 100; i++) {
-    const x = op(genOp(r));
+    const x = op(genBaseOp(r));
     assert.equal(toHex(encodeOp(x)), toHex(S.encode(opToSyrup(x))));
   }
 });
@@ -508,8 +519,8 @@ test('MSG-RT-1: every accepted value re-encodes byte-identically (two-field list
   let accepted = 0;
   for (let i = 0; i < 3000; i++) {
     const useOp = r.bool(0.6);
-    const base = useOp ? refOpToSyrup(genOp(r)) : refDescToSyrup(genDesc(r));
-    const v = r.bool(0.4) ? base : mutate(r, base);
+    const base = useOp ? refOpToSyrup(genBaseOp(r)) : refDescToSyrup(genDesc(r));
+    const v = r.bool(0.4) ? base : mutateBase(r, base);
     let bytes: Uint8Array;
     try { bytes = S.encode(v); } catch { continue; }
     if (useOp) {
@@ -532,4 +543,246 @@ test('MSG-RT-1: every accepted value re-encodes byte-identically (two-field list
     }
   }
   assert.ok(accepted > 1000, `accepted ${accepted}`);
+});
+
+// ---------- op:flush (MSG-REC-1, MSG-DEC-1, MSG-DEC-3; D22) ----------
+// Every call of the unit below goes through compareWithRef or noThrow, so that a unit that does
+// not know the op:flush row fails these tests by assertion.
+
+const FLUSH = S.symbol('op:flush');
+const rec = (label: string, fields: readonly SyrupValue[]): SyrupValue => S.record(S.symbol(label), fields);
+const exp = (p: bigint): SyrupValue => rec('desc:export', [p]);
+const imo = (p: bigint): SyrupValue => rec('desc:import-object', [p]);
+const imp = (p: bigint): SyrupValue => rec('desc:import-promise', [p]);
+
+/** opFromSyrup(v) and decodeOp(encode(v)) give `want` (a typed value or an error code); the reference agrees. */
+function expectFlush(v: SyrupValue, want: Typed | string, label: string): void {
+  const ref = attempt(() => refOpFromSyrup(v));
+  if (typeof want === 'string') assert.ok(!ref.ok && ref.err.code === want, `${label}: reference gives ${want}`);
+  else assert.ok(ref.ok, `${label}: reference accepts`);
+  const expected = typeof want === 'string' ? { ok: false as const, err: new RefError(want) } : { ok: true as const, value: want };
+  const got = compareWithRef(() => opFromSyrup(v), expected, label);
+  if (typeof want !== 'string') {
+    assert.deepStrictEqual(got, want, label);
+    checkTypeShape(got, label);
+  }
+  let bytes: Uint8Array | undefined;
+  try { bytes = S.encode(v); } catch { bytes = undefined; }
+  if (bytes !== undefined) {
+    const b = bytes;
+    const got2 = compareWithRef(() => decodeOp(b), expected, `${label} decodeOp`);
+    if (typeof want !== 'string') assert.deepStrictEqual(got2, want, `${label} decodeOp`);
+  }
+}
+
+test('MSG-REC-1, MSG-DEC-1: op:flush is one of the ten operation labels, compared by name exactly', () => {
+  assert.ok(OP_LABELS.includes('op:flush') && OP_LABELS.length === 10, 'reference has ten rows');
+  expectFlush(S.record(FLUSH, [exp(1n), imo(2n)]), { type: 'op:flush', to: { type: 'desc:export', position: 1 }, confirm: { type: 'desc:import-object', position: 2 } }, 'OP30 shape');
+  // a known label: a wrong arity is WRONG_ARITY, not UNKNOWN_OP (step 3 after step 2)
+  expectFlush(S.record(FLUSH, []), 'WRONG_ARITY', 'no fields');
+  // names compared exactly; unregistered and String labels are unknown
+  for (const l of ['op:Flush', 'op:flush ', ' op:flush', 'flush', 'op:flush-all', 'op:flus', 'desc:flush']) {
+    expectFlush(rec(l, [exp(1n), imo(2n)]), 'UNKNOWN_OP', l);
+  }
+  expectFlush(S.record(Symbol('op:flush'), [exp(1n), imo(2n)]), 'UNKNOWN_OP', 'unregistered symbol');
+  expectFlush(S.record('op:flush', [exp(1n), imo(2n)]), 'UNKNOWN_OP', 'String label');
+  expectFlush(S.record(S.record(FLUSH, []), [exp(1n), imo(2n)]), 'UNKNOWN_OP', 'record label');
+  // MSG-DEC-2: an operation label is never a descriptor
+  throwsMsg(() => descFromSyrup(S.record(FLUSH, [exp(1n), imo(2n)])), 'UNKNOWN_DESC');
+  // a flush record is not a message when nested in another operation's descriptor field
+  expectFlush(rec('op:listen', [S.record(FLUSH, [exp(1n), imo(2n)]), imo(2n), false]), 'BAD_FIELD_TYPE', 'flush as a listen target');
+});
+
+test('MSG-REC-1, MSG-DEC-1, MSG-DEC-3: op:flush arity is exactly 2, checked before the fields', () => {
+  const ok = [exp(1n), imo(2n)];
+  expectFlush(S.record(FLUSH, ok.slice(0, 1)), 'WRONG_ARITY', 'MF149 shape');
+  expectFlush(S.record(FLUSH, [imo(2n)]), 'WRONG_ARITY', 'confirm alone');
+  expectFlush(S.record(FLUSH, [...ok, false]), 'WRONG_ARITY', 'MF150 shape');
+  expectFlush(S.record(FLUSH, [...ok, imo(3n)]), 'WRONG_ARITY', 'two confirms');
+  expectFlush(S.record(FLUSH, [...ok, false, false]), 'WRONG_ARITY', 'four fields');
+  // arity wins over every field fault
+  expectFlush(S.record(FLUSH, [false]), 'WRONG_ARITY', 'one bad field');
+  expectFlush(S.record(FLUSH, [5n, false, true]), 'WRONG_ARITY', 'three bad fields');
+  expectFlush(S.record(FLUSH, [exp(-1n), imo(-1n), imo(-1n)]), 'WRONG_ARITY', 'three out-of-range fields');
+});
+
+test('MSG-REC-1, MSG-DEC-1, MSG-REC-2: op:flush `to` is desc(export) only; `confirm` desc(import-object, import-promise)', () => {
+  // one valid wire value per descriptor row (DE vectors)
+  const byLabel: Record<string, string> = {
+    'desc:import-object': 'DE1', 'desc:import-promise': 'DE4', 'desc:export': 'DE7', 'desc:answer': 'DE10',
+    'desc:handoff-give': 'DE13', 'desc:sig-envelope': 'DE19', 'desc:handoff-receive': 'DE16',
+  };
+  assert.deepStrictEqual(Object.keys(byLabel).sort(), [...DESC_LABELS].sort());
+  const goodConfirm = imp(7n);
+  const goodTo = exp(3n);
+  for (const [l, row] of Object.entries(byLabel)) {
+    const d = S.decode(hexOf(row));
+    const td = typed(row);
+    if (l === 'desc:export') expectFlush(S.record(FLUSH, [d, goodConfirm]), { type: 'op:flush', to: td, confirm: { type: 'desc:import-promise', position: 7 } }, `to ${l}`);
+    else expectFlush(S.record(FLUSH, [d, goodConfirm]), 'BAD_FIELD_TYPE', `to ${l}`);
+    if (l === 'desc:import-object' || l === 'desc:import-promise') expectFlush(S.record(FLUSH, [goodTo, d]), { type: 'op:flush', to: { type: 'desc:export', position: 3 }, confirm: td }, `confirm ${l}`);
+    else expectFlush(S.record(FLUSH, [goodTo, d]), 'BAD_FIELD_TYPE', `confirm ${l}`);
+  }
+  // values that are not records, or records whose label is not a registered symbol in the set
+  const nonDesc: SyrupValue[] = [false, true, 0n, 1n, 1.0, '', 'desc:export', new Uint8Array(0), [], [exp(1n)], S.struct([]),
+    S.symbol('desc:export'), S.record('desc:export', [1n]), S.record(Symbol('desc:export'), [1n]), rec('desc:Export', [1n]),
+    rec('desc:error', [1n]), rec('op:flush', [exp(1n), imo(2n)]), rec('op:abort', ['x'])];
+  for (const [i, x] of nonDesc.entries()) {
+    expectFlush(S.record(FLUSH, [x, goodConfirm]), 'BAD_FIELD_TYPE', `to junk ${i}`);
+    expectFlush(S.record(FLUSH, [goodTo, x]), 'BAD_FIELD_TYPE', `confirm junk ${i}`);
+  }
+  // `confirm` is desc, not desc-or-false (MF152), and the Endo draft's bare position is no `to` (MF153)
+  expectFlush(S.record(FLUSH, [goodTo, false]), 'BAD_FIELD_TYPE', 'confirm false');
+  expectFlush(S.record(FLUSH, [4n, imo(12n)]), 'BAD_FIELD_TYPE', 'Endo shape');
+  expectFlush(S.record(FLUSH, [rec('desc:answer', [1n]), imo(2n)]), 'BAD_FIELD_TYPE', 'MF151 shape');
+  expectFlush(S.record(FLUSH, [exp(1n), exp(2n)]), 'BAD_FIELD_TYPE', 'MF154 shape');
+});
+
+test('MSG-REC-1, MSG-DEC-1, MSG-REC-2, MSG-TYPE-2: op:flush positions, nested errors and the field order', () => {
+  const t = (to: number, kind: string, c: number): Typed => ({ type: 'op:flush', to: { type: 'desc:export', position: to }, confirm: { type: kind, position: c } });
+  for (const p of [0n, 1n, 2n, 1000000n, BigInt(MAXP) - 1n, BigInt(MAXP)]) {
+    expectFlush(S.record(FLUSH, [exp(p), imo(p)]), t(Number(p), 'desc:import-object', Number(p)), `positions ${p}`);
+    expectFlush(S.record(FLUSH, [exp(p), imp(p)]), t(Number(p), 'desc:import-promise', Number(p)), `positions ${p} promise`);
+  }
+  for (const p of [-1n, BigInt(MAXP) + 1n, -(10n ** 30n), 10n ** 30n]) {
+    expectFlush(S.record(FLUSH, [exp(p), imo(1n)]), 'OUT_OF_RANGE', `to ${p}`);
+    expectFlush(S.record(FLUSH, [exp(1n), imo(p)]), 'OUT_OF_RANGE', `confirm ${p}`);
+    expectFlush(S.record(FLUSH, [exp(1n), imp(p)]), 'OUT_OF_RANGE', `confirm promise ${p}`);
+  }
+  const nonInts: SyrupValue[] = [1.0, 0, -0, '1', true, false, new Uint8Array(1), S.symbol('1'), [1n]];
+  for (const x of nonInts) {
+    expectFlush(S.record(FLUSH, [rec('desc:export', [x]), imo(1n)]), 'BAD_FIELD_TYPE', `to position ${String(x)}`);
+    expectFlush(S.record(FLUSH, [exp(1n), rec('desc:import-promise', [x])]), 'BAD_FIELD_TYPE', `confirm position ${String(x)}`);
+  }
+  // nested arity errors propagate unchanged
+  expectFlush(S.record(FLUSH, [rec('desc:export', []), imo(1n)]), 'WRONG_ARITY', 'to with no position');
+  expectFlush(S.record(FLUSH, [rec('desc:export', [1n, 2n]), imo(1n)]), 'WRONG_ARITY', 'to with two positions');
+  expectFlush(S.record(FLUSH, [exp(1n), rec('desc:import-object', [])]), 'WRONG_ARITY', 'confirm with no position');
+  // wire order: `to` is checked before `confirm`
+  expectFlush(S.record(FLUSH, [exp(-1n), false]), 'OUT_OF_RANGE', 'to range before confirm type');
+  expectFlush(S.record(FLUSH, [false, imo(-1n)]), 'BAD_FIELD_TYPE', 'to type before confirm range');
+  expectFlush(S.record(FLUSH, [rec('desc:export', []), imo(-1n)]), 'WRONG_ARITY', 'to arity before confirm range');
+  expectFlush(S.record(FLUSH, [exp(1n), rec('desc:import-object', [1n, 2n])]), 'WRONG_ARITY', 'confirm arity');
+  expectFlush(S.record(FLUSH, [rec('desc:answer', [-1n]), imo(1n)]), 'BAD_FIELD_TYPE', 'label checked before the nested row');
+});
+
+test('MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-REC-2, MSG-ERR-1: malformed op:flush records give the reference code', () => {
+  const r = new Rng(2277);
+  let failures = 0;
+  for (let i = 0; i < 2000; i++) {
+    const v = r.bool(0.6) ? genBadFlush(r) : mutate(r, refOpToSyrup(genOp(r, 'op:flush')));
+    const ref = attempt(() => refOpFromSyrup(v));
+    if (!ref.ok) failures++;
+    const got = compareWithRef(() => opFromSyrup(v), ref, `case ${i}`);
+    if (ref.ok) {
+      assert.deepStrictEqual(got, ref.value, `case ${i}`);
+      checkTypeShape(got, `case ${i}`);
+    }
+    let bytes: Uint8Array | undefined;
+    try { bytes = S.encode(v); } catch { bytes = undefined; }
+    if (bytes !== undefined) {
+      const b = bytes;
+      const rb = attempt(() => refDecodeOp(b));
+      const g = compareWithRef(() => decodeOp(b), rb, `case ${i} decodeOp`);
+      if (rb.ok) assert.deepStrictEqual(g, rb.value, `case ${i} decodeOp`);
+    }
+  }
+  assert.ok(failures > 1400, `malformed flush records mostly fail (${failures})`);
+});
+
+test('MSG-REC-1, MSG-ENC-1, MSG-ENC-2, MSG-TYPE-2, MSG-BYTES-1, MSG-FRAME-1: typed op:flush encodes as record(op:flush, [to, confirm])', () => {
+  const r = new Rng(2771);
+  for (let i = 0; i < N; i++) {
+    const x = genOp(r, 'op:flush');
+    const o = op(x);
+    const want = refOpToSyrup(x);
+    const got = noThrow(() => opToSyrup(o), `opToSyrup ${i}`);
+    assert.deepStrictEqual(got, want, `op ${i}`);
+    assert.ok(S.isSymbol(got.label, 'op:flush') && got.fields.length === 2, `op ${i}: two fields`);
+    assert.equal(toHex(noThrow(() => encodeOp(o), `encodeOp ${i}`)), toHex(S.encode(want)));
+    assert.equal(toHex(noThrow(() => frame(o), `frame ${i}`)), toHex(S.encode(S.encode(want))));
+  }
+  // OP31's largest position and both confirm kinds; -0 is emitted as 0n
+  const z = noThrow(() => opToSyrup({ type: 'op:flush', to: { type: 'desc:export', position: -0 }, confirm: { type: 'desc:import-promise', position: -0 } }), '-0');
+  assert.deepStrictEqual(z, S.record(FLUSH, [exp(0n), imp(0n)]));
+  assert.equal(toHex(noThrow(() => encodeOp({ type: 'op:flush', to: { type: 'desc:export', position: 0 }, confirm: { type: 'desc:import-promise', position: MAXP } }), 'OP31')), toHex(hexOf('OP31')));
+  // extra properties ignored, arguments not mutated
+  const x = { type: 'op:flush' as const, to: { type: 'desc:export' as const, position: 1, extra: 1 }, confirm: { type: 'desc:import-object' as const, position: 2, junk: 'j' }, more: [1] };
+  assert.equal(toHex(noThrow(() => encodeOp(x), 'extras')), toHex(hexOf('OP30')));
+  assert.equal(x.to.extra, 1);
+  assert.equal(Object.isFrozen(x), false);
+  // typed position faults, in either field, through all three encoders (TE29)
+  for (const bad of [-1, 1.5, NaN, Infinity, -Infinity, 2 ** 53, -(2 ** 53)]) {
+    const a: Op = { type: 'op:flush', to: { type: 'desc:export', position: bad }, confirm: { type: 'desc:import-object', position: 2 } };
+    const b: Op = { type: 'op:flush', to: { type: 'desc:export', position: 1 }, confirm: { type: 'desc:import-promise', position: bad } };
+    for (const y of [a, b]) {
+      throwsMsg(() => opToSyrup(y), 'OUT_OF_RANGE', undefined, `opToSyrup ${bad}`);
+      throwsMsg(() => encodeOp(y), 'OUT_OF_RANGE', undefined, `encodeOp ${bad}`);
+      throwsMsg(() => frame(y), 'OUT_OF_RANGE', undefined, `frame ${bad}`);
+    }
+  }
+  // MSG-BYTES-1: the MessageError comes before encode's RangeError for invalid options
+  throwsMsg(() => encodeOp({ type: 'op:flush', to: { type: 'desc:export', position: 1 }, confirm: { type: 'desc:import-object', position: -1 } }, { maxDepth: -1 }), 'OUT_OF_RANGE');
+  const good: Op = { type: 'op:flush', to: { type: 'desc:export', position: 1 }, confirm: { type: 'desc:import-object', position: 2 } };
+  assert.throws(() => encodeOp(good, { maxDepth: -1 }), (e: unknown) => e instanceof RangeError && !(e instanceof MessageError));
+  // OP30 nests two levels (the record at depth 1, its descriptors at depth 2): MSG-BYTES-3
+  throwsMsg(() => encodeOp(good, { maxDepth: 1 }), 'SYRUP', 'LIMIT_DEPTH');
+  assert.equal(toHex(noThrow(() => encodeOp(good, { maxDepth: 2 }), 'depth 2')), toHex(hexOf('OP30')));
+});
+
+test('MSG-REC-1, MSG-ENC-1, MSG-BYTES-1, MSG-FRAME-1, MSG-ERR-1: typed op:flush mutations give the reference code', () => {
+  const r = new Rng(2772);
+  let failures = 0;
+  for (let i = 0; i < 1000; i++) {
+    let x = invalidate(r, genOp(r, 'op:flush'));
+    if (r.bool(0.3)) x = invalidate(r, x);
+    const ref = attempt(() => refOpToSyrup(x));
+    if (!ref.ok) failures++;
+    const o = op(x);
+    const got = compareWithRef(() => opToSyrup(o), ref, `op ${i}`);
+    if (ref.ok) assert.deepStrictEqual(got, ref.value);
+    compareWithRef(() => encodeOp(o), ref, `encodeOp ${i}`);
+    compareWithRef(() => frame(o), ref, `frame ${i}`);
+  }
+  assert.ok(failures > 300, `typed flush mutations often fail (${failures})`);
+});
+
+test('MSG-REC-1, MSG-DEC-1, MSG-ENC-3, MSG-RT-2, MSG-TYPE-1: the op:flush normal form deep-equals the input; decoded values are new frozen plain objects', () => {
+  const r = new Rng(2773);
+  for (let i = 0; i < N; i++) {
+    const x = genOp(r, 'op:flush');
+    const nf = noThrow(() => opFromSyrup(opToSyrup(op(x))), `nf ${i}`);
+    assert.deepStrictEqual(nf, refNF(x, true));
+    assert.deepStrictEqual(nf, x);
+    checkTypeShape(nf, `nf ${i}`);
+    const again = noThrow(() => opFromSyrup(opToSyrup(op(x))), `nf ${i}`);
+    assert.notEqual(again, nf, 'a new object each call');
+    assert.ok(again.type === 'op:flush' && nf.type === 'op:flush');
+    assert.notEqual(again.to, nf.to, 'new nested descriptors');
+  }
+  const withExtras = { type: 'op:flush' as const, to: { type: 'desc:export' as const, position: -0, x: 1 }, confirm: { type: 'desc:import-promise' as const, position: 5, y: 2 }, z: 3 };
+  const nf = noThrow(() => opFromSyrup(opToSyrup(withExtras)), 'extras');
+  assert.deepStrictEqual(nf, { type: 'op:flush', to: { type: 'desc:export', position: 0 }, confirm: { type: 'desc:import-promise', position: 5 } });
+  assert.ok(nf.type === 'op:flush' && Object.is(nf.to.position, 0));
+});
+
+test('MSG-REC-1, MSG-DEC-1, MSG-RT-1: every accepted op:flush value re-encodes byte-identically', () => {
+  const r = new Rng(2774);
+  let accepted = 0;
+  for (let i = 0; i < 1500; i++) {
+    const base = refOpToSyrup(genOpFlushBiased(r, 0.7));
+    const v = r.bool(0.4) ? base : r.bool(0.5) ? mutate(r, base) : genBadFlush(r);
+    let bytes: Uint8Array;
+    try { bytes = S.encode(v); } catch { continue; }
+    const ref = attempt(() => refOpFromSyrup(v));
+    const o = compareWithRef(() => opFromSyrup(v), ref, `case ${i}`);
+    if (!ref.ok) continue;
+    accepted++;
+    const two = S.isRecord(v) && S.isSymbol(v.label, 'op:listen') && v.fields.length === 2;
+    const re = S.encode(noThrow(() => opToSyrup(op(o)), `case ${i} opToSyrup`));
+    if (two) continue;
+    assert.equal(toHex(re), toHex(bytes), `case ${i}`);
+    assert.equal(toHex(noThrow(() => encodeOp(decodeOp(bytes)), `case ${i} bytes`)), toHex(bytes));
+  }
+  assert.ok(accepted > 500, `accepted ${accepted}`);
 });

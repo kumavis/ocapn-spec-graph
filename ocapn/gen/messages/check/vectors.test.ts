@@ -11,7 +11,7 @@ import {
 import type { Op, Descriptor } from '../index.ts';
 import { table, code, col, hex, toHex, expand, expandName, typed, evaluate, parseExpect, kp, SEED_A, SEED_B, LOC_T } from './notation.ts';
 import type { Expect } from './notation.ts';
-import { assertMsgErr, throwsMsg, checkTypeShape } from './helpers.ts';
+import { assertMsgErr, throwsMsg, checkTypeShape, noThrow } from './helpers.ts';
 import { attempt, refOpFromSyrup, refDescFromSyrup, refCollect, refOpToSyrup, refDescToSyrup } from './ref.ts';
 
 function isOp(x: unknown): x is Op {
@@ -80,6 +80,8 @@ const T: Record<string, (id: string, f: () => void) => void> = {
   'MSG-DEC-1, MSG-DEC-3, MSG-BYTES-2': (id, f) => { test(`MSG-DEC-1, MSG-DEC-3, MSG-BYTES-2: ${id}`, f); },
   'MSG-DEC-2, MSG-DEC-3': (id, f) => { test(`MSG-DEC-2, MSG-DEC-3: ${id}`, f); },
   'MSG-ENC-1, MSG-BYTES-1, MSG-FRAME-1': (id, f) => { test(`MSG-ENC-1, MSG-BYTES-1, MSG-FRAME-1: ${id}`, f); },
+  'MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-REC-2, MSG-BYTES-2': (id, f) => { test(`MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-REC-2, MSG-BYTES-2: ${id}`, f); },
+  'MSG-REC-1, MSG-ENC-1, MSG-TYPE-2, MSG-BYTES-1, MSG-FRAME-1': (id, f) => { test(`MSG-REC-1, MSG-ENC-1, MSG-TYPE-2, MSG-BYTES-1, MSG-FRAME-1: ${id}`, f); },
   'MSG-ENC-1': (id, f) => { test(`MSG-ENC-1: ${id}`, f); },
   'MSG-SIG-1, MSG-SIG-2, MSG-SIG-6': (id, f) => { test(`MSG-SIG-1, MSG-SIG-2, MSG-SIG-6: ${id}`, f); },
   'MSG-SIG-4, MSG-SIG-6': (id, f) => { test(`MSG-SIG-4, MSG-SIG-6: ${id}`, f); },
@@ -103,26 +105,40 @@ test('MSG-REC-2: K rows are the crypto and locators wire forms the vectors use',
 
 // ---------- OP ----------
 
+// The op:flush rows (OP30, OP31) cite MSG-REC-1 (the row they check) and MSG-DEC-1; every call
+// of the unit is wrapped so that a unit without the row fails by assertion, not by its throw.
+const FLUSH_HEX = toHex(S.encode(S.symbol('op:flush')));
+function checkOpRow(r: readonly string[]): void {
+  const id = r[0] ?? '';
+  const t = asOp(typed(id));
+  const h = expand(code(col(table('OP'), r, 'hex')));
+  const v = S.decode(hex(h));
+  const a = noThrow(() => opFromSyrup(v), `${id} opFromSyrup`);
+  assert.deepStrictEqual(a, t);
+  checkTypeShape(a, id, S.isRecord(v) && t.type === 'op:deliver' ? v.fields[1] : undefined);
+  const b = noThrow(() => decodeOp(hex(h)), `${id} decodeOp`);
+  assert.deepStrictEqual(b, t);
+  checkTypeShape(b, id);
+  assert.equal(toHex(S.encode(noThrow(() => opToSyrup(t), `${id} opToSyrup`))), h);
+  assert.equal(toHex(noThrow(() => encodeOp(t), `${id} encodeOp`)), h);
+  assert.equal(toHex(noThrow(() => frame(t), `${id} frame`)), toHex(S.encode(hex(h))));
+  // the reference model agrees
+  assert.deepStrictEqual(refOpFromSyrup(v), t);
+  assert.equal(toHex(S.encode(refOpToSyrup(t))), h);
+}
 for (const r of table('OP').rows) {
   const id = r[0] ?? '';
-  test(`MSG-DEC-1, MSG-ENC-2, MSG-TYPE-1, MSG-BYTES-1, MSG-BYTES-2, MSG-FRAME-1, MSG-RT-1: ${id}`, () => {
-    const t = asOp(typed(id));
-    const h = expand(code(col(table('OP'), r, 'hex')));
-    const v = S.decode(hex(h));
-    const a = opFromSyrup(v);
-    assert.deepStrictEqual(a, t);
-    checkTypeShape(a, id, S.isRecord(v) && t.type === 'op:deliver' ? v.fields[1] : undefined);
-    const b = decodeOp(hex(h));
-    assert.deepStrictEqual(b, t);
-    checkTypeShape(b, id);
-    assert.equal(toHex(S.encode(opToSyrup(t))), h);
-    assert.equal(toHex(encodeOp(t)), h);
-    assert.equal(toHex(frame(t)), toHex(S.encode(hex(h))));
-    // the reference model agrees
-    assert.deepStrictEqual(refOpFromSyrup(v), t);
-    assert.equal(toHex(S.encode(refOpToSyrup(t))), h);
-  });
+  const isFlush = expand(code(col(table('OP'), r, 'hex'))).startsWith(`3c${FLUSH_HEX}`);
+  if (isFlush) test(`MSG-REC-1, MSG-DEC-1, MSG-ENC-2, MSG-TYPE-1, MSG-TYPE-2, MSG-BYTES-1, MSG-BYTES-2, MSG-FRAME-1, MSG-RT-1: ${id}`, () => { checkOpRow(r); });
+  else test(`MSG-DEC-1, MSG-ENC-2, MSG-TYPE-1, MSG-BYTES-1, MSG-BYTES-2, MSG-FRAME-1, MSG-RT-1: ${id}`, () => { checkOpRow(r); });
 }
+
+test('MSG-REC-1, MSG-DEC-1: the OP table has its two op:flush rows and the MF / TE tables theirs', () => {
+  const flushRows = (n: string, c: string): string[] => table(n).rows.filter((r) => expand(code(col(table(n), r, c))).startsWith(`3c${FLUSH_HEX}`)).map((r) => r[0] ?? '');
+  assert.deepStrictEqual(flushRows('OP', 'hex'), ['OP30', 'OP31']);
+  assert.deepStrictEqual(flushRows('MF', 'input (hex)'), ['MF149', 'MF150', 'MF151', 'MF152', 'MF153', 'MF154', 'MF155']);
+  assert.deepStrictEqual(table('TE').rows.filter((r) => col(table('TE'), r, 'argument').includes("'op:flush'")).map((r) => r[0] ?? ''), ['TE29']);
+});
 
 // ---------- DE ----------
 
@@ -150,7 +166,8 @@ for (const r of table('MF').rows) {
   const t = table('MF');
   const id = r[0] ?? '';
   const fn = col(t, r, 'function');
-  const ids = fn === 'opFromSyrup' ? 'MSG-DEC-1, MSG-DEC-3, MSG-BYTES-2' : 'MSG-DEC-2, MSG-DEC-3';
+  const flush = expand(code(col(t, r, 'input (hex)'))).startsWith(`3c${FLUSH_HEX}`);
+  const ids = flush ? 'MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-REC-2, MSG-BYTES-2' : fn === 'opFromSyrup' ? 'MSG-DEC-1, MSG-DEC-3, MSG-BYTES-2' : 'MSG-DEC-2, MSG-DEC-3';
   named(ids, id, () => {
     const input = hex(expand(code(col(t, r, 'input (hex)'))));
     const v = S.decode(input);
@@ -178,7 +195,8 @@ for (const r of table('TE').rows) {
   const t = table('TE');
   const id = r[0] ?? '';
   const call = col(t, r, 'call');
-  const ids = call === 'opToSyrup' ? 'MSG-ENC-1, MSG-BYTES-1, MSG-FRAME-1' : 'MSG-ENC-1';
+  const flush = col(t, r, 'argument').includes("'op:flush'");
+  const ids = flush ? 'MSG-REC-1, MSG-ENC-1, MSG-TYPE-2, MSG-BYTES-1, MSG-FRAME-1' : call === 'opToSyrup' ? 'MSG-ENC-1, MSG-BYTES-1, MSG-FRAME-1' : 'MSG-ENC-1';
   named(ids, id, () => {
     const arg = evaluate(code(col(t, r, 'argument')));
     const c = code(col(t, r, 'code'));

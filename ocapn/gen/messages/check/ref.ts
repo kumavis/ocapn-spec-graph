@@ -54,6 +54,8 @@ export const OP_ROWS: Readonly<Record<string, Row>> = {
   'op:untag': [['receiver', { k: 'desc', d: TARGET }], ['tag', { k: 'text' }], ['newAnswerPos', positive]],
   'op:gc-exports': [['exportPositions', { k: 'list', m: 0 }], ['wireDeltas', { k: 'list', m: 1 }]],
   'op:gc-answers': [['answerPositions', { k: 'list', m: 0 }]],
+  // MSG-REC-1 (D22): PR #277's <op:flush to-desc confirm-desc>; `to` is a desc:export only.
+  'op:flush': [['to', { k: 'desc', d: ['desc:export'] }], ['confirm', { k: 'desc', d: IMPORT }]],
 };
 export const DESC_ROWS: Readonly<Record<string, Row>> = {
   'desc:import-object': [['position', pos]],
@@ -65,6 +67,8 @@ export const DESC_ROWS: Readonly<Record<string, Row>> = {
   [RECV]: [['receivingSession', { k: 'bytes', lo: 32, hi: 32 }], ['receivingSide', { k: 'bytes', lo: 32, hi: 32 }], ['handoffCount', pos], ['signedGive', { k: 'desc', d: [ENV], a: [GIVE] }]],
 };
 export const OP_LABELS = Object.keys(OP_ROWS);
+/** The nine operations of the d05fd19 draft, in the order of OP_ROWS (every label but op:flush). */
+export const BASE_OP_LABELS = OP_LABELS.filter((l) => l !== 'op:flush');
 export const DESC_LABELS = Object.keys(DESC_ROWS);
 
 function labelName(v: SyrupValue): string | undefined {

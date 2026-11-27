@@ -130,3 +130,17 @@ export function concat(parts: readonly Uint8Array[]): Uint8Array {
 export function errCode(e: unknown): string {
   return isObj(e) && typeof e['code'] === 'string' ? e['code'] : String(e);
 }
+
+/**
+ * Runs f and returns its value; anything f throws other than an assertion becomes an assertion
+ * failure, so that a unit throwing where a value is due fails the test by assertion (a unit
+ * that does not know a row yet throws its own error there).
+ */
+export function noThrow<T>(f: () => T, label = ''): T {
+  try {
+    return f();
+  } catch (e) {
+    if (e instanceof assert.AssertionError) throw e;
+    assert.fail(`${label}: unexpected throw ${e instanceof Error ? e.name : typeof e} ${errCode(e)}`);
+  }
+}

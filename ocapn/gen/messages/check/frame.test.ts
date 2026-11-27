@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import * as S from '../../syrup/index.ts';
 import { frame, encodeOp, createFrameDecoder, MessageError } from '../index.ts';
 import type { Op, FrameDecoder, FrameDecoderOptions } from '../index.ts';
-import { Rng, genOp, genDesc, mutate, genSplit } from './gen.ts';
+import { Rng, genOp, genBaseOp, genDesc, mutate, genSplit, genOpFlushBiased, genBadFlush } from './gen.ts';
+import type { Typed } from './gen.ts';
 import {
-  analyzeStream, simulatePushes, refEncodeOp, refDescToSyrup, refOpToSyrup, DEFAULT_FRAME_OPTS,
+  analyzeStream, simulatePushes, refEncodeOp, refDescToSyrup, refOpToSyrup, DEFAULT_FRAME_OPTS, BASE_OP_LABELS, OP_LABELS,
 } from './ref.ts';
 import type { FrameOpts, StreamAnalysis, PushOutcome } from './ref.ts';
 import { assertMatchesRef, throwsMsg, checkTypeShape, concat, errCode } from './helpers.ts';
@@ -27,7 +28,20 @@ function frameOf(payload: Uint8Array): Uint8Array {
   return concat([ascii(`${payload.length}:`), payload]);
 }
 
-function genFaultPart(r: Rng): Uint8Array {
+/**
+ * The operations a generated stream carries: the nine d05fd19 rows (the tests citing none of the
+ * requirements op:flush changed; the PRNG use is what it was before op:flush) or all ten rows
+ * with op:flush favoured (the MSG-REC-1 / MSG-DEC-1 stream test).
+ */
+interface OpSource { readonly op: (r: Rng) => Typed; readonly labels: readonly string[]; readonly badFlush: boolean }
+const BASE_SOURCE: OpSource = { op: genBaseOp, labels: BASE_OP_LABELS, badFlush: false };
+const FLUSH_SOURCE: OpSource = { op: (r) => genOpFlushBiased(r, 0.5), labels: OP_LABELS, badFlush: true };
+
+function genFaultPart(r: Rng, src: OpSource = BASE_SOURCE): Uint8Array {
+  const genOp = src.op;
+  if (src.badFlush && r.bool(0.3)) {
+    try { return frameOf(S.encode(genBadFlush(r))); } catch { return ascii('x'); }
+  }
   switch (r.int(16)) {
     case 0: return ascii(r.pick(['01:', '00:', ':', 'x', ' ', '+', '-', '"', '5+', '1 :']));
     case 1: return ascii('1:t');
@@ -35,7 +49,7 @@ function genFaultPart(r: Rng): Uint8Array {
     case 3: return ascii('0:');
     case 4: return frameOf(S.encode(refDescToSyrup(genDesc(r))));
     case 5: case 6: case 7: {
-      try { return frameOf(S.encode(mutate(r, refOpToSyrup(genOp(r))))); } catch { return ascii('x'); }
+      try { return frameOf(S.encode(mutate(r, refOpToSyrup(genOp(r)), 0, src.labels))); } catch { return ascii('x'); }
     }
     case 8: return frameOf(r.bytes(r.range(1, 20)));
     case 9: return ascii(r.pick(['9999999999', '268435457', '1073741825:', '99999999999999']));
@@ -52,11 +66,12 @@ function genFaultPart(r: Rng): Uint8Array {
   }
 }
 
-function genStream(r: Rng): Uint8Array {
+function genStream(r: Rng, src: OpSource = BASE_SOURCE): Uint8Array {
+  const genOp = src.op;
   const parts: Uint8Array[] = [];
   const n = r.range(0, 5);
   for (let i = 0; i < n; i++) parts.push(frameOf(refEncodeOp(genOp(r))));
-  if (r.bool(0.6)) parts.push(genFaultPart(r));
+  if (r.bool(0.6)) parts.push(genFaultPart(r, src));
   const m = r.range(0, 2);
   for (let i = 0; i < m; i++) parts.push(frameOf(refEncodeOp(genOp(r))));
   if (r.bool(0.3)) { const f = frameOf(refEncodeOp(genOp(r))); parts.push(f.subarray(0, r.int(f.length))); }
@@ -226,6 +241,53 @@ test('MSG-FRAME-2, MSG-FRAME-3, MSG-FRAME-4, MSG-FRAME-5, MSG-FRAME-6, MSG-FRAME
   assert.ok(faults > 100, `faults ${faults}`);
 });
 
+test('MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-FRAME-4, MSG-FRAME-5, MSG-FRAME-6, MSG-FRAME-8, MSG-FRAME-10: streams carrying op:flush frames, valid and malformed, agree with the reference in every chunking', () => {
+  const r = new Rng(4277);
+  let flushDelivered = 0;
+  let flushFaults = 0;
+  for (let i = 0; i < 300; i++) {
+    const s = genStream(r, FLUSH_SOURCE);
+    const o = genOpts(r);
+    const a = analyzeStream(s, o.ref);
+    flushDelivered += a.ops.filter((x) => x.op['type'] === 'op:flush').length;
+    if (a.fault !== null && a.fault.err.code !== 'SYRUP' && !a.fault.err.code.startsWith('FRAME')) flushFaults++;
+    const splits: number[][] = [[s.length], Array.from({ length: s.length }, () => 1)];
+    for (let k = 0; k < 3; k++) splits.push(genSplit(r, s.length));
+    const outcomes: string[] = [];
+    for (const lens of splits) {
+      const extra = [...lens, 0];
+      const got = run(r, a, chunksOf(s, extra), o.given, {}, `flush stream ${i}`);
+      compare(a, simulatePushes(a, extra), got, `flush stream ${i} split ${lens.length}`);
+      const delivered = got.obs.flatMap((x) => x.delivered);
+      const err = got.obs.find((x) => x.threw);
+      outcomes.push(JSON.stringify([delivered.length, err === undefined ? null : errCode(err.err)]));
+    }
+    assert.equal(new Set(outcomes).size, 1, `flush stream ${i}: split independence`);
+  }
+  assert.ok(flushDelivered > 200, `op:flush frames delivered (${flushDelivered})`);
+  assert.ok(flushFaults > 50, `opFromSyrup faults (${flushFaults})`);
+});
+
+test('MSG-REC-1, MSG-FRAME-1: frame(op:flush) is encode(encodeOp(op)); its header passes iff n <= maxFrameBytes', () => {
+  const r = new Rng(5577);
+  for (let i = 0; i < 100; i++) {
+    const x = op(genOp(r, 'op:flush'));
+    let p: Uint8Array = new Uint8Array(0);
+    let f: Uint8Array = new Uint8Array(0);
+    try { p = encodeOp(x); f = frame(x); } catch (e) { assert.fail(`flush ${i}: unexpected throw ${errCode(e)}`); }
+    assert.equal(toHex(p), toHex(refEncodeOp(x)));
+    assert.equal(toHex(f), toHex(concat([ascii(String(p.length)), Uint8Array.of(0x3a), p])));
+    const log: unknown[] = [];
+    const push = (d: FrameDecoder): void => {
+      try { d.push(f); } catch (e) { assert.fail(`flush ${i}: push threw ${errCode(e)}`); }
+    };
+    push(createFrameDecoder((o) => { log.push(o); }, { maxFrameBytes: p.length }));
+    assert.deepStrictEqual(log, [x]);
+    checkTypeShape(log[0], `flush ${i}`);
+    throwsMsg(() => createFrameDecoder(() => undefined, { maxFrameBytes: p.length - 1 }).push(f), 'FRAME_TOO_LARGE');
+  }
+});
+
 test('MSG-FRAME-9, MSG-FRAME-10: onOp throwing (any value, MessageError included) propagates; decoder continues', () => {
   const r = new Rng(777);
   for (let i = 0; i < 200; i++) {
@@ -284,7 +346,7 @@ test('MSG-FRAME-3: random header bytes agree with the reference', () => {
 test('MSG-FRAME-1: frame(op) is encode(encodeOp(op)); its header passes iff n <= maxFrameBytes', () => {
   const r = new Rng(55);
   for (let i = 0; i < 100; i++) {
-    const x = op(genOp(r));
+    const x = op(genBaseOp(r));
     const p = encodeOp(x);
     const f = frame(x);
     assert.equal(toHex(f), toHex(S.encode(p)));

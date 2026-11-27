@@ -45,6 +45,8 @@ export const TABLES: readonly VectorTable[] = [
       ["OP27","`{ type: 'op:untag', receiver: { type: 'desc:export', position: 0 }, tag: 'caf\\u00e9', newAnswerPos: 1 }`","`3c38276f703a756e7461673c313127646573633a6578706f7274302b3e3522636166c3a9312b3e`","untag, non-ASCII tag"],
       ["OP28","`{ type: 'op:deliver', to: { type: 'desc:answer', position: 4 }, args: [symbol('get')], answerPos: 6, resolveMe: false }`","`3c3130276f703a64656c697665723c313127646573633a616e73776572342b3e5b33276765745d362b663e`","pipelined, no resolver (a later `op:listen`)"],
       ["OP29","`{ type: 'op:deliver', to: { type: 'desc:export', position: 0 }, args: [symbol('withdraw-gift'), decode(hexOf('DE20'))], answerPos: 1, resolveMe: { type: 'desc:import-object', position: 3 } }`","`3c3130276f703a64656c697665723c313127646573633a6578706f7274302b3e5b31332777697468647261772d67696674{DE20}5d312b3c313827646573633a696d706f72742d6f626a656374332b3e3e`","the CapTP `withdraw-gift` example, carrying DE20"],
+      ["OP30","`{ type: 'op:flush', to: { type: 'desc:export', position: 1 }, confirm: { type: 'desc:import-object', position: 2 } }`","`3c38276f703a666c7573683c313127646573633a6578706f7274312b3e3c313827646573633a696d706f72742d6f626a656374322b3e3e`","flush (MSG-REC-1, D22)"],
+      ["OP31","`{ type: 'op:flush', to: { type: 'desc:export', position: 0 }, confirm: { type: 'desc:import-promise', position: 9007199254740991 } }`","`3c38276f703a666c7573683c313127646573633a6578706f7274302b3e3c313927646573633a696d706f72742d70726f6d697365393030373139393235343734303939312b3e3e`","flush, position 0, a promise `confirm`, largest position (MSG-REC-1, MSG-TYPE-2)"],
     ],
   },
   {
@@ -227,6 +229,13 @@ export const TABLES: readonly VectorTable[] = [
       ["MF146","opFromSyrup","`3c38276f703a756e7461673c313127646573633a616e73776572312b3e313a78322b3e`","`BAD_FIELD_TYPE`","","tag as a ByteArray"],
       ["MF147","opFromSyrup","`3c38276f703a756e7461673c313127646573633a616e73776572312b3e3122783e`","`WRONG_ARITY`","",""],
       ["MF148","opFromSyrup","`3c38276f703a756e7461673c313127646573633a6578706f7274312b3e312278302b3e`","`OUT_OF_RANGE`","",""],
+      ["MF149","opFromSyrup","`3c38276f703a666c7573683c313127646573633a6578706f7274312b3e3e`","`WRONG_ARITY`","","op:flush minus last field (OP30; MSG-DEC-1 step 3)"],
+      ["MF150","opFromSyrup","`3c38276f703a666c7573683c313127646573633a6578706f7274312b3e3c313827646573633a696d706f72742d6f626a656374322b3e663e`","`WRONG_ARITY`","","op:flush plus `f` (OP30; MSG-DEC-3)"],
+      ["MF151","opFromSyrup","`3c38276f703a666c7573683c313127646573633a616e73776572312b3e3c313827646573633a696d706f72742d6f626a656374322b3e3e`","`BAD_FIELD_TYPE`","","`to` must be a `desc:export`, not an answer (MSG-REC-1)"],
+      ["MF152","opFromSyrup","`3c38276f703a666c7573683c313127646573633a6578706f7274312b3e663e`","`BAD_FIELD_TYPE`","","`confirm` `f`: desc, not desc-or-false (MSG-REC-2)"],
+      ["MF153","opFromSyrup","`3c38276f703a666c757368342b3c313827646573633a696d706f72742d6f626a65637431322b3e3e`","`BAD_FIELD_TYPE`","","the Endo draft's `<op:flush position resolve-me-desc>` (MSG-DEC-3, D22)"],
+      ["MF154","opFromSyrup","`3c38276f703a666c7573683c313127646573633a6578706f7274312b3e3c313127646573633a6578706f7274322b3e3e`","`BAD_FIELD_TYPE`","","`confirm` must be an import (MSG-REC-1)"],
+      ["MF155","opFromSyrup","`3c38276f703a666c7573683c313127646573633a6578706f7274312b3e3c313827646573633a696d706f72742d6f626a656374312d3e3e`","`OUT_OF_RANGE`","","`confirm` position checked (MSG-REC-2, MSG-TYPE-2)"],
     ],
   },
   {
@@ -253,6 +262,7 @@ export const TABLES: readonly VectorTable[] = [
       ["TE26","opToSyrup","`{ type: 'op:deliver', to: { type: 'desc:export', position: 1 }, args: [], answerPos: 1.5, resolveMe: false }`","`OUT_OF_RANGE`",""],
       ["TE27","opToSyrup","`{ type: 'op:untag', receiver: { type: 'desc:export', position: 1 }, tag: 't', newAnswerPos: 2 ** 53 }`","`OUT_OF_RANGE`",""],
       ["TE28","descToSyrup","`{ ...DE13, receiverKey: hex('00'.repeat(33)) }`","`BAD_LENGTH`",""],
+      ["TE29","opToSyrup","`{ type: 'op:flush', to: { type: 'desc:export', position: 1 }, confirm: { type: 'desc:import-object', position: -1 } }`","`OUT_OF_RANGE`",""],
     ],
   },
   {

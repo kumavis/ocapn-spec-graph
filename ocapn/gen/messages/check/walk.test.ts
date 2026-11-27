@@ -3,11 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../../syrup/index.ts';
 import type { SyrupValue } from '../../syrup/index.ts';
-import { collectDescriptors, mapDescriptors, MessageError } from '../index.ts';
-import type { Descriptor } from '../index.ts';
-import { Rng, genDesc, genValue, mutate } from './gen.ts';
+import { collectDescriptors, mapDescriptors, MessageError, opToSyrup } from '../index.ts';
+import type { Descriptor, OpFlush } from '../index.ts';
+
+function isFlushOp(x: unknown): x is OpFlush {
+  return typeof x === 'object' && x !== null && 'type' in x && x.type === 'op:flush';
+}
+import { Rng, genDesc, genValue, mutateBase, genOp } from './gen.ts';
 import { attempt, refCollect, refRebuild, refDescToSyrup, DESC_LABELS } from './ref.ts';
-import { throwsMsg, compareWithRef, checkTypeShape } from './helpers.ts';
+import { throwsMsg, compareWithRef, checkTypeShape, noThrow } from './helpers.ts';
 import { hexOf } from './notation.ts';
 
 /** Random value with valid and malformed descriptor occurrences in lists, structs, labels. */
@@ -16,7 +20,7 @@ function genWalkValue(r: Rng, depth: number): SyrupValue {
     const c = r.int(10);
     if (c < 3) {
       const d = refDescToSyrup(genDesc(r));
-      return r.bool(0.08) ? mutate(r, d) : d;
+      return r.bool(0.08) ? mutateBase(r, d) : d;
     }
     return genValue(r, 0);
   }
@@ -222,4 +226,22 @@ test('MSG-WALK-6: 1000 levels without stack overflow, in both functions', () => 
   for (let i = 0; i < 1000; i++) s = i % 2 === 0 ? S.struct([[s, 1n]]) : S.record(s, [S.record(S.symbol('desc:answer'), [2n])]);
   assert.equal(collectDescriptors(s, { maxDepth: 1000 }).length, 500);
   assert.ok(mapDescriptors(s, () => 0n, { maxDepth: 1000 }) !== s);
+});
+
+test('MSG-REC-1, MSG-WALK-2, MSG-WALK-4, MSG-WALK-5: an encoded op:flush is an ordinary container; its `to` and `confirm` are two occurrences', () => {
+  const r = new Rng(2775);
+  for (let i = 0; i < 200; i++) {
+    const x = genOp(r, 'op:flush');
+    assert.ok(isFlushOp(x));
+    const flush = noThrow(() => opToSyrup(x), `opToSyrup ${i}`);
+    const v: SyrupValue = r.bool() ? flush : [S.symbol('m'), flush, S.struct([[flush, flush]])];
+    const k = v === flush ? 1 : 3;
+    const want = Array.from({ length: k }, () => [x['to'], x['confirm']]).flat();
+    const got = compareWithRef(() => collectDescriptors(v), { ok: true, value: want }, `collect ${i}`);
+    assert.deepStrictEqual(got, want, `collect ${i}`);
+    assert.deepStrictEqual(refCollect(v), want, 'reference agrees');
+    if (Array.isArray(got)) for (const d of got) checkTypeShape(d, `collect ${i}`);
+    const mapped = compareWithRef(() => mapDescriptors(v, (_d, j) => BigInt(j)), { ok: true, value: undefined }, `map ${i}`);
+    assert.deepStrictEqual(mapped, refRebuild(v, want.map((_d, j) => BigInt(j))), `map ${i}`);
+  }
 });
