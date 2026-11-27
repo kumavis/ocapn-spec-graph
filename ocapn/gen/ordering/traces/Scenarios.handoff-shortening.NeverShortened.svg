@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2016" height="507" viewBox="0 0 2016 507" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">
+<title>ordering · Scenarios.handoff-shortening — NeverShortened: counterexample found (expected: a reachability witness)</title>
+<style>
+.bg{fill:#ffffff}.fg{fill:#1f2328}.dim{fill:#59636e}.ll{stroke:#8c959f}.guide{stroke:#d0d7de}.box{fill:#f6f8fa;stroke:#8c959f}.halo{paint-order:stroke;stroke:#ffffff;stroke-width:6px;stroke-linejoin:round}
+.msg{stroke:#2f6fdf;fill:none}.msgt{fill:#1f5bc4}.over{stroke:#d9480f;fill:none}.overt{fill:#c2410c}.fly{stroke:#7d8590;fill:none}.flyt{fill:#59636e}.loc{fill:#8250df}
+@media (prefers-color-scheme: dark){.bg{fill:#0d1117}.fg{fill:#e6edf3}.dim{fill:#9198a1}.ll{stroke:#6e7681}.guide{stroke:#262c36}.box{fill:#161b22;stroke:#6e7681}.halo{stroke:#0d1117}.msg{stroke:#5b9bff}.msgt{fill:#7fb2ff}.over{stroke:#ff8a4c}.overt{fill:#ff9d66}.fly{stroke:#9198a1}.flyt{fill:#9198a1}.loc{fill:#b28cff}}
+</style>
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L10,5 L0,9 z" class="msgt"/></marker>
+<marker id="aho" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L10,5 L0,9 z" class="overt"/></marker>
+<marker id="ahf" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L10,5 L0,9 z" class="flyt"/></marker>
+</defs>
+<rect class="bg" x="0" y="0" width="2016" height="507" rx="8"/>
+<text class="fg" x="20" y="34" font-size="15" font-weight="600">ordering · Scenarios.handoff-shortening — NeverShortened: counterexample found (expected: a reachability witness)</text>
+<text class="dim" x="20" y="52">bound: workload &quot;handoff&quot;: 3 vats (A, B, C), 2 objects (bob on B, carol on C), 3 workload messages (x on A's presence of bob; z and w on A's question for x, the reference under test); the whole reachable state space under VIEW View (history left out), no state constraint, Spec without fairness</text>
+<line class="guide" x1="106" y1="127" x2="976" y2="127" stroke-width="1" stroke-dasharray="2 4"/>
+<text class="dim" x="96" y="131" font-size="11" text-anchor="end">2: AppSend</text>
+<line class="guide" x1="106" y1="159" x2="976" y2="159" stroke-width="1" stroke-dasharray="2 4"/>
+<text class="dim" x="96" y="163" font-size="11" text-anchor="end">3: AppSend</text>
+<line class="guide" x1="106" y1="191" x2="976" y2="191" stroke-width="1" stroke-dasharray="2 4"/>
+<text class="dim" x="96" y="195" font-size="11" text-anchor="end">4: Receive</text>
+<line class="guide" x1="106" y1="223" x2="976" y2="223" stroke-width="1" stroke-dasharray="2 4"/>
+<text class="dim" x="96" y="227" font-size="11" text-anchor="end">5: Deliver</text>
+<line class="guide" x1="106" y1="255" x2="976" y2="255" stroke-width="1" stroke-dasharray="2 4"/>
+<line class="guide" x1="106" y1="287" x2="976" y2="287" stroke-width="1" stroke-dasharray="2 4"/>
+<line class="guide" x1="106" y1="319" x2="976" y2="319" stroke-width="1" stroke-dasharray="2 4"/>
+<text class="dim" x="96" y="323" font-size="11" text-anchor="end">6: Receive</text>
+<line class="guide" x1="106" y1="351" x2="976" y2="351" stroke-width="1" stroke-dasharray="2 4"/>
+<line class="guide" x1="106" y1="383" x2="976" y2="383" stroke-width="1" stroke-dasharray="2 4"/>
+<text class="dim" x="96" y="387" font-size="11" text-anchor="end">7: Deliver</text>
+<line class="guide" x1="106" y1="415" x2="976" y2="415" stroke-width="1" stroke-dasharray="2 4"/>
+<text class="dim" x="96" y="419" font-size="11" text-anchor="end">8: AppSend</text>
+<line class="ll" x1="251" y1="101" x2="251" y2="445" stroke-width="1.5"/>
+<rect class="box" x="219" y="73" width="64" height="28" rx="5" stroke-width="1"/>
+<text class="fg" x="251" y="91.5" font-size="13" font-weight="600" text-anchor="middle">A</text>
+<line class="ll" x1="541" y1="101" x2="541" y2="445" stroke-width="1.5"/>
+<rect class="box" x="509" y="73" width="64" height="28" rx="5" stroke-width="1"/>
+<text class="fg" x="541" y="91.5" font-size="13" font-weight="600" text-anchor="middle">B</text>
+<line class="ll" x1="831" y1="101" x2="831" y2="445" stroke-width="1.5"/>
+<rect class="box" x="799" y="73" width="64" height="28" rx="5" stroke-width="1"/>
+<text class="fg" x="831" y="91.5" font-size="13" font-weight="600" text-anchor="middle">C</text>
+<line class="msg" x1="251" y1="127" x2="539" y2="191" stroke-width="1.6" marker-end="url(#ah)"/>
+<circle class="msgt" cx="251" cy="127" r="3"/>
+<line class="fly" x1="251" y1="159" x2="539" y2="439" stroke-width="1.6" stroke-dasharray="6 4"/>
+<circle class="fly" cx="539" cy="439" r="3.5" stroke-width="1.5"/>
+<circle class="flyt" cx="251" cy="159" r="3"/>
+<line class="fly" x1="541" y1="255" x2="829" y2="439" stroke-width="1.6" stroke-dasharray="6 4"/>
+<circle class="fly" cx="829" cy="439" r="3.5" stroke-width="1.5"/>
+<circle class="flyt" cx="541" cy="255" r="3"/>
+<line class="msg" x1="541" y1="287" x2="253" y2="319" stroke-width="1.6" marker-end="url(#ah)"/>
+<circle class="msgt" cx="541" cy="287" r="3"/>
+<line class="fly" x1="251" y1="351" x2="829" y2="439" stroke-width="1.6" stroke-dasharray="6 4"/>
+<circle class="fly" cx="829" cy="439" r="3.5" stroke-width="1.5"/>
+<circle class="flyt" cx="251" cy="351" r="3"/>
+<line class="fly" x1="251" y1="415" x2="829" y2="439" stroke-width="1.6" stroke-dasharray="6 4"/>
+<circle class="fly" cx="829" cy="439" r="3.5" stroke-width="1.5"/>
+<circle class="flyt" cx="251" cy="415" r="3"/>
+<circle class="loc" cx="541" cy="223" r="4.5"/>
+<circle class="loc" cx="251" cy="383" r="4.5"/>
+<text class="msgt halo" x="261" y="120" text-anchor="start">op:deliver x on A:bob</text>
+<text class="flyt halo" x="261" y="152" text-anchor="start">op:deliver z on A:ans(x) (in flight)</text>
+<text class="flyt halo" x="551" y="248" text-anchor="start">deposit-gift (in flight)</text>
+<text class="msgt halo" x="531" y="280" text-anchor="end">fulfill give</text>
+<text class="flyt halo" x="261" y="344" text-anchor="start">withdraw-gift (in flight)</text>
+<text class="flyt halo" x="261" y="408" text-anchor="start">op:deliver w on A:ans(x) (in flight)</text>
+<text class="fg halo" x="551" y="227">deliver x to bob</text>
+<text class="fg halo" x="261" y="387">resolve</text>
+<line class="msg" x1="20" y1="463" x2="46" y2="463" stroke-width="1.6" marker-end="url(#ah)"/>
+<text class="dim" x="54" y="467">message</text>
+<line class="fly" x1="118" y1="463" x2="141" y2="463" stroke-width="1.6" stroke-dasharray="6 4"/><circle class="fly" cx="144.5" cy="463" r="3.5" stroke-width="1.5"/>
+<text class="dim" x="152" y="467">not delivered by the end of the trace</text>
+<circle class="loc" cx="430" cy="463" r="4.5"/>
+<text class="dim" x="451" y="467">local event</text>
+</svg>

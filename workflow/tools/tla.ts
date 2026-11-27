@@ -535,7 +535,19 @@ export function readTlaCfg(abs: string, rel: string): TlaCfg {
     }
     k = j - 1;
   }
-  const base = [...lines];
+  // Comments stay blanked, but string literals (blanked by stripTla) get their text back: TLC
+  // must see `CONSTANT Name = "value"` as written.
+  const original = text.split('\n');
+  const base = lines.map((l, i) => {
+    const o = original[i] ?? '';
+    let out = '';
+    let inStr = false;
+    for (let x = 0; x < l.length; x++) {
+      const ch = l[x] ?? '';
+      if (ch === '"') { inStr = !inStr; out += ch; } else out += inStr ? (o[x] ?? ch) : ch;
+    }
+    return out;
+  });
   for (const c of cut) {
     const l = base[c.line - 1] ?? '';
     const to = c.to < 0 ? l.length : c.to;

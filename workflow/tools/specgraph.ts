@@ -2269,7 +2269,7 @@ const start = () => {
       if (child && child.pid !== undefined) { killGroup(child.pid); running.delete(child.pid); }
       results[i] = { status, timedOut, output: Buffer.concat(chunks).toString('utf8'), error, ms: Date.now() - t0 };
       done++;
-      if (done === jobs.length) { process.stdout.write(JSON.stringify(results)); process.exit(0); }
+      if (done === jobs.length) { process.stdout.write(JSON.stringify(results), () => process.exit(0)); }
       start();
     };
     const timer = setTimeout(() => { timedOut = true; if (child && child.pid !== undefined) killGroup(child.pid); }, j.timeoutMs);

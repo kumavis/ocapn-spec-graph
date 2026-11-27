@@ -1,0 +1,3851 @@
+[
+  {
+    "action": null,
+    "vars": {
+      "cells": {
+        "[\"obj\",\"a\"]": {
+          "k": "obj",
+          "vat": "A"
+        },
+        "[\"obj\",\"bob\"]": {
+          "k": "obj",
+          "vat": "B"
+        },
+        "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "bob"
+            ]
+          },
+          "peer": "B",
+          "isProm": false,
+          "listened": false
+        },
+        "[\"imp\",\"B\",\"A\",[\"obj\",\"a\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "B",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "a"
+            ]
+          },
+          "peer": "A",
+          "isProm": false,
+          "listened": false
+        }
+      },
+      "chan": {
+        "[\"A\",\"B\"]": [],
+        "[\"B\",\"A\"]": []
+      },
+      "delivered": {
+        "a": [],
+        "bob": []
+      },
+      "deposits": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      },
+      "history": [],
+      "runq": {
+        "A": [],
+        "B": []
+      },
+      "sent": {
+        "A": [],
+        "B": []
+      },
+      "withdrawals": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      }
+    }
+  },
+  {
+    "action": "AppSend",
+    "vars": {
+      "cells": {
+        "[\"obj\",\"a\"]": {
+          "k": "obj",
+          "vat": "A"
+        },
+        "[\"obj\",\"bob\"]": {
+          "k": "obj",
+          "vat": "B"
+        },
+        "[\"q\",\"A\",[\"m\",\"x\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "answer",
+            "pos": [
+              "m",
+              "x"
+            ]
+          },
+          "peer": "B",
+          "isProm": true,
+          "listened": true
+        },
+        "[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]": {
+          "k": "res",
+          "vat": "A",
+          "for": [
+            "q",
+            "A",
+            [
+              "m",
+              "x"
+            ]
+          ]
+        },
+        "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "bob"
+            ]
+          },
+          "peer": "B",
+          "isProm": false,
+          "listened": false
+        },
+        "[\"imp\",\"B\",\"A\",[\"obj\",\"a\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "B",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "a"
+            ]
+          },
+          "peer": "A",
+          "isProm": false,
+          "listened": false
+        }
+      },
+      "chan": {
+        "[\"A\",\"B\"]": [
+          {
+            "msg": "x",
+            "to": {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            },
+            "rm": [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            "op": "deliver",
+            "id": [
+              "deliver",
+              "A",
+              "B",
+              "x",
+              {
+                "t": "export",
+                "pos": [
+                  "obj",
+                  "bob"
+                ]
+              }
+            ],
+            "ans": [
+              "m",
+              "x"
+            ]
+          }
+        ],
+        "[\"B\",\"A\"]": []
+      },
+      "delivered": {
+        "a": [],
+        "bob": []
+      },
+      "deposits": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      },
+      "history": [
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver x on A:bob"
+        }
+      ],
+      "runq": {
+        "A": [],
+        "B": []
+      },
+      "sent": {
+        "A": [
+          {
+            "ref": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "via": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "msg": "x"
+          }
+        ],
+        "B": []
+      },
+      "withdrawals": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      }
+    }
+  },
+  {
+    "action": "AppSend",
+    "vars": {
+      "cells": {
+        "[\"obj\",\"a\"]": {
+          "k": "obj",
+          "vat": "A"
+        },
+        "[\"obj\",\"bob\"]": {
+          "k": "obj",
+          "vat": "B"
+        },
+        "[\"q\",\"A\",[\"m\",\"x\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "answer",
+            "pos": [
+              "m",
+              "x"
+            ]
+          },
+          "peer": "B",
+          "isProm": true,
+          "listened": true
+        },
+        "[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]": {
+          "k": "res",
+          "vat": "A",
+          "for": [
+            "q",
+            "A",
+            [
+              "m",
+              "x"
+            ]
+          ]
+        },
+        "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "bob"
+            ]
+          },
+          "peer": "B",
+          "isProm": false,
+          "listened": false
+        },
+        "[\"imp\",\"B\",\"A\",[\"obj\",\"a\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "B",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "a"
+            ]
+          },
+          "peer": "A",
+          "isProm": false,
+          "listened": false
+        }
+      },
+      "chan": {
+        "[\"A\",\"B\"]": [
+          {
+            "msg": "x",
+            "to": {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            },
+            "rm": [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            "op": "deliver",
+            "id": [
+              "deliver",
+              "A",
+              "B",
+              "x",
+              {
+                "t": "export",
+                "pos": [
+                  "obj",
+                  "bob"
+                ]
+              }
+            ],
+            "ans": [
+              "m",
+              "x"
+            ]
+          },
+          {
+            "msg": "z",
+            "to": {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            },
+            "rm": [
+              "none"
+            ],
+            "op": "deliver",
+            "id": [
+              "deliver",
+              "A",
+              "B",
+              "z",
+              {
+                "t": "answer",
+                "pos": [
+                  "m",
+                  "x"
+                ]
+              }
+            ],
+            "ans": [
+              "none"
+            ]
+          }
+        ],
+        "[\"B\",\"A\"]": []
+      },
+      "delivered": {
+        "a": [],
+        "bob": []
+      },
+      "deposits": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      },
+      "history": [
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver z on A:ans(x)"
+        }
+      ],
+      "runq": {
+        "A": [],
+        "B": []
+      },
+      "sent": {
+        "A": [
+          {
+            "ref": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "via": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "msg": "x"
+          },
+          {
+            "ref": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "via": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "msg": "z"
+          }
+        ],
+        "B": []
+      },
+      "withdrawals": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      }
+    }
+  },
+  {
+    "action": "Receive",
+    "vars": {
+      "cells": {
+        "[\"obj\",\"a\"]": {
+          "k": "obj",
+          "vat": "A"
+        },
+        "[\"obj\",\"bob\"]": {
+          "k": "obj",
+          "vat": "B"
+        },
+        "[\"q\",\"A\",[\"m\",\"x\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "answer",
+            "pos": [
+              "m",
+              "x"
+            ]
+          },
+          "peer": "B",
+          "isProm": true,
+          "listened": true
+        },
+        "[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]": {
+          "k": "res",
+          "vat": "A",
+          "for": [
+            "q",
+            "A",
+            [
+              "m",
+              "x"
+            ]
+          ]
+        },
+        "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
+          "k": "pending",
+          "ls": {
+            "$set": [
+              [
+                "A",
+                [
+                  "res",
+                  "A",
+                  [
+                    "q",
+                    "A",
+                    [
+                      "m",
+                      "x"
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          },
+          "vat": "B",
+          "q": []
+        },
+        "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "bob"
+            ]
+          },
+          "peer": "B",
+          "isProm": false,
+          "listened": false
+        },
+        "[\"imp\",\"B\",\"A\",[\"obj\",\"a\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "B",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "a"
+            ]
+          },
+          "peer": "A",
+          "isProm": false,
+          "listened": false
+        }
+      },
+      "chan": {
+        "[\"A\",\"B\"]": [
+          {
+            "msg": "z",
+            "to": {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            },
+            "rm": [
+              "none"
+            ],
+            "op": "deliver",
+            "id": [
+              "deliver",
+              "A",
+              "B",
+              "z",
+              {
+                "t": "answer",
+                "pos": [
+                  "m",
+                  "x"
+                ]
+              }
+            ],
+            "ans": [
+              "none"
+            ]
+          }
+        ],
+        "[\"B\",\"A\"]": []
+      },
+      "delivered": {
+        "a": [],
+        "bob": []
+      },
+      "deposits": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      },
+      "history": [
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver x on A:bob"
+        }
+      ],
+      "runq": {
+        "A": [],
+        "B": [
+          {
+            "k": "app",
+            "msg": "x",
+            "ans": [
+              "ans",
+              "B",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "obj": [
+              "obj",
+              "bob"
+            ]
+          }
+        ]
+      },
+      "sent": {
+        "A": [
+          {
+            "ref": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "via": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "msg": "x"
+          },
+          {
+            "ref": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "via": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "msg": "z"
+          }
+        ],
+        "B": []
+      },
+      "withdrawals": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      }
+    }
+  },
+  {
+    "action": "Receive",
+    "vars": {
+      "cells": {
+        "[\"obj\",\"a\"]": {
+          "k": "obj",
+          "vat": "A"
+        },
+        "[\"obj\",\"bob\"]": {
+          "k": "obj",
+          "vat": "B"
+        },
+        "[\"q\",\"A\",[\"m\",\"x\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "answer",
+            "pos": [
+              "m",
+              "x"
+            ]
+          },
+          "peer": "B",
+          "isProm": true,
+          "listened": true
+        },
+        "[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]": {
+          "k": "res",
+          "vat": "A",
+          "for": [
+            "q",
+            "A",
+            [
+              "m",
+              "x"
+            ]
+          ]
+        },
+        "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
+          "k": "pending",
+          "ls": {
+            "$set": [
+              [
+                "A",
+                [
+                  "res",
+                  "A",
+                  [
+                    "q",
+                    "A",
+                    [
+                      "m",
+                      "x"
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          },
+          "vat": "B",
+          "q": [
+            "z"
+          ]
+        },
+        "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "bob"
+            ]
+          },
+          "peer": "B",
+          "isProm": false,
+          "listened": false
+        },
+        "[\"imp\",\"B\",\"A\",[\"obj\",\"a\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "B",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "a"
+            ]
+          },
+          "peer": "A",
+          "isProm": false,
+          "listened": false
+        }
+      },
+      "chan": {
+        "[\"A\",\"B\"]": [],
+        "[\"B\",\"A\"]": []
+      },
+      "delivered": {
+        "a": [],
+        "bob": []
+      },
+      "deposits": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      },
+      "history": [
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "send z"
+        }
+      ],
+      "runq": {
+        "A": [],
+        "B": [
+          {
+            "k": "app",
+            "msg": "x",
+            "ans": [
+              "ans",
+              "B",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "obj": [
+              "obj",
+              "bob"
+            ]
+          }
+        ]
+      },
+      "sent": {
+        "A": [
+          {
+            "ref": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "via": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "msg": "x"
+          },
+          {
+            "ref": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "via": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "msg": "z"
+          }
+        ],
+        "B": []
+      },
+      "withdrawals": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      }
+    }
+  },
+  {
+    "action": "Deliver",
+    "vars": {
+      "cells": {
+        "[\"obj\",\"a\"]": {
+          "k": "obj",
+          "vat": "A"
+        },
+        "[\"obj\",\"bob\"]": {
+          "k": "obj",
+          "vat": "B"
+        },
+        "[\"q\",\"A\",[\"m\",\"x\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "answer",
+            "pos": [
+              "m",
+              "x"
+            ]
+          },
+          "peer": "B",
+          "isProm": true,
+          "listened": true
+        },
+        "[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]": {
+          "k": "res",
+          "vat": "A",
+          "for": [
+            "q",
+            "A",
+            [
+              "m",
+              "x"
+            ]
+          ]
+        },
+        "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
+          "k": "fwd",
+          "vat": "B",
+          "to": [
+            "imp",
+            "B",
+            "A",
+            [
+              "obj",
+              "a"
+            ]
+          ]
+        },
+        "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "bob"
+            ]
+          },
+          "peer": "B",
+          "isProm": false,
+          "listened": false
+        },
+        "[\"imp\",\"B\",\"A\",[\"obj\",\"a\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "B",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "a"
+            ]
+          },
+          "peer": "A",
+          "isProm": false,
+          "listened": false
+        }
+      },
+      "chan": {
+        "[\"A\",\"B\"]": [],
+        "[\"B\",\"A\"]": [
+          {
+            "to": [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            "val": {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            },
+            "op": "fulfill",
+            "id": [
+              "fulfill",
+              "B",
+              "A",
+              [
+                "res",
+                "A",
+                [
+                  "q",
+                  "A",
+                  [
+                    "m",
+                    "x"
+                  ]
+                ]
+              ],
+              {
+                "t": "export",
+                "pos": [
+                  "obj",
+                  "a"
+                ]
+              }
+            ]
+          },
+          {
+            "msg": "z",
+            "to": {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            },
+            "rm": [
+              "none"
+            ],
+            "op": "deliver",
+            "id": [
+              "deliver",
+              "B",
+              "A",
+              "z",
+              {
+                "t": "export",
+                "pos": [
+                  "obj",
+                  "a"
+                ]
+              }
+            ],
+            "ans": [
+              "none"
+            ]
+          }
+        ]
+      },
+      "delivered": {
+        "a": [],
+        "bob": [
+          "x"
+        ]
+      },
+      "deposits": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      },
+      "history": [
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "send z"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "deliver x to bob"
+        },
+        {
+          "msg": [
+            "fulfill",
+            "B",
+            "A",
+            [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "B",
+          "peer": "A",
+          "label": "fulfill export"
+        },
+        {
+          "msg": [
+            "deliver",
+            "B",
+            "A",
+            "z",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        }
+      ],
+      "runq": {
+        "A": [],
+        "B": []
+      },
+      "sent": {
+        "A": [
+          {
+            "ref": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "via": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "msg": "x"
+          },
+          {
+            "ref": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "via": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "msg": "z"
+          }
+        ],
+        "B": []
+      },
+      "withdrawals": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      }
+    }
+  },
+  {
+    "action": "Receive",
+    "vars": {
+      "cells": {
+        "[\"obj\",\"a\"]": {
+          "k": "obj",
+          "vat": "A"
+        },
+        "[\"obj\",\"bob\"]": {
+          "k": "obj",
+          "vat": "B"
+        },
+        "[\"q\",\"A\",[\"m\",\"x\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "answer",
+            "pos": [
+              "m",
+              "x"
+            ]
+          },
+          "peer": "B",
+          "isProm": true,
+          "listened": true
+        },
+        "[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]": {
+          "k": "res",
+          "vat": "A",
+          "for": [
+            "q",
+            "A",
+            [
+              "m",
+              "x"
+            ]
+          ]
+        },
+        "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
+          "k": "fwd",
+          "vat": "B",
+          "to": [
+            "imp",
+            "B",
+            "A",
+            [
+              "obj",
+              "a"
+            ]
+          ]
+        },
+        "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "bob"
+            ]
+          },
+          "peer": "B",
+          "isProm": false,
+          "listened": false
+        },
+        "[\"imp\",\"B\",\"A\",[\"obj\",\"a\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "B",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "a"
+            ]
+          },
+          "peer": "A",
+          "isProm": false,
+          "listened": false
+        }
+      },
+      "chan": {
+        "[\"A\",\"B\"]": [],
+        "[\"B\",\"A\"]": [
+          {
+            "msg": "z",
+            "to": {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            },
+            "rm": [
+              "none"
+            ],
+            "op": "deliver",
+            "id": [
+              "deliver",
+              "B",
+              "A",
+              "z",
+              {
+                "t": "export",
+                "pos": [
+                  "obj",
+                  "a"
+                ]
+              }
+            ],
+            "ans": [
+              "none"
+            ]
+          }
+        ]
+      },
+      "delivered": {
+        "a": [],
+        "bob": [
+          "x"
+        ]
+      },
+      "deposits": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      },
+      "history": [
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "send z"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "deliver x to bob"
+        },
+        {
+          "msg": [
+            "fulfill",
+            "B",
+            "A",
+            [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "B",
+          "peer": "A",
+          "label": "fulfill export"
+        },
+        {
+          "msg": [
+            "deliver",
+            "B",
+            "A",
+            "z",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "fulfill",
+            "B",
+            "A",
+            [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "A",
+          "peer": "B",
+          "label": "fulfill export"
+        }
+      ],
+      "runq": {
+        "A": [
+          {
+            "k": "resolve",
+            "val": [
+              "obj",
+              "a"
+            ],
+            "res": [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ]
+          }
+        ],
+        "B": []
+      },
+      "sent": {
+        "A": [
+          {
+            "ref": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "via": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "msg": "x"
+          },
+          {
+            "ref": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "via": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "msg": "z"
+          }
+        ],
+        "B": []
+      },
+      "withdrawals": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      }
+    }
+  },
+  {
+    "action": "Deliver",
+    "vars": {
+      "cells": {
+        "[\"obj\",\"a\"]": {
+          "k": "obj",
+          "vat": "A"
+        },
+        "[\"obj\",\"bob\"]": {
+          "k": "obj",
+          "vat": "B"
+        },
+        "[\"q\",\"A\",[\"m\",\"x\"]]": {
+          "k": "fwd",
+          "vat": "A",
+          "to": [
+            "obj",
+            "a"
+          ]
+        },
+        "[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]": {
+          "k": "res",
+          "vat": "A",
+          "for": [
+            "q",
+            "A",
+            [
+              "m",
+              "x"
+            ]
+          ]
+        },
+        "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
+          "k": "fwd",
+          "vat": "B",
+          "to": [
+            "imp",
+            "B",
+            "A",
+            [
+              "obj",
+              "a"
+            ]
+          ]
+        },
+        "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "bob"
+            ]
+          },
+          "peer": "B",
+          "isProm": false,
+          "listened": false
+        },
+        "[\"imp\",\"B\",\"A\",[\"obj\",\"a\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "B",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "a"
+            ]
+          },
+          "peer": "A",
+          "isProm": false,
+          "listened": false
+        }
+      },
+      "chan": {
+        "[\"A\",\"B\"]": [],
+        "[\"B\",\"A\"]": [
+          {
+            "msg": "z",
+            "to": {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            },
+            "rm": [
+              "none"
+            ],
+            "op": "deliver",
+            "id": [
+              "deliver",
+              "B",
+              "A",
+              "z",
+              {
+                "t": "export",
+                "pos": [
+                  "obj",
+                  "a"
+                ]
+              }
+            ],
+            "ans": [
+              "none"
+            ]
+          }
+        ]
+      },
+      "delivered": {
+        "a": [],
+        "bob": [
+          "x"
+        ]
+      },
+      "deposits": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      },
+      "history": [
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "send z"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "deliver x to bob"
+        },
+        {
+          "msg": [
+            "fulfill",
+            "B",
+            "A",
+            [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "B",
+          "peer": "A",
+          "label": "fulfill export"
+        },
+        {
+          "msg": [
+            "deliver",
+            "B",
+            "A",
+            "z",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "fulfill",
+            "B",
+            "A",
+            [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "A",
+          "peer": "B",
+          "label": "fulfill export"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "resolve"
+        }
+      ],
+      "runq": {
+        "A": [],
+        "B": []
+      },
+      "sent": {
+        "A": [
+          {
+            "ref": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "via": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "msg": "x"
+          },
+          {
+            "ref": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "via": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "msg": "z"
+          }
+        ],
+        "B": []
+      },
+      "withdrawals": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      }
+    }
+  },
+  {
+    "action": "AppSend",
+    "vars": {
+      "cells": {
+        "[\"obj\",\"a\"]": {
+          "k": "obj",
+          "vat": "A"
+        },
+        "[\"obj\",\"bob\"]": {
+          "k": "obj",
+          "vat": "B"
+        },
+        "[\"q\",\"A\",[\"m\",\"x\"]]": {
+          "k": "fwd",
+          "vat": "A",
+          "to": [
+            "obj",
+            "a"
+          ]
+        },
+        "[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]": {
+          "k": "res",
+          "vat": "A",
+          "for": [
+            "q",
+            "A",
+            [
+              "m",
+              "x"
+            ]
+          ]
+        },
+        "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
+          "k": "fwd",
+          "vat": "B",
+          "to": [
+            "imp",
+            "B",
+            "A",
+            [
+              "obj",
+              "a"
+            ]
+          ]
+        },
+        "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "bob"
+            ]
+          },
+          "peer": "B",
+          "isProm": false,
+          "listened": false
+        },
+        "[\"imp\",\"B\",\"A\",[\"obj\",\"a\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "B",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "a"
+            ]
+          },
+          "peer": "A",
+          "isProm": false,
+          "listened": false
+        }
+      },
+      "chan": {
+        "[\"A\",\"B\"]": [],
+        "[\"B\",\"A\"]": [
+          {
+            "msg": "z",
+            "to": {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            },
+            "rm": [
+              "none"
+            ],
+            "op": "deliver",
+            "id": [
+              "deliver",
+              "B",
+              "A",
+              "z",
+              {
+                "t": "export",
+                "pos": [
+                  "obj",
+                  "a"
+                ]
+              }
+            ],
+            "ans": [
+              "none"
+            ]
+          }
+        ]
+      },
+      "delivered": {
+        "a": [],
+        "bob": [
+          "x"
+        ]
+      },
+      "deposits": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      },
+      "history": [
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "send z"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "deliver x to bob"
+        },
+        {
+          "msg": [
+            "fulfill",
+            "B",
+            "A",
+            [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "B",
+          "peer": "A",
+          "label": "fulfill export"
+        },
+        {
+          "msg": [
+            "deliver",
+            "B",
+            "A",
+            "z",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "fulfill",
+            "B",
+            "A",
+            [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "A",
+          "peer": "B",
+          "label": "fulfill export"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "resolve"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "send w"
+        }
+      ],
+      "runq": {
+        "A": [
+          {
+            "k": "app",
+            "msg": "w",
+            "ans": [
+              "none"
+            ],
+            "obj": [
+              "obj",
+              "a"
+            ]
+          }
+        ],
+        "B": []
+      },
+      "sent": {
+        "A": [
+          {
+            "ref": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "via": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "msg": "x"
+          },
+          {
+            "ref": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "via": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "msg": "z"
+          },
+          {
+            "ref": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "via": [
+              "obj",
+              "a"
+            ],
+            "msg": "w"
+          }
+        ],
+        "B": []
+      },
+      "withdrawals": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      }
+    }
+  },
+  {
+    "action": "Receive",
+    "vars": {
+      "cells": {
+        "[\"obj\",\"a\"]": {
+          "k": "obj",
+          "vat": "A"
+        },
+        "[\"obj\",\"bob\"]": {
+          "k": "obj",
+          "vat": "B"
+        },
+        "[\"q\",\"A\",[\"m\",\"x\"]]": {
+          "k": "fwd",
+          "vat": "A",
+          "to": [
+            "obj",
+            "a"
+          ]
+        },
+        "[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]": {
+          "k": "res",
+          "vat": "A",
+          "for": [
+            "q",
+            "A",
+            [
+              "m",
+              "x"
+            ]
+          ]
+        },
+        "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
+          "k": "fwd",
+          "vat": "B",
+          "to": [
+            "imp",
+            "B",
+            "A",
+            [
+              "obj",
+              "a"
+            ]
+          ]
+        },
+        "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "bob"
+            ]
+          },
+          "peer": "B",
+          "isProm": false,
+          "listened": false
+        },
+        "[\"imp\",\"B\",\"A\",[\"obj\",\"a\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "B",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "a"
+            ]
+          },
+          "peer": "A",
+          "isProm": false,
+          "listened": false
+        }
+      },
+      "chan": {
+        "[\"A\",\"B\"]": [],
+        "[\"B\",\"A\"]": []
+      },
+      "delivered": {
+        "a": [],
+        "bob": [
+          "x"
+        ]
+      },
+      "deposits": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      },
+      "history": [
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "send z"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "deliver x to bob"
+        },
+        {
+          "msg": [
+            "fulfill",
+            "B",
+            "A",
+            [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "B",
+          "peer": "A",
+          "label": "fulfill export"
+        },
+        {
+          "msg": [
+            "deliver",
+            "B",
+            "A",
+            "z",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "fulfill",
+            "B",
+            "A",
+            [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "A",
+          "peer": "B",
+          "label": "fulfill export"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "resolve"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "send w"
+        },
+        {
+          "msg": [
+            "deliver",
+            "B",
+            "A",
+            "z",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "send z"
+        }
+      ],
+      "runq": {
+        "A": [
+          {
+            "k": "app",
+            "msg": "w",
+            "ans": [
+              "none"
+            ],
+            "obj": [
+              "obj",
+              "a"
+            ]
+          },
+          {
+            "k": "app",
+            "msg": "z",
+            "ans": [
+              "none"
+            ],
+            "obj": [
+              "obj",
+              "a"
+            ]
+          }
+        ],
+        "B": []
+      },
+      "sent": {
+        "A": [
+          {
+            "ref": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "via": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "msg": "x"
+          },
+          {
+            "ref": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "via": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "msg": "z"
+          },
+          {
+            "ref": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "via": [
+              "obj",
+              "a"
+            ],
+            "msg": "w"
+          }
+        ],
+        "B": []
+      },
+      "withdrawals": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      }
+    }
+  },
+  {
+    "action": "Deliver",
+    "vars": {
+      "cells": {
+        "[\"obj\",\"a\"]": {
+          "k": "obj",
+          "vat": "A"
+        },
+        "[\"obj\",\"bob\"]": {
+          "k": "obj",
+          "vat": "B"
+        },
+        "[\"q\",\"A\",[\"m\",\"x\"]]": {
+          "k": "fwd",
+          "vat": "A",
+          "to": [
+            "obj",
+            "a"
+          ]
+        },
+        "[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]": {
+          "k": "res",
+          "vat": "A",
+          "for": [
+            "q",
+            "A",
+            [
+              "m",
+              "x"
+            ]
+          ]
+        },
+        "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
+          "k": "fwd",
+          "vat": "B",
+          "to": [
+            "imp",
+            "B",
+            "A",
+            [
+              "obj",
+              "a"
+            ]
+          ]
+        },
+        "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "bob"
+            ]
+          },
+          "peer": "B",
+          "isProm": false,
+          "listened": false
+        },
+        "[\"imp\",\"B\",\"A\",[\"obj\",\"a\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "B",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "a"
+            ]
+          },
+          "peer": "A",
+          "isProm": false,
+          "listened": false
+        }
+      },
+      "chan": {
+        "[\"A\",\"B\"]": [],
+        "[\"B\",\"A\"]": []
+      },
+      "delivered": {
+        "a": [
+          "w"
+        ],
+        "bob": [
+          "x"
+        ]
+      },
+      "deposits": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      },
+      "history": [
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "send z"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "deliver x to bob"
+        },
+        {
+          "msg": [
+            "fulfill",
+            "B",
+            "A",
+            [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "B",
+          "peer": "A",
+          "label": "fulfill export"
+        },
+        {
+          "msg": [
+            "deliver",
+            "B",
+            "A",
+            "z",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "fulfill",
+            "B",
+            "A",
+            [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "A",
+          "peer": "B",
+          "label": "fulfill export"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "resolve"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "send w"
+        },
+        {
+          "msg": [
+            "deliver",
+            "B",
+            "A",
+            "z",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "send z"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "deliver w to a"
+        }
+      ],
+      "runq": {
+        "A": [
+          {
+            "k": "app",
+            "msg": "z",
+            "ans": [
+              "none"
+            ],
+            "obj": [
+              "obj",
+              "a"
+            ]
+          }
+        ],
+        "B": []
+      },
+      "sent": {
+        "A": [
+          {
+            "ref": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "via": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "msg": "x"
+          },
+          {
+            "ref": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "via": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "msg": "z"
+          },
+          {
+            "ref": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "via": [
+              "obj",
+              "a"
+            ],
+            "msg": "w"
+          }
+        ],
+        "B": []
+      },
+      "withdrawals": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      }
+    }
+  },
+  {
+    "action": "Deliver",
+    "vars": {
+      "cells": {
+        "[\"obj\",\"a\"]": {
+          "k": "obj",
+          "vat": "A"
+        },
+        "[\"obj\",\"bob\"]": {
+          "k": "obj",
+          "vat": "B"
+        },
+        "[\"q\",\"A\",[\"m\",\"x\"]]": {
+          "k": "fwd",
+          "vat": "A",
+          "to": [
+            "obj",
+            "a"
+          ]
+        },
+        "[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]": {
+          "k": "res",
+          "vat": "A",
+          "for": [
+            "q",
+            "A",
+            [
+              "m",
+              "x"
+            ]
+          ]
+        },
+        "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
+          "k": "fwd",
+          "vat": "B",
+          "to": [
+            "imp",
+            "B",
+            "A",
+            [
+              "obj",
+              "a"
+            ]
+          ]
+        },
+        "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "A",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "bob"
+            ]
+          },
+          "peer": "B",
+          "isProm": false,
+          "listened": false
+        },
+        "[\"imp\",\"B\",\"A\",[\"obj\",\"a\"]]": {
+          "k": "remote",
+          "ls": {
+            "$set": []
+          },
+          "vat": "B",
+          "to": {
+            "t": "export",
+            "pos": [
+              "obj",
+              "a"
+            ]
+          },
+          "peer": "A",
+          "isProm": false,
+          "listened": false
+        }
+      },
+      "chan": {
+        "[\"A\",\"B\"]": [],
+        "[\"B\",\"A\"]": []
+      },
+      "delivered": {
+        "a": [
+          "w",
+          "z"
+        ],
+        "bob": [
+          "x"
+        ]
+      },
+      "deposits": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      },
+      "history": [
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "x",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "bob"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver x on A:bob"
+        },
+        {
+          "msg": [
+            "deliver",
+            "A",
+            "B",
+            "z",
+            {
+              "t": "answer",
+              "pos": [
+                "m",
+                "x"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "send z"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "B",
+          "peer": "B",
+          "label": "deliver x to bob"
+        },
+        {
+          "msg": [
+            "fulfill",
+            "B",
+            "A",
+            [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "B",
+          "peer": "A",
+          "label": "fulfill export"
+        },
+        {
+          "msg": [
+            "deliver",
+            "B",
+            "A",
+            "z",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "send",
+          "proc": "B",
+          "peer": "A",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [
+            "fulfill",
+            "B",
+            "A",
+            [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "A",
+          "peer": "B",
+          "label": "fulfill export"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "resolve"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "send w"
+        },
+        {
+          "msg": [
+            "deliver",
+            "B",
+            "A",
+            "z",
+            {
+              "t": "export",
+              "pos": [
+                "obj",
+                "a"
+              ]
+            }
+          ],
+          "type": "deliver",
+          "proc": "A",
+          "peer": "B",
+          "label": "op:deliver z on A:ans(x)"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "send z"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "deliver w to a"
+        },
+        {
+          "msg": [],
+          "type": "local",
+          "proc": "A",
+          "peer": "A",
+          "label": "deliver z to a"
+        }
+      ],
+      "runq": {
+        "A": [],
+        "B": []
+      },
+      "sent": {
+        "A": [
+          {
+            "ref": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "via": [
+              "imp",
+              "A",
+              "B",
+              [
+                "obj",
+                "bob"
+              ]
+            ],
+            "msg": "x"
+          },
+          {
+            "ref": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "via": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "msg": "z"
+          },
+          {
+            "ref": [
+              "q",
+              "A",
+              [
+                "m",
+                "x"
+              ]
+            ],
+            "via": [
+              "obj",
+              "a"
+            ],
+            "msg": "w"
+          }
+        ],
+        "B": []
+      },
+      "withdrawals": {
+        "A": {
+          "$set": []
+        },
+        "B": {
+          "$set": []
+        }
+      }
+    }
+  }
+]
