@@ -1,0 +1,69 @@
+G1 SURVIVED -- defensive guard OrdRoute OTHER made loud
+G10 SURVIVED -- OrdDeliverDeposit / Withdraw more than one match made loud
+G11 SURVIVED -- Decode of a give inside a deposit made loud
+G2 SURVIVED -- defensive guard OrdNotify OTHER made loud
+G3 SURVIVED -- defensive guard OrdResolvePending non-pending made loud
+G4 SURVIVED -- defensive guard OrdResolveRemote non-remote made loud
+G5 SURVIVED -- defensive guard OrdSendMsg OTHER made loud
+G6 SURVIVED -- defensive guard OrdRecvDeliver non-obj made loud
+G7 SURVIVED -- defensive guard OrdDeliverResolve non-res made loud
+G8 SURVIVED -- OrdRecvListen obj conjunct made loud
+G9 SURVIVED -- OrdNewCell overwrite made loud
+M01 KILLED(49): handoffp[err] -- Receive takes the newest message of a session (LIFO), ORD-SES-1
+M01b KILLED(47): handoffp[err] -- Receive may take the second message when it is a no-answer deliver (overtaking), ORD-SES-1
+M02 KILLED(5): local[P2PFifo] -- Deliver runs the newest run-queue item, ORD-VAT-3
+M02b KILLED(3): local[E2EFifo] -- Deliver may run the second item when both are no-answer app items, ORD-VAT-3
+M03 KILLED(49): handoffp[err] -- a send prepends to the session, ORD-SES-1
+M04 KILLED(5): local[P2PFifo] -- routing prepends to the run queue, ORD-VAT-1
+M05 KILLED(3): local[E2EFifo] -- routing onto a pending promise prepends to its queue, ORD-REF-3
+M06 KILLED(3): local[E2EFifo] -- queued messages routed in reverse order, ORD-PROM-1 / ORD-REF-3
+M07 SURVIVED -- ORD-PROM-2 forced: always notify before routing the queue
+M08 SURVIVED -- ORD-PROM-2 forced: always route the queue before notifying
+M09 KILLED(1): twolisten.w-NoTwoListeners[witness lost] -- ORD-RES-2 pending forced: never defer
+M10 KILLED(3): handoffp.w-NoPromiseGift[witness lost] -- ORD-RES-2 pending forced: always defer
+M11 KILLED(1): chain.w-NoRemoteListener[witness lost] -- ORD-RES-2 remote promise forced: never defer
+M12 KILLED(4): handoffp.w-NoPromiseGift[witness lost] -- ORD-RES-2 remote promise forced: always defer
+M13 SURVIVED -- ORD-SEND-3 forced: rm always None
+M14 SURVIVED -- ORD-SEND-3 forced: rm always the resolver
+M15 SURVIVED -- ORD-RES-5 give forced: rm always None
+M16 SURVIVED -- ORD-RES-5 give forced: rm always the resolver
+M17 SURVIVED -- ORD-LSN-1 Listen never enabled
+M18 SURVIVED -- ORD-NOTIFY order of several listeners fixed (CHOOSE one)
+M19 KILLED(3): handoffp[DoneNotified] -- ORD-LSN-3 dropped: a defer onto a remote promise does not listen
+M20 KILLED(10): handoffp[FwdStable] -- ORD-LSN-1 does not set listened
+M21 KILLED(6): bounce[err] -- ORD-LSN-1 guard: listen also on non-promise presences
+M22 SURVIVED -- ORD-LSN-2: e = t always adds the listener even for an object (drop the obj conjunct)
+M23 KILLED(2): bounce[err] -- ORD-LSN-2: e = t notifies instead of adding the listener
+M24 KILLED(1): bounce[DEADLOCK] -- ORD-SEND-3: listened FALSE although rm is the resolver
+M25 SURVIVED -- ORD-RES-5 give: listened TRUE although rm is None
+M26 KILLED(2): bouncep[DoneNotified] -- ORD-PROM-3: listeners not notified on remote resolution
+M27 KILLED(1): bounce[DoneNotified] -- ORD-PROM-1: listeners not notified (route only)
+M28 KILLED(1): bounce[DoneDelivered] -- ORD-PROM-1: queued messages dropped
+M29 KILLED(1): bounce[DoneNotified] -- ORD-RECV-1: resolve-me listener not registered on the answer
+M30 KILLED(1): handoff[DoneNotified] -- ORD-RECV-3: withdraw's resolve-me listener not registered
+M31 KILLED(4): bounce[DoneNotified] -- ORD-PROM-3: no shortening (cell stays remote, listeners notified)
+M32 KILLED(1): handoff[DoneDelivered] -- ORD-GIFT-1: the deposit turn never resolves a waiting withdraw
+M32x50 KILLED(3): handoffp[DoneDelivered] -- deadlocking mutant M32 combined with M50 (Terminating always enabled)
+M33 KILLED(1): handoff[GiftWaits] -- ORD-GIFT-2: the withdraw resolves on a deposit still on the run queue (not waiting for its turn)
+M34 KILLED(1): handoff[DoneDelivered] -- ORD-GIFT-2: the withdraw turn never resolves (only the deposit turn does)
+M35 KILLED(3): chain[FieldTypes] -- ORD-RES-3: deposit names the gift always as export (wrong kind for a question)
+M36 KILLED(4): bouncep[FieldTypes] -- ORD-RES-4: own-reference fulfill always as export (wrong kind for a question)
+M37 KILLED(3): bounce[FieldTypes] -- ORD-RES-4 replaced by a handoff to the listener itself (peer = u treated as third party)
+M38 KILLED(3): handoff[DoneDelivered] -- ORD-RES-3 give names the notifier as Exporter
+M39 KILLED(3): local[err] -- ORD-RES-1: an object fulfilled as import-promise
+M40 SURVIVED -- ORD-RES-2: a pending promise fulfilled as import-object
+M41 SURVIVED -- ORD-RES-1: object fulfilled at the unshortened cell c, not End
+M42 KILLED(1): twolisten[DEADLOCK] -- ORD-RES-5 / ORD-REF-2: an existing imported cell is re-created, not used unchanged
+M43 SURVIVED -- ORD-REF-2: import-promise decoded with isProm FALSE
+M44 KILLED(3): bounce.w-E2EFifoBounce[witness lost] -- ORD-DLV-1: the answer resolves to the target object itself (wrong target)
+M45 KILLED(5): localchain[err] -- ORD-DLV-1: resolve the answer before sending the turn's message
+M46 KILLED(1): bounce.w-NoShortening[witness lost] -- ORD-SEND-4: via recorded as the reference, not End
+M47 KILLED(2): bounce.w-E2EFifoBounce[witness lost] -- ORD-SEND-4: ref recorded as End (via), not the reference
+M48 KILLED(6): bounce[err] -- ORD-SEND-1: the 'after sent' guard dropped
+M49 KILLED(1): bounce[P2PFifo] -- ORD-SEND-1: a message may be sent twice
+M50 SURVIVED -- ORD-TERM-1: Terminating enabled in every state
+M51 SURVIVED -- ORD-PROM-3: notify with the resolved cell c rather than c2 (End is the same)
+M52 SURVIVED -- ORD-PROM-1: route the queue by p rather than c (End is the same)
+M53 SURVIVED -- ORD-RECV-1: routing a no-answer deliver goes to a pending target's queue head (prepend) only on receipt: deliver with answer to End skipped -> obj t
+M54 SURVIVED -- ORD-HIST-1: route records carry the wrong flow
+M55 SURVIVED -- ORD-HIST-1: receipt records not appended
