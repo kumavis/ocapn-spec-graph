@@ -4,7 +4,9 @@
 > the method, after the node edit has been made, declared a clarification or
 > a behaviour change, and `plan` said "selective path available". Followed by
 > the coordinator's `redfirst` run and, if the change is captured, by
-> `selective-code.md`.
+> `selective-code.md`. Also step 2 of a blind reimplementation, followed by
+> `implementer.md` and the coordinator's `compare` run, whose cross-check C
+> (new checks on the old code) takes the place of `redfirst`.
 > **Fill in** `<workflow>`, `<project-root>`, `<unit>`, `<node-file>`,
 > `<dependencies>`, `<scratch-dir>` (a fresh directory outside the project,
 > used by this agent only), `<req-ids>` (the requirement IDs changed, added or
@@ -37,6 +39,9 @@ with the new text, touching only what cites `<req-ids>`:
    it is. Every test name starts with the requirement IDs it checks: the
    red-first run decides by those names which changed IDs a failing test
    captures, so a test of a changed requirement must cite that requirement.
+   Bring the cases of `check/compare.ts` (see `check-writer.md`) in line too:
+   cases for added IDs, `ids` that name the changed requirements wherever
+   they decide an outcome.
 2. For a behaviour change, make sure at least one test tells old from new: it
    passes only under the new text. Use the vector the edit came with.
 3. Typecheck (`npx tsc --noEmit -p <project-root>`; only errors in `check/`

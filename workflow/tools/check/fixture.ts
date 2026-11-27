@@ -2,9 +2,67 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { run, type RunResult } from '../specgraph.ts';
+import { spawnSync } from 'node:child_process';
+import { run, runAsync, type RunResult } from '../specgraph.ts';
 
 export const REPO = path.resolve(import.meta.dirname, '..', '..');
+
+/** Run a command through the CLI's asynchronous entry (mutate, compare), with options for tests. */
+export function runIn(f: Fixture, args: string[], extra: Record<string, unknown> = {}): Promise<RunResult> {
+  return runAsync(['--root', f.root, ...args], f.root, { extra });
+}
+
+/** A fresh directory for the temporary trees of one run, so the test can see what is left in it. */
+export function workDir(): string {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'specgraph-work-'));
+}
+
+/** Live processes whose working directory or command line lies inside `dir` (a zombie counts as gone). */
+export function processesIn(dir: string): { pid: number; cmd: string }[] {
+  const out: { pid: number; cmd: string }[] = [];
+  const real = fs.realpathSync(dir);
+  for (const e of fs.readdirSync('/proc')) {
+    if (!/^\d+$/.test(e) || Number(e) === process.pid) continue;
+    try {
+      if (/^\d+ \(.*\) Z/.test(fs.readFileSync(`/proc/${e}/stat`, 'utf8'))) continue;
+      const cwd = fs.readlinkSync(`/proc/${e}/cwd`);
+      const cmd = fs.readFileSync(`/proc/${e}/cmdline`, 'utf8').split('\0').join(' ');
+      if (cwd === real || cwd.startsWith(real + path.sep) || cmd.includes(real) || cmd.includes(dir)) out.push({ pid: Number(e), cmd });
+    } catch {
+      // the process ended while we looked
+    }
+  }
+  return out;
+}
+
+/** Wait (up to 5 s) until no process lies inside `dir`; returns the ones still there. */
+export async function settled(dir: string): Promise<{ pid: number; cmd: string }[]> {
+  const deadline = Date.now() + 5000;
+  let left = processesIn(dir);
+  while (left.length > 0 && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 50));
+    left = processesIn(dir);
+  }
+  return left;
+}
+
+/** Run git in the fixture (a repository of its own, with a fixed identity). */
+export function gitIn(f: Fixture, ...args: string[]): string {
+  const r = spawnSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.org', '-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', ...args], { cwd: f.root, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
+  return r.stdout.trim();
+}
+
+/** Make the fixture a git repository and commit everything in it. */
+export function gitCommitAll(f: Fixture, message: string): string {
+  if (!f.exists('.git')) {
+    gitIn(f, 'init', '-q');
+    f.write('.gitignore', 'node_modules\n');
+  }
+  gitIn(f, 'add', '-A');
+  gitIn(f, 'commit', '-q', '-m', message);
+  return gitIn(f, 'rev-parse', 'HEAD');
+}
 
 export interface Fixture {
   root: string;

@@ -7,12 +7,15 @@
 > `<scratch-dir>` of its own, outside the project.
 > **May read** everything, including the agents' reports and the files they
 > hand over. It writes the spec's authored records and holes, has gap-closing
-> tests ported, locks and commits. It never edits generated code by hand.
+> tests ported, runs the tool (`mutate`, `compare`, the locks), and commits.
+> It never edits generated code by hand.
 
 Read `<workflow>/README.md` completely before starting, and every brief you
 are about to use.
 
 ## Full generation of a unit
+
+This is also the third tier of a change (full regeneration, below).
 
 1. **Spec.** Spawn `spec-author.md` (new node) or `spec-reviser.md`
    (existing node) with the authored inputs: decisions with their rulings,
@@ -26,21 +29,33 @@ are about to use.
    yourself. Adjudicate every disagreement from the spec: a code fault →
    regenerate the code; a misread → the check writer's test is wrong; an
    ambiguity → fix the node (spec reviser) and regenerate what it touched.
-   Record each ruling as a hole. Commit.
+   Record each ruling as a hole. If the unit had a committed generation, run
+   `compare <unit>` now, before committing anything under `gen/<unit>/`
+   (the old generation is what `HEAD` holds; if you committed already, name
+   the old generation's commit with `--ref`), and rule on what it reports
+   ("Comparisons", below). Commit, `compare.json` included.
 3. **Adversarial review.** Spawn `adversary-code.md` and `adversary-checks.md`
-   in parallel, fresh agents.
+   in parallel, fresh agents. Tell the check adversary how many parallel jobs
+   `mutate` may use (`--jobs`) and its sample size, so that it fits its
+   budget; it runs `mutate` itself, which writes only
+   `gen/<unit>/mutation.json`.
 4. **Findings.** Adjudicate each (below) and record it as a hole, dismissed
    ones included. Spawn `port-tests.md` for the accepted tests (they become
-   `adv-` files); regenerate code for code faults (implementer, or
+   `adv-` files) — for a `gap` survivor, the killing test the check
+   adversary wrote; regenerate code for code faults (implementer, or
    `selective-code.md` where the selective path applies); fix spec defects in
-   the node. Commit.
+   the node. Re-run `mutate <unit>` yourself once the `adv-` tests are in:
+   the check hash changed, so the outcomes are run again, and a gap whose
+   test kills it is no longer a survivor. Commit.
 5. **Repeat 3–4** with fresh reviewers until a round finds nothing.
 6. **Adjudication review.** Spawn `adjudication-review.md` with the ids of
    the unit's hole records that carry a ruling or dismissal, and nothing else
    from you. Settle each disagreement it reports with the owner, and record
    the outcome in the hole; a reversed ruling reopens the work it dismissed.
 7. **Lock.** `lock <unit>` (a full lock: the patch counter returns to 0).
-   Commit.
+   Read its warnings: no `mutation.json`, a stale one, unclassified or `gap`
+   survivors, or a replaced generation with no comparison mean a step was
+   skipped; go back to it rather than committing the lock. Commit.
 
 Units are generated in the build order `status` prints. When a unit's
 `## Contract` changed, the unit itself takes a full generation; once it is
@@ -50,6 +65,16 @@ dependency hashes change. One that fails takes a full generation.
 
 ## Changing a requirement
 
+First choose the tier (the method, "Changing a requirement"): a **selective
+patch** when `plan` allows the selective path and nothing in "When this path
+does not apply" holds; a **blind reimplementation** when the code should not
+be patched but the checks of the unchanged requirements can stand (the
+contract is unchanged and the lock has per-requirement hashes); a **full
+regeneration** otherwise. Steps 1–3 below are common to all three; step 3
+decides.
+
+### Selective patch
+
 1. **Confirm the reading.** When the owner's instruction is terse, restate the
    change you will make (requirement IDs, old and new behaviour, the vector
    that tells them apart) and get it confirmed before editing the spec.
@@ -57,13 +82,15 @@ dependency hashes change. One that fails takes a full generation.
    `decided` only for what the owner actually said), edit the node — promoting
    the unit's unpromoted `adv-` tests in the same revision — and declare the
    edit a clarification or a behaviour change. Commit.
-3. **Plan.** Run `plan <unit>`. On "full regeneration required", run a full
-   generation (and, for a contract change, recheck the dependants it names
-   after the lock). Otherwise check the items of "When this path does not
-   apply" in the method that the tool cannot see (a property over all inputs,
-   a resource bound, removed behaviour); if one applies, run a full
-   generation instead. Heed a `warnChanged` or `warnPatches` warning: a full
-   generation is advised.
+3. **Plan.** Run `plan <unit>`. On "full regeneration required", take a blind
+   reimplementation if the contract is unchanged and the lock has
+   per-requirement hashes (the reasons are the patch counter or the changed
+   fraction), else a full regeneration (and, for a contract change, recheck
+   the dependants it names after the lock). Otherwise check the items of
+   "When this path does not apply" in the method that the tool cannot see (a
+   property over all inputs, a resource bound, removed behaviour); if one
+   applies, take a blind reimplementation instead. Heed a `warnChanged` or
+   `warnPatches` warning: one of the other tiers is advised.
 4. **Checks.** Spawn `selective-checks.md` with the changed IDs and the
    "checks to regenerate" `plan` printed. It writes the checks and stops; it
    does not run them against the code as proof.
@@ -73,7 +100,7 @@ dependency hashes change. One that fails takes a full generation.
    - **not captured**: for a declared clarification, go to step 7 and lock
      with `lock --clarification <unit>`; for a behaviour change, the checks do
      not capture it: have a distinguishing test written (`selective-checks.md`
-     again) and rerun `redfirst`, or run a full generation;
+     again) and rerun `redfirst`, or take a blind reimplementation;
    - **unrelated failures**: stop; find out whether the regenerated checks
      broke something (back to the check writer) or the old code was already
      wrong (a `code-fault` hole), and do not proceed selectively until it is
@@ -87,16 +114,56 @@ dependency hashes change. One that fails takes a full generation.
    briefs, narrowed), findings as in a full generation, the adjudication
    review of the new rulings, then `lock --selective <unit>` (after a
    captured change) or `lock --clarification <unit>` (after a clarification).
-   If `lock --selective` warns that implementation files changed which cite
-   none of the changed IDs, find out why before you commit. Commit.
+   Run `mutate <unit>` again first (the check adversary's narrow pass does,
+   with `--only` the mutants of the files it rewrote): the lock warns while
+   `mutation.json` is stale. If `lock --selective` warns that implementation
+   files changed which cite none of the changed IDs, find out why before you
+   commit. Commit.
 
 `lock --selective` refuses without a captured `redfirst.json` for the node as
 it now stands, when the contract changed, when the cumulative changed
 fraction is above `maxChanged` (0.40), or beyond `maxPatches` (5);
 `lock --clarification` refuses when any implementation file changed. When
-either refuses for a threshold or the contract, run a full generation; a full
-lock resets the patch counter and the changed set. Use a full lock only after
-a full generation.
+either refuses for a threshold, take a blind reimplementation; for the
+contract, a full regeneration. A full lock resets the patch counter and the
+changed set; use it only after a blind reimplementation or a full
+regeneration.
+
+### Blind reimplementation
+
+The code is rebuilt from the spec alone; the checks of the unchanged
+requirements stand; the comparison with the old generation is the evidence.
+
+1. **Confirm, record, edit, plan** as steps 1–3 above. `plan <unit>` must
+   name the changed IDs (the lock has per-requirement hashes) and the
+   contract must be unchanged. Commit the spec only: nothing under
+   `gen/<unit>/` may be committed until `compare` has run, since the old
+   generation is what `HEAD` holds (otherwise name it with `--ref`).
+2. **Checks.** Spawn `selective-checks.md` with the changed IDs and the
+   "checks to regenerate", as in a selective patch; it also brings the cases
+   of `check/compare.ts` for those IDs into line. No `redfirst`: cross-check
+   C of the comparison is the red-first evidence.
+3. **Code.** Remove the unit's implementation files (everything in
+   `gen/<unit>/` outside `check/`, except the records `lock.json`,
+   `mutation.json`, `compare.json`) and spawn `implementer.md`. It sees only
+   the spec: not the checks, not the old code, not the git history. Run
+   `check <unit> --allow-unlocked-changes` yourself; adjudicate failures as
+   in a full generation.
+4. **Compare.** `compare <unit>`; rule on its report ("Comparisons", below).
+   For a behaviour change, C must show at least one expected failure citing
+   a changed ID; if it shows none, the regenerated checks do not tell old
+   from new: back to step 2.
+5. **Full adversarial review** (both adversary briefs, not narrowed),
+   findings, the adjudication review, as steps 3–6 of a full generation.
+6. **Lock** with `lock <unit>`: no old code survives, so the patch counter
+   returns to 0. Commit; the old generation stays in the history.
+
+### Full regeneration
+
+A full generation of the unit (above), from step 1, with the comparison in
+its step 2. The old checks and code are removed together; B and C of the
+comparison then pit the whole old suite against the new code and the whole
+new suite against the old code.
 
 ## Changing a constraint
 
@@ -115,13 +182,53 @@ evidence; the unit must still be in `recheck`). Commit.
   implementer gets failing test names and expected-versus-actual output,
   nothing more; a check writer gets no code; the adjudication reviewer gets no
   messages of yours beyond the hole ids).
-- Keep the machine load in mind: timing tests and mutation harnesses compete
-  for cores. Do not start more parallel suites than the machine has cores to
-  spare; tell adversaries how many parallel jobs they may run.
+- Keep the machine load in mind: timing tests, `mutate` and `compare`
+  compete for cores. Do not start more parallel suites than the machine has
+  cores to spare; tell the check adversary the `--jobs` it may use. `mutate`
+  refuses a concurrency at which the unmodified suite fails.
 - No agent reads another agent's scratch directory. Hand files over
   explicitly (copy them into `spec/holes/evidence/<unit>/` or into the
   receiving agent's scratch directory).
-- After an agent finishes, check that it left no processes running.
+- After an agent finishes, check that it left no processes running. The
+  tool's own runs (tests, mutants, comparisons) kill their process groups;
+  an agent's hand-made runs may not.
+
+## Comparisons
+
+`compare <unit>` reports three cross-checks and a verdict. Rule on each item:
+
+- an **unexplained difference** (A): a case whose outcome differs although
+  none of the requirement IDs it names changed;
+- a **B finding**: an old test citing only unchanged IDs fails on the new
+  code — the new code broke something that was pinned, unless the old test
+  asserted what the spec does not promise;
+- a **C finding**: a new test citing only unchanged IDs fails on the old
+  code — the new suite asserts something unpromised, or the old code had a
+  fault nobody caught.
+
+Each becomes a hole (`found-by: differential`), with the case or the test as
+evidence. Either the behaviour is pinned — a new requirement and a vector
+that tells the readings apart, which means a node edit, checks for it, and
+`compare` again — or it is declared outside the contract (an
+`outside-contract` hole, resolved). A C finding that is an old fault is a
+resolved `code-fault`: the new generation is the remedy. Expected failures
+(citing a changed ID) need no ruling. A slowdown note from the bench is not a
+finding; look at it against the node's resource requirements.
+
+Keep or discard the new generation as a whole: never copy old files, or old
+behaviour, into it. If the rulings show it wrong, regenerate it. The old
+generation stays in the history; `compare --ref <commit>` compares against
+it again.
+
+## Mutation testing
+
+`mutate` is run by the check adversary (and by you after porting tests); its
+survivors are classified with `--classify`. Read the classifications in
+`mutation.json` as rulings: an `equivalent` must name the behaviour the node
+does not state, an `unpromised` is a spec gap and gets a hole, a `gap` gets a
+`check-gap` hole whose evidence is the killing test, and the test is ported
+as an `adv-` file. The adjudication reviewer reads the hole records, and
+`mutation.json` for the equivalents, which need no hole each.
 
 ## Adjudicating findings
 

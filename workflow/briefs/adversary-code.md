@@ -59,6 +59,18 @@ B. THE NODE CONTRADICTS ITSELF or promises something impossible or genuinely
    well-typed caller could pass that tells them apart, plus what the
    implementation does.
 
+One instrument when the unit has earlier generations in the project's git
+history: an earlier generation is a second implementation of nearly the same
+spec. Clone the repository into `<scratch-dir>` (`git clone <repository>
+<scratch-dir>/clone`), copy the current `gen/<unit>/` over the clone's if it
+is not committed yet, and run
+`node <workflow>/tools/specgraph.ts --root <scratch-dir>/clone/<project path> compare <unit> --ref <earlier commit>`
+there (never in the project: it writes `compare.json`). Its unexplained
+differences, and the B and C findings, are where one generation or the other
+departs from requirements that did not change: candidates for A or B
+findings, each to be confirmed against the node and proven by a test of your
+own. A difference the node does not decide is a B finding, not an A one.
+
 Evidence rules — a finding counts ONLY with:
 - for A: a minimal standalone test file (`node:test`, importing the unit by
   absolute path) that FAILS against the current implementation, its name
@@ -78,5 +90,6 @@ alive and kill them.
 
 Final report: (1) confirmed A findings with test file paths and output;
 (2) B findings; (3) the attack areas you covered and how (harness sizes, case
-counts), so a clean area is distinguishable from an unexamined one; (4) areas
-you did not get to.
+counts, any `compare` against an earlier generation and its ref), so a clean
+area is distinguishable from an unexamined one; (4) areas you did not get
+to.

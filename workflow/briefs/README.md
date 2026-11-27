@@ -12,20 +12,21 @@ the role may and may not read.
 | `coordinator.md` | coordinator | always: the playbook of the session that runs the workflow |
 | `spec-author.md` | spec author | a new behaviour node is written (full generation, step 1) |
 | `spec-reviser.md` | spec reviser | an existing node absorbs rulings, decisions, holes, `adv-` tests to promote or a dependency's changed contract (full generation, step 1; the node edit before "Changing a requirement", when delegated) |
-| `implementer.md` | implementer | full generation, step 2, in parallel with the check writer |
-| `check-writer.md` | check writer | full generation, step 2, in parallel with the implementer |
-| `adversary-code.md` | adversarial code reviewer | full generation, step 3, each round; narrowed in "Changing a requirement", step 6 |
-| `adversary-checks.md` | adversarial check reviewer (mutation testing) | as `adversary-code.md`, alongside it |
+| `implementer.md` | implementer | full generation, step 2, in parallel with the check writer; the code of a blind reimplementation |
+| `check-writer.md` | check writer | full generation, step 2, in parallel with the implementer: the tests and `check/compare.ts` |
+| `adversary-code.md` | adversarial code reviewer | full generation, step 3, each round; narrowed in "Changing a requirement", step 6; may use `compare` against an earlier generation |
+| `adversary-checks.md` | adversarial check reviewer | as `adversary-code.md`, alongside it: runs `mutate`, writes semantic mutants, classifies every survivor, writes a killing test for each gap |
 | `port-tests.md` | check writer | full generation, step 4: accepted adversary tests join the unit's checks as `adv-` files |
 | `adjudication-review.md` | adjudication reviewer | full generation, step 5, and "Changing a requirement", step 6: the coordinator's rulings, read against the node, before the lock |
-| `selective-checks.md` | check writer | "Changing a requirement", step 2: new checks for the changed IDs `plan` lists, written but not run; the coordinator then runs `redfirst` |
+| `selective-checks.md` | check writer | "Changing a requirement", step 2: new checks (and `check/compare.ts` cases) for the changed IDs `plan` lists, written but not run; the coordinator then runs `redfirst` (selective patch) or, after the code is rewritten, `compare` (blind reimplementation) |
 | `selective-code.md` | implementer | "Changing a requirement", steps 4–5: rewrite the files citing the requirements `redfirst` captured; also the files a failing `recheck` names |
 
 Blindness rules, common to all briefs:
 
 - the implementer never reads checks;
 - the check writer never reads the implementation (it imports and runs it);
-- adversaries read everything but write nothing in the project;
+- adversaries read everything but write nothing in the project, except the
+  evidence the tool writes for them (`mutation.json`, through `mutate`);
 - a selective implementer may see failing test names and expected-versus-actual
   output, never test source;
 - the adjudication reviewer took no part in the unit and sees the node and the

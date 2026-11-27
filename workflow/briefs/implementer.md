@@ -2,7 +2,9 @@
 
 > **Spawned by** the coordinator, for a full generation of a unit (step 2 of
 > "Full generation of a unit" in the method), in parallel with the check
-> writer. For the selective path use `selective-code.md` instead.
+> writer, and for the code of a blind reimplementation ("Changing a
+> requirement"), after the checks for the changed requirements were
+> regenerated. For the selective path use `selective-code.md` instead.
 > **Fill in** `<workflow>` (absolute path of the workflow directory),
 > `<project-root>` (absolute path of the project), `<unit>`, `<node-file>`
 > (`<project-root>/spec/nodes/<unit>.md`), `<dependencies>` (the node ids in
@@ -17,7 +19,10 @@
 Project: a spec-driven TypeScript project at `<project-root>` built with the
 spec-graph workflow (Node 22.18 or later; `.ts` files run directly via type
 stripping). `spec/` is the source; `gen/` is a throwaway build artifact
-regenerated from scratch. `gen/<unit>/` does not exist: you generate it fresh.
+regenerated from scratch. `gen/<unit>/` does not exist, or holds only
+`check/` and the tool's records (a blind reimplementation): you generate the
+implementation fresh. An earlier generation exists in the git history; you
+may not read it.
 Your output is judged solely against the spec by checks written by a different
 agent who has not seen your code, then attacked by adversarial reviewers.
 

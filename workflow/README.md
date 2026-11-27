@@ -49,8 +49,12 @@ gen/<id>/index.ts       the generated unit: exactly the node's contract
 gen/<id>/*.ts           its internals
 gen/<id>/check/*.test.ts
                         its checks; adv-*.test.ts are gap-closing tests from adversaries
+gen/<id>/check/compare.ts
+                        the cases that compare one generation of the unit with another
 gen/<id>/lock.json      written by the tool
 gen/<id>/redfirst.json  written by the tool during a selective change: the red-first evidence
+gen/<id>/mutation.json  written by the tool: the outcomes of mutation testing and the survivors' classes
+gen/<id>/compare.json   written by the tool: the comparison with the previous generation
 .upstream/<name>/       not committed: clones of the pinned sources, written by
                         fetch-upstream, so the tool can verify upstream hashes
 ```
@@ -70,6 +74,8 @@ gen/<id>/redfirst.json  written by the tool during a selective change: the red-f
    "spec:plan":     "node ../workflow/tools/specgraph.ts --root . plan",
    "spec:redfirst": "node ../workflow/tools/specgraph.ts --root . redfirst",
    "spec:recheck":  "node ../workflow/tools/specgraph.ts --root . recheck",
+   "spec:mutate":   "node ../workflow/tools/specgraph.ts --root . mutate",
+   "spec:compare":  "node ../workflow/tools/specgraph.ts --root . compare",
    "spec:trace":    "node ../workflow/tools/specgraph.ts --root . trace",
    "spec:impact":   "node ../workflow/tools/specgraph.ts --root . impact",
    "spec:holes":    "node ../workflow/tools/specgraph.ts --root . holes",
@@ -87,7 +93,9 @@ gen/<id>/redfirst.json  written by the tool during a selective change: the red-f
 
 The tools need Node 22.18 or later (they run as TypeScript through type
 stripping) and the `typescript` package (compiler API) available to them;
-`fetch-upstream` also needs `git`.
+`fetch-upstream` and `compare` also need `git`, and `compare` needs the
+project to be inside a git repository, since the previous generation of a
+unit is read from its history.
 
 ## Roles
 
@@ -98,7 +106,7 @@ stripping) and the `typescript` package (compiler API) available to them;
 | **Spec author / reviser** | Writes or revises a behaviour node from the authored inputs. | `spec-author.md`, `spec-reviser.md` |
 | **Implementer** | Writes `gen/<id>/*.ts` from the spec alone; never reads the checks. | `implementer.md`, `selective-code.md` |
 | **Check writer** | Writes `gen/<id>/check/` from the spec alone; never reads the implementation. | `check-writer.md`, `selective-checks.md`, `port-tests.md` |
-| **Adversarial reviewers** | Read everything, write nothing in the project; one attacks the code, one attacks the checks. | `adversary-code.md`, `adversary-checks.md` |
+| **Adversarial reviewers** | Read everything, write nothing in the project but the evidence the tool writes for them; one attacks the code, one attacks the checks with `mutate`. | `adversary-code.md`, `adversary-checks.md` |
 | **Adjudication reviewer** | A fresh agent that took no part in generating or reviewing the unit; before the lock, reads the coordinator's rulings against the node and reports those it disagrees with. | `adjudication-review.md` |
 
 `briefs/README.md` lists the briefs and when each is used. The blindness rules
@@ -128,7 +136,7 @@ Invalidation:
 
 | Change | Status | What regenerates |
 |---|---|---|
-| A node's body (requirements, vectors, decisions, introduction) | `stale-body` | that node's unit: fully, or by the selective path of "Changing a requirement" when `plan` allows it |
+| A node's body (requirements, vectors, decisions, introduction) | `stale-body` | that node's unit, in one of the three tiers of "Changing a requirement" |
 | A node's `## Open questions` section | — | nothing (it is not normative) |
 | A node's `## Contract` section | `stale-body`, and `stale-dep` for every dependant | that unit, fully; each dependant is rechecked and regenerated only if its check fails |
 | A constraint added, changed or removed | `recheck` for every in-scope locked unit | only the files that fail the constraint's check or the tests |
@@ -164,11 +172,36 @@ its dependants.
 ## Changing a requirement
 
 The table above is the coarse rule: any edit to a node's normative text marks
-the whole unit `stale-body`. This section is the process for making a change
-cheaply when that is sound: regenerate only the checks and the code that cite
-the changed requirements. The tool tells which requirements changed, gates
-the path on red-first evidence, and caps how far a unit may drift from its
-last full generation.
+the whole unit `stale-body`. The change is then made in one of three tiers,
+from the cheapest to the most thorough:
+
+| Tier | Code | Checks | Evidence | Lock |
+|---|---|---|---|---|
+| **Selective patch** | only the files citing the changed requirements, rewritten by an implementer who sees them | only the checks citing the changed requirements | red-first: the new checks fail on the old code (`redfirst`) | `lock --selective` (a patch) |
+| **Blind reimplementation** | all of it, from the spec alone, by an implementer who never sees the old code | only the checks for the changed requirements; the rest stand | the comparison with the old generation (`compare`) | `lock`: no old code survives, so the patch counter returns to 0 |
+| **Full regeneration** | all of it | all of them | the comparison with the old generation (`compare`) | `lock` |
+
+Which tier:
+
+- **selective patch** when `plan` says "selective path available" and no item
+  of "When this path does not apply" (below) holds;
+- **blind reimplementation** when the code should not be patched but the
+  checks of the unchanged requirements can stand: the patch counter or the
+  changed fraction is past its threshold, the change is a property over all
+  inputs, a resource bound or a removal of behaviour, or the unit is past a
+  warning threshold; and the `## Contract` section is unchanged and the lock has
+  per-requirement hashes, so that `plan` can name the checks to regenerate;
+- **full regeneration** when the `## Contract` section changed, the lock is
+  an old lock, the checks themselves are in question (most requirements
+  changed, mutation testing found the suite weak, `adv-` tests wait to be
+  promoted into the node), or the unit has never been generated.
+
+The two tiers that regenerate all the code end with a comparison of the new
+generation with the old one ("Comparing generations", below); the rest of
+this section is the selective patch. It regenerates only the checks and the
+code that cite the changed requirements. The tool tells which requirements
+changed, gates the path on red-first evidence, and caps how far a unit may
+drift from its last full generation.
 
 **What the lock records.** Beside the node hash, `lock.json` records a hash of
 each requirement's text (from its bold ID to the next requirement bullet or
@@ -241,7 +274,7 @@ The lock forms:
 
 | Form | When | Code changed? | `patches` | `changed` |
 |---|---|---|---|---|
-| `lock` | after a full generation | all of it | reset to 0 | reset to `[]` |
+| `lock` | after a blind reimplementation or a full regeneration | all of it | reset to 0 | reset to `[]` |
 | `lock --selective` | behaviour change captured red-first | only what failed | + 1 | grows |
 | `lock --clarification` | text changed, behaviour did not | none | same | same |
 | `recheck` | a constraint or a dependency's contract changed | none | same | same |
@@ -268,14 +301,14 @@ at or above `warnPatches` (default 3), and a selective path is closed beyond
 selective patches since the last full lock changed, added or removed. The
 **cumulative changed fraction** is the size of that set united with the IDs
 changed now, divided by the number of requirements in the node now: `status`
-and `plan` warn at or above `warnChanged` (0.25), where a full generation is
-advised, and above `maxChanged` (0.40) the selective path is closed. A
+and `plan` warn at or above `warnChanged` (0.25), where rebuilding the code
+(a blind reimplementation) is advised, and above `maxChanged` (0.40) the selective path is closed. A
 project overrides any threshold in `spec/config.json`, for example
 `{ "selective": { "maxPatches": 4 } }`; an unknown key or an out-of-range
 value is a graph error.
 
-**When this path does not apply**, regenerate the whole unit and run the full
-adversarial review instead. The tool closes the path itself for the first
+**When this path does not apply**, take one of the other two tiers and run
+the full adversarial review. The tool closes the path itself for the first
 three; the rest are judged by the coordinator before step 2:
 
 - the `## Contract` section changes (dependants are rechecked regardless);
@@ -287,8 +320,8 @@ three; the rest are judged by the coordinator before step 2:
   violates it;
 - the requirement is a resource bound (time, memory);
 - the change removes behaviour, so that old tests may all still pass;
-- the unit is past `warnPatches` or `warnChanged` with a full generation due
-  anyway. Code that survives many edits accumulates history; a clean rebuild
+- the unit is past `warnPatches` or `warnChanged`, with a rebuild of its code
+  due anyway. Code that survives many edits accumulates history; a clean rebuild
   from the spec is the remedy, and that it still passes is the proof the spec
   pins the behaviour.
 
@@ -308,6 +341,87 @@ reviewer agrees with the rulings, and `lock --selective textcodec` takes the
 patch counter from 0 to 1 and `generation.changed` to `[CODEC-DEC-3]`. Had
 the owner only reworded `CODEC-DEC-3`, `redfirst` would have found nothing
 failing and `lock --clarification textcodec` would have left both alone.
+
+## Comparing generations
+
+A blind reimplementation or a full regeneration replaces all of a unit's
+code. The old generation is still at hand: the unit's files as of the last
+commit. `compare <unit>` runs the two generations against each other to show
+that the difference in behaviour is exactly the difference in the spec. It
+compares the generation committed at a git ref (`--ref`, default `HEAD`)
+with the working tree, materialising the old one with git into a temporary
+directory; both run against the working tree's versions of the units they
+depend on.
+
+**Changed requirements** are the IDs whose text differs between the old
+generation's `lock.json` and the node now, added and removed IDs included.
+When the old lock is an old lock (no per-requirement hashes), every
+requirement counts as possibly changed, and the report says so.
+
+Three cross-checks:
+
+| Cross-check | Runs | A failure |
+|---|---|---|
+| **A. behaviour** | every case of the new generation's `check/compare.ts` against each generation, each in its own process, comparing canonical outcomes | a case whose outcome differs is **explained** when one of the requirement IDs it names changed, **unexplained** otherwise: the behaviour changed where the spec did not |
+| **B. old checks on new code** | the old generation's tests against the new implementation | a failing test whose name cites only unchanged IDs is a **finding**: the new code broke something that was pinned. Failures citing a changed ID are expected and listed apart |
+| **C. new checks on old code** | the new tests against the old implementation | a failing test citing only unchanged IDs is a **finding**: the new suite asserts something the spec did not promise, or the old code had a fault nobody caught. Failures citing a changed ID are expected: they are the red-first signal |
+
+The cases come from `gen/<unit>/check/compare.ts`, written by the check
+writer from the spec alone:
+
+```ts
+import type * as Unit from '../index.ts';
+export interface CompareCase { name: string; ids: readonly string[]; run(unit: typeof Unit): unknown; }
+export function cases(seed: number, count: number): Iterable<CompareCase>;
+export function bench(): Iterable<{ name: string; sizes: readonly number[]; run(unit: typeof Unit, n: number): unknown }>; // optional
+```
+
+`ids` are the requirement IDs a case exercises; `cases` must depend on its
+arguments only (`--seed`, default 1; `--cases`, default 2000), since the same
+cases are run against both generations. An outcome is what `run` returns, or
+what it throws, serialised canonically: primitives as themselves, with
+`undefined`, `-0`, `NaN`, infinities and `bigint`s tagged; a symbol by its
+registry key, or its description; typed arrays and buffers by their bytes;
+arrays element by element; plain objects by sorted keys; a thrown value as
+its constructor name and its `code`; anything else by a tagged description.
+Without a `check/compare.ts`, cross-check A is skipped with a note, and B and
+C still run.
+
+**Bench.** When `check/compare.ts` exports `bench`, each item runs at each
+size in both generations, alone: CPU time (`process.cpuUsage`), the minimum
+of 5 runs after a warm-up. A new generation more than twice as slow as the
+old at the largest size gets a slowdown note in the report, never a failure:
+resource bounds are the checks' business.
+
+The verdict is **clean** (no unexplained difference, no B or C finding) or
+**differences to rule on**, with the counts; only clean exits 0. A first
+generation (no implementation at the ref) has nothing to compare. Every
+unexplained difference and every B or C finding becomes a hole record
+(`found-by: differential`): either the behaviour is pinned, with a new
+requirement and a vector that tells the readings apart, or it is declared
+outside the contract. A C finding that is an old fault nobody caught is a
+resolved `code-fault`: the new generation is the remedy.
+
+**Whole units are selected, never merged.** After the rulings the new
+generation is kept as a whole. If the rulings find it wrong, it is
+regenerated; it is never repaired by taking files, or behaviour, from the old
+one. The old generation stays in git history, and `compare --ref <commit>`
+compares against it again at any time. A full `lock` warns when the unit
+replaces a committed generation and there is no `compare.json` for the node
+and implementation as they stand.
+
+An illustrative case: `textcodec` has taken three selective patches and
+`CODEC-DEC-3` changes again. `plan` would allow a fourth, but the change is a
+property over all inputs, so the coordinator takes a blind reimplementation:
+the `CODEC-DEC-3` checks are regenerated, the implementation files are
+removed and written afresh by an implementer who sees only the spec, and the
+whole suite passes. `compare textcodec` reports 2000 cases, 1987 the same, 12
+explained (all naming `CODEC-DEC-3`) and one unexplained: an empty input
+with a byte-order mark now decodes to `""` where it threw before, and the
+node says nothing about it. B and C each report one expected failure (the
+old and the new `CODEC-DEC-3` tests) and no finding. The owner pins the
+empty-input case in `CODEC-DEC-5` with a vector; once the checks carry it,
+`compare` is clean and `lock textcodec` takes the patch counter back to 0.
 
 ## Closed world
 
@@ -522,8 +636,11 @@ gen/<id>/index.ts            exports exactly the contract, nothing else
 gen/<id>/*.ts                internals
 gen/<id>/check/*.test.ts     checks
 gen/<id>/check/adv-*.test.ts gap-closing tests from adversarial review, until promoted
+gen/<id>/check/compare.ts    the cases for comparing generations (optional, recommended)
 gen/<id>/lock.json           written by the tool: hashes this unit was built from
 gen/<id>/redfirst.json       written by redfirst: evidence for the next selective lock
+gen/<id>/mutation.json       written by mutate: mutant outcomes and the survivors' classes
+gen/<id>/compare.json        written by compare: the comparison with the previous generation
 ```
 
 `lock.json` records:
@@ -536,7 +653,7 @@ sections      { contract, vectors, other }: hashes of ## Contract, ## Vectors an
               the rest of the normative text
 deps          { "<dependency>": hash of its ## Contract section }
 constraints   { "<constraint>": hash of each in-scope constraint node }
-files         { "<unit-relative path>": hash of each file, lock.json and redfirst.json excepted }
+files         { "<unit-relative path>": hash of each file, the four records excepted }
 generation    { patches, changed }: the selective patches since the last full lock,
               and the requirement IDs they changed, added or removed (a sorted set)
 ```
@@ -552,10 +669,48 @@ captured           the IDs in changed that at least one failing test cites
 unrelatedFailures  names of failing tests citing none of the changed IDs
 ```
 
-It is evidence, not code: like `lock.json` it is excluded from the lock's
-file hashes and from hand-edit detection, and the next lock deletes it. A
-locked unit whose files differ from its lock fails `check` (HAND-EDIT) unless
-`--allow-unlocked-changes` is given while it is being regenerated.
+`mutation.json` records the mutation testing of the unit's checks
+("Mutation testing", below):
+
+```
+implHash      hash over the implementation files (outside check/)
+checkHash     hash over the check files
+baselineMs    wall time of the unmodified suite
+operators     { cmp, num, arith, cond, guard, str, call, swap }: mechanical mutants generated, per operator
+generated     mechanical mutants generated in all
+mutants       [ { id, file, line, op, original, replacement, outcome, killedBy, class, note } ]: each mutant
+              run; outcome killed | timeout | survived | invalid; killedBy the failing tests (at most
+              5; for an invalid mutant, why); class null | equivalent | unpromised | gap
+retained      [ { id, class, note } ]: classes of survivors whose outcomes went stale, kept until the
+              mutant runs again
+```
+
+When `implHash` or `checkHash` no longer matches, the outcomes are stale and
+are discarded by the next run; the class and note of a survivor that
+survives again are kept.
+
+`compare.json` records the comparison with the previous generation
+("Comparing generations"):
+
+```
+oldRef, oldCommit  the ref compared against and the commit it named
+nodeHash, implHash the node and the new implementation the comparison was made for
+changed            the requirement IDs changed, added or removed since the old generation's lock
+allChanged         true when the old lock had no per-requirement hashes (everything counts as changed)
+a                  { skipped, cases, same, explainedTotal, unexplainedTotal, explained: [names, at
+                   most 50], unexplained: [ { name, ids, old, new }, at most 50 ] }
+b, c               { expected, findings }: failing tests { name, file, ids } of the old checks on the
+                   new code (b) and of the new checks on the old code (c)
+bench              [ { name, sizes, oldCpuUs, newCpuUs, ratio, slowdown } ]
+verdict            clean | differences to rule on
+```
+
+These files are evidence, not code: like `lock.json` they are excluded from
+the lock's file hashes and from hand-edit detection. The next lock deletes
+`redfirst.json`; `mutation.json` and `compare.json` stay, and are judged by
+their hashes. A locked unit whose files differ from its lock fails `check`
+(HAND-EDIT) unless `--allow-unlocked-changes` is given while it is being
+regenerated.
 
 Implementation and checks are written by **different agents, each seeing only
 the spec** (the node, the contracts of its `depends`, the constraints). When
@@ -574,9 +729,13 @@ regenerated.
    something unclear; the check writer leaves a disagreeing test failing and
    reports it. A
    disagreement is adjudicated from the spec: regenerate the code, or fix the
-   spec and regenerate what it touched.
+   spec and regenerate what it touched. When the unit had a committed
+   generation, run `compare <unit>` once the new code passes its checks, and
+   rule on every unexplained difference and every B or C finding
+   ("Comparing generations").
 3. **Adversarial review** (below): one reviewer attacks the code with its own
-   reference model, one mutates the code to attack the checks.
+   reference model, one runs `mutate` and attacks the checks with the
+   survivors.
 4. **Findings become hole records**, dismissed ones included; gap-closing
    tests join the checks as `adv-` files (`briefs/port-tests.md`); spec
    defects are fixed in the node.
@@ -590,9 +749,10 @@ Lessons recorded from running this:
 
 - Timing checks use CPU time (`process.cpuUsage`), not wall-clock time, and
   must pass with several suites running at once.
-- A harness that runs mutants starts each run in its own process group and
-  kills the whole group on timeout; a hung mutant otherwise keeps a core busy
-  after its agent has finished.
+- Every test run, mutant or comparison starts in its own process group, and
+  the whole group is killed on timeout; a hung mutant otherwise keeps a core
+  busy after its agent has finished. The tool does this; an agent that runs
+  anything by hand does the same.
 - An absolute claim in prose ("never", "nothing else is thrown", "does not
   depend on") is the commonest spec defect found. State the cases, or back the
   claim with a property check.
@@ -613,6 +773,67 @@ as a promised behaviour. A finding counts only with mechanical evidence:
 A test that asserts behaviour no requirement states is not a finding against
 the code; it is a spec gap. The loop repeats with fresh reviewers until a
 round finds nothing; then the adjudication review, then the lock.
+
+### Mutation testing
+
+The check adversary's instrument is a tool step: `mutate <unit>` generates
+mutants of the unit's implementation, runs the unit's tests against each, and
+records the outcomes. The mechanical work is the tool's; the judgment stays
+with the agents, who classify the survivors and write the tests that kill
+the ones that matter.
+
+- **Mutants** are single source-level edits of the implementation files
+  (every `.ts` file of `gen/<unit>/` outside `check/`), generated from the
+  TypeScript syntax tree by named operators: `cmp` (each of `<` `<=` `>`
+  `>=` swapped for its neighbours, `===` for `!==` and back), `num` (an
+  integer literal ±1), `arith` (`+ 1` and `- 1` swapped, `+` and `-` between
+  numeric-looking operands), `cond` (an `if`, `while` or ternary condition
+  replaced by `true` and by `false`), `guard` (a `throw` or `return`
+  statement, or an `if` whose only body throws or returns, deleted), `str`
+  (an error code swapped for another one of the same file), `call`
+  (`Object.freeze(x)` to `x`, `.slice(` and `.subarray(` swapped, a
+  `new Uint8Array(x)` copy dropped), `swap` (the arguments of a
+  two-argument call inside a comparator or a sort callback exchanged). Type-only syntax,
+  import and export declarations and `// req:` comments are never touched.
+  Each mutant has a stable id derived from its file, position, operator and
+  replacement (`cmp-3f2a9c1b`).
+- **Semantic mutants.** Mechanical operators do not write the bugs a careful
+  implementer makes; the adversary does, as `--extra <file.json>`: an array
+  of `{ "id": "S01", "file": "decode.ts", "find": "<exact text occurring
+  once>", "replace": "<text>", "note": "<what bug this resembles>" }`. A
+  `find` that does not occur exactly once is reported invalid, not run.
+- **Running.** Each mutant runs in a copy of the unit and the units it depends
+  on, outside the project (`node_modules` linked, not copied), with only the
+  unit's tests, under a timeout of max(4 × the baseline, 30 s). Outcomes:
+  `killed` (a test fails), `timeout` (counted as killed, recorded apart),
+  `survived`, `invalid` (does not parse or load; not counted). The unmodified
+  suite runs first, alone, and must pass; it runs again at the chosen
+  `--jobs` concurrency, and if it fails there the command stops and says to
+  lower `--jobs`. A mutant killed only by tests citing a constraint
+  requirement (timing or memory checks) runs again alone; if it then passes,
+  it is a survivor.
+- **Selection.** By default every mutant; `--sample <n>` a seeded sample
+  stratified over file × operator (`--seed`), extras always; `--only <ids>`
+  exactly those. Outcomes accumulate in `mutation.json` for the
+  implementation and checks they were recorded for: a mutant with an outcome
+  is not run again unless `--rerun`.
+- **Classifying.** Each survivor is classed with `mutate <unit> --classify
+  <id>=<class> [--note "..."]`: **equivalent** (no promised behaviour
+  changes: say which behaviour the node does not state), **unpromised** (the
+  mutant changes behaviour the node leaves unstated, a caller could depend on
+  it, and the node should say: a spec gap, recorded as a hole), or **gap** (a
+  requirement is violated and no check notices: it needs a killing test and a
+  hole of class `check-gap`). `--list` lists every mutant with its outcome;
+  `--show <id>` prints a mutant as a diff;
+  `--materialize <id> <dir>` writes the mutated tree, so that the killing
+  test can be written and seen to fail on the mutant and pass on the
+  original.
+- **Report.** Counts generated, run, invalid, killed, timeout and survived;
+  the survivors grouped by class, unclassified first; the mutation score,
+  killed ÷ (run − invalid − equivalent − unpromised); and how many generated
+  mutants were not run. It exits 0 only when no survivor is unclassified and
+  none is a gap. `lock`, in every form, warns (without refusing) when
+  `mutation.json` is missing or stale, or has unclassified or gap survivors.
 
 Gap-closing tests are written by an agent that saw the code, so they are not
 blind. They are kept, in files named `adv-*.test.ts`, and each must be
@@ -646,8 +867,12 @@ node <workflow>/tools/specgraph.ts --root <project> [--json] <command>
 | `check [id...] [--allow-unlocked-changes]` | constraint checks and unit tests (default: every unit in `gen/`); a locked unit whose files differ from `lock.json` fails (HAND-EDIT) |
 | `plan <id>` | read-only, for a `stale-body` unit: the changed, added and removed requirement IDs, the checks to regenerate, the code to re-check, whether vector data must be re-extracted, and the verdict (selective path available, or full regeneration required, with the reasons and the dependants to recheck) |
 | `redfirst <id>` | after the checks for the changed IDs were regenerated and before any code is: run the unit's tests against the old code, write `gen/<id>/redfirst.json`, print captured / not captured / unrelated failures; refuses unless the unit is `stale-body`, its implementation files match the lock and `plan` allows the selective path |
-| `lock [--selective \| --clarification] <id>` | write `gen/<id>/lock.json`, only if `check <id>` passes and no blocking hole is open for the unit. Full lock: resets the generation. `--selective`: needs a captured `redfirst.json` for the current node (or, with the node unchanged, a unit in `recheck`), an unchanged contract, the thresholds; adds a patch. `--clarification`: needs no implementation file changed and an unchanged contract; keeps the generation |
+| `lock [--selective \| --clarification] <id>` | write `gen/<id>/lock.json`, only if `check <id>` passes and no blocking hole is open for the unit. Full lock: resets the generation. `--selective`: needs a captured `redfirst.json` for the current node (or, with the node unchanged, a unit in `recheck`), an unchanged contract, the thresholds; adds a patch. `--clarification`: needs no implementation file changed and an unchanged contract; keeps the generation. Every form warns, without refusing, when `mutation.json` is missing, stale, or has unclassified or gap survivors; the full form also when the unit replaces a committed generation and has no `compare.json` for the node and implementation as they stand |
 | `recheck [id...]` | after a constraint or a dependency's contract changed: run checks and tests; on success rewrite only the lock's constraint and dependency hashes (default: every unit in `recheck` and every `stale-dep` unit whose dependencies are fresh, in build order) |
+| `mutate <id> [--sample <n>] [--seed <s>] [--only <id,...>] [--rerun] [--jobs <n>] [--extra <file.json>]` | mutation testing of the unit's checks: generate the mechanical mutants (and the extras), run the selected ones not yet run for this implementation and these checks (`--jobs`, default 2, in parallel; the baseline first, alone and at that concurrency), confirm alone those killed only by timing or memory checks, write `gen/<id>/mutation.json`, report counts, score and survivors; exits 1 while a survivor is unclassified or a gap |
+| `mutate <id> --classify <mutant>=equivalent\|unpromised\|gap [--note <text>] ...` | record the class (and note) of survivors in `mutation.json`, then report |
+| `mutate <id> --show <mutant>` \| `--materialize <mutant> <dir>` \| `--list` | print a mutant as a unified diff \| write the mutated tree (the unit, its dependencies, `package.json`, `tsconfig.json`, `node_modules` linked) into `<dir>`, outside the project \| list every mutant generated for the implementation as it stands, with its outcome when it has one (the ids for `--only`) |
+| `compare <id> [--ref <ref>] [--cases <n>] [--seed <s>]` | compare the generation committed at `<ref>` (default `HEAD`) with the working tree: changed requirements; A, the cases of `check/compare.ts` (default 2000, seed 1) against both, explained and unexplained differences; B, the old checks on the new code; C, the new checks on the old code; the bench; write `gen/<id>/compare.json`; exits 0 only when clean (and for a first generation, with nothing to compare) |
 | `trace <REQ-ID \| path[:line]>` | requirement ↔ code and tests |
 | `impact <id...>` | blast radius of a decision, upstream record, hole, requirement or node id: requirements, tests and code files |
 | `holes [--owner] [--all]` | open holes by class, with applied and pending units (`--all`: resolved too; `--owner`: what needs the owner) |
@@ -660,7 +885,8 @@ take `--root` too: `specgraph-svg.ts` draws the graph as an SVG, and
 for an interactive viewer page (units, constraints, requirements with their
 code and tests, decisions, upstream records, holes). With the package scripts
 above these are `npm run spec:status`, `npm run check`,
-`npm run spec:lock -- <id>`, and so on.
+`npm run spec:lock -- <id>`, `npm run spec:mutate -- <id> --sample 200`, and
+so on.
 
 ## Status
 
@@ -693,28 +919,51 @@ What the tool enforces today:
 - **recheck** without regeneration, after a constraint change or a
   dependency's contract change, refusing on drift, on a dependency that is
   not fresh, or on failure;
-- **hand-edit detection** against `lock.json`;
+- **hand-edit detection** against `lock.json`, with the records
+  (`lock.json`, `redfirst.json`, `mutation.json`, `compare.json`) outside it;
+- **mutation testing** as far as it is mechanical: the mutants of the named
+  operators with stable ids, the validation of extras, the seeded stratified
+  sample, the isolated copies, the green baseline alone and at the chosen
+  concurrency, the timeout, the outcomes and the confirmation pass, the
+  accumulation of outcomes and their staleness by implementation and check
+  hashes, the score and the exit code; and `lock`'s warnings about missing,
+  stale, unclassified or gap evidence;
+- **generation comparison**: the old generation from git, the changed
+  requirements from its lock, the three cross-checks with their split into
+  explained and unexplained differences and expected failures and findings,
+  the canonical serialisation, the bench note, the verdict; and the full
+  `lock`'s warning when a committed generation is replaced without a
+  comparison;
 - **impact, trace, plan and hole queries**, and **fetch-upstream**;
-- **process hygiene**: a unit's tests run in a process group of their own,
-  which is killed when the run ends or times out, so nothing a test started
-  outlives it.
+- **process hygiene**: every test run, mutant and comparison runs in a
+  process group of its own, which is killed when the run ends or times out,
+  so nothing a test started outlives it.
 
 What is convention, carried by the briefs and the coordinator, not enforced:
 
 - the declaration of an edit as a clarification or a behaviour change, and
   the items of "When this path does not apply" that the tool cannot see
-  (properties over all inputs, resource bounds, removed behaviour), and that
-  a full lock follows only a full generation;
+  (properties over all inputs, resource bounds, removed behaviour), the
+  choice between the three tiers, and that a full lock follows only a blind
+  reimplementation or a full regeneration;
 - in the selective path: that the checks were regenerated by an agent who did
   not read the code (the tool sees only that the implementation files are
   unchanged when `redfirst` runs), that only the code citing the failing
   requirements was regenerated (`lock --selective` warns about other changed
   files but accepts them), and the narrow adversarial pass before the lock;
-- running mutation testing, the adversarial loop, and the rule that a unit is
-  locked only after a round that finds nothing;
+- in a blind reimplementation: that the implementer saw neither the old code
+  nor its history (the tool sees only the comparison);
+- the judgment over the tools' evidence: the classification of every
+  survivor, the semantic mutants, the killing test and the `check-gap` hole
+  for every gap, the ruling on every difference `compare` reports, and that
+  the new generation is kept whole; `lock` warns about missing evidence but
+  does not refuse;
+- the adversarial loop, and the rule that a unit is locked only after a
+  round that finds nothing;
 - the blindness between roles (implementer never reads checks, check writer
-  never reads implementation, adversaries write nothing in the project, the
-  adjudication reviewer sees no coordinator messages);
+  never reads implementation, adversaries write nothing in the project but
+  `mutation.json` through `mutate`, the adjudication reviewer sees no
+  coordinator messages);
 - that every ruling is recorded as a hole, and the adjudication review;
 - the promotion of `adv-` tests;
 - what each decision status and each `world` value means, and that

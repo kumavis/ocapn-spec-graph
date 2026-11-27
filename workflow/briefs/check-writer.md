@@ -24,8 +24,10 @@ throwaway build artifact. A different agent is concurrently writing the
 implementation in `gen/<unit>/*.ts` from the same spec. Your tests must be
 derived from the spec alone, so that a disagreement reveals a spec ambiguity or
 a generation fault, and must remain valid against any future regeneration of
-the implementation. After you, adversarial reviewers mutate the implementation
-to find faults your suite misses.
+the implementation. After you, an adversarial reviewer runs mutation testing
+(`specgraph mutate`) to find faults your suite misses, and when the unit is
+regenerated one day, your `check/compare.ts` (below) compares the old and the
+new generation.
 
 Read, completely, and treat as your ONLY sources of truth:
 - `<workflow>/README.md` (note "Closed world": what the node does not state is
@@ -59,6 +61,51 @@ with a deterministic PRNG (fixed seeds): round trips, random valid inputs,
 mutation fuzz asserting only the node's error class is thrown with the
 reference's code. Assert error codes, never messages.
 
+Also write `gen/<unit>/check/compare.ts`, from the spec alone like the
+tests. It is not a test: `specgraph compare <unit>` runs its cases against
+two generations of the unit, each in its own process, and compares their
+outcomes after a canonical serialisation (values, bytes of typed arrays,
+sorted keys of plain objects, and for a throw the error's constructor name
+and `code`). A difference counts as explained only when one of the
+requirement IDs a case names has changed between the generations; any other
+difference is put to the owner. Its interface (see the method, "Comparing
+generations"):
+
+```ts
+import type * as Unit from '../index.ts';
+export interface CompareCase { name: string; ids: readonly string[]; run(unit: typeof Unit): unknown; }
+export function cases(seed: number, count: number): Iterable<CompareCase>;
+export function bench(): Iterable<{ name: string; sizes: readonly number[]; run(unit: typeof Unit, n: number): unknown }>; // optional
+```
+
+- `cases(seed, count)` yields at most `count` cases (the tool asks for 2000
+  by default) and depends on its arguments only: a PRNG seeded by `seed`, no
+  clock, no `Math.random`, nothing read from the unit while generating, since
+  the same cases must come out for both generations. Names are unique.
+- **`ids` on every case**: the requirement IDs whose text decides that
+  case's outcome — all of them and no others. Too few, and a legitimate
+  change of one of the missing requirements shows as unexplained; too many,
+  and a regression hides behind an unrelated change.
+- `run(unit)` uses the unit through its contract only and returns the
+  outcome as plain data that captures what the node promises and nothing it
+  does not (closed world: no prototypes, no incidental fields, no key order
+  the node leaves open); or it lets the unit's error propagate.
+- What a good generator covers, spreading `count` across the families: every
+  vector row; every error code, and the precedence when several faults
+  coincide; both sides of every limit and option (n − 1, n, n + 1); empty,
+  minimal and maximal inputs; the defaults of optional arguments; random
+  valid inputs across the whole input space, and the same inputs mutated
+  (fuzzed) into invalid ones; round trips; for resumable or streaming APIs,
+  every split point of a few inputs. Reuse your reference model's
+  generators; you may import check helpers, never test files.
+- `bench()` (optional): for each operation with a resource requirement, a
+  `run(unit, n)` doing work of size `n` and increasing `sizes` (say
+  `[1000, 8000]`), each run well under 100 ms. The tool measures CPU time in
+  both generations and notes a slowdown; it is never a failure.
+- Check it: run `cases(1, 2000)` twice and compare the names, and run every
+  case against the unit once `index.ts` exists (outside the project, in
+  `<scratch-dir>`). It is a check file: the constraints apply to it.
+
 Timing and memory checks:
 - measure time as CPU time with `process.cpuUsage`, never wall-clock time;
   compare n with 8n and assert the ratio is below 24;
@@ -89,6 +136,7 @@ HARD RULES:
   at the end and report its output.
 
 Final report: files and test counts; coverage (all requirement IDs + NQ-1);
+the case families of `check/compare.ts` and how `count` is spread over them;
 results (pass/fail; per failure: name, expected per spec with requirement ID,
 actual); the parallel-run result; the fault-injection table; every place the
 node promises something ambiguous, contradictory or untestable.

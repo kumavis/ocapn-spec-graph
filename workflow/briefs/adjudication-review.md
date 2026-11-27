@@ -10,9 +10,11 @@
 > that carry a ruling or a dismissal — the ids only, no summary or comment.
 > **May read** the method, the node, the `## Contract` sections of
 > `<dependencies>`, the project's constraints, the decision records the node
-> cites, the hole records in `<holes>` and their evidence files. **May not
+> cites, the hole records in `<holes>` and their evidence files, and the
+> survivors' classes and notes in `gen/<unit>/mutation.json` (read the
+> mutants with `specgraph mutate <unit> --show <id>`). **May not
 > read** the coordinator's messages beyond this brief, any agent's report,
-> `gen/`, git history, other hole records or other agents' scratch
+> `gen/` (but `mutation.json`), git history, other hole records or other agents' scratch
 > directories. **May not write** anything in the project.
 
 Project: a spec-driven TypeScript project at `<project-root>` built with the
@@ -37,6 +39,10 @@ Then, for each hole in `<holes>`:
 3. If the record lacks what you need to judge it — no evidence, evidence that
    does not show the claim, a ruling with no node text cited — say what is
    missing instead of guessing.
+
+Then read the survivors in `gen/<unit>/mutation.json` classed `equivalent`
+or `unpromised`: each class is a ruling too, and its note the reason. Judge
+them the same way, by the mutant's diff against the node.
 
 Common reasons to disagree: a ruling of "outside the contract" or "not
 promised" where a requirement does state the behaviour; an "equivalent" mutant

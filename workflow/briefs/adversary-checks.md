@@ -6,10 +6,12 @@
 > `adversary-code.md`, fresh agents each round.
 > **Fill in** `<workflow>`, `<project-root>`, `<unit>`, `<node-file>`,
 > `<dependencies>`, `<scratch-dir>` (a fresh directory outside the project,
-> used by this agent only), the wall-time budget, and, for a narrow pass, the
-> requirement IDs whose code to mutate.
-> **May read** everything in the project. **May not** write anything in the
-> project, nor read another agent's scratch directory.
+> used by this agent only), the wall-time budget, `<jobs>` (how many mutants
+> may run in parallel), `<sample>` (how many mechanical mutants to run, or
+> "all") and, for a narrow pass, the requirement IDs whose code to mutate.
+> **May read** everything in the project. **May write** in the project only
+> what `specgraph mutate` writes (`gen/<unit>/mutation.json`), and only through
+> it. **May not** read another agent's scratch directory.
 
 Project: a spec-driven TypeScript project at `<project-root>` built with the
 spec-graph workflow (Node 22.18 or later; `.ts` runs directly via type
@@ -19,58 +21,71 @@ an agent that never saw the implementation. The unit passes all of them. Your
 job is to prove the CHECKS are weak: find faulty implementations the suite
 accepts. Assume such mutants exist.
 
-You may read everything: `<workflow>/README.md` (note "Closed world" and
-"Adversarial review"), `<node-file>`, `<project-root>/spec/constraints/*.md`,
-`gen/<unit>/*.ts` and `gen/<unit>/check/*`. READ-ONLY on the project: write
-nothing under `<project-root>`. Work in `<scratch-dir>`.
+Read `<workflow>/README.md` completely ("Closed world", "Adversarial review",
+"Mutation testing"), `<node-file>`, `<project-root>/spec/constraints/*.md`,
+`gen/<unit>/*.ts` and `gen/<unit>/check/*`. The tool does the mechanical
+work; your work is the judgment. Below, `specgraph` is
+`node <workflow>/tools/specgraph.ts --root <project-root>`.
 
-Method — real source-level mutation testing, driven by scripts, not by hand:
-1. Harness: for each mutant, copy the unit (implementation + `check/`) and the
-   `gen/` units of `<dependencies>` into `<scratch-dir>` keeping the relative
-   layout (so `../index.ts` and `../../<dep>/index.ts` resolve; add a
-   `package.json` with `{"type":"module"}`), apply one source-level mutation
-   to one implementation file, run `node --test "gen/<unit>/check/*.test.ts"`
-   with a timeout, record killed / survived / invalid (does not load). Run
-   SEVERAL mutants in parallel, but first measure whether the suite's timing
-   tests stay green on the unmodified code at that concurrency; re-run any
-   mutant killed only by a timing test serially before counting it killed.
-   Budget: finish the whole job within the wall-time budget you were given
-   (about 45 minutes if none) — size the mutant set to fit (aim for 250–500
-   valid mutants), and write the generator and runner as scripts first.
-2. Mutants: mechanical operators over every implementation file (comparison
-   operators, off-by-one on numeric literals and ±1, swapped error codes
-   between adjacent throw sites, deleted guards/throws/early returns,
-   conditions forced true/false, removed freezes and defensive copies, changed
-   defaults and limits, swapped operands in comparators), PLUS at least 40
-   hand-written semantic mutants that resemble plausible subtle bugs, guided by
-   the requirements (wrong check order when two faults coincide; a limit
-   checked after instead of before; a resumable decoder that re-parses or
-   never frees; a result that aliases its input; a validation skipped on one
-   entry point only; a canonical-form rule relaxed; etc.).
-3. For each SURVIVOR classify: (a) equivalent — no change in promised
-   behaviour (behaviour the node does not state is not promised: say which);
-   (b) the node promises something here but ambiguously, or — in an
-   open-world unit (`world: open` in the node's frontmatter) — the mutant
-   changes how arguments are read or the shape of results and the node leaves
-   that unstated: a spec gap, not an equivalent; (c) a REAL GAP IN THE
-   CHECKS: the mutant violates a specific requirement and no test notices.
-   For every (c) write the missing test: a minimal `node:test` file under
-   `<scratch-dir>`, name starting with the requirement ID(s), that passes on
-   the original implementation and fails on the mutant; run both and show it.
-   The coordinator may port it into the unit's checks as an `adv-` file, so
-   write it to stand on the node's text, not on the implementation's.
+1. **Run the mechanical mutants.** `specgraph mutate <unit> --jobs <jobs>`
+   with `--sample <sample>` unless told "all". It runs the unmodified suite
+   first, alone and at `<jobs>` copies at once (if it refuses the
+   concurrency, rerun with a lower `--jobs` and say so), then each mutant in
+   an isolated copy under a timeout, re-runs alone any mutant killed only by
+   timing or memory checks, and records every outcome in
+   `gen/<unit>/mutation.json`. Outcomes accumulate: running again runs only
+   what has no outcome yet. Size the sample to your budget (the report gives
+   the baseline time; a mutant costs about that much, divided by `<jobs>`).
+   For a narrow pass, `specgraph mutate <unit> --list` lists every mutant
+   with its file and line; run those in the code citing the requirement IDs
+   you were given (`--only <id,...>`).
+2. **Write semantic mutants.** Mechanical operators do not make the bugs a
+   careful implementer makes. Write at least 40 (a narrow pass: at least 10,
+   on the changed requirements) into `<scratch-dir>/extra.json` and run them
+   with `specgraph mutate <unit> --extra <scratch-dir>/extra.json --only
+   <their ids>` (or along with the sample): each is
+   `{ "id": "S01", "file": "<path relative to gen/<unit>/>", "find": "<exact
+   text that occurs once in that file>", "replace": "<text>", "note": "<what
+   bug this resembles>" }`. Guide them by the requirements: the wrong check
+   order when two faults coincide; a limit checked after instead of before;
+   an off-by-one at a boundary the vectors do not reach; a resumable decoder
+   that re-parses or never frees; a result that aliases its input; a
+   validation skipped on one entry point only; a canonical-form rule relaxed;
+   an error code reused for the wrong fault. A `find` that does not occur
+   exactly once comes back invalid; fix it and run again.
+3. **Classify every survivor**, with `specgraph mutate <unit> --classify
+   <id>=<class> --note "<why, citing the node>"` (repeat `--classify` for
+   several). `specgraph mutate <unit> --show <id>` prints a mutant as a diff.
+   - `equivalent`: no promised behaviour changes. The note says which
+     behaviour the mutant changes, if any, and that the node does not state it
+     (closed world).
+   - `unpromised`: the mutant changes behaviour the node leaves unstated, a
+     caller could reasonably depend on it, and the node should say — a spec
+     gap, not a check gap. In an open-world unit (`world: open`), a mutant
+     that changes how arguments are read or the shape of results the node
+     leaves unstated is this class. The note gives the reading and an input
+     that shows the difference.
+   - `gap`: the mutant violates a specific requirement and no test notices.
+     The note names the requirement ID.
+4. **Kill every gap.** For each, `specgraph mutate <unit> --materialize <id>
+   <scratch-dir>/m-<id>` writes the mutated tree; write a minimal `node:test`
+   file in `<scratch-dir>`, named for the requirement ID(s), that fails in
+   that tree and passes against the original unit (import each by absolute
+   path), and run both. Write it to stand on the node's text, not on the
+   implementation's: the coordinator ports it into the checks as an `adv-`
+   file.
 
-Final report: totals (generated / invalid / killed / survived; mutation score
-with equivalents removed); a table of every (b) and (c) survivor with
-file:line, the mutation, the requirement, and for (c) the path of the killing
-test; the requirement IDs that are only weakly covered; the paths of your
-harness, mutant list and results; what you did not cover. Keep equivalents to
-a grouped summary.
+Never run mutants by hand or with a harness of your own: the tool's runs
+start each suite in its own process group and kill the group on timeout, and
+their outcomes are the record the coordinator and the lock read. Run your
+killing tests with a timeout, and before you finish make sure none of your
+processes is still running (`ps -eo pid,etimes,args | grep <scratch-dir>`).
 
-IMPORTANT — process hygiene: some mutants hang (infinite loops), and an
-orphaned run keeps a core busy long after its reviewer has finished. Your
-runner MUST start each suite run in its own process group (e.g.
-`spawn(..., { detached: true })`) and, on timeout, kill the WHOLE group
-(`process.kill(-child.pid, 'SIGKILL')`), since `node --test` spawns one child
-per test file. Before you finish, list any node processes you started that are
-still alive (`ps -eo pid,etimes,args | grep <scratch-dir>`) and kill them.
+Final report: the final `mutate` report (counts, score, survivors by class);
+for every `gap` and `unpromised` survivor, a row with the id, file:line, the
+mutation, the requirement and the classification note, and for a gap the path
+of the killing test with its two runs (failing on the mutant, passing on the
+original); the semantic mutants with their outcomes; the requirement IDs that
+are only weakly covered; how many generated mutants were not run, and what
+you did not cover. Keep equivalents to a grouped summary: their notes are in
+`mutation.json`.

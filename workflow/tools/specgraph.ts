@@ -20,6 +20,12 @@
 //   recheck [id...]     after a constraint or a dependency's contract changed: re-run checks and tests of a
 //                       locked unit and, if they pass, rewrite only the constraint and dependency hashes
 //                       of its lock (default: units in recheck, and stale-dep units whose dependencies are fresh)
+//   mutate <id> [--sample <n>] [--seed <s>] [--only <mutant,...>] [--rerun] [--jobs <n>] [--extra <file.json>]
+//   mutate <id> --classify <mutant>=<class> [--note <text>] ... | --show <mutant> | --materialize <mutant> <dir> | --list
+//                       mutation testing of the unit's checks (tools/mutate.ts); gen/<id>/mutation.json
+//   compare <id> [--ref <ref>] [--cases <n>] [--seed <s>]
+//                       the generation committed at <ref> versus the working tree's (tools/compare.ts);
+//                       gen/<id>/compare.json
 //   fetch-upstream [name...]
 //                       clone the sources of spec/sources.json at their pinned commits into .upstream/
 //   trace <REQ-ID|path[:line]>
@@ -33,7 +39,7 @@
 // Zero runtime dependencies besides the `typescript` devDependency (compiler
 // API). Runs directly under Node 22 type stripping.
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import { isBuiltin } from 'node:module';
@@ -345,17 +351,17 @@ interface FileAnalysis {
 // ---------------------------------------------------------------------------
 // Small helpers
 
-const sha256 = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex');
+export const sha256 = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex');
 
-const toPosix = (p: string): string => p.split(path.sep).join('/');
+export const toPosix = (p: string): string => p.split(path.sep).join('/');
 
-const relTo = (root: string, abs: string): string => toPosix(path.relative(root, abs));
+export const relTo = (root: string, abs: string): string => toPosix(path.relative(root, abs));
 
-const isInside = (target: string, dir: string): boolean => target === dir || target.startsWith(dir + path.sep);
+export const isInside = (target: string, dir: string): boolean => target === dir || target.startsWith(dir + path.sep);
 
 const splitLines = (text: string): string[] => text.split(/\r?\n/);
 
-function listFiles(dir: string): string[] {
+export function listFiles(dir: string): string[] {
   const out: string[] = [];
   const walk = (d: string): void => {
     for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => cmp(a.name, b.name))) {
@@ -368,7 +374,7 @@ function listFiles(dir: string): string[] {
   return out;
 }
 
-function cmp(a: string, b: string): number {
+export function cmp(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
@@ -380,7 +386,7 @@ function unquote(s: string): string {
   return t;
 }
 
-function pad(s: string, n: number): string {
+export function pad(s: string, n: number): string {
   return s.length >= n ? s : s + ' '.repeat(n - s.length);
 }
 
@@ -1106,7 +1112,7 @@ function readJsonFile(root: string, rel: string, errors: Issue[]): { value: unkn
   }
 }
 
-const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** spec/sources.json: `{ "<name>": { "url", "commit", "use" } }`. null when the file does not exist or is not an object. */
 export function loadSources(root: string, errors: Issue[]): Map<string, UpstreamSource> | null {
@@ -1227,15 +1233,18 @@ export function blockingHoles(spec: Spec, nodeId: string): HoleRecord[] {
 // ---------------------------------------------------------------------------
 // Locks and status
 
-function unitDirOf(root: string, id: string): string {
+export function unitDirOf(root: string, id: string): string {
   return path.join(root, 'gen', id);
 }
 
-/** Files of gen/<id>/ that are records written by the tool, not code: never hashed into a lock. */
-const UNIT_RECORDS = ['lock.json', 'redfirst.json'];
+/** Evidence written by `mutate` and `compare` into gen/<id>/: records, like lock.json and redfirst.json. */
+export const EVIDENCE_FILES = ['mutation.json', 'compare.json'];
 
-/** Unit files (absolute) keyed by unit-relative posix path, lock.json and redfirst.json excluded. */
-function unitFiles(root: string, id: string): Map<string, string> {
+/** Files of gen/<id>/ that are records written by the tool, not code: never hashed into a lock. */
+export const UNIT_RECORDS = ['lock.json', 'redfirst.json', ...EVIDENCE_FILES];
+
+/** Unit files (absolute) keyed by unit-relative posix path, the records (lock.json, redfirst.json, mutation.json, compare.json) excluded. */
+export function unitFiles(root: string, id: string): Map<string, string> {
   const dir = unitDirOf(root, id);
   const out = new Map<string, string>();
   for (const abs of listFiles(dir)) {
@@ -1246,7 +1255,155 @@ function unitFiles(root: string, id: string): Map<string, string> {
 }
 
 /** An implementation file: a unit file outside check/. */
-const isImplFile = (rel: string): boolean => !rel.startsWith('check/');
+export const isImplFile = (rel: string): boolean => !rel.startsWith('check/');
+
+/**
+ * One hash over a unit's implementation files (outside check/) or its check files: sha256 of
+ * the sorted lines `<unit-relative path> NUL <sha256 of the file>`. Records are excluded.
+ */
+export function filesHash(root: string, id: string, which: 'impl' | 'check'): string {
+  const lines = [...unitFiles(root, id)]
+    .filter(([rel]) => isImplFile(rel) === (which === 'impl'))
+    .sort((a, b) => cmp(a[0], b[0]))
+    .map(([rel, abs]) => `${rel}\0${sha256(fs.readFileSync(abs))}`);
+  return sha256(lines.join('\n'));
+}
+
+/** Read gen/<id>/<name> as JSON: null when absent, 'invalid' when unreadable or not an object. */
+export function readUnitRecord(root: string, id: string, name: string): Record<string, unknown> | null | 'invalid' {
+  const p = path.join(unitDirOf(root, id), name);
+  if (!fs.existsSync(p)) return null;
+  try {
+    const v: unknown = JSON.parse(fs.readFileSync(p, 'utf8'));
+    return isPlainObject(v) ? v : 'invalid';
+  } catch {
+    return 'invalid';
+  }
+}
+
+/** The git object id of a blob with this content (what `git hash-object` prints). */
+const gitBlobId = (data: Buffer): string => createHash('sha1').update(`blob ${data.length}\0`).update(data).digest('hex');
+
+/**
+ * Whether the unit's implementation files as committed at `ref` exist and differ from the
+ * working tree's: the unit had a committed previous generation that the current one replaces.
+ * false when the project is not in a git repository or git is missing.
+ */
+export function committedGenerationDiffers(root: string, id: string, ref = 'HEAD'): boolean {
+  const top = git(['rev-parse', '--show-toplevel'], root);
+  if (!top.ok) return false;
+  const dir = unitDirOf(root, id);
+  if (!fs.existsSync(dir)) return false;
+  const rel = relTo(fs.realpathSync(top.out), fs.realpathSync(dir));
+  const ls = git(['ls-tree', '-r', '--full-tree', ref, '--', `${rel}/`], root);
+  if (!ls.ok) return false;
+  const old = new Map<string, string>();
+  for (const line of ls.out.split('\n')) {
+    const m = /^\d+ blob ([0-9a-f]+)\t(.*)$/.exec(line);
+    if (!m) continue;
+    const f = (m[2] ?? '').slice(rel.length + 1);
+    if (isImplFile(f) && !UNIT_RECORDS.includes(f)) old.set(f, m[1] ?? '');
+  }
+  if (old.size === 0) return false;
+  const now = new Map<string, string>();
+  for (const [f, abs] of unitFiles(root, id)) if (isImplFile(f)) now.set(f, gitBlobId(fs.readFileSync(abs)));
+  if (now.size !== old.size) return true;
+  for (const [f, h] of now) if (old.get(f) !== h) return true;
+  return false;
+}
+
+/**
+ * Warnings `lock` prints, without refusing, about the unit's evidence files: mutation.json
+ * missing, stale, or with unclassified or `gap` survivors (every lock form); and, for the full
+ * form, no compare.json for the node and implementation as they stand when the unit replaces a
+ * committed previous generation.
+ */
+export function evidenceWarnings(spec: Spec, id: string, full: boolean): string[] {
+  const { root } = spec;
+  const out: string[] = [];
+  const m = readUnitRecord(root, id, 'mutation.json');
+  if (m === null) out.push(`no gen/${id}/mutation.json: the checks have not been mutation-tested (mutate ${id})`);
+  else if (m === 'invalid') out.push(`gen/${id}/mutation.json is unreadable (mutate ${id} --rerun)`);
+  else {
+    const stale = [m['implHash'] !== filesHash(root, id, 'impl') ? 'implementation' : '', m['checkHash'] !== filesHash(root, id, 'check') ? 'checks' : ''].filter((x) => x !== '');
+    if (stale.length > 0) out.push(`gen/${id}/mutation.json is stale: the ${stale.join(' and ')} changed since it was recorded (mutate ${id})`);
+    else {
+      const muts = Array.isArray(m['mutants']) ? m['mutants'].filter(isPlainObject) : [];
+      const surv = muts.filter((x) => x['outcome'] === 'survived');
+      const uncl = surv.filter((x) => x['class'] === null || x['class'] === undefined).length;
+      const gaps = surv.filter((x) => x['class'] === 'gap').length;
+      if (uncl > 0) out.push(`gen/${id}/mutation.json has ${plural(uncl, 'unclassified survivor')} (mutate ${id} --classify <mutant>=equivalent|unpromised|gap)`);
+      if (gaps > 0) out.push(`gen/${id}/mutation.json has ${plural(gaps, 'survivor')} classed gap: each needs a killing test and a check-gap hole`);
+    }
+  }
+  if (full && committedGenerationDiffers(root, id)) {
+    const c = readUnitRecord(root, id, 'compare.json');
+    const node = spec.nodes.get(id);
+    const current = c !== null && c !== 'invalid' && c['nodeHash'] === node?.hash && c['implHash'] === filesHash(root, id, 'impl');
+    if (!current) out.push(`gen/${id}/ replaces the generation committed at HEAD, and there is no compare.json for the node and implementation as they stand (compare ${id})`);
+  }
+  return out;
+}
+
+/** The nearest node_modules directory at or above `root`, or null. */
+export function findNodeModules(root: string): string | null {
+  for (let d = path.resolve(root); ; d = path.dirname(d)) {
+    const nm = path.join(d, 'node_modules');
+    if (fs.existsSync(nm) && fs.statSync(nm).isDirectory()) return nm;
+    if (path.dirname(d) === d) return null;
+  }
+}
+
+/** The unit and the units it depends on, transitively (build order of the project). */
+export function unitClosure(spec: Spec, id: string): string[] {
+  const need = new Set<string>([id]);
+  const walk = (u: string): void => {
+    for (const d of spec.nodes.get(u)?.depends ?? []) {
+      if (!need.has(d)) {
+        need.add(d);
+        walk(d);
+      }
+    }
+  };
+  walk(id);
+  return [...spec.order.filter((u) => need.has(u)), ...[...need].filter((u) => !spec.order.includes(u)).sort(cmp)];
+}
+
+/**
+ * Copy what a unit's tests need into `dest` (a directory outside the project): gen/<u>/ of the
+ * unit and of the units it depends on transitively (records excluded), the project's
+ * package.json and tsconfig.json, and a link to node_modules (never copied). `override`
+ * replaces the unit's implementation files or its check files (unit-relative path → content)
+ * wholesale: used to pair one generation's code with another generation's checks.
+ */
+export function copyUnitTree(spec: Spec, id: string, dest: string, override: { impl?: Map<string, Buffer>; check?: Map<string, Buffer> } = {}): void {
+  const { root } = spec;
+  fs.mkdirSync(dest, { recursive: true });
+  for (const u of unitClosure(spec, id)) {
+    const files = new Map<string, Buffer>();
+    for (const [rel, abs] of unitFiles(root, u)) {
+      if (u === id && isImplFile(rel) && override.impl !== undefined) continue;
+      if (u === id && !isImplFile(rel) && override.check !== undefined) continue;
+      files.set(rel, fs.readFileSync(abs));
+    }
+    if (u === id) for (const m of [override.impl, override.check]) for (const [rel, data] of m ?? []) files.set(rel, data);
+    for (const [rel, data] of files) {
+      const p = path.join(dest, 'gen', u, rel);
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, data);
+    }
+  }
+  for (const f of ['package.json', 'tsconfig.json']) if (fs.existsSync(path.join(root, f))) fs.copyFileSync(path.join(root, f), path.join(dest, f));
+  const nm = findNodeModules(root);
+  if (nm !== null && !fs.existsSync(path.join(dest, 'node_modules'))) fs.symlinkSync(nm, path.join(dest, 'node_modules'), 'dir');
+}
+
+/** The unit's test files (check/**\/*.test.ts) as paths relative to a tree laid out like the project. */
+export function testFilesOf(treeRoot: string, id: string): string[] {
+  return listFiles(path.join(treeRoot, 'gen', id, 'check'))
+    .filter((f) => f.endsWith('.test.ts'))
+    .map((f) => relTo(treeRoot, f));
+}
 
 function isStringRecord(v: unknown): v is Record<string, string> {
   return typeof v === 'object' && v !== null && !Array.isArray(v) && Object.values(v).every((x) => typeof x === 'string');
@@ -1771,6 +1928,32 @@ export function runSupervised(cwd: string, args: string[], timeoutMs = TEST_TIME
     maxBuffer: 64 * 1024 * 1024,
   });
   return { status: r.status, output: `${r.stdout ?? ''}${r.stderr ?? ''}`, error: r.error ? r.error.message : '' };
+}
+
+/**
+ * runSupervised without blocking: the same supervisor (own process group, killed whole on
+ * exit, timeout or signal), so several runs can proceed in parallel. `ms` is the wall time.
+ */
+export function runSupervisedAsync(cwd: string, args: string[], timeoutMs = TEST_TIMEOUT_MS): Promise<{ status: number | null; output: string; error: string; ms: number }> {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  delete env['NODE_TEST_CONTEXT'];
+  const t0 = Date.now();
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let error = '';
+    const child = spawn(process.execPath, ['-e', SUPERVISOR, String(timeoutMs), ...args], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    child.stdout.on('data', (d: Buffer) => chunks.push(d));
+    child.stderr.on('data', (d: Buffer) => chunks.push(d));
+    // A backstop only: the supervisor's own timeout fires first and cleans up.
+    const backstop = setTimeout(() => child.kill('SIGTERM'), timeoutMs + 30 * 1000);
+    child.on('error', (e) => {
+      error = e.message;
+    });
+    child.on('close', (code) => {
+      clearTimeout(backstop);
+      resolve({ status: code, output: Buffer.concat(chunks).toString('utf8'), error, ms: Date.now() - t0 });
+    });
+  });
 }
 
 export function runTests(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS): TestRun {
@@ -2321,7 +2504,7 @@ export interface FetchResult {
   error: string;
 }
 
-function git(args: string[], cwd: string): { ok: boolean; out: string } {
+export function git(args: string[], cwd: string): { ok: boolean; out: string } {
   const r = spawnSync('git', args, {
     cwd,
     encoding: 'utf8',
@@ -2400,6 +2583,17 @@ const USAGE = `usage: specgraph [--root <dir>] [--json] <command>
   recheck [id...]             re-run checks + tests of locked units whose constraints or dependency contracts
                               changed (default: all in recheck, and stale-dep units whose dependencies are
                               fresh, in build order); if they pass, rewrite only those hashes in lock.json
+  mutate <id> [--sample <n>] [--seed <s>] [--only <mutant,...>] [--rerun] [--jobs <n>] [--extra <file.json>]
+                              mutation testing of the unit's checks: run mutants of its implementation against
+                              its tests, accumulate the outcomes in gen/<id>/mutation.json, report the survivors
+  mutate <id> --classify <mutant>=equivalent|unpromised|gap [--note <text>] ...
+                              record the judgment of a survivor
+  mutate <id> --show <mutant> | --materialize <mutant> <dir> | --list
+                              print a mutant as a diff | write the mutated tree to <dir> | list the mutants
+  compare <id> [--ref <ref>] [--cases <n>] [--seed <s>]
+                              compare the generation committed at <ref> (default HEAD) with the working tree:
+                              behaviour (check/compare.ts), old checks on new code, new checks on old code;
+                              write gen/<id>/compare.json
   trace <REQ-ID | path[:line]>
   impact <id...>              blast radius of a decision / upstream / hole / requirement / node id
   holes [--owner] [--all]     open holes by class (--all: resolved too; --owner: what needs the owner)
@@ -2415,7 +2609,7 @@ const COMMAND_FLAGS: Record<string, string[]> = {
   holes: ['--owner', '--all'],
 };
 
-const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
 /**
  * Status warnings that come from locks, not from the spec graph: selective patches at or
@@ -2459,14 +2653,14 @@ function failureLines(u: UnitCheck): string[] {
   return out;
 }
 
-const firstLine = (s: string, n = 100): string => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+export const firstLine = (s: string, n = 100): string => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 
 function countBy(items: string[], order: string[]): string {
   const parts = order.map((k) => [k, items.filter((x) => x === k).length] as const).filter(([, n]) => n > 0);
   return parts.map(([k, n]) => `${n} ${k}`).join(', ');
 }
 
-function fmtIssue(kind: string, i: Issue): string {
+export function fmtIssue(kind: string, i: Issue): string {
   return `${kind}: ${i.file}${i.line > 0 ? `:${i.line}` : ''}: ${i.message}`;
 }
 
@@ -2529,6 +2723,48 @@ function fmtPlan(p: Plan, t: SelectiveThresholds, out: string[]): void {
   }
 }
 
+/** What the commands in their own modules (mutate, compare) are given by the CLI. */
+export interface CommandContext {
+  root: string;
+  json: boolean;
+  cwd: string;
+  /** The command's arguments and options, the command name and the global options removed. */
+  args: string[];
+  /** Live progress lines (the CLI writes them to stderr); the result carries the report. */
+  progress: (line: string) => void;
+}
+
+/** Commands that run their child processes in parallel, so only `runAsync` runs them. */
+const ASYNC_COMMANDS = ['mutate', 'compare'];
+
+/**
+ * The CLI: `mutate` and `compare` (own modules, asynchronous), every other command through
+ * `run`. `extra` reaches the command modules (tests use it for short timeouts).
+ */
+export async function runAsync(argv: string[], cwd: string = process.cwd(), opts: { progress?: (line: string) => void; extra?: Record<string, unknown> } = {}): Promise<RunResult> {
+  let root = DEFAULT_ROOT;
+  let json = false;
+  const rest: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i] ?? '';
+    if (a === '--root') {
+      const v = argv[++i];
+      if (v === undefined) return { code: 2, stdout: '', stderr: `--root needs a directory\n${USAGE}\n` };
+      root = path.resolve(cwd, v);
+    } else if (a.startsWith('--root=')) root = path.resolve(cwd, a.slice(7));
+    else if (a === '--json') json = true;
+    else if (a === '-h' || a === '--help') return { code: 0, stdout: USAGE + '\n', stderr: '' };
+    else rest.push(a);
+  }
+  const at = rest.findIndex((a) => !a.startsWith('--'));
+  const cmd = at < 0 ? undefined : rest[at];
+  if (cmd === undefined || !ASYNC_COMMANDS.includes(cmd)) return run(argv, cwd);
+  if (!fs.existsSync(path.join(root, 'spec'))) return { code: 2, stdout: '', stderr: `no spec/ directory under ${root}\n` };
+  const ctx: CommandContext = { root, json, cwd, args: rest.filter((_, i) => i !== at), progress: opts.progress ?? (() => undefined) };
+  if (cmd === 'mutate') return (await import('./mutate.ts')).mutateCommand(ctx, opts.extra ?? {});
+  return (await import('./compare.ts')).compareCommand(ctx, opts.extra ?? {});
+}
+
 export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   const out: string[] = [];
   const err: string[] = [];
@@ -2549,6 +2785,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     else pos.push(a);
   }
   const [cmd, ...args] = pos;
+  if (cmd !== undefined && ASYNC_COMMANDS.includes(cmd)) return { code: 2, stdout: '', stderr: `'${cmd}' runs its processes in parallel: call runAsync (the CLI does)\n` };
   const badFlags = [...flags].filter((f) => !(COMMAND_FLAGS[cmd ?? ''] ?? []).includes(f));
   if (badFlags.length > 0) return { code: 2, stdout: '', stderr: `unknown option ${badFlags.join(', ')} for '${cmd ?? ''}'\n${USAGE}\n` };
   const done = (code: number): RunResult => ({ code, stdout: out.length ? out.join('\n') + '\n' : '', stderr: err.length ? err.join('\n') + '\n' : '' });
@@ -2759,6 +2996,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     if (selective && changes !== null && changes.ids.length > 0 && changes.fraction >= spec.selective.warnChanged) {
       out.push(`warning: ${id}: ${changedFraction(changes)} (warn at ${pct(spec.selective.warnChanged)}, refused above ${pct(spec.selective.maxChanged)}); regenerate it fully`);
     }
+    // Evidence of the mutation run and of the comparison with the previous generation: warned, never refused.
+    for (const w of evidenceWarnings(spec, id, !selective && !clarification)) err.push(`warning: ${w}`);
     return done(0);
   }
 
@@ -3129,8 +3368,10 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
 
 const invokedPath = process.argv[1];
 if (invokedPath !== undefined && fs.existsSync(invokedPath) && fs.realpathSync(invokedPath) === fs.realpathSync(fileURLToPath(import.meta.url))) {
-  const r = run(process.argv.slice(2));
-  process.stdout.write(r.stdout);
-  process.stderr.write(r.stderr);
-  process.exitCode = r.code;
+  // Not a top-level await: mutate.ts and compare.ts import this module, which must have finished evaluating.
+  void runAsync(process.argv.slice(2), process.cwd(), { progress: (line) => process.stderr.write(`${line}\n`) }).then((r) => {
+    process.stdout.write(r.stdout);
+    process.stderr.write(r.stderr);
+    process.exitCode = r.code;
+  });
 }
