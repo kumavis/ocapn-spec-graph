@@ -194,14 +194,24 @@ function attemptU(unit: U, f: () => unknown): unknown {
 const typedOut = (v: unknown): unknown => ({ value: v, shape: shapeOk(v) });
 const recOut = (r: SyrupValue): unknown => ({ syrup: toHex(S.encode(r)) });
 
+/**
+ * compare.ts builds well-typed operations and descriptors (genOp, genDesc, vector rows) or values
+ * of the same shape with a value-level fault a well-typed caller can make. These guards check the
+ * `type` tag at run time; the rest of the shape is the generators' business.
+ */
+function isOpValue(x: unknown): x is Unit.Op {
+  return isObj(x) && typeof x['type'] === 'string' && Object.hasOwn(OP_ROWS, x['type']);
+}
+function isDescValue(x: unknown): x is Unit.Descriptor {
+  return isObj(x) && typeof x['type'] === 'string' && Object.hasOwn(DESC_ROWS, x['type']);
+}
 function asOp(x: unknown): Unit.Op {
-  // narrow: compare.ts builds well-typed operations (genOp, vector rows) or deliberately faulty
-  // values of the same shape (value-level faults a well-typed caller can make)
-  return x as Unit.Op;
+  if (!isOpValue(x)) throw new Error('compare.ts: not an operation');
+  return x;
 }
 function asDesc(x: unknown): Unit.Descriptor {
-  // narrow: as asOp, for descriptors
-  return x as Unit.Descriptor;
+  if (!isDescValue(x)) throw new Error('compare.ts: not a descriptor');
+  return x;
 }
 
 const FLUSH_SYM = S.symbol('op:flush');
@@ -381,6 +391,20 @@ function chunksOf(s: Uint8Array, lens: readonly number[]): Uint8Array[] {
   for (const l of lens) { out.push(s.slice(o, o + l)); o += l; }
   return out;
 }
+/** The integer properties of an options cell (a FrameDecoderOptions literal). */
+function frameOptsOf(x: unknown): FrameOptsGiven {
+  if (!isObj(x)) throw new Error('compare.ts: options cell is not an object');
+  const o: FrameOptsGiven = {};
+  const n = (k: string): number | undefined => (typeof x[k] === 'number' ? x[k] : undefined);
+  const f = n('maxFrameBytes');
+  const d = n('maxDepth');
+  const i = n('maxIntegerDigits');
+  if (f !== undefined) o.maxFrameBytes = f;
+  if (d !== undefined) o.maxDepth = d;
+  if (i !== undefined) o.maxIntegerDigits = i;
+  return o;
+}
+
 /** Pushes the chunks; per push: delivered ops, how it ended, pending. */
 function runStream(unit: U, chunks: readonly unknown[], options: FrameOptsGiven | undefined): unknown {
   const log: unknown[] = [];
@@ -391,8 +415,8 @@ function runStream(unit: U, chunks: readonly unknown[], options: FrameOptsGiven 
     const before = log.length;
     let end: unknown = 'returned';
     try {
-      // narrow: a chunk is a Uint8Array except where a vector row pushes something else through `unknown`
-      d.push(c as Uint8Array);
+      // a chunk is a Uint8Array except where a vector row pushes something else through `unknown`
+      Reflect.apply(d.push, d, [c]);
     } catch (e) {
       if (last !== undefined && e === last) end = 'same error';
       else if (e instanceof unit.MessageError) { end = msgErr(unit, e); last = e; }
@@ -456,8 +480,7 @@ function vectorCases(): CompareCase[] {
       }
     }
     const optCell = code(col(FRt, r, 'options'));
-    // narrow: the options cell is a FrameDecoderOptions literal
-    const options = optCell === '' ? undefined : (evaluate(optCell) as FrameOptsGiven);
+    const options = optCell === '' ? undefined : frameOptsOf(evaluate(optCell));
     out.push({ name: `vec/${id}/stream`, ids: ids(false, STREAM, ['MSG-FRAME-9', 'MSG-OPT-1']), run: (unit) => runStream(unit, chunks, options) });
   }
   return out;
@@ -542,9 +565,13 @@ function optionAndSigCases(): CompareCase[] {
     ['undef', undefined], ['neg', -1], ['negzero', -0], ['zero', 0], ['one', 1], ['frac', 1.5], ['nan', NaN], ['str', '1'], ['big', 1001], ['max', 1000], ['inf', Infinity],
   ];
   for (const [n, md] of bads) {
-    // narrow: deliberately any value for the option (MSG-OPT-1 validates it)
-    const o = { maxDepth: md } as Unit.TraversalOptions;
-    out.push({ name: `opt/traversal-${n}`, ids: ['MSG-OPT-1', 'MSG-WALK-3'], run: (unit) => attemptU(unit, () => [unit.collectDescriptors(1n, o), unit.collectDescriptors([], o)].length) });
+    // deliberately any value for the option (MSG-OPT-1 validates it): called through Reflect.apply
+    const o: Record<string, unknown> = { maxDepth: md };
+    out.push({ name: `opt/traversal-${n}`, ids: ['MSG-OPT-1', 'MSG-WALK-3'], run: (unit) => attemptU(unit, () => {
+      const a: unknown = Reflect.apply(unit.collectDescriptors, undefined, [1n, o]);
+      const b: unknown = Reflect.apply(unit.collectDescriptors, undefined, [[], o]);
+      return [a, b].length;
+    }) });
   }
   for (const [k, vals] of [
     ['maxFrameBytes', [undefined, 0, 1, 1073741824, 1073741825, 1.5, -0]],
@@ -552,9 +579,12 @@ function optionAndSigCases(): CompareCase[] {
     ['maxIntegerDigits', [undefined, 0, 1, 100000, 100001]],
   ] as const) {
     for (const [vi, v] of vals.entries()) {
-      // narrow: deliberately any value for the option (MSG-OPT-1 validates it)
-      const o = { [k]: v } as Unit.FrameDecoderOptions;
-      out.push({ name: `opt/frame-${k}-${vi}-${Object.is(v, -0) ? '-0' : String(v)}`, ids: ['MSG-OPT-1'], run: (unit) => attemptU(unit, () => unit.createFrameDecoder(() => undefined, o).pending) });
+      // deliberately any value for the option (MSG-OPT-1 validates it): called through Reflect.apply
+      const o: Record<string, unknown> = { [k]: v };
+      out.push({ name: `opt/frame-${k}-${vi}-${Object.is(v, -0) ? '-0' : String(v)}`, ids: ['MSG-OPT-1'], run: (unit) => attemptU(unit, () => {
+        const d: unknown = Reflect.apply(unit.createFrameDecoder, undefined, [() => undefined, o]);
+        return isObj(d) ? d['pending'] : d;
+      }) });
     }
   }
   const d13 = asDesc(typed('DE13'));

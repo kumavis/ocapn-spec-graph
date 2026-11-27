@@ -165,3 +165,29 @@ lands end to end. Usage figures are in `agent-usage.tsv` (see caveats at the end
 - Owner correction: PR #277 does cover two vats (Holder may be the Terminator);
   what it leaves out is resolution to an object. The coordinator had stated this
   wrongly from a research summary and corrected it after reading the PR text.
+
+## Log: op:flush wire record in the TypeScript messages unit (middle tier, first use of compare)
+
+- Node change: one new operation, 3 of 41 requirements (7%), ten vectors. The
+  exported `Op` union changed, so the Contract section changed and the tool
+  refused the selective path. Used the middle tier: blind reimplementation of
+  the code, checks regenerated only for the changed requirements, then compare.
+- The new code is structured differently from the old (nine files, not seven).
+- compare, old generation against new: 2000 cases, 1535 same, 465 explained by
+  the changed requirements, 0 unexplained; old checks on new code: 0 failures;
+  new checks on old code: 26 failures, all citing changed requirements, 0
+  findings. Verdict clean. Bench: one walk 1.6x slower (noted, under the 2x
+  threshold).
+- The implementer's first run failed three tests, all real faults in its own
+  code, fixed from test names and expected-versus-actual only (a stored error's
+  stack trace keeping a 160 MiB payload alive; reading the caller's chunk in
+  place while a callback mutated it).
+- A constraint (no uncommented casts) caught the check writer's new file; sent
+  back to its author, fixed by removing the casts.
+- Agents: reviser 200k tokens, check writer 289k (cumulative, incl. the fix),
+  implementer 271k. A 7% requirement change cost about 760k tokens in this
+  tier, mostly because the whole unit's code is rewritten and the check
+  generators had to learn the new operation everywhere.
+- Observation: "a type gained a member" forcing the Contract-changed path is
+  blunt. An additive Contract change with no dependants could have been a
+  selective patch; worth a tool rule.

@@ -1,0 +1,417 @@
+{
+  "oldRef": "37cd4c635909c8aa2808f164e49c4849ce1f6a80",
+  "oldCommit": "37cd4c635909c8aa2808f164e49c4849ce1f6a80",
+  "nodeHash": "7a1b81d341f5babdd9427df2c5af65fd30238d8d4ae251ab990036246bbbd4c9",
+  "implHash": "35142cace2c9ca71c4598b738d61079a58e13038666fec46011fb64de3068170",
+  "changed": [
+    "MSG-DEC-1",
+    "MSG-DEC-3",
+    "MSG-REC-1"
+  ],
+  "allChanged": false,
+  "a": {
+    "skipped": "",
+    "cases": 2000,
+    "same": 1535,
+    "explainedTotal": 465,
+    "unexplainedTotal": 0,
+    "explained": [
+      "flush/to-desc:import-object/opFromSyrup",
+      "flush/to-desc:import-object/decodeOp",
+      "flush/confirm-desc:import-object/opFromSyrup",
+      "flush/confirm-desc:import-object/decodeOp",
+      "flush/to-desc:import-promise/opFromSyrup",
+      "flush/to-desc:import-promise/decodeOp",
+      "flush/confirm-desc:import-promise/opFromSyrup",
+      "flush/confirm-desc:import-promise/decodeOp",
+      "flush/to-desc:export/opFromSyrup",
+      "flush/to-desc:export/decodeOp",
+      "flush/confirm-desc:export/opFromSyrup",
+      "flush/confirm-desc:export/decodeOp",
+      "flush/to-desc:answer/opFromSyrup",
+      "flush/to-desc:answer/decodeOp",
+      "flush/confirm-desc:answer/opFromSyrup",
+      "flush/confirm-desc:answer/decodeOp",
+      "flush/to-desc:handoff-give/opFromSyrup",
+      "flush/to-desc:handoff-give/decodeOp",
+      "flush/confirm-desc:handoff-give/opFromSyrup",
+      "flush/confirm-desc:handoff-give/decodeOp",
+      "flush/to-desc:sig-envelope/opFromSyrup",
+      "flush/to-desc:sig-envelope/decodeOp",
+      "flush/confirm-desc:sig-envelope/opFromSyrup",
+      "flush/confirm-desc:sig-envelope/decodeOp",
+      "flush/to-desc:handoff-receive/opFromSyrup",
+      "flush/to-desc:handoff-receive/decodeOp",
+      "flush/confirm-desc:handoff-receive/opFromSyrup",
+      "flush/confirm-desc:handoff-receive/decodeOp",
+      "flush/to-false/opFromSyrup",
+      "flush/to-false/decodeOp",
+      "flush/confirm-false/opFromSyrup",
+      "flush/confirm-false/decodeOp",
+      "flush/to-true/opFromSyrup",
+      "flush/to-true/decodeOp",
+      "flush/confirm-true/opFromSyrup",
+      "flush/confirm-true/decodeOp",
+      "flush/to-int0/opFromSyrup",
+      "flush/to-int0/decodeOp",
+      "flush/confirm-int0/opFromSyrup",
+      "flush/confirm-int0/decodeOp",
+      "flush/to-int4/opFromSyrup",
+      "flush/to-int4/decodeOp",
+      "flush/confirm-int4/opFromSyrup",
+      "flush/confirm-int4/decodeOp",
+      "flush/to-float/opFromSyrup",
+      "flush/to-float/decodeOp",
+      "flush/confirm-float/opFromSyrup",
+      "flush/confirm-float/decodeOp",
+      "flush/to-string/opFromSyrup",
+      "flush/to-string/decodeOp"
+    ],
+    "unexplained": []
+  },
+  "b": {
+    "expected": [],
+    "findings": []
+  },
+  "c": {
+    "expected": [
+      {
+        "name": "MSG-DEC-3, MSG-DEC-1, MSG-REC-1: listen-mode, crypto-version, deliver-only and Endo op:flush shapes are rejected",
+        "file": "gen/messages/check/codec.test.ts",
+        "ids": [
+          "MSG-DEC-1",
+          "MSG-DEC-3",
+          "MSG-REC-1"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-BYTES-2, MSG-ERR-1: byte-level mutations (all ten rows) give the reference code or value",
+        "file": "gen/messages/check/codec.test.ts",
+        "ids": [
+          "MSG-BYTES-2",
+          "MSG-DEC-1",
+          "MSG-ERR-1",
+          "MSG-REC-1"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-DEC-2, MSG-DEC-3, MSG-REC-2, MSG-ERR-1: Syrup-level mutations (all ten rows) give the reference code or value",
+        "file": "gen/messages/check/codec.test.ts",
+        "ids": [
+          "MSG-DEC-1",
+          "MSG-DEC-2",
+          "MSG-DEC-3",
+          "MSG-ERR-1",
+          "MSG-REC-1",
+          "MSG-REC-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-DEC-2, MSG-DEC-3, MSG-REC-2: random valid ops of all ten rows and descriptors decode as the reference says",
+        "file": "gen/messages/check/codec.test.ts",
+        "ids": [
+          "MSG-DEC-1",
+          "MSG-DEC-2",
+          "MSG-DEC-3",
+          "MSG-REC-1",
+          "MSG-REC-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-REC-2, MSG-ERR-1: malformed op:flush records give the reference code",
+        "file": "gen/messages/check/codec.test.ts",
+        "ids": [
+          "MSG-DEC-1",
+          "MSG-DEC-3",
+          "MSG-ERR-1",
+          "MSG-REC-1",
+          "MSG-REC-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-DEC-3: op:flush arity is exactly 2, checked before the fields",
+        "file": "gen/messages/check/codec.test.ts",
+        "ids": [
+          "MSG-DEC-1",
+          "MSG-DEC-3",
+          "MSG-REC-1"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-ENC-3, MSG-RT-2, MSG-TYPE-1: the op:flush normal form deep-equals the input; decoded values are new frozen plain objects",
+        "file": "gen/messages/check/codec.test.ts",
+        "ids": [
+          "MSG-DEC-1",
+          "MSG-ENC-3",
+          "MSG-REC-1",
+          "MSG-RT-2",
+          "MSG-TYPE-1"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-REC-2, MSG-TYPE-2: op:flush positions, nested errors and the field order",
+        "file": "gen/messages/check/codec.test.ts",
+        "ids": [
+          "MSG-DEC-1",
+          "MSG-REC-1",
+          "MSG-REC-2",
+          "MSG-TYPE-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-REC-2: op:flush `to` is desc(export) only; `confirm` desc(import-object, import-promise)",
+        "file": "gen/messages/check/codec.test.ts",
+        "ids": [
+          "MSG-DEC-1",
+          "MSG-REC-1",
+          "MSG-REC-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-RT-1: every accepted op:flush value re-encodes byte-identically",
+        "file": "gen/messages/check/codec.test.ts",
+        "ids": [
+          "MSG-DEC-1",
+          "MSG-REC-1",
+          "MSG-RT-1"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1: op:flush is one of the ten operation labels, compared by name exactly",
+        "file": "gen/messages/check/codec.test.ts",
+        "ids": [
+          "MSG-DEC-1",
+          "MSG-REC-1"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-ENC-1, MSG-BYTES-1, MSG-FRAME-1, MSG-ERR-1: typed op:flush mutations give the reference code",
+        "file": "gen/messages/check/codec.test.ts",
+        "ids": [
+          "MSG-BYTES-1",
+          "MSG-ENC-1",
+          "MSG-ERR-1",
+          "MSG-FRAME-1",
+          "MSG-REC-1"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-ENC-1, MSG-ENC-2, MSG-TYPE-2, MSG-BYTES-1, MSG-FRAME-1: typed op:flush encodes as record(op:flush, [to, confirm])",
+        "file": "gen/messages/check/codec.test.ts",
+        "ids": [
+          "MSG-BYTES-1",
+          "MSG-ENC-1",
+          "MSG-ENC-2",
+          "MSG-FRAME-1",
+          "MSG-REC-1",
+          "MSG-TYPE-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-FRAME-4, MSG-FRAME-5, MSG-FRAME-6, MSG-FRAME-8, MSG-FRAME-10: streams carrying op:flush frames, valid and malformed, agree with the reference in every chunking",
+        "file": "gen/messages/check/frame.test.ts",
+        "ids": [
+          "MSG-DEC-1",
+          "MSG-DEC-3",
+          "MSG-FRAME-10",
+          "MSG-FRAME-4",
+          "MSG-FRAME-5",
+          "MSG-FRAME-6",
+          "MSG-FRAME-8",
+          "MSG-REC-1"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-FRAME-1: frame(op:flush) is encode(encodeOp(op)); its header passes iff n <= maxFrameBytes",
+        "file": "gen/messages/check/frame.test.ts",
+        "ids": [
+          "MSG-FRAME-1",
+          "MSG-REC-1"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-REC-2, MSG-BYTES-2: MF149",
+        "file": "gen/messages/check/vectors.test.ts",
+        "ids": [
+          "MSG-BYTES-2",
+          "MSG-DEC-1",
+          "MSG-DEC-3",
+          "MSG-REC-1",
+          "MSG-REC-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-REC-2, MSG-BYTES-2: MF150",
+        "file": "gen/messages/check/vectors.test.ts",
+        "ids": [
+          "MSG-BYTES-2",
+          "MSG-DEC-1",
+          "MSG-DEC-3",
+          "MSG-REC-1",
+          "MSG-REC-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-REC-2, MSG-BYTES-2: MF151",
+        "file": "gen/messages/check/vectors.test.ts",
+        "ids": [
+          "MSG-BYTES-2",
+          "MSG-DEC-1",
+          "MSG-DEC-3",
+          "MSG-REC-1",
+          "MSG-REC-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-REC-2, MSG-BYTES-2: MF152",
+        "file": "gen/messages/check/vectors.test.ts",
+        "ids": [
+          "MSG-BYTES-2",
+          "MSG-DEC-1",
+          "MSG-DEC-3",
+          "MSG-REC-1",
+          "MSG-REC-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-REC-2, MSG-BYTES-2: MF153",
+        "file": "gen/messages/check/vectors.test.ts",
+        "ids": [
+          "MSG-BYTES-2",
+          "MSG-DEC-1",
+          "MSG-DEC-3",
+          "MSG-REC-1",
+          "MSG-REC-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-REC-2, MSG-BYTES-2: MF154",
+        "file": "gen/messages/check/vectors.test.ts",
+        "ids": [
+          "MSG-BYTES-2",
+          "MSG-DEC-1",
+          "MSG-DEC-3",
+          "MSG-REC-1",
+          "MSG-REC-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-DEC-3, MSG-REC-2, MSG-BYTES-2: MF155",
+        "file": "gen/messages/check/vectors.test.ts",
+        "ids": [
+          "MSG-BYTES-2",
+          "MSG-DEC-1",
+          "MSG-DEC-3",
+          "MSG-REC-1",
+          "MSG-REC-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-ENC-2, MSG-TYPE-1, MSG-TYPE-2, MSG-BYTES-1, MSG-BYTES-2, MSG-FRAME-1, MSG-RT-1: OP30",
+        "file": "gen/messages/check/vectors.test.ts",
+        "ids": [
+          "MSG-BYTES-1",
+          "MSG-BYTES-2",
+          "MSG-DEC-1",
+          "MSG-ENC-2",
+          "MSG-FRAME-1",
+          "MSG-REC-1",
+          "MSG-RT-1",
+          "MSG-TYPE-1",
+          "MSG-TYPE-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-DEC-1, MSG-ENC-2, MSG-TYPE-1, MSG-TYPE-2, MSG-BYTES-1, MSG-BYTES-2, MSG-FRAME-1, MSG-RT-1: OP31",
+        "file": "gen/messages/check/vectors.test.ts",
+        "ids": [
+          "MSG-BYTES-1",
+          "MSG-BYTES-2",
+          "MSG-DEC-1",
+          "MSG-ENC-2",
+          "MSG-FRAME-1",
+          "MSG-REC-1",
+          "MSG-RT-1",
+          "MSG-TYPE-1",
+          "MSG-TYPE-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-ENC-1, MSG-TYPE-2, MSG-BYTES-1, MSG-FRAME-1: TE29",
+        "file": "gen/messages/check/vectors.test.ts",
+        "ids": [
+          "MSG-BYTES-1",
+          "MSG-ENC-1",
+          "MSG-FRAME-1",
+          "MSG-REC-1",
+          "MSG-TYPE-2"
+        ]
+      },
+      {
+        "name": "MSG-REC-1, MSG-WALK-2, MSG-WALK-4, MSG-WALK-5: an encoded op:flush is an ordinary container; its `to` and `confirm` are two occurrences",
+        "file": "gen/messages/check/walk.test.ts",
+        "ids": [
+          "MSG-REC-1",
+          "MSG-WALK-2",
+          "MSG-WALK-4",
+          "MSG-WALK-5"
+        ]
+      }
+    ],
+    "findings": []
+  },
+  "bench": [
+    {
+      "name": "opFromSyrup gc-exports n entries",
+      "sizes": [
+        1000,
+        8000
+      ],
+      "oldCpuUs": [
+        162,
+        1406
+      ],
+      "newCpuUs": [
+        138,
+        1379
+      ],
+      "ratio": 0.980796586059744,
+      "slowdown": false
+    },
+    {
+      "name": "collectDescriptors n occurrences",
+      "sizes": [
+        1000,
+        8000
+      ],
+      "oldCpuUs": [
+        654,
+        1801
+      ],
+      "newCpuUs": [
+        2896,
+        2891
+      ],
+      "ratio": 1.6052193225985563,
+      "slowdown": false
+    },
+    {
+      "name": "frame decoder: n bytes of op:flush frames, one byte per push",
+      "sizes": [
+        2000,
+        16000
+      ],
+      "oldCpuUs": [
+        null,
+        null
+      ],
+      "newCpuUs": [
+        771,
+        2309
+      ],
+      "ratio": null,
+      "slowdown": false
+    }
+  ],
+  "verdict": "clean"
+}
