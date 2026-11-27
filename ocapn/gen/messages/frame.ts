@@ -44,6 +44,7 @@ const COLON = 0x3a;
 const ZERO = 0x30;
 const NINE = 0x39;
 const SYRUP_MAX_VALUE_BYTES = 2 ** 52;
+const EMPTY = new Uint8Array(0);
 
 // req: MSG-FRAME-5
 export function createFrameDecoder(onOp: (op: Op) => void, options?: FrameDecoderOptions): FrameDecoder {
@@ -78,7 +79,7 @@ export function createFrameDecoder(onOp: (op: Op) => void, options?: FrameDecode
   let bOff = 0;
   let bEnd = 0;
 
-  let cursor = 0; // position in the segment being consumed
+  let cursor = 0; // position in seg
 
   function fault(code: 'FRAME_SYNTAX' | 'FRAME_TOO_LARGE', message: string): never {
     throw new MessageError(code, message);
@@ -121,6 +122,11 @@ export function createFrameDecoder(onOp: (op: Op) => void, options?: FrameDecode
     bEnd += bytes.byteLength;
   }
 
+  // The segment being consumed: either the caller's chunk (not owned) or the backlog (owned).
+  let seg: Uint8Array = EMPTY;
+  let segEnd = 0;
+  let segOwned = false;
+
   /** Decodes a complete payload and delivers its operation (MSG-FRAME-4, MSG-FRAME-5). */
   function complete(payload: Uint8Array, frameEnd: number): void {
     // No closure over `payload`: a captured stack trace would otherwise keep it alive in the stored error.
@@ -133,6 +139,16 @@ export function createFrameDecoder(onOp: (op: Op) => void, options?: FrameDecode
     }
     const op = opFromSyrup(value);
     resetFrame();
+    if (!segOwned) {
+      // req: MSG-FRAME-5 — before the first onOp call of a push, the rest of the caller's chunk is
+      // copied, so mutating the chunk from inside onOp (or afterwards) has no effect
+      const rest = new Uint8Array(segEnd - cursor);
+      rest.set(seg.subarray(cursor, segEnd));
+      seg = rest;
+      segEnd = rest.length;
+      cursor = 0;
+      segOwned = true;
+    }
     // req: MSG-FRAME-6 — E moves to the frame's end just before onOp is called
     delivered = frameEnd;
     callbackActive = true;
@@ -140,9 +156,9 @@ export function createFrameDecoder(onOp: (op: Op) => void, options?: FrameDecode
     callbackActive = false;
   }
 
-  /** Consumes seg[cursor, end), whose byte at `end` would be S index endAbs, or throws. */
-  function consume(seg: Uint8Array, end: number, endAbs: number): void {
-    while (cursor < end) {
+  /** Consumes seg[cursor, segEnd), the last bytes of S, or throws. */
+  function consume(): void {
+    while (cursor < segEnd) {
       if (!inPayload) {
         const b = seg[cursor]!;
         cursor++;
@@ -157,16 +173,16 @@ export function createFrameDecoder(onOp: (op: Op) => void, options?: FrameDecode
           if (digits === 0) fault('FRAME_SYNTAX', "':' with no length digits");
           inPayload = true;
           // req: MSG-FRAME-4 — at the ':' when N = 0
-          if (declared === 0) complete(new Uint8Array(0), endAbs - (end - cursor));
+          if (declared === 0) complete(new Uint8Array(0), total - (segEnd - cursor));
         } else {
           fault('FRAME_SYNTAX', `unexpected byte 0x${b.toString(16)} in frame header`);
         }
         continue;
       }
-      const take = Math.min(declared - have, end - cursor);
+      const take = Math.min(declared - have, segEnd - cursor);
       const start = cursor;
       cursor += take;
-      const frameEnd = endAbs - (end - cursor);
+      const frameEnd = total - (segEnd - cursor);
       if (have === 0 && take === declared) {
         complete(seg.subarray(start, start + take), frameEnd); // the whole payload is in this segment
       } else {
@@ -189,28 +205,39 @@ export function createFrameDecoder(onOp: (op: Op) => void, options?: FrameDecode
     running = true;
     total += chunk.byteLength;
     try {
-      // req: MSG-FRAME-5 — S keeps the bytes the chunk had when push was called: push works on its own
-      // copy, so mutating the chunk afterwards or from inside onOp has no effect.
-      // req: MSG-FRAME-9 — bytes an onOp exception left unexamined come first
-      appendBacklog(chunk);
-      const seg: Uint8Array = backlog!;
-      cursor = bOff;
-      consume(seg, bEnd, total);
-      backlog = null;
-      bOff = 0;
-      bEnd = 0;
+      if (backlog !== null) {
+        // req: MSG-FRAME-9 — bytes an onOp exception left unexamined come first
+        appendBacklog(chunk);
+        seg = backlog;
+        cursor = bOff;
+        segEnd = bEnd;
+        segOwned = true;
+        backlog = null;
+      } else {
+        seg = chunk;
+        cursor = 0;
+        segEnd = chunk.length;
+        segOwned = false;
+      }
+      consume();
     } catch (e) {
       if (callbackActive) {
-        // req: MSG-FRAME-9 — onOp threw: propagate unchanged; the rest of S stays, unexamined
+        // req: MSG-FRAME-9 — onOp threw: propagate unchanged; the rest of S stays, unexamined.
+        // seg is owned here: complete copied it before calling onOp.
         callbackActive = false;
-        bOff = cursor;
-        if (backlog !== null && bOff > bEnd - bOff) {
-          // req: MSG-FRAME-7 — keep O(pending) bytes: drop the examined front (amortised linear)
-          const nb = new Uint8Array(bEnd - bOff);
-          nb.set(backlog.subarray(bOff, bEnd));
-          backlog = nb.length === 0 ? null : nb;
-          bOff = 0;
-          bEnd = nb.length;
+        if (cursor < segEnd) {
+          if (cursor > segEnd - cursor) {
+            // req: MSG-FRAME-7 — keep O(pending) bytes: drop the examined front (amortised linear)
+            const nb = new Uint8Array(segEnd - cursor);
+            nb.set(seg.subarray(cursor, segEnd));
+            backlog = nb;
+            bOff = 0;
+            bEnd = nb.length;
+          } else {
+            backlog = seg;
+            bOff = cursor;
+            bEnd = segEnd;
+          }
         }
         throw e;
       }
@@ -218,12 +245,14 @@ export function createFrameDecoder(onOp: (op: Op) => void, options?: FrameDecode
         // req: MSG-FRAME-8 — the fault fails the decoder; it keeps O(1) bytes besides the error
         failed = e;
         backlog = null;
-        bOff = 0;
-        bEnd = 0;
         resetFrame();
       }
       throw e;
     } finally {
+      // push keeps no reference to chunk
+      seg = EMPTY;
+      segEnd = 0;
+      cursor = 0;
       running = false;
     }
   }
