@@ -10,7 +10,7 @@ upstream:
   - ocapn:draft-specifications/Netlayers.md
   - ocapn:draft-specifications/Model.md
   - ocapn:implementation-guide/Implementation Guide.md
-checked-only: [ORD-E2E-1, ORD-P2P-1, ORD-SAME-1, ORD-NODUP-1, ORD-DONE-1, ORD-DONE-2, ORD-DONE-3, ORD-GIFT-3, ORD-REF-4, ORD-PROM-4, ORD-TYPE-1, ORD-SCN-1, ORD-SCN-2, ORD-SCN-3, ORD-SCN-4, ORD-SCN-5, ORD-SCN-6, ORD-SCN-7, ORD-SCN-8, ORD-SCN-9, ORD-SCN-10, ORD-SCN-11, ORD-SCN-12, ORD-SCN-13, ORD-SCN-14, ORD-SCN-15, ORD-SCN-16, ORD-SCN-17]
+checked-only: [ORD-E2E-1, ORD-P2P-1, ORD-SAME-1, ORD-NODUP-1, ORD-DONE-1, ORD-DONE-2, ORD-DONE-3, ORD-GIFT-3, ORD-REF-4, ORD-REF-5, ORD-PROM-4, ORD-TERM-2, ORD-TYPE-1, ORD-SCN-1, ORD-SCN-2, ORD-SCN-3, ORD-SCN-4, ORD-SCN-5, ORD-SCN-6, ORD-SCN-7, ORD-SCN-8, ORD-SCN-9, ORD-SCN-10, ORD-SCN-11, ORD-SCN-12, ORD-SCN-13, ORD-SCN-14, ORD-SCN-15, ORD-SCN-16, ORD-SCN-17, ORD-SCN-18, ORD-SCN-19, ORD-SCN-20, ORD-SCN-21]
 diagram: { history: history, processes: [A, B, C] }
 ---
 # CapTP message ordering: a TLA+ model of how messages sent on a reference reach their target
@@ -404,6 +404,11 @@ if it arose.
 - **ORD-REF-4** *(guarantee)* In every step, `DOMAIN cells \subseteq DOMAIN
   cells'`: no cell is ever removed. Checked as an action property in every
   workload.
+- **ORD-REF-5** *(guarantee) The descriptor kind of ORD-REF-2.* In every
+  reachable state, every cell `c` with `c[1] = "imp"` and `cells[c].k =
+  "remote"` has `cells[c].isProm = (c[4][1] # "obj")`: a presence is of a
+  promise exactly when the exported position is not an object. Holds in every
+  workload.
 
 ### Sending (rules)
 
@@ -461,25 +466,33 @@ if it arose.
   Prog[m].result)` by ORD-PROM-1. (The object's turn sends first and returns
   its result last; CapTP:633-635.)
 - **ORD-DLV-2** `Deliver(v)` with head `[k |-> "resolve", res |-> r, val |->
-  c]`: resolves `cells[r].for` to `c` by ORD-PROM-3. `cells[cells[r].for].k`
-  is `"remote"` here: each resolver is registered for one listener and
-  notified once, so a second fulfill of a resolver does not arise.
+  c]`: let `f = cells[r].for`. If `cells[f].k = "pending"` (`r` is a
+  resolver of ORD-PROM-5), resolves `f` to `c` by ORD-PROM-1 (which may hold
+  again, by ORD-PROM-5); otherwise `cells[f].k` is `"remote"` and it resolves
+  `f` to `c` by ORD-PROM-3. A resolver another vat fulfills is registered for
+  one listener and fulfilled once, so a second fulfill of it does not arise.
 
 ### Promise resolution (rules)
 
 - **ORD-PROM-1** *Resolving a pending promise.* Vat `v` resolves its pending
-  cell `p` to cell `c`: `cells[p]` becomes `[k |-> "fwd", vat |-> v, to |->
-  c]`; the messages that were in `cells[p].q` are routed, in queue order, by
-  `Route(v, c, ·)`; and each listener `l` that was in `cells[p].ls` is
-  notified with `c` by ORD-RES-1 to ORD-RES-4 (CapTP:636-642, 690-694;
-  Model:441-445).
-- **ORD-PROM-2** In ORD-PROM-1 the step **may** route the queued messages
-  before or after sending the notifications, and **may** notify several
-  listeners in any order (hole `ordering-0003`). The two orders of routing
-  and notifying are each witnessed in `bounce` (ORD-SCN-15); the orders of
-  several listeners are not witnessed separately: in `twolisten` they are
-  two fulfills to the same vat, and no property of these workloads tells
-  them apart (hole `ordering-0014`).
+  cell `p` to cell `c` (unless the step holds by ORD-PROM-5): `cells[p]`
+  becomes `[k |-> "fwd", vat |-> v, to |-> c]`; the messages that were in
+  `cells[p].q` are routed, in queue order, by `Route(v, c, ·)`; and each
+  listener `l` that was in `cells[p].ls` is notified with `c` by ORD-RES-1
+  to ORD-RES-4 (or ORD-RES-6, for a listener of `v`'s own) (CapTP:636-642,
+  690-694; Model:441-445).
+- **ORD-PROM-2** In ORD-PROM-1 the step **may** interleave the routings and
+  the notifications in any way: the routings stay in queue order, the
+  listeners are notified in any order, and any notification may come before,
+  between or after the routings (hole `ordering-0003`). This is the weakest
+  reading of the draft's silence. In the nine workloads every such
+  interleaving reaches exactly the states that the two whole orders (all
+  routings first, or all notifications first) reach, so implementing those
+  two is enough here; that a single step can notify first and that one can
+  route first is witnessed by ORD-SCN-15. The orders of several listeners
+  are not witnessed separately: in `twolisten` they are two fulfills to the
+  same vat, and no property of these workloads tells them apart (holes
+  `ordering-0014`, `ordering-0018`).
 - **ORD-PROM-3** *Resolving a remote promise.* When vat `v`'s resolver for
   its cell `c` runs with value `c2` (ORD-DLV-2), `cells[c]` becomes `[k |->
   "fwd", vat |-> v, to |-> c2]` and each listener in `cells[c].ls` is
@@ -489,6 +502,24 @@ if it arose.
 - **ORD-PROM-4** *(guarantee)* In every step, every cell `c` with
   `cells[c].k = "fwd"` has `cells'[c] = cells[c]`. Checked as an action
   property in every workload.
+- **ORD-PROM-5** *Holding the queue of a promise resolved to a promise.*
+  When vat `v` resolves its pending cell `p` to cell `c` (ORD-DLV-1,
+  ORD-DLV-2, ORD-GIFT-1, ORD-GIFT-2) and `e = End(cells, c)` is an
+  unresolved promise (`cells[e].k = "pending"`, or `"remote"` with
+  `cells[e].isProm`), the step **may**, instead of what ORD-PROM-1 says,
+  hold: `cells[p]` stays as it is (still `"pending"`, its queue and its
+  listeners kept, so messages routed on `p` later are queued on it too); it
+  creates `r = <<"res", v, p>>` as `[k |-> "res", vat |-> v, for |-> p]` if
+  that cell does not exist yet, and adds the listener `<<v, r>>` to
+  `cells[e].ls`, with ORD-LSN-3. When `e` resolves, ORD-RES-6 notifies it,
+  and its turn resolves `p` again (ORD-DLV-2), with the same choice. If
+  `cells[e]` is not an unresolved promise, the step does what ORD-PROM-1
+  says. CapTP:636-637 ("Messages sent to this promise MUST be delivered to
+  the object when the promise resolves") allows both: forwarding at once
+  pipelines the queue onto the promise; holding at every link of a chain
+  delivers it only once the chain reaches an object, as Endo does (hole
+  `ordering-0022`; decision
+  `ordering-silence-is-nondeterminism`).
 
 ### Notification (rules)
 
@@ -497,17 +528,21 @@ and `ce = cells[e]`; "fulfill with `x`" is sending `[op |-> "fulfill", to |->
 r, val |-> x]` from `v` to `u`; "defer" is adding `<<u, r>>` to
 `cells[e].ls`, with ORD-LSN-3, so that the listener is notified when `e`
 resolves (by ORD-PROM-1 or ORD-PROM-3). `ce.k` is never `"res"`
-(ORD-REF-3).
+(ORD-REF-3). ORD-RES-1 to ORD-RES-4 apply when `u # v`; a listener of `v`'s
+own (`u = v`, ORD-PROM-5) is notified by ORD-RES-6 instead.
 
 - **ORD-RES-1** If `ce.k = "obj"`: fulfill with `[t |-> "import-object", pos
   |-> e]`.
-- **ORD-RES-2** *A promise.* If `ce.k = "pending"`, the step **may** fulfill
-  with `[t |-> "import-promise", pos |-> e]` or **may** defer. CapTP:696-699
-  says a listener "should NOT" be notified with another promise unless it
-  has settled; a SHOULD NOT permits it, so both options stay (hole
-  `ordering-0012`). If `ce.k = "remote"` and `ce.isProm` (a presence of a
-  promise, or a question of `v`), the step **may** do what ORD-RES-3 or
-  ORD-RES-4 says, or **may** defer (CapTP:658-664; holes `ordering-0005`,
+- **ORD-RES-2** *A promise.* If `ce.k = "pending"` (a promise on the
+  notifying vat), the step **may** fulfill with `[t |-> "import-promise", pos
+  |-> e]` or **may** defer. CapTP:696-699 says a listener "should NOT" be
+  notified when the promise is fulfilled with another promise on the same
+  peer unless that promise has settled; a SHOULD NOT permits it, so both
+  options stay (hole `ordering-0012`). If `ce.k = "remote"` and `ce.isProm`
+  (a presence of a promise, or a question of `v`: a promise on another vat),
+  the step **may** do what ORD-RES-3 or ORD-RES-4 says, or **may** defer
+  (CapTP:658-664, whose case 4, at CapTP:664, is a notification "eventually
+  fulfilled with a promise on a third peer"; holes `ordering-0005`,
   `ordering-0007`).
 - **ORD-RES-3** *Handoff.* If `ce.k = "remote"` and `ce.peer = w # u` (and
   the step does not defer): with gift id `g = <<"g", r>>`, send `[op |->
@@ -533,6 +568,10 @@ resolves (by ORD-PROM-1 or ORD-PROM-3). `ce.k` is never `"res"`
   |-> v, for |-> qg]`), sends `[op |-> "withdraw", gift |-> g, rm |-> rm]`
   from `v` to `w`, and gives `qg` (CapTP:370-386; decision
   `ordering-handoff-abstraction`; hole `ordering-0006`).
+- **ORD-RES-6** *A listener of the vat's own.* Vat `v` notifies its own
+  listener `<<v, r>>` (ORD-PROM-5) with cell `c` by appending `[k |->
+  "resolve", res |-> r, val |-> End(cells, c)]` to `runq[v]`, and nothing
+  else: no wire message is sent, and there is no choice to defer.
 
 ### Listening (rules)
 
@@ -544,7 +583,9 @@ resolves (by ORD-PROM-1 or ORD-PROM-3). `ce.k` is never `"res"`
   `cells[c].peer` (CapTP:625-627, 680-687).
 - **ORD-LSN-2** `Receive(u, v)` of `[op |-> "listen", to |-> d, rm |-> r]`:
   the target `t` is found as in ORD-RECV-1 and `e = End(cells, t)`. If `e =
-  t`, `<<u, r>>` is added to `cells[t].ls`, with ORD-LSN-3; otherwise `v`
+  t`, `t` is a pending promise (ORD-REF-2 exports no remote cell of `v`, and
+  a listen is sent only on a presence of a promise) and `<<u, r>>` is added
+  to `cells[t].ls`; otherwise `v`
   notifies `<<u, r>>` with `e` by ORD-RES-1 to ORD-RES-4 (CapTP:688-694).
 - **ORD-LSN-3** A step that adds a listener to `cells[e].ls` for a cell `e`
   with `cells[e].k = "remote"` and `~cells[e].listened` (a defer, or
@@ -573,6 +614,8 @@ resolves (by ORD-PROM-1 or ORD-PROM-3). `ce.k` is never `"res"`
 ### Termination and history (rules)
 
 - **ORD-TERM-1** `Terminating` is `Done /\ UNCHANGED vars`.
+- **ORD-TERM-2** *(guarantee)* In every reachable state, `ENABLED
+  Terminating` implies `Done`. Holds in every workload.
 - **ORD-HIST-1** History records, appended in the order the step does what
   they record. For a wire message `M` (the record as sent) from `u` to `v`,
   the send appends `[type |-> "send", proc |-> u, peer |-> v, msg |-> <<u, v,
@@ -586,7 +629,8 @@ resolves (by ORD-PROM-1 or ORD-PROM-3). `ce.k` is never `"res"`
   "ans(" \o m0 \o ")"` (every hop of `z` reads `op:deliver z on A:ans(x)`),
   and `N(m)` is the index of `m` among the records of `sent[Prog[m].from]`
   whose `ref` is that of `m` (1 for the first). A routing that puts `m` on a
-  run queue or a promise queue (ORD-REF-3, ORD-SEND-3's first case) appends
+  run queue or a promise queue (ORD-REF-3, ORD-SEND-3's first case, and the
+  receipt of a `"deliver"` with an answer, ORD-RECV-1) appends
   `[type |-> "local", proc |-> v, peer |-> v, msg |-> <<>>, label |-> "route
   " \o m, flow |-> F(m), seq |-> N(m)]`; the delivery of `m` to object `o`
   (ORD-DLV-1) appends `[type |-> "local", proc |-> v, peer |-> v, msg |->
@@ -594,7 +638,8 @@ resolves (by ORD-PROM-1 or ORD-PROM-3). `ce.k` is never `"res"`
   N(m), final |-> TRUE]`. Other steps may append `"local"` records without
   `flow`. `<<u, v, M>>` identifies the message: no two wire messages of a
   behaviour have the same `u`, `v` and `M`, since each resolver is fulfilled
-  once, each listen, deposit and withdraw is sent once, and no workload
+  at most once over a session (ORD-RES-6 sends nothing), each listen,
+  deposit and withdraw is sent once, and no workload
   message crosses one session twice with the same `to`.
 
 ### Omitted and abstracted (rules)
@@ -616,7 +661,8 @@ resolves (by ORD-PROM-1 or ORD-PROM-3). `ce.k` is never `"res"`
 ### Guarantees (checked only)
 
 In these, "`m` precedes `m2` at `o`" means both occur in `delivered[o]` and
-`m` at a smaller index. ORD-REF-4, ORD-PROM-4 and ORD-GIFT-3 are above.
+`m` at a smaller index. ORD-REF-4, ORD-REF-5, ORD-PROM-4, ORD-GIFT-3 and
+ORD-TERM-2 are above.
 
 - **ORD-E2E-1** *End-to-end reference FIFO* (decision `e2e-reference-fifo`,
   needs-owner). In every reachable state: for every vat `v`, all `i < j` in
@@ -730,10 +776,17 @@ elements.
 - **ORD-SCN-14** *Both Exporter orders* (V4). In `handoff` a state is
   reachable with `deposits["C"] # {}` and `withdrawals["C"] = {}`, and one
   with `withdrawals["C"] # {}` and `deposits["C"] = {}`.
-- **ORD-SCN-15** *Both orders of ORD-PROM-2.* In `bounce` a state is
-  reachable in which `Len(chan[<<"B", "A">>]) >= 2` and its first two
-  elements have `op` `"fulfill"` then `"deliver"`, and one in which they
-  have `op` `"deliver"` then `"fulfill"`.
+- **ORD-SCN-15** *Both orders of ORD-PROM-2, in one step.* In `bounce`, let
+  `R` be the step condition: `ans_x \in DOMAIN cells`, `cells[ans_x].k =
+  "pending"`, `cells[ans_x].q # <<>>`, `cells[ans_x].ls # {}`,
+  `cells'[ans_x].k = "fwd"` and `Len(chan'[<<"B", "A">>]) >=
+  Len(chan[<<"B", "A">>]) + 2`; and let `F` be `chan'[<<"B",
+  "A">>][Len(chan[<<"B", "A">>]) + 1].op`, the first wire message that step
+  sends to A. Each of the action properties `[][~(R /\ F = "fulfill")]_vars`
+  (no step notifies first) and `[][~(R /\ F = "deliver")]_vars` (no step
+  routes first) is violated. A state invariant cannot tell the two orders
+  apart: either prefix of `chan[<<"B", "A">>]` is also reached under the
+  other order through later receipts (hole `ordering-0018`).
 - **ORD-SCN-16** *A promise of the listener's own vat* (ORD-RES-4). In
   `bouncep`: a state violating ORD-E2E-1 is reachable; so is a state in
   which `cells[q_x] = [k |-> "fwd", vat |-> "A", to |-> <<"q", "A", <<"m",
@@ -743,6 +796,26 @@ elements.
 - **ORD-SCN-17** *An answer is the gift* (ORD-RES-3 for a question). In
   `chain` a state is reachable in which `deposits["C"]` holds `<<g, <<"ans",
   "C", "B", <<"m", "y">>>>>>` for some `g`. Vector V7.
+- **ORD-SCN-18** *The Receiver is told of a pending promise* (ORD-RES-2 at
+  the Exporter). In `handoffp` a state is reachable in which
+  `chan[<<"C", "A">>]` holds a `"fulfill"` with `val = [t |->
+  "import-promise", pos |-> <<"q", "C", <<"m", "y2">>>>]`. Vector V8.
+- **ORD-SCN-19** *Each resolve-me choice is taken both ways* (ORD-SEND-3,
+  ORD-RES-5). In `bounce` a state is reachable in which some `chan[p]` holds
+  a `"deliver"` with `rm # None`, and one in which some `chan[p]` holds a
+  `"deliver"` with `ans # None` and `rm = None`. In `handoff` a state is
+  reachable in which some `chan[p]` holds a `"withdraw"` with `rm # None`,
+  and one in which some `chan[p]` holds a `"withdraw"` with `rm = None`.
+- **ORD-SCN-20** *Listening by choice* (ORD-LSN-1). In `bounce` a state is
+  reachable in which `chan[<<"A", "B">>]` holds a `"listen"` (A listens on
+  its question to the host); in `handoff`, one in which `chan[<<"A", "C">>]`
+  holds a `"listen"` (the Receiver listens to the Exporter).
+- **ORD-SCN-21** *Both options of ORD-PROM-5.* In `chain` a state is
+  reachable in which `chan[<<"B", "C">>]` holds a `"deliver"` with `msg =
+  "z"` and `to = [t |-> "answer", pos |-> <<"m", "y">>]` (the queue
+  forwarded at once, pipelined on `y`'s answer); and one in which `ans_x`
+  and `qy_B` are in `DOMAIN cells`, `cells[ans_x].k = "pending"`, `"z"` is in `cells[ans_x].q` and `<<"B",
+  <<"res", "B", ans_x>>>> \in cells[qy_B].ls` (the queue held). Vector V9.
 
 ### Bounds
 
@@ -753,23 +826,29 @@ checked in the run:
 
 | Workload | Vats | Workload messages (on the reference under test) | Distinct states | Time | ORD-E2E-1 |
 |---|---|---|---|---|---|
-| `local` | 2 | 4 (`z`, `w`) | 609 | 2 s | passes |
+| `local` | 2 | 4 (`z`, `w`) | 609 | 1 s | passes |
 | `bounce` | 2 | 3 (`z`, `w`) | 143 | 1 s | expected violation, 8 steps |
-| `bounce3` | 2 | 4 (`z`, `w`, `w2`) | 364 | 1 s | expected violation, 8 steps |
-| `handoff` | 3 | 3 (`z`, `w`) | 2 068 | 2 s | expected violation, 13 steps |
-| `chain` | 3 | 4 (`z`, `w`) | 19 995 | 7 s | expected violation, 15 steps |
-| `handoffp` | 3 | 5 (`z`, `w`) | 105 729 | 30 s | expected violation, 16 steps |
-| `localchain` | 2 | 4 (`z`, `w`) | 423 | 1 s | passes |
-| `twolisten` | 2 | 5 (`z`, `w`) | 6 547 | 2 s | passes |
-| `bouncep` | 2 | 5 (`z`, `w`) | 9 548 | 4 s | expected violation, 11 steps |
+| `bounce3` | 2 | 4 (`z`, `w`, `w2`) | 364 | 2 s | expected violation, 8 steps |
+| `handoff` | 3 | 3 (`z`, `w`) | 2 068 | 1 s | expected violation, 13 steps |
+| `chain` | 3 | 4 (`z`, `w`) | 22 204 | 5 s | expected violation, 15 steps |
+| `handoffp` | 3 | 5 (`z`, `w`) | 176 355 | 38 s | expected violation, 16 steps |
+| `localchain` | 2 | 4 (`z`, `w`) | 537 | 2 s | passes |
+| `twolisten` | 2 | 5 (`z`, `w`) | 13 866 | 3 s | passes |
+| `bouncep` | 2 | 5 (`z`, `w`) | 17 904 | 4 s | expected violation, 11 steps |
+
+ORD-PROM-5's option to hold adds states only in the workloads where a
+promise with a queue or listeners resolves to a promise (`chain`, `handoffp`,
+`localchain`, `twolisten`, `bouncep`); it changes no verdict and no length of
+a shortest counterexample.
 
 So the checks are: for every workload, a cfg with ORD-P2P-1, ORD-SAME-1,
 ORD-NODUP-1, ORD-DONE-1, ORD-DONE-3, ORD-GIFT-3, ORD-TYPE-1, ORD-REF-4,
-ORD-PROM-4 and deadlock checking (ORD-DONE-2), all passing; ORD-E2E-1 as an
+ORD-REF-5, ORD-PROM-4, ORD-TERM-2 and deadlock checking (ORD-DONE-2), all
+passing; ORD-E2E-1 as an
 ordinary passing invariant where the table says it passes, and with
 `\* expect: violation` elsewhere (citing ORD-E2E-1 and the workload's
 scenario: ORD-SCN-2, -10, -1, -3, -9, -16); and the witnesses of ORD-SCN-1
-to ORD-SCN-17 in the workloads they name. Scenario B needs two vats and
+to ORD-SCN-21 in the workloads they name. Scenario B needs two vats and
 Scenario A three (holder, host, third vat); a reordering needs two messages
 on the reference under test, one sent before and one after the holder
 learns of the resolution. Without `VIEW View` the `handoff` space did not
@@ -778,7 +857,7 @@ counts (vats, messages).
 
 ## Vectors
 
-Behaviours the model must allow (V1 to V7) and steps it must not take (N1 to
+Behaviours the model must allow (V1 to V9) and steps it must not take (N1 to
 N3). A step is written `Action(params)` with the choices it makes; `q_x`,
 `qy_B` and `ans_x` are as in the scenarios, `r_x` is `<<"res", "A", q_x>>`,
 `g` is `<<"g", r_x>>`. Each vector cites the requirements it exercises.
@@ -849,10 +928,45 @@ off: it sends `[op |-> "deposit", gift |-> g, val |-> [t |-> "answer", pos
 |-> <<"m", "y">>]]` to C and fulfills A with `[t |-> "give", gift |-> g,
 exporter |-> "C"]`; C decodes the gift as its own answer `<<"ans", "C",
 "B", <<"m", "y">>>>`, and its deposit turn adds `<<g, <<"ans", "C", "B",
-<<"m", "y">>>>>>` to `deposits["C"]`. When the withdraw answer then
-notifies A while that answer is pending, C may fulfill with `[t |->
-"import-promise", pos |-> <<"ans", "C", "B", <<"m", "y">>>>]` (ORD-RES-2):
-A's messages then go to C directly.
+<<"m", "y">>>>>>` to `deposits["C"]`. The deposit reaches C behind
+`deliver y` on B→C, so C has run `y`'s turn, which resolves that answer to
+`Obj("carol")`, before the deposit's turn; so when the withdraw answer
+resolves and C notifies A (its withdraw's resolver, or a later listen), it
+fulfills with `[t |-> "import-object", pos |-> Obj("carol")]` (ORD-RES-1).
+The case of a gift that is still a promise there is V8.
+
+**V8 — the Receiver told of a pending promise** (`handoffp`; ORD-SCN-18,
+ORD-RES-2, ORD-RES-3, ORD-RES-5, ORD-GIFT-1, ORD-GIFT-2), with `qg_A =
+<<"q", "A", g>>` and `qy2_C = <<"q", "C", <<"m", "y2">>>>` ("no hold": the
+step takes ORD-PROM-1, not ORD-PROM-5):
+
+| # | Step | Effect |
+|---|---|---|
+| 1 | `AppSend("A", "x")`, `rm = r_x` | `chan[<<"A","B">>] = <<x>>` |
+| 2 | `Receive("A", "B")` | `runq["B"] = <<app bob x ans_x>>` |
+| 3 | `Deliver("B")`, `y` with `rm = None`, no hold, notify by handoff | `y` sent to carol; `ans_x` fwd to `qy_B`; `chan[<<"B","C">>] = <<deliver y, deposit g [t \|-> "answer", pos \|-> <<"m","y">>]>>`; `chan[<<"B","A">>] = <<fulfill give g C>>` |
+| 4 | `Receive("B", "A")`, `rm = <<"res","A",qg_A>>` | `chan[<<"A","C">>] = <<withdraw g>>`; `runq["A"] = <<resolve r_x qg_A>>` |
+| 5 | `Receive("A", "C")`, `Receive("B", "C")`, `Receive("B", "C")` | `runq["C"] = <<withdraw g, app carol y, deposit g <<"ans","C","B",<<"m","y">>>>>>` |
+| 6 | `Deliver("C")` (withdraw) | no deposit yet: the withdraw answer stays pending, its listener `<<"A", <<"res","A",qg_A>>>>` |
+| 7 | `Deliver("C")` (y), no hold | `y2` sent to `c3` on C: `qy2_C` pending, `runq["C"] = <<deposit …, app c3 y2>>`; `<<"ans","C","B",<<"m","y">>>>` fwd to `qy2_C` |
+| 8 | `Deliver("C")` (deposit), no hold, notify now | the withdraw answer fwd to `<<"ans","C","B",<<"m","y">>>>`, whose `End` is `qy2_C`, still pending: `chan[<<"C","A">>] = <<fulfill [t \|-> "import-promise", pos \|-> qy2_C]>>` |
+
+**V9 — holding the queue** (`chain`; ORD-SCN-21, ORD-PROM-5, ORD-RES-6,
+ORD-DLV-2, ORD-LSN-3): A sends `x` (`rm = None`) and `z`; B receives both,
+so `cells[ans_x].q = <<"z">>`; bob's turn sends `y` to carol with `rm =
+<<"res","B",qy_B>>` and resolves `ans_x` to `qy_B`, a remote question, and
+holds: `ans_x` stays `"pending"` with `q = <<"z">>`, `<<"res","B",ans_x>>`
+is created and `<<"B", <<"res","B",ans_x>>>> \in cells[qy_B].ls`
+(`qy_B` is already listened, so no listen is sent); `chan[<<"B","C">>] =
+<<deliver y>>` and no `z` follows it. When C fulfills B's resolver for
+`qy_B` with `[t |-> "import-object", pos |-> Obj("carol")]`, B's resolve
+turn sets `qy_B` fwd to `<<"imp","B","C",Obj("carol")>>` and appends
+`[k |-> "resolve", res |-> <<"res","B",ans_x>>, val |->
+<<"imp","B","C",Obj("carol")>>]` to `runq["B"]` (ORD-RES-6); that turn
+resolves `ans_x` to the presence of carol (an object: no hold) and sends `z`
+to C addressed `[t |-> "export", pos |-> Obj("carol")]`. Without the hold,
+the same turn of bob sends `z` behind `y` addressed `[t |-> "answer", pos
+|-> <<"m", "y">>]`.
 
 **N1 — no receipt out of order** (ORD-SES-1): in V1 after step 2, no step
 removes `z` from `chan[<<"A","B">>]` while `x` is ahead of it.
@@ -884,13 +998,16 @@ which `<<"A", r_x>> \in cells[qy_B].ls` and `~cells[qy_B].listened`.
   nondeterministic.
 - **D7: Silence is nondeterminism (convention:
   `ordering-silence-is-nondeterminism`).** ORD-SEND-3, ORD-PROM-2,
-  ORD-RES-2, ORD-RES-5, ORD-LSN-1; holes `ordering-0003`, `ordering-0005`.
+  ORD-PROM-5, ORD-RES-2, ORD-RES-5, ORD-LSN-1; holes `ordering-0003`,
+  `ordering-0005`, `ordering-0022`.
 - **D8: Positions are cell ids; a reference is a cell of the sending vat
   (convention: `ordering-positions`).** ORD-REF-1, ORD-REF-2.
 - **D9: Eventual delivery as termination (convention:
   `ordering-termination-check`).** ORD-TERM-1, ORD-DONE-1 to ORD-DONE-3.
 - **D10: The history is outside the view (convention:
-  `ordering-history-outside-view`).** ORD-HIST-1; every cfg uses `VIEW View`.
+  `ordering-history-outside-view`).** ORD-HIST-1; every cfg uses `VIEW View`;
+  no property reads `history`, so ORD-HIST-1 is checked only by reading the
+  diagrams (hole `ordering-0021`).
 - **D11: Promises and answers can be gifts; an answer in a value is
   `desc:answer` toward its session peer and a local answer is re-exported
   as a promise (decided: `ordering-answers-as-gifts`).** ORD-REF-2,
@@ -913,6 +1030,22 @@ which `<<"A", r_x>> \in cells[qy_B].ls` and `~cells[qy_B].listened`.
 - **Q3 (ORD-OMIT-1):** whether a later generation should model `break` and
   `op:abort`, which would make the "can never be delivered" clause of the
   intended guarantee non-vacuous.
-- **Q4 (ORD-PROM-2, ORD-RES-2):** whether the owner wants any of the
-  draft's silences pinned (holes `ordering-0003`, `ordering-0005`) rather
-  than left open.
+- **Q4 (ORD-PROM-2, ORD-PROM-5, ORD-RES-2):** whether the owner wants any of
+  the draft's silences pinned (holes `ordering-0003`, `ordering-0005`,
+  `ordering-0022`) rather than left open.
+- **Q5: Orderings these workloads cannot exhibit** (hole `ordering-0023`):
+  an answer-requesting message sent on a promise, which a host must forward
+  with an answer of its own (ORD-WL-1 sends every one on `Obj(o)`); a
+  reference under test that is an imported promise rather than the sender's
+  own question; a gift handed on a second time; two senders on one target;
+  Scenario C (Q2); `break` and `op:abort` (Q3). The first is cheap in states
+  (a `bounce` variant in which `z` asks for an answer and A then sends on
+  `z`'s answer: about 15 000 distinct states with ORD-PROM-5, in a scratch
+  prototype) but needs a rule for routing an answer-requesting message
+  through a promise (ORD-REF-3, ORD-RECV-1, ORD-SEND-3) and a new workload
+  name in the Contract's `Workload` constant, so it waits for the next
+  change of the Contract. The others need more vats or messages, or
+  mechanisms ORD-OMIT-1 leaves out.
+- **Q6 (ORD-HIST-1):** whether the next change of the Contract should let
+  dedicated properties read `history` (decision
+  `ordering-history-outside-view`, hole `ordering-0021`).

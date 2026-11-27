@@ -23,6 +23,15 @@ A spec author's prototype measured the effect on the handoff workload: about
 2 000 distinct states with the view, and more than two minutes without
 finishing without it.
 
+Dedicated history checks (the generation-2 review's `HistFlow`: route
+records carry the right `flow`; `HistBalanced`: every receipt is recorded;
+hole `ordering-0021`) were considered and not adopted for now. Under the
+view they would check one representative history per state, which still
+catches a model that writes every history wrongly; but the Contract states
+that no property reads `history`, and changing that closes the selective
+path, for a defect that can only mislead a diagram, never a verdict. To be
+reconsidered at the next change of the node's Contract.
+
 Triage: convention — a model-checking device.
 
 ## Alternatives
