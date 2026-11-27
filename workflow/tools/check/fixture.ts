@@ -207,3 +207,76 @@ ${o.blocks !== undefined ? `blocks: ${o.blocks}\n` : ''}${o.blocksReason !== und
 What was found.
 ${(o.resolution ?? status === 'resolved') ? '\n## Resolution\nClarified ALPHA-ADD-2.\n' : ''}`;
 }
+
+// A five-requirement alpha, for per-requirement changes: one changed requirement is 20% of
+// the node (below warnChanged), two are 40% (warns, at maxChanged), three are 60% (refused).
+
+export const ALPHA5_MD = `---
+id: alpha
+kind: behaviour
+depends: []
+upstream: [none]
+---
+# Alpha
+
+Arithmetic on numbers.
+
+## Contract
+\`\`\`ts
+export function add(a: number, b: number): number;
+export function neg(x: number): number;
+export function mul(a: number, b: number): number;
+\`\`\`
+\`add\`, \`neg\` and \`mul\` never throw.
+
+## Requirements
+- **ALPHA-ADD-1** \`add(a, b)\` returns the sum of a and b.
+- **ALPHA-ADD-2** \`add\` is commutative
+  for all finite inputs.
+- **ALPHA-NEG-1** \`neg(x)\` returns the negation of x.
+- **ALPHA-MUL-1** \`mul(a, b)\` returns the product of a and b.
+- **ALPHA-MUL-2** \`mul(a, 0)\` is 0 for every positive a.
+
+## Vectors
+- \`add(2, 3)\` = 5; \`neg(2)\` = -2; \`mul(2, 3)\` = 6
+
+## Decisions
+None.
+
+## Open questions
+None.
+`;
+
+export const ALPHA5_FILES: Record<string, string> = {
+  'spec/nodes/alpha.md': ALPHA5_MD,
+  'gen/alpha/index.ts': `export { add } from './add.ts';
+export { neg } from './neg.ts';
+export { mul } from './mul.ts';
+`,
+  'gen/alpha/neg.ts': `// req: ALPHA-NEG-1
+export function neg(x: number): number {
+  return -x;
+}
+`,
+  'gen/alpha/mul.ts': `// req: ALPHA-MUL-1, ALPHA-MUL-2
+export function mul(a: number, b: number): number {
+  return a * b;
+}
+`,
+  'gen/alpha/check/more.test.ts': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mul, neg } from '../index.ts';
+
+test('ALPHA-NEG-1: negates', () => {
+  assert.equal(neg(2), -2);
+});
+
+test('ALPHA-MUL-1: multiplies', () => {
+  assert.equal(mul(2, 3), 6);
+});
+
+test('ALPHA-MUL-2: times zero', () => {
+  assert.equal(mul(5, 0), 0);
+});
+`,
+};

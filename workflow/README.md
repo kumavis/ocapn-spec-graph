@@ -50,6 +50,7 @@ gen/<id>/*.ts           its internals
 gen/<id>/check/*.test.ts
                         its checks; adv-*.test.ts are gap-closing tests from adversaries
 gen/<id>/lock.json      written by the tool
+gen/<id>/redfirst.json  written by the tool during a selective change: the red-first evidence
 .upstream/<name>/       not committed: clones of the pinned sources, written by
                         fetch-upstream, so the tool can verify upstream hashes
 ```
@@ -66,6 +67,8 @@ gen/<id>/lock.json      written by the tool
    ```json
    "spec:status":   "node ../workflow/tools/specgraph.ts --root . status",
    "spec:lock":     "node ../workflow/tools/specgraph.ts --root . lock",
+   "spec:plan":     "node ../workflow/tools/specgraph.ts --root . plan",
+   "spec:redfirst": "node ../workflow/tools/specgraph.ts --root . redfirst",
    "spec:recheck":  "node ../workflow/tools/specgraph.ts --root . recheck",
    "spec:trace":    "node ../workflow/tools/specgraph.ts --root . trace",
    "spec:impact":   "node ../workflow/tools/specgraph.ts --root . impact",
@@ -125,31 +128,61 @@ Invalidation:
 
 | Change | Status | What regenerates |
 |---|---|---|
-| A node's body (requirements, vectors, decisions) | `stale-body` | that node's unit |
+| A node's body (requirements, vectors, decisions, introduction) | `stale-body` | that node's unit: fully, or by the selective path of "Changing a requirement" when `plan` allows it |
 | A node's `## Open questions` section | — | nothing (it is not normative) |
-| A node's `## Contract` section | `stale-body`, and `stale-dep` for every dependant | that unit and every unit that depends on it |
+| A node's `## Contract` section | `stale-body`, and `stale-dep` for every dependant | that unit, fully; each dependant is rechecked and regenerated only if its check fails |
 | A constraint added, changed or removed | `recheck` for every in-scope locked unit | only the files that fail the constraint's check or the tests |
 
 A unit in `recheck` is otherwise fresh: `missing`, `stale-body` and
 `stale-dep` take precedence, and the status detail names the constraints that
-changed. `recheck [unit...]` (default: every unit in `recheck`) runs the
-unit's constraint checks and tests. If all pass, it rewrites only the
-constraint hashes in `lock.json`; the node, dependency and file hashes are
-untouched. It refuses, changing nothing, if the unit is not otherwise fresh,
-if its files differ from the lock, or if anything fails; on failure it prints
-the failing constraint requirement IDs with file:line, and those files are
-what gets regenerated (`briefs/selective-code.md`, then a selective lock). So
-a loosened or removed constraint costs one `recheck` and no regeneration; a
-tightened one regenerates only what fails. Nobody edits code by hand.
+changed. `recheck [unit...]` runs the unit's constraint checks and tests. If
+all pass, it rewrites only the constraint hashes in `lock.json`; the node,
+dependency and file hashes are untouched. It refuses, changing nothing, if the
+unit is not otherwise fresh, if its files differ from the lock, or if anything
+fails; on failure it prints the failing constraint requirement IDs with
+file:line, and those files are what gets regenerated
+(`briefs/selective-code.md`, then `lock --selective`, which for a unit whose
+node is unchanged needs the unit to be in `recheck`: the failing recheck is
+its red-first evidence). So a loosened or removed constraint costs one
+`recheck` and no regeneration; a tightened one regenerates only what fails.
+Nobody edits code by hand.
+
+A **contract change** regenerates the changed unit fully (the contract hash
+changed, so the selective path is closed to it) and leaves each dependant
+`stale-dep`. A dependant's own node has not changed, so it is not regenerated
+on principle: once the changed unit is locked, `recheck` runs the dependant's
+full check, which type-checks it against the new contract and runs its tests.
+If that passes, `recheck` rewrites only the dependency contract hashes (and
+the constraint hashes, if those changed too) in its `lock.json`; if it fails,
+it prints what failed, leaves the lock, and the dependant is regenerated.
+`recheck` refuses a `stale-dep` unit while any of its dependencies is not
+`fresh`: lock the dependency first. With no arguments it takes every unit in
+`recheck` and every `stale-dep` unit whose dependencies are fresh, in build
+order, so a dependency rechecked earlier in the same run counts as fresh for
+its dependants.
 
 ## Changing a requirement
 
 The table above is the coarse rule: any edit to a node's normative text marks
 the whole unit `stale-body`. This section is the process for making a change
-cheaply when that is sound. The tool counts selective changes and caps them;
-it cannot yet say which requirements changed (per-requirement hashes are the
-next tool step), so the declaration below and the red-first evidence are kept
-by the coordinator.
+cheaply when that is sound: regenerate only the checks and the code that cite
+the changed requirements. The tool tells which requirements changed, gates
+the path on red-first evidence, and caps how far a unit may drift from its
+last full generation.
+
+**What the lock records.** Beside the node hash, `lock.json` records a hash of
+each requirement's text (from its bold ID to the next requirement bullet or
+heading) and of three sections: `contract` (the `## Contract` section, the
+hash dependants record), `vectors` (the `## Vectors` section) and `other`
+(everything else that is normative: frontmatter, title and introduction,
+`## Decisions`, text in `## Requirements` outside the bullets). Requirement,
+`vectors` and `other` hashes ignore trailing whitespace and runs of blank
+lines; `## Open questions` is outside every hash. So `status` can say, for a
+`stale-body` unit, which requirement IDs changed, were added or removed, and
+which sections changed. A lock without `requirements` and `sections` (an old
+lock) reads as `fresh` while its node hash matches; once the node changes,
+what changed is unknown and the unit can only be fully regenerated. A full
+lock always writes both.
 
 Every edit to a requirement is first declared as one of:
 
@@ -160,70 +193,121 @@ Every edit to a requirement is first declared as one of:
 
 Then:
 
-1. **Regenerate the checks** for the changed requirements only: the tests that
-   cite those IDs, and any reference-model rule or generator in the check
-   helpers that encodes the old rule. `impact <IDs>` lists them. The
-   check writer still sees the spec and the existing checks, never the
-   implementation (`briefs/selective-checks.md`).
-2. **Run the regenerated checks against the existing code** (red first).
+1. **`plan <unit>`.** It prints the changed, added and removed requirement
+   IDs; the tests whose names cite them ("checks to regenerate", file:line
+   and name); the `// req:` locations citing them ("code to re-check");
+   whether vector data must be re-extracted (the `## Vectors` section
+   changed); and a verdict. **Selective path available**, or **full
+   regeneration required**, with every reason that applies: the `## Contract`
+   section changed (and then which dependants to recheck after the lock); the
+   lock is an old lock; the patch counter is at `maxPatches`; the cumulative
+   changed fraction (below) exceeds `maxChanged`. A change to `other` text
+   alone is not a reason: it is a clarification. On a full verdict, run a full
+   generation and stop here.
+2. **Regenerate the checks** for the changed requirements only: the tests
+   `plan` lists, any reference-model rule or generator in the check helpers
+   that encodes the old rule, and new tests for added IDs. The check writer
+   sees the spec and the existing checks, never the implementation, and stops
+   once the checks are written (`briefs/selective-checks.md`).
+3. **`redfirst <unit>`** runs the regenerated checks against the existing,
+   old code. It refuses unless the unit is `stale-body` with a lock that has
+   per-requirement hashes, every implementation file (all of `gen/<unit>/`
+   outside `check/`, except `lock.json` and `redfirst.json`) is byte-identical
+   to the lock, and `plan`'s verdict is "selective path available". It writes
+   the evidence to `gen/<unit>/redfirst.json` and prints a verdict:
 
-   | Edit declared as | New checks on old code | Meaning | Next |
-   |---|---|---|---|
-   | behaviour change | some fail | the change is captured by a test | step 3 |
-   | behaviour change | all pass | the checks did not capture the change | get a distinguishing test written; if none can be, regenerate the whole unit |
-   | clarification | all pass | nothing promised has changed | step 5 |
-   | clarification | some fail | it was a behaviour change after all, or the code was already wrong | treat as a behaviour change |
+   | Verdict | Meaning | Next |
+   |---|---|---|
+   | **captured** | at least one failing test cites a changed ID, and no failing test cites none of them | step 4 |
+   | **not captured** | no test fails | a clarification: `lock --clarification <unit>` (step 6); a behaviour change: the checks did not capture it, so get a distinguishing test written, or regenerate the whole unit |
+   | **unrelated failures** | a failing test cites none of the changed IDs | the regenerated checks broke something, or the old code was already wrong; do not proceed selectively until it is explained |
 
-3. **Regenerate only the code that cites the failing requirements**
-   (`// req:` comments; `impact` lists the files). The implementer sees the
-   spec, the existing implementation files, and the names of the failing
-   tests with their expected-versus-actual output (both derive from spec
-   vectors), never test source; it is responsible for the whole file it
-   rewrites (`briefs/selective-code.md`).
-4. **Run the whole unit's suite.** All green, including everything unrelated
+   A declared clarification that comes out captured was a behaviour change
+   after all, or the code was already wrong: treat it as a behaviour change.
+4. **Regenerate only the code that cites the captured requirements**
+   (`// req:` comments; `plan` lists them). The implementer sees the spec,
+   the existing implementation files, and the names of the failing tests from
+   `redfirst.json`, with their expected-versus-actual output on request, never
+   test source; it is responsible for the whole file it rewrites
+   (`briefs/selective-code.md`).
+5. **Run the whole unit's suite.** All green, including everything unrelated
    to the change.
-5. **A narrow adversarial pass** aimed at the changed requirements (code and
-   checks), the adjudication review of its rulings, then a **selective lock**.
+6. **A narrow adversarial pass** aimed at the changed requirements (code and
+   checks), the adjudication review of its rulings, then the lock:
+   `lock --selective <unit>` after a captured change, `lock --clarification
+   <unit>` after a clarification.
 
-`lock <unit>` is a **full lock**, for a unit whose code and checks were
-generated whole; it resets the unit's patch counter (`generation.patches` in
-`lock.json`) to 0. `lock --selective <unit>` is a **selective lock**, for a
-unit changed by this path; it adds one. `status` shows a non-zero count in
-the unit's detail and warns at or above `warnPatches` (default 3);
-`lock --selective` refuses when the count would exceed `maxPatches` (5), and
-the unit then takes a full generation. Two more thresholds bound the size of
-one selective change, as the share of the node's requirements it touches:
-above `warnChanged` (0.25) a full generation is advised, above `maxChanged`
-(0.40) it is required. Those two take effect with per-requirement hashes;
-until then the tool only validates them. A project overrides any threshold in
-`spec/config.json`, for example `{ "selective": { "maxPatches": 4 } }`; an
-unknown key or an out-of-range value is a graph error.
+The lock forms:
+
+| Form | When | Code changed? | `patches` | `changed` |
+|---|---|---|---|---|
+| `lock` | after a full generation | all of it | reset to 0 | reset to `[]` |
+| `lock --selective` | behaviour change captured red-first | only what failed | + 1 | grows |
+| `lock --clarification` | text changed, behaviour did not | none | same | same |
+| `recheck` | a constraint or a dependency's contract changed | none | same | same |
+
+`lock --selective` refuses unless there is a `redfirst.json` recorded for the
+node as it now stands whose verdict was captured, the `## Contract` section is
+unchanged since the lock, the cumulative changed fraction does not exceed
+`maxChanged`, the patch count would not exceed `maxPatches`, and the full
+check passes. It warns, without refusing, when an implementation file changed
+that cites none of the changed IDs, and lists those files. It writes the new
+lock with `generation.patches` one higher and the changed IDs added to
+`generation.changed`, and deletes `redfirst.json` (every lock form deletes
+it: the evidence belongs to the change the lock concludes).
+`lock --clarification` refuses unless the unit is `stale-body` with a lock
+that has per-requirement hashes, the `## Contract` section is unchanged,
+every implementation file is byte-identical to the lock (check files may have
+changed), and the full check passes; it leaves `generation` as it was, since a
+clarification is not a patch.
+
+**Thresholds.** `generation.patches` counts the selective patches since the
+last full lock; `status` shows a non-zero count in the unit's detail and warns
+at or above `warnPatches` (default 3), and a selective path is closed beyond
+`maxPatches` (5). `generation.changed` is the set of requirement IDs the
+selective patches since the last full lock changed, added or removed. The
+**cumulative changed fraction** is the size of that set united with the IDs
+changed now, divided by the number of requirements in the node now: `status`
+and `plan` warn at or above `warnChanged` (0.25), where a full generation is
+advised, and above `maxChanged` (0.40) the selective path is closed. A
+project overrides any threshold in `spec/config.json`, for example
+`{ "selective": { "maxPatches": 4 } }`; an unknown key or an out-of-range
+value is a graph error.
 
 **When this path does not apply**, regenerate the whole unit and run the full
-adversarial review instead:
+adversarial review instead. The tool closes the path itself for the first
+three; the rest are judged by the coordinator before step 2:
 
+- the `## Contract` section changes (dependants are rechecked regardless);
+- the unit is at `maxPatches`, or the cumulative changed fraction is above
+  `maxChanged`;
+- the lock is an old lock, without per-requirement hashes;
 - the requirement is a property over all inputs (round trip, split
   independence, "nothing else is thrown"): a finite test can pass on code that
   violates it;
 - the requirement is a resource bound (time, memory);
-- the `## Contract` section changes (dependants are re-checked regardless);
 - the change removes behaviour, so that old tests may all still pass;
-- the unit is at `maxPatches`, or past `warnPatches` with a full generation
-  due anyway. Code that survives many edits
-  accumulates history; a clean rebuild from the spec is the remedy, and that
-  it still passes is the proof the spec pins the behaviour.
+- the unit is past `warnPatches` or `warnChanged` with a full generation due
+  anyway. Code that survives many edits accumulates history; a clean rebuild
+  from the spec is the remedy, and that it still passes is the proof the spec
+  pins the behaviour.
 
 Passing checks only prove what the checks cover. Mutation testing of suites
 that were fully green has found real gaps every time it has been run, so step
-5 is not optional.
+6 is not optional.
 
 An illustrative case: a blind check for `CODEC-DEC-3` disagrees with the
 code; the owner rules on the reading; the node's text is clarified with a
-vector that tells the readings apart; the regenerated `CODEC-DEC-3` tests fail
-on the old code; the one file of `textcodec` carrying `// req: CODEC-DEC-3`
-is regenerated; the whole suite passes; a narrow adversarial pass on
-`CODEC-DEC-3` finds nothing, the adjudication reviewer agrees with the
-rulings, and `lock --selective textcodec` takes the patch counter from 0 to 1.
+vector that tells the readings apart. `plan textcodec` lists `CODEC-DEC-3`
+as changed, two tests and one code location citing it, and "selective path
+available". The `CODEC-DEC-3` tests are regenerated; `redfirst textcodec`
+reports them failing on the old code: captured. The one file of `textcodec`
+carrying `// req: CODEC-DEC-3` is regenerated; the whole suite passes; a
+narrow adversarial pass on `CODEC-DEC-3` finds nothing, the adjudication
+reviewer agrees with the rulings, and `lock --selective textcodec` takes the
+patch counter from 0 to 1 and `generation.changed` to `[CODEC-DEC-3]`. Had
+the owner only reworded `CODEC-DEC-3`, `redfirst` would have found nothing
+failing and `lock --clarification textcodec` would have left both alone.
 
 ## Closed world
 
@@ -439,12 +523,38 @@ gen/<id>/*.ts                internals
 gen/<id>/check/*.test.ts     checks
 gen/<id>/check/adv-*.test.ts gap-closing tests from adversarial review, until promoted
 gen/<id>/lock.json           written by the tool: hashes this unit was built from
+gen/<id>/redfirst.json       written by redfirst: evidence for the next selective lock
 ```
 
-`lock.json` records the node's hash (normative text, without `## Open
-questions`), the contract hash of each dependency, the hash of each in-scope
-constraint, a hash of every file of the unit, and the patch counter. A locked
-unit whose files differ from it fails `check` (HAND-EDIT) unless
+`lock.json` records:
+
+```
+id            the node id
+nodeHash      the node's normative text (everything but ## Open questions)
+requirements  { "<REQ-ID>": hash of that requirement's text }
+sections      { contract, vectors, other }: hashes of ## Contract, ## Vectors and
+              the rest of the normative text
+deps          { "<dependency>": hash of its ## Contract section }
+constraints   { "<constraint>": hash of each in-scope constraint node }
+files         { "<unit-relative path>": hash of each file, lock.json and redfirst.json excepted }
+generation    { patches, changed }: the selective patches since the last full lock,
+              and the requirement IDs they changed, added or removed (a sorted set)
+```
+
+`redfirst.json` records the run of the regenerated checks against the old
+code:
+
+```
+nodeHash           the node hash the run was made for
+changed            requirement IDs changed, added or removed since the lock
+failing            [ { name, file, ids } ]: each failing test, its file and the IDs it cites
+captured           the IDs in changed that at least one failing test cites
+unrelatedFailures  names of failing tests citing none of the changed IDs
+```
+
+It is evidence, not code: like `lock.json` it is excluded from the lock's
+file hashes and from hand-edit detection, and the next lock deletes it. A
+locked unit whose files differ from its lock fails `check` (HAND-EDIT) unless
 `--allow-unlocked-changes` is given while it is being regenerated.
 
 Implementation and checks are written by **different agents, each seeing only
@@ -532,10 +642,12 @@ node <workflow>/tools/specgraph.ts --root <project> [--json] <command>
 
 | Command | Does |
 |---|---|
-| `status [--verbose]` | unit staleness (`missing`, `stale-body`, `stale-dep`, `recheck`, `fresh`), patch counts and warnings, graph validation, build order, authored records and open holes; `--json` also gives each node's `world` |
+| `status [--verbose]` | unit staleness (`missing`, `stale-body`, `stale-dep`, `recheck`, `fresh`); for a `stale-body` unit, the requirement IDs changed, added and removed and the sections changed; patch counts and changed-fraction warnings, graph validation, build order, authored records and open holes; `--json` also gives each node's `world` and each unit's `changes` |
 | `check [id...] [--allow-unlocked-changes]` | constraint checks and unit tests (default: every unit in `gen/`); a locked unit whose files differ from `lock.json` fails (HAND-EDIT) |
-| `lock [--selective] <id>` | write `gen/<id>/lock.json`, only if `check <id>` passes and no blocking hole is open for the unit; full lock resets the patch counter, `--selective` adds one and refuses beyond `maxPatches` |
-| `recheck [id...]` | after a constraint change: run checks and tests; on success rewrite only the lock's constraint hashes (default: every unit in `recheck`) |
+| `plan <id>` | read-only, for a `stale-body` unit: the changed, added and removed requirement IDs, the checks to regenerate, the code to re-check, whether vector data must be re-extracted, and the verdict (selective path available, or full regeneration required, with the reasons and the dependants to recheck) |
+| `redfirst <id>` | after the checks for the changed IDs were regenerated and before any code is: run the unit's tests against the old code, write `gen/<id>/redfirst.json`, print captured / not captured / unrelated failures; refuses unless the unit is `stale-body`, its implementation files match the lock and `plan` allows the selective path |
+| `lock [--selective \| --clarification] <id>` | write `gen/<id>/lock.json`, only if `check <id>` passes and no blocking hole is open for the unit. Full lock: resets the generation. `--selective`: needs a captured `redfirst.json` for the current node (or, with the node unchanged, a unit in `recheck`), an unchanged contract, the thresholds; adds a patch. `--clarification`: needs no implementation file changed and an unchanged contract; keeps the generation |
+| `recheck [id...]` | after a constraint or a dependency's contract changed: run checks and tests; on success rewrite only the lock's constraint and dependency hashes (default: every unit in `recheck` and every `stale-dep` unit whose dependencies are fresh, in build order) |
 | `trace <REQ-ID \| path[:line]>` | requirement ↔ code and tests |
 | `impact <id...>` | blast radius of a decision, upstream record, hole, requirement or node id: requirements, tests and code files |
 | `holes [--owner] [--all]` | open holes by class, with applied and pending units (`--all`: resolved too; `--owner`: what needs the owner) |
@@ -561,25 +673,43 @@ What the tool enforces today:
   fixed lists, `blocks-reason` where an open hole overrides its class,
   upstream sources listed in `spec/sources.json`, `spec/config.json`
   thresholds, upstream hashes against the clones when present;
-- **staleness** by node hash and by the contract hash of each dependency, and
-  `recheck` when an in-scope constraint changed since the lock;
+- **staleness** by node hash and by the contract hash of each dependency,
+  `recheck` when an in-scope constraint changed since the lock, and, per
+  requirement and per section, what changed in a `stale-body` node;
 - the **mechanical constraint checks** (imports and boundaries, exported
   surface versus contract, typecheck, erasable syntax, casts, clocks and
   randomness, presence of an `NQ-1` test, traceability in both directions),
   plus the unit's tests;
 - **lock refusal** while `check` fails or a blocking hole (by class, or by
-  override) is open for the unit, and for a selective lock beyond
-  `maxPatches`;
-- **recheck** without regeneration, refusing on drift or failure;
+  override) is open for the unit;
+- the **selective path's gates**: the red-first evidence (`redfirst` runs the
+  regenerated checks on byte-identical old code and records which changed
+  IDs failing tests capture; `lock --selective` requires that record, for the
+  node as it now stands, with the verdict captured); an unchanged contract
+  for `redfirst`, `lock --selective` and `lock --clarification`; no
+  implementation change for `lock --clarification`; the thresholds
+  (`maxPatches` and `maxChanged` refuse, `warnPatches` and `warnChanged`
+  warn), and the warning for changed files that cite none of the changed IDs;
+- **recheck** without regeneration, after a constraint change or a
+  dependency's contract change, refusing on drift, on a dependency that is
+  not fresh, or on failure;
 - **hand-edit detection** against `lock.json`;
-- **impact, trace and hole queries**, and **fetch-upstream**.
+- **impact, trace, plan and hole queries**, and **fetch-upstream**;
+- **process hygiene**: a unit's tests run in a process group of their own,
+  which is killed when the run ends or times out, so nothing a test started
+  outlives it.
 
 What is convention, carried by the briefs and the coordinator, not enforced:
 
-- per-requirement staleness and the red-first evidence of "Changing a
-  requirement" (no per-requirement hashes yet, so `warnChanged` and
-  `maxChanged` are not applied), and that a full lock follows only a full
-  generation;
+- the declaration of an edit as a clarification or a behaviour change, and
+  the items of "When this path does not apply" that the tool cannot see
+  (properties over all inputs, resource bounds, removed behaviour), and that
+  a full lock follows only a full generation;
+- in the selective path: that the checks were regenerated by an agent who did
+  not read the code (the tool sees only that the implementation files are
+  unchanged when `redfirst` runs), that only the code citing the failing
+  requirements was regenerated (`lock --selective` warns about other changed
+  files but accepts them), and the narrow adversarial pass before the lock;
 - running mutation testing, the adversarial loop, and the rule that a unit is
   locked only after a round that finds nothing;
 - the blindness between roles (implementer never reads checks, check writer

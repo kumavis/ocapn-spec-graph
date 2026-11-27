@@ -56,7 +56,8 @@ test('status: missing (no dir / no lock), fresh, stale-body, stale-dep', () => {
     assert.deepEqual(s.nodes[1].staleDeps, ['alpha']);
     const text = f.run('status').stdout;
     assert.match(text, /beta\s+stale-dep\s+alpha: contract changed/);
-    assert.match(text, /to \(re\)generate, in order: alpha, beta/);
+    assert.match(text, /to \(re\)generate, in order: alpha$/m);
+    assert.match(text, /to recheck once their dependencies are fresh \(a dependency's contract changed; run recheck, regenerate what fails\): beta/);
 
     // hand edits to a locked unit are reported as a note
     f.write('gen/beta/extra.ts', 'export {};\n');

@@ -115,7 +115,7 @@ test('recheck: a lock without generation keeps it absent', () => {
     assert.equal(f.run('recheck', 'alpha').code, 0);
     const now = JSON.parse(f.read('gen/alpha/lock.json'));
     assert.equal('generation' in now, false);
-    assert.deepEqual(Object.keys(now), ['id', 'nodeHash', 'deps', 'constraints', 'files']);
+    assert.deepEqual(Object.keys(now), ['id', 'nodeHash', 'requirements', 'sections', 'deps', 'constraints', 'files']);
   });
 });
 
@@ -207,5 +207,90 @@ test('recheck status: lock and lock --selective clear it (a lock recomputes ever
     const s = statuses(f);
     assert.deepEqual(s.map((n) => n.status), ['fresh', 'fresh']);
     assert.equal(JSON.parse(f.read('gen/alpha/lock.json')).generation.patches, 1);
+  });
+});
+
+// A dependency's contract changed: the dependant is rechecked, and regenerated only if that fails.
+
+/** A contract change of alpha that its code and beta still satisfy; alpha is then fully locked. */
+const changeAlphaContract = (f: Fixture): void => f.edit('spec/nodes/alpha.md', '`add` never throws.', '`add` never throws, ever.');
+
+test('recheck stale-dep: a pass rewrites only the dependency contract hashes', () => {
+  withLocked((f) => {
+    const before = readLock(f.root, 'beta');
+    changeAlphaContract(f);
+    assert.equal(f.run('lock', 'alpha').code, 0);
+    assert.equal(statuses(f)[1]?.status, 'stale-dep');
+    const r = f.run('recheck');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.equal(r.stdout, 'rechecked gen/beta/ (alpha contract changed; 1 tests passed): dependency hashes in lock.json updated\n');
+    const now = readLock(f.root, 'beta');
+    assert.ok(before !== null && before !== 'invalid' && now !== null && now !== 'invalid');
+    assert.deepEqual(now.deps, { alpha: loadSpec(f.root).nodes.get('alpha')?.contractHash });
+    assert.notEqual(now.deps['alpha'], before.deps['alpha']);
+    assert.deepEqual({ ...now, deps: {} }, { ...before, deps: {} });
+    assert.deepEqual(statuses(f).map((n) => n.status), ['fresh', 'fresh']);
+  });
+});
+
+test('recheck stale-dep: a failure prints what failed and leaves the lock; the unit must be regenerated', () => {
+  withLocked((f) => {
+    // alpha's contract and code change so that beta no longer type-checks against it
+    f.edit('spec/nodes/alpha.md', 'export function add(a: number, b: number): number;', 'export function add(a: number, b: number): string;');
+    f.edit('spec/nodes/alpha.md', 'returns the sum of a and b.', 'returns the sum of a and b as a decimal string.');
+    f.edit('gen/alpha/add.ts', 'export function add(a: number, b: number): number {\n  return a + b;', 'export function add(a: number, b: number): string {\n  return String(a + b);');
+    f.edit('gen/alpha/check/add.test.ts', 'assert.equal(add(2, 3), 5);', "assert.equal(add(2, 3), '5');");
+    assert.equal(f.run('lock', 'alpha').code, 0);
+    const before = f.read('gen/beta/lock.json');
+    const r = f.run('recheck', 'beta');
+    assert.equal(r.code, 1);
+    assert.match(r.stdout, /recheck gen\/beta\/ {2}FAILED against the new contract of alpha — regenerate the unit \(code is never fixed by hand\):/);
+    assert.match(r.stdout, /^ {2}TS-1 +gen\/beta\/index\.ts:5 {2}TS2322/m);
+    assert.match(r.stderr, /refusing to recheck beta: check failed; lock\.json unchanged/);
+    assert.equal(f.read('gen/beta/lock.json'), before);
+    assert.equal(statuses(f)[1]?.status, 'stale-dep');
+  });
+});
+
+test('recheck stale-dep: refused while a dependency is not fresh; not picked by default', () => {
+  withLocked((f) => {
+    changeAlphaContract(f);
+    const before = f.read('gen/beta/lock.json');
+    let r = f.run('recheck', 'beta');
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /refusing to recheck beta: its dependency alpha \(stale-body\) not fresh: lock or recheck it first; lock\.json unchanged/);
+    r = f.run('recheck');
+    assert.equal(r.code, 0);
+    assert.match(r.stdout, /nothing to recheck/);
+    assert.equal(f.read('gen/beta/lock.json'), before);
+    // a stale-dep unit whose own node also changed is stale-body: regenerated, not rechecked
+    f.edit('spec/nodes/beta.md', 'Doubles numbers using alpha.', 'Doubles a number using alpha.');
+    assert.match(f.run('recheck', 'beta').stderr, /refusing to recheck beta: it is stale-body/);
+  });
+});
+
+test('recheck stale-dep: the default takes units in build order, so a dependency rechecked first counts as fresh', () => {
+  withLocked((f) => {
+    changeAlphaContract(f);
+    assert.equal(f.run('lock', 'alpha').code, 0);
+    loosen(f);
+    let s = statuses(f);
+    assert.deepEqual(s.map((n) => n.status), ['recheck', 'stale-dep']);
+    let r = f.run('recheck');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.equal(r.stdout, [
+      'rechecked gen/alpha/ (typescript changed; 3 tests passed): constraint hashes in lock.json updated',
+      'rechecked gen/beta/ (alpha contract changed, typescript changed; 1 tests passed): dependency and constraint hashes in lock.json updated',
+      '',
+    ].join('\n'));
+    s = statuses(f);
+    assert.deepEqual(s.map((n) => n.status), ['fresh', 'fresh']);
+    // named units are taken in build order too
+    f.edit('spec/nodes/alpha.md', '`add` never throws, ever.', '`add` never throws.');
+    assert.equal(f.run('lock', 'alpha').code, 0);
+    loosen(f);
+    r = f.run('recheck', 'beta', 'alpha', '--json');
+    assert.equal(r.code, 0, r.stdout);
+    assert.deepEqual(JSON.parse(r.stdout).units.map((u: { id: string; ok: boolean; depChanges: string[] }) => [u.id, u.ok, u.depChanges]), [['alpha', true, []], ['beta', true, ['alpha']]]);
   });
 });

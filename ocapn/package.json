@@ -8,6 +8,9 @@
   "scripts": {
     "spec:status": "node ../workflow/tools/specgraph.ts --root . status",
     "spec:lock": "node ../workflow/tools/specgraph.ts --root . lock",
+    "spec:plan": "node ../workflow/tools/specgraph.ts --root . plan",
+    "spec:redfirst": "node ../workflow/tools/specgraph.ts --root . redfirst",
+    "spec:recheck": "node ../workflow/tools/specgraph.ts --root . recheck",
     "spec:trace": "node ../workflow/tools/specgraph.ts --root . trace",
     "spec:impact": "node ../workflow/tools/specgraph.ts --root . impact",
     "spec:holes": "node ../workflow/tools/specgraph.ts --root . holes",

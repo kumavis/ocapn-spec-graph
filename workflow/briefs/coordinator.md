@@ -42,8 +42,11 @@ are about to use.
 7. **Lock.** `lock <unit>` (a full lock: the patch counter returns to 0).
    Commit.
 
-Units are generated in the build order `status` prints; a unit whose
-dependency's contract changed is re-checked, and regenerated if it fails.
+Units are generated in the build order `status` prints. When a unit's
+`## Contract` changed, the unit itself takes a full generation; once it is
+locked, run `recheck` for its dependants (`plan` names them; `status` shows
+them `stale-dep`). A dependant that passes is done: only its lock's
+dependency hashes change. One that fails takes a full generation.
 
 ## Changing a requirement
 
@@ -53,26 +56,47 @@ dependency's contract changed is re-checked, and regenerated if it fails.
 2. **Record and edit.** Record the ruling in the decision record (status
    `decided` only for what the owner actually said), edit the node — promoting
    the unit's unpromoted `adv-` tests in the same revision — and declare the
-   edit a clarification or a behaviour change. Check the "When this path does
-   not apply" list in the method, including the unit's patch count in
-   `status`; if any item applies, run a full generation instead. Commit.
-3. **Checks, red first.** Run `impact <IDs>`; spawn `selective-checks.md`.
-   Run the new checks on the existing code yourself and pick the next step
-   from the table in the method.
-4. **Code.** Spawn `selective-code.md` for the files citing the failing
-   requirements, with the failing test names and their expected-versus-actual
-   output, never the test source. Run the whole suite yourself.
-5. **Narrow adversarial pass** on the changed requirements (both adversary
+   edit a clarification or a behaviour change. Commit.
+3. **Plan.** Run `plan <unit>`. On "full regeneration required", run a full
+   generation (and, for a contract change, recheck the dependants it names
+   after the lock). Otherwise check the items of "When this path does not
+   apply" in the method that the tool cannot see (a property over all inputs,
+   a resource bound, removed behaviour); if one applies, run a full
+   generation instead. Heed a `warnChanged` or `warnPatches` warning: a full
+   generation is advised.
+4. **Checks.** Spawn `selective-checks.md` with the changed IDs and the
+   "checks to regenerate" `plan` printed. It writes the checks and stops; it
+   does not run them against the code as proof.
+5. **Red first.** Run `redfirst <unit>` yourself, before any code is
+   regenerated, and follow its verdict (the table in the method):
+   - **captured**: go to step 6;
+   - **not captured**: for a declared clarification, go to step 7 and lock
+     with `lock --clarification <unit>`; for a behaviour change, the checks do
+     not capture it: have a distinguishing test written (`selective-checks.md`
+     again) and rerun `redfirst`, or run a full generation;
+   - **unrelated failures**: stop; find out whether the regenerated checks
+     broke something (back to the check writer) or the old code was already
+     wrong (a `code-fault` hole), and do not proceed selectively until it is
+     explained.
+6. **Code.** Spawn `selective-code.md` for the files `plan` lists under "code
+   to re-check" that cite the captured IDs, with the failing test names from
+   `redfirst.json`. If it asks for expected-versus-actual output of a failing
+   test, give it that output from your own run, never test source. Run the
+   whole suite yourself (`check <unit> --allow-unlocked-changes`).
+7. **Narrow adversarial pass** on the changed requirements (both adversary
    briefs, narrowed), findings as in a full generation, the adjudication
-   review of the new rulings, then `lock --selective <unit>`. Commit.
+   review of the new rulings, then `lock --selective <unit>` (after a
+   captured change) or `lock --clarification <unit>` (after a clarification).
+   If `lock --selective` warns that implementation files changed which cite
+   none of the changed IDs, find out why before you commit. Commit.
 
-`lock --selective` adds one to the unit's patch counter; `status` warns at
-`warnPatches` (default 3) and the lock refuses beyond `maxPatches` (default
-5). Plan a full generation when the warning appears; when the lock refuses,
-run one. Once the tool has per-requirement hashes, a change touching more
-than `warnChanged` of the node's requirements (0.25) should, and more than
-`maxChanged` (0.40) must, take a full generation; until then judge it
-yourself. Use a full lock only after a full generation.
+`lock --selective` refuses without a captured `redfirst.json` for the node as
+it now stands, when the contract changed, when the cumulative changed
+fraction is above `maxChanged` (0.40), or beyond `maxPatches` (5);
+`lock --clarification` refuses when any implementation file changed. When
+either refuses for a threshold or the contract, run a full generation; a full
+lock resets the patch counter and the changed set. Use a full lock only after
+a full generation.
 
 ## Changing a constraint
 
@@ -81,7 +105,8 @@ locked units as `recheck`. Run `recheck`. Units that pass are done: only their
 lock's constraint hashes change. For a unit that fails, spawn
 `selective-code.md` with the failing constraint requirement IDs and the files
 `recheck` printed, run the unit's check yourself, then `lock --selective
-<unit>`. Commit.
+<unit>` (with the node unchanged, the failing recheck is the red-first
+evidence; the unit must still be in `recheck`). Commit.
 
 ## Running agents
 

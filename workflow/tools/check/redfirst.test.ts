@@ -1,0 +1,353 @@
+// The enforced selective path: redfirst, lock --selective after a captured red-first run,
+// and lock --clarification.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { loadSpec, readLock } from '../specgraph.ts';
+import { ALPHA5_FILES, type Fixture, makeFixture } from './fixture.ts';
+
+function withLocked(fn: (f: Fixture) => void, files: Record<string, string> = {}): void {
+  const f = makeFixture({ ...ALPHA5_FILES, ...files });
+  try {
+    assert.equal(f.run('lock', 'alpha').code, 0);
+    assert.equal(f.run('lock', 'beta').code, 0);
+    fn(f);
+  } finally {
+    f.cleanup();
+  }
+}
+
+const nodeHash = (f: Fixture): string => loadSpec(f.root).nodes.get('alpha')?.hash ?? '';
+const lockOf = (f: Fixture) => {
+  const l = readLock(f.root, 'alpha');
+  assert.ok(l !== null && l !== 'invalid');
+  return l;
+};
+const statusOf = (f: Fixture, id = 'alpha') => JSON.parse(f.run('status', '--json').stdout).nodes.find((n: { id: string }) => n.id === id);
+
+/** A behaviour change of ALPHA-MUL-1 in the node. */
+const editMulReq = (f: Fixture): void => f.edit('spec/nodes/alpha.md', 'returns the product of a and b.', 'returns the product of a and b, truncated toward zero (`Math.trunc`).');
+/** The regenerated ALPHA-MUL-1 check: tells old from new (fails on the old code). */
+const editMulTest = (f: Fixture): void => f.edit('gen/alpha/check/more.test.ts', 'assert.equal(mul(2, 3), 6);', 'assert.equal(mul(2, 3), 6);\n  assert.equal(mul(1.5, 3), 4);');
+/** The regenerated code citing ALPHA-MUL-1. */
+const editMulCode = (f: Fixture): void => f.edit('gen/alpha/mul.ts', 'return a * b;', 'return Math.trunc(a * b);');
+
+function setGeneration(f: Fixture, g: { patches: number; changed: string[] }): void {
+  const lock = JSON.parse(f.read('gen/alpha/lock.json'));
+  lock.generation = g;
+  f.write('gen/alpha/lock.json', JSON.stringify(lock, null, 2) + '\n');
+}
+
+test('redfirst: captured — the exact redfirst.json, the verdict and the next step', () => {
+  withLocked((f) => {
+    editMulReq(f);
+    editMulTest(f);
+    const r = f.run('redfirst', 'alpha');
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.stdout, [
+      'redfirst alpha: 5/6 passed, 1 failed on the old code; changed: ALPHA-MUL-1',
+      '  FAIL  ALPHA-MUL-1: multiplies  (gen/alpha/check/more.test.ts)',
+      'wrote gen/alpha/redfirst.json',
+      'verdict: captured — ALPHA-MUL-1 is captured by failing tests',
+      'next: regenerate the code citing ALPHA-MUL-1 (briefs/selective-code.md, given the failing test names above), then: lock --selective alpha',
+      '',
+    ].join('\n'));
+    assert.deepEqual(JSON.parse(f.read('gen/alpha/redfirst.json')), {
+      nodeHash: nodeHash(f),
+      changed: ['ALPHA-MUL-1'],
+      failing: [{ name: 'ALPHA-MUL-1: multiplies', file: 'gen/alpha/check/more.test.ts', ids: ['ALPHA-MUL-1'] }],
+      captured: ['ALPHA-MUL-1'],
+      unrelatedFailures: [],
+    });
+    assert.deepEqual(Object.keys(JSON.parse(f.read('gen/alpha/redfirst.json'))), ['nodeHash', 'changed', 'failing', 'captured', 'unrelatedFailures']);
+    const j = JSON.parse(f.run('redfirst', 'alpha', '--json').stdout);
+    assert.equal(j.verdict, 'captured');
+    assert.deepEqual(j.tests, { tests: 6, pass: 5, fail: 1 });
+  });
+});
+
+test('redfirst: a changed ID not captured by any failing test is named; subtests count for their parent', () => {
+  withLocked((f) => {
+    editMulReq(f);
+    f.edit('spec/nodes/alpha.md', 'returns the negation of x.', 'returns the negation of x, written -x.');
+    // ALPHA-MUL-1's failure is in a subtest of a test that cites it in its own name
+    f.edit('gen/alpha/check/more.test.ts', "test('ALPHA-MUL-1: multiplies', () => {\n  assert.equal(mul(2, 3), 6);\n});", "test('ALPHA-MUL-1: multiplies', async (t) => {\n  await t.test('ALPHA-MUL-1: truncates', () => {\n    assert.equal(mul(1.5, 3), 4);\n  });\n});");
+    const r = f.run('redfirst', 'alpha');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /verdict: captured — ALPHA-MUL-1 is captured by failing tests\n {2}not captured by any failing test: ALPHA-NEG-1\n/);
+    const rf = JSON.parse(f.read('gen/alpha/redfirst.json'));
+    assert.deepEqual(rf.changed, ['ALPHA-MUL-1', 'ALPHA-NEG-1']);
+    assert.deepEqual(rf.failing, [{ name: 'ALPHA-MUL-1: multiplies', file: 'gen/alpha/check/more.test.ts', ids: ['ALPHA-MUL-1'] }]);
+    assert.deepEqual(rf.captured, ['ALPHA-MUL-1']);
+  });
+});
+
+test('redfirst: not captured — no test fails on the old code', () => {
+  withLocked((f) => {
+    editMulReq(f);
+    const r = f.run('redfirst', 'alpha');
+    assert.equal(r.code, 0);
+    assert.match(r.stdout, /redfirst alpha: 6\/6 passed, 0 failed on the old code; changed: ALPHA-MUL-1\nwrote gen\/alpha\/redfirst\.json\nverdict: not captured — no test fails on the old code\nnext: if the edit is a clarification, lock --clarification alpha; if behaviour changed, the checks do not capture it: write a test that tells old from new, or regenerate the unit fully\n$/);
+    assert.deepEqual(JSON.parse(f.read('gen/alpha/redfirst.json')), { nodeHash: nodeHash(f), changed: ['ALPHA-MUL-1'], failing: [], captured: [], unrelatedFailures: [] });
+  });
+});
+
+test('redfirst: unrelated failures — a failing test cites none of the changed IDs', () => {
+  withLocked((f) => {
+    editMulReq(f);
+    editMulTest(f);
+    f.edit('gen/alpha/check/add.test.ts', 'assert.equal(add(2, 3), 5);', 'assert.equal(add(2, 3), 6);');
+    const r = f.run('redfirst', 'alpha');
+    assert.equal(r.code, 1);
+    assert.match(r.stdout, / {2}FAIL {2}ALPHA-ADD-1: adds {2}\(gen\/alpha\/check\/add\.test\.ts\) {2}— cites none of the changed IDs\n/);
+    assert.match(r.stdout, /verdict: unrelated failures — 1 failing test cites none of the changed IDs\nnext: the regenerated checks broke something, or the old code was already wrong; do not proceed selectively until that is explained\n$/);
+    assert.deepEqual(JSON.parse(f.read('gen/alpha/redfirst.json')), {
+      nodeHash: nodeHash(f),
+      changed: ['ALPHA-MUL-1'],
+      failing: [
+        { name: 'ALPHA-ADD-1: adds', file: 'gen/alpha/check/add.test.ts', ids: ['ALPHA-ADD-1'] },
+        { name: 'ALPHA-MUL-1: multiplies', file: 'gen/alpha/check/more.test.ts', ids: ['ALPHA-MUL-1'] },
+      ],
+      captured: ['ALPHA-MUL-1'],
+      unrelatedFailures: ['ALPHA-ADD-1: adds'],
+    });
+    // a check file that does not load is a failure citing nothing
+    f.edit('gen/alpha/check/add.test.ts', 'assert.equal(add(2, 3), 6);', 'assert.equal(add(2, 3), 5);');
+    f.write('gen/alpha/check/broken.test.ts', "import { nothing } from './missing.ts';\nnothing();\n");
+    assert.equal(f.run('redfirst', 'alpha').code, 1);
+    const rf = JSON.parse(f.read('gen/alpha/redfirst.json'));
+    assert.deepEqual(rf.unrelatedFailures, ['gen/alpha/check/broken.test.ts']);
+    assert.deepEqual(rf.failing[0], { name: 'gen/alpha/check/broken.test.ts', file: 'gen/alpha/check/broken.test.ts', ids: [] });
+  });
+});
+
+test('redfirst: refusals', () => {
+  withLocked((f) => {
+    // fresh
+    let r = f.run('redfirst', 'alpha');
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /refusing to run redfirst alpha: it is fresh, not stale-body: a red-first run follows an edit of the node/);
+    // stale-dep
+    f.edit('spec/nodes/alpha.md', 'never throw.', 'never throw or allocate.');
+    assert.match(f.run('redfirst', 'beta').stderr, /refusing to run redfirst beta: it is stale-dep \(alpha: contract changed\), not stale-body/);
+    // the contract changed: full regeneration required
+    r = f.run('redfirst', 'alpha');
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /refusing to run redfirst alpha: full regeneration required: the ## Contract section changed; after the lock, recheck the dependants: beta/);
+    f.edit('spec/nodes/alpha.md', 'never throw or allocate.', 'never throw.');
+    // the code was already regenerated: it must be the old code
+    editMulReq(f);
+    editMulTest(f);
+    editMulCode(f);
+    f.write('gen/alpha/extra.ts', 'export const x = 1;\n');
+    r = f.run('redfirst', 'alpha');
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /refusing to run redfirst alpha: implementation files differ from lock\.json: extra\.ts \(added\), mul\.ts \(modified\); the red-first run is of the new checks against the OLD code, before any code is regenerated/);
+    f.rm('gen/alpha/extra.ts');
+    f.edit('gen/alpha/mul.ts', 'return Math.trunc(a * b);', 'return a * b;');
+    // the changed fraction above maxChanged
+    setGeneration(f, { patches: 1, changed: ['ALPHA-ADD-1', 'ALPHA-ADD-2'] });
+    assert.match(f.run('redfirst', 'alpha').stderr, /full regeneration required: 3 of 5 requirements changed since the last full lock, counting this change \(60%\) exceeds maxChanged \(40%\)/);
+    // the patch counter at maxPatches
+    setGeneration(f, { patches: 5, changed: [] });
+    assert.match(f.run('redfirst', 'alpha').stderr, /full regeneration required: the patch counter is at maxPatches \(5 of 5\)/);
+    setGeneration(f, { patches: 0, changed: [] });
+    // an old lock
+    const lock = JSON.parse(f.read('gen/alpha/lock.json'));
+    const saved = f.read('gen/alpha/lock.json');
+    delete lock.requirements;
+    delete lock.sections;
+    f.write('gen/alpha/lock.json', JSON.stringify(lock));
+    assert.match(f.run('redfirst', 'alpha').stderr, /refusing to run redfirst alpha: the lock predates per-requirement hashes, so what changed is unknown; regenerate the unit fully \(lock alpha\)/);
+    f.write('gen/alpha/lock.json', saved);
+    // no evidence was written by any refusal
+    assert.equal(f.exists('gen/alpha/redfirst.json'), false);
+    // unknown node, usage, invalid graph
+    assert.match(f.run('redfirst', 'gamma').stderr, /refusing to run redfirst gamma: no behaviour node 'gamma'/);
+    assert.equal(f.run('redfirst').code, 2);
+    f.edit('spec/nodes/beta.md', 'depends: [alpha]', 'depends: [alpha, nope]');
+    assert.match(f.run('redfirst', 'alpha').stderr, /refusing to run redfirst alpha: the spec graph is invalid/);
+  });
+});
+
+test('redfirst.json is evidence, not code: excluded from file hashes and from hand-edit detection', () => {
+  withLocked((f) => {
+    f.write('gen/alpha/redfirst.json', '{"anything": true}\n');
+    const c = f.run('check', 'alpha');
+    assert.equal(c.code, 0, c.stdout);
+    assert.doesNotMatch(c.stdout, /HAND-EDIT/);
+    assert.deepEqual(statusOf(f).notes, []);
+    // a full lock does not hash it, and removes it
+    const r = f.run('lock', 'alpha');
+    assert.equal(r.code, 0);
+    assert.match(r.stdout, /removed gen\/alpha\/redfirst\.json/);
+    assert.equal(Object.keys(lockOf(f).files).includes('redfirst.json'), false);
+    assert.equal(f.exists('gen/alpha/redfirst.json'), false);
+  });
+});
+
+test('lock --selective: the whole path — plan, redfirst, code, lock', () => {
+  withLocked((f) => {
+    const before = lockOf(f);
+    editMulReq(f);
+    assert.equal(JSON.parse(f.run('plan', 'alpha', '--json').stdout).verdict, 'selective');
+    editMulTest(f);
+    assert.equal(f.run('redfirst', 'alpha').code, 0);
+    // before the code is regenerated, the check fails
+    let r = f.run('lock', '--selective', 'alpha');
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /refusing to lock alpha --selective: check failed/);
+    assert.equal(f.exists('gen/alpha/redfirst.json'), true, 'a refused lock keeps the evidence');
+    editMulCode(f);
+    r = f.run('lock', '--selective', 'alpha');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.equal(r.stdout, [
+      'locked gen/alpha/ (7 files, 6 tests passed; selective patch 1 since the last full lock)',
+      '  requirements changed since the last full lock: ALPHA-MUL-1 (1 of 5)',
+      '  removed gen/alpha/redfirst.json',
+      '',
+    ].join('\n'));
+    assert.equal(f.exists('gen/alpha/redfirst.json'), false);
+    const after = lockOf(f);
+    assert.deepEqual(after.generation, { patches: 1, changed: ['ALPHA-MUL-1'] });
+    const spec = loadSpec(f.root);
+    assert.deepEqual(after.requirements, spec.nodes.get('alpha')?.requirementHashes);
+    assert.notEqual(after.requirements?.['ALPHA-MUL-1'], before.requirements?.['ALPHA-MUL-1']);
+    assert.equal(after.requirements?.['ALPHA-NEG-1'], before.requirements?.['ALPHA-NEG-1']);
+    assert.deepEqual(after.sections, before.sections);
+    assert.notEqual(after.files['mul.ts'], before.files['mul.ts']);
+    assert.equal(statusOf(f).status, 'fresh');
+    assert.equal(statusOf(f, 'beta').status, 'fresh', 'the contract did not change');
+
+    // a second patch grows generation.changed; a full lock resets it
+    f.edit('spec/nodes/alpha.md', 'returns the negation of x.', 'returns the negation of x, and `neg(0)` is 0, not -0.');
+    f.edit('gen/alpha/check/more.test.ts', 'assert.equal(neg(2), -2);', 'assert.equal(neg(2), -2);\n  assert.equal(neg(0), 0);');
+    assert.equal(f.run('redfirst', 'alpha').code, 0);
+    f.edit('gen/alpha/neg.ts', 'return -x;', 'return 0 - x;');
+    r = f.run('lock', '--selective', 'alpha');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /requirements changed since the last full lock: ALPHA-MUL-1, ALPHA-NEG-1 \(2 of 5\)/);
+    assert.match(r.stdout, /warning: alpha: 2 of 5 requirements changed since the last full lock, counting this change \(40%\) \(warn at 25%, refused above 40%\); regenerate it fully/);
+    assert.deepEqual(lockOf(f).generation, { patches: 2, changed: ['ALPHA-MUL-1', 'ALPHA-NEG-1'] });
+    assert.equal(f.run('lock', 'alpha').code, 0);
+    assert.deepEqual(lockOf(f).generation, { patches: 0, changed: [] });
+  });
+});
+
+test('lock --selective: warns about changed implementation files that cite none of the changed IDs', () => {
+  withLocked((f) => {
+    editMulReq(f);
+    editMulTest(f);
+    assert.equal(f.run('redfirst', 'alpha').code, 0);
+    editMulCode(f);
+    f.edit('gen/alpha/add.ts', 'return a + b;', 'return b + a;');
+    f.write('gen/alpha/util.ts', 'export const one = 1;\n');
+    f.rm('gen/alpha/types.ts');
+    const r = f.run('lock', '--selective', 'alpha');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /warning: implementation files changed that cite none of the changed requirements \(ALPHA-MUL-1\): add\.ts \(modified\), types\.ts \(removed\), util\.ts \(added\)/);
+    assert.doesNotMatch(r.stdout, /mul\.ts/);
+  });
+});
+
+test('lock --selective: refusals on a node edit', () => {
+  withLocked((f) => {
+    const saved = f.read('gen/alpha/lock.json');
+    editMulReq(f);
+    editMulTest(f);
+    editMulCode(f);
+    // no evidence
+    let r = f.run('lock', '--selective', 'alpha');
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /refusing to lock alpha --selective: no gen\/alpha\/redfirst\.json: run the regenerated checks against the old code first \(redfirst alpha\)/);
+    // evidence recorded for another version of the node
+    f.write('gen/alpha/redfirst.json', JSON.stringify({ nodeHash: 'f'.repeat(64), changed: ['ALPHA-MUL-1'], failing: [{ name: 'ALPHA-MUL-1: multiplies', file: 'gen/alpha/check/more.test.ts', ids: ['ALPHA-MUL-1'] }], captured: ['ALPHA-MUL-1'], unrelatedFailures: [] }));
+    assert.match(f.run('lock', '--selective', 'alpha').stderr, /redfirst\.json was recorded for another version of the node \(it changed since\); run redfirst alpha again/);
+    // evidence whose verdict is not captured
+    f.write('gen/alpha/redfirst.json', JSON.stringify({ nodeHash: nodeHash(f), changed: ['ALPHA-MUL-1'], failing: [], captured: [], unrelatedFailures: [] }));
+    assert.match(f.run('lock', '--selective', 'alpha').stderr, /the red-first run was 'not captured', not 'captured'/);
+    f.write('gen/alpha/redfirst.json', JSON.stringify({ nodeHash: nodeHash(f), changed: ['ALPHA-MUL-1'], failing: [{ name: 'x', file: '', ids: [] }], captured: ['ALPHA-MUL-1'], unrelatedFailures: ['x'] }));
+    assert.match(f.run('lock', '--selective', 'alpha').stderr, /the red-first run was 'unrelated failures', not 'captured'/);
+    f.write('gen/alpha/redfirst.json', '{"nodeHash": 1}');
+    assert.match(f.run('lock', '--selective', 'alpha').stderr, /gen\/alpha\/redfirst\.json is unreadable; run redfirst alpha again/);
+    // the cumulative changed fraction above maxChanged
+    setGeneration(f, { patches: 1, changed: ['ALPHA-ADD-1', 'ALPHA-ADD-2'] });
+    assert.match(f.run('lock', '--selective', 'alpha').stderr, /refusing to lock alpha --selective: 3 of 5 requirements changed since the last full lock, counting this change \(60%\), above maxChanged \(40%\); regenerate the unit fully and lock it with: lock alpha/);
+    setGeneration(f, { patches: 0, changed: [] });
+    // the contract changed
+    f.edit('spec/nodes/alpha.md', 'never throw.', 'never throw or allocate.');
+    assert.match(f.run('lock', '--selective', 'alpha').stderr, /refusing to lock alpha --selective: the ## Contract section changed since the lock; regenerate the unit fully \(lock alpha\), then recheck its dependants: beta/);
+    f.edit('spec/nodes/alpha.md', 'never throw or allocate.', 'never throw.');
+    // an old lock
+    const old = JSON.parse(f.read('gen/alpha/lock.json'));
+    delete old.requirements;
+    delete old.sections;
+    f.write('gen/alpha/lock.json', JSON.stringify(old));
+    assert.match(f.run('lock', '--selective', 'alpha').stderr, /refusing to lock alpha --selective: the lock predates per-requirement hashes, so what changed is unknown; regenerate the unit fully and lock it with: lock alpha/);
+    f.write('gen/alpha/lock.json', saved);
+    assert.equal(f.read('gen/alpha/lock.json'), saved, 'every refusal leaves the lock');
+  });
+});
+
+test('lock --clarification: text changed, no code changed; the generation is kept', () => {
+  withLocked((f) => {
+    setGeneration(f, { patches: 2, changed: ['ALPHA-ADD-1'] });
+    const before = lockOf(f);
+    f.edit('spec/nodes/alpha.md', 'returns the negation of x.', 'returns the negation of x (`-x`).');
+    f.edit('spec/nodes/alpha.md', 'Arithmetic on numbers.', 'Arithmetic on finite numbers.');
+    // a check may be regenerated (here renamed) in a clarification
+    f.edit('gen/alpha/check/more.test.ts', "'ALPHA-NEG-1: negates'", "'ALPHA-NEG-1: negates a number'");
+    assert.equal(JSON.parse(f.run('plan', 'alpha', '--json').stdout).verdict, 'selective');
+    f.write('gen/alpha/redfirst.json', '{}\n');
+    const r = f.run('lock', '--clarification', 'alpha');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.equal(r.stdout, 'locked gen/alpha/ (7 files, 6 tests passed; clarification; generation unchanged: 2 selective patches since the last full lock)\n  removed gen/alpha/redfirst.json\n');
+    const after = lockOf(f);
+    assert.deepEqual(after.generation, { patches: 2, changed: ['ALPHA-ADD-1'] });
+    assert.notEqual(after.requirements?.['ALPHA-NEG-1'], before.requirements?.['ALPHA-NEG-1']);
+    assert.notEqual(after.sections?.other, before.sections?.other);
+    assert.equal(after.nodeHash, nodeHash(f));
+    assert.notEqual(after.files['check/more.test.ts'], before.files['check/more.test.ts']);
+    assert.equal(statusOf(f).status, 'fresh');
+    // a whitespace-only edit is a clarification too
+    f.edit('spec/nodes/alpha.md', 'Arithmetic on finite numbers.', 'Arithmetic on finite numbers.   ');
+    assert.equal(f.run('lock', '--clarification', 'alpha').code, 0);
+  });
+});
+
+test('lock --clarification: refusals', () => {
+  withLocked((f) => {
+    const saved = f.read('gen/alpha/lock.json');
+    // fresh: nothing to clarify
+    let r = f.run('lock', '--clarification', 'alpha');
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /refusing to lock alpha --clarification: it is fresh, not stale-body: a clarification lock follows an edit of the node/);
+    f.edit('spec/nodes/alpha.md', 'returns the negation of x.', 'returns the negation of x (`-x`).');
+    // an implementation file changed
+    f.edit('gen/alpha/neg.ts', 'return -x;', 'return 0 - x;');
+    r = f.run('lock', '--clarification', 'alpha');
+    assert.match(r.stderr, /refusing to lock alpha --clarification: implementation files differ from lock\.json, so this is not a clarification: neg\.ts \(modified\); a code change takes redfirst and lock --selective, or a full lock/);
+    f.edit('gen/alpha/neg.ts', 'return 0 - x;', 'return -x;');
+    // the full check fails
+    f.edit('gen/alpha/check/more.test.ts', 'assert.equal(neg(2), -2);', 'assert.equal(neg(2), 2);');
+    r = f.run('lock', '--clarification', 'alpha');
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /refusing to lock alpha --clarification: check failed/);
+    f.edit('gen/alpha/check/more.test.ts', 'assert.equal(neg(2), 2);', 'assert.equal(neg(2), -2);');
+    // the contract changed
+    f.edit('spec/nodes/alpha.md', 'never throw.', 'never throw or allocate.');
+    assert.match(f.run('lock', '--clarification', 'alpha').stderr, /refusing to lock alpha --clarification: the ## Contract section changed since the lock, which is never a clarification; regenerate the unit fully \(lock alpha\)/);
+    f.edit('spec/nodes/alpha.md', 'never throw or allocate.', 'never throw.');
+    // an old lock
+    const old = JSON.parse(saved);
+    delete old.requirements;
+    delete old.sections;
+    f.write('gen/alpha/lock.json', JSON.stringify(old));
+    assert.match(f.run('lock', '--clarification', 'alpha').stderr, /refusing to lock alpha --clarification: the lock predates per-requirement hashes/);
+    f.write('gen/alpha/lock.json', saved);
+    // no lock; both forms at once
+    f.rm('gen/beta/lock.json');
+    assert.match(f.run('lock', '--clarification', 'beta').stderr, /refusing to lock beta --clarification: gen\/beta\/ has no lock\.json; the first lock of a unit is a full lock/);
+    assert.equal(f.run('lock', '--selective', '--clarification', 'alpha').code, 2);
+    assert.equal(f.read('gen/alpha/lock.json'), saved);
+  });
+});

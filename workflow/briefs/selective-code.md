@@ -1,25 +1,26 @@
 # Brief: SELECTIVE IMPLEMENTER — regenerate the files citing failing requirements
 
-> **Spawned by** the coordinator, for steps 3–4 of "Changing a requirement" in
-> the method, after `selective-checks.md` reported failing tests on the
-> existing code; or after a constraint change, for the files a failing
-> `recheck` named (then `<req-ids>` are the failing constraint requirement
-> IDs and `<failures>` is the `recheck` output).
+> **Spawned by** the coordinator, for steps 4–5 of "Changing a requirement"
+> in the method, after `redfirst` reported the change **captured**; or after a
+> constraint change, for the files a failing `recheck` named (then
+> `<req-ids>` are the failing constraint requirement IDs and `<failures>` is
+> the `recheck` output).
 > **Fill in** `<workflow>`, `<project-root>`, `<unit>`, `<node-file>`,
 > `<dependencies>`, `<scratch-dir>` (a fresh directory outside the project,
-> used by this agent only), `<req-ids>` (the requirement IDs whose new checks
-> fail), `<files>` (the implementation files carrying `// req:` comments for
-> them, from `specgraph impact <req-ids>`), `<old-text>` (the previous text
-> of each changed requirement) and `<failures>` (the names of the failing
-> tests with their expected-versus-actual output, as the coordinator ran
-> them).
+> used by this agent only), `<req-ids>` (the captured requirement IDs: the
+> `captured` list of `gen/<unit>/redfirst.json`), `<files>` (the
+> implementation files carrying `// req:` comments for them: "code to
+> re-check" in `specgraph plan <unit>`), `<old-text>` (the previous text of
+> each changed requirement) and `<failures>` (the names of the failing tests:
+> the `failing` list of `redfirst.json`, names and requirement IDs only).
 > **May read** the method, the node, the `## Contract` sections of
 > `<dependencies>`, the constraints, and the implementation files of
 > `gen/<unit>/` (not only `<files>`, since they must keep working together).
-> **May not read** anything under `gen/<unit>/check/`: failing test names and
-> expected-versus-actual output derive from spec vectors and may be seen, test
-> source may not. Nor any other unit's source, git history or other agents'
-> scratch directories.
+> **May not read** anything under `gen/<unit>/check/`, nor `redfirst.json`
+> itself (the coordinator hands over its failing test names): failing test
+> names and expected-versus-actual output derive from spec vectors and may be
+> seen, test source may not. Nor any other unit's source, git history or
+> other agents' scratch directories.
 
 Project: a spec-driven TypeScript project at `<project-root>` built with the
 spec-graph workflow. Read `<workflow>/README.md` ("Changing a requirement",
@@ -29,18 +30,23 @@ apply here except that you rewrite only part of an existing unit.
 Task: the requirements `<req-ids>` of `<node-file>` changed (the old text is
 in `<old-text>`) and the existing code follows the old text, or, after a
 constraint change, the code in `<files>` fails the constraint requirements
-`<req-ids>`. `<failures>` shows what fails. Rewrite `<files>` so the unit
+`<req-ids>`. `<failures>` names what fails. Rewrite `<files>` so the unit
 satisfies the node and the constraints as they now stand:
 
 - You are responsible for the whole of each file you rewrite, not only the
   lines that cite `<req-ids>`: every requirement cited in it must still hold,
   and its `// req:` comments must stay accurate.
 - Do not touch implementation files outside `<files>` unless the change cannot
-  be made without it; if so, say which and why.
+  be made without it; if so, say which and why (the selective lock warns
+  about every changed file that cites none of the changed IDs, and the
+  coordinator must account for it).
 - Do not change the unit's exported surface: a contract change is outside this
   path.
 - Scratch tests only in `<scratch-dir>`, derived from the node (its vectors for
   `<req-ids>` in particular).
+- When a failing test name does not tell you what the code gets wrong, ask
+  the coordinator for that test's expected-versus-actual output. Never ask
+  for, or open, its source.
 
 Then run the whole unit's suite, with a timeout:
 `node <workflow>/tools/specgraph.ts --root <project-root> check <unit> --allow-unlocked-changes`
