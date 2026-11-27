@@ -6,7 +6,11 @@ check: typecheck
 ---
 # TypeScript
 
-- **TS-1** All generated code passes `tsc --noEmit` under the repo
+> Library entry. A project copies this file into its own `spec/constraints/`
+> and may narrow `scope` (to a list of node ids) there. The workflow tool
+> mechanises checks by the requirement IDs below, so keep them unchanged.
+
+- **TS-1** All generated code passes `tsc --noEmit` under the project's
   `tsconfig.json` (strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`).
 - **TS-2** Erasable syntax only (no `enum`, `namespace`, parameter properties),
   so Node runs the files directly. Relative imports carry the `.ts` extension.

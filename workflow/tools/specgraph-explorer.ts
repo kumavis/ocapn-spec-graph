@@ -1,5 +1,6 @@
-// Writes the data file for the interactive spec explorer (spec/explorer.html):
-// `node tools/specgraph-explorer.ts [out.json]`.
+// Writes the data file for an interactive spec explorer page, which a project
+// keeps next to it (by default <root>/spec/explorer-data.json):
+// `node <workflow>/tools/specgraph-explorer.ts --root <project> [out.json]`.
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { impact, loadSpec, unitStatus } from './specgraph.ts';

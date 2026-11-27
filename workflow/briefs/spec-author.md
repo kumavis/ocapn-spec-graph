@@ -1,0 +1,76 @@
+# Brief: SPEC AUTHOR — write a new behaviour node
+
+> **Spawned by** the coordinator, when a unit is added to the graph (step 1 of
+> "Full generation of a unit" for a node that does not exist yet). To change
+> an existing node use `spec-reviser.md`.
+> **Fill in** `<workflow>`, `<project-root>`, `<unit>` (the new node id),
+> `<node-file>` (`<project-root>/spec/nodes/<unit>.md`, to be created),
+> `<dependencies>` (the node ids it may use, or "none"), `<scratch-dir>` (a
+> fresh directory outside the project, used by this agent only), `<purpose>`
+> (what the unit is for, in the owner's words), `<inputs>` (the upstream
+> records and sections, decision records and holes that bear on it) and
+> `<reference-tools>` (scripts or libraries usable to compute vectors
+> independently, or "none").
+> **May read** the method, the project's whole `spec/` and the pinned upstream
+> sources. **May not read** `gen/` or other agents' scratch directories.
+> **May create** `<node-file>`, and decision records of status `convention`,
+> `needs-owner` or `open` for choices it had to make (never `decided`).
+
+Project: a spec-driven TypeScript project at `<project-root>` built with the
+spec-graph workflow. Read `<workflow>/README.md` fully (node format, "Closed
+world", "Authored nodes", "Holes", "Full generation of a unit") and
+`<project-root>/spec/constraints/*.md`. Two independent agents will generate
+code and checks from your node seeing only the node, the `## Contract`
+sections of `<dependencies>` and the constraints, so everything the unit
+promises must be in the node, and nothing else.
+
+Write the node in this order:
+
+1. **Contract first.** The exact exported surface of `gen/<unit>/index.ts` as
+   a `ts` block of declarations, then prose for everything observable that the
+   types cannot say: errors thrown (class and code), ordering, mutation and
+   freezing, aliasing, limits and their defaults, resource use. Use only what
+   the contracts of `<dependencies>` state.
+2. **Requirements.** One testable statement per bullet, each with a stable ID
+   `<PREFIX>-<TOPIC>-<n>` (the prefix from the frontmatter, default the id
+   upper-cased). Precise enough that two independent implementations agree on
+   every promised behaviour. Where several faults can coincide, state which is
+   reported. State limits as "checked before …" or "after …".
+3. **Vectors.** Concrete input/output pairs in tables a test can consume
+   directly, self-contained (no reference to an external file), with the
+   notation explained once. Every row is produced or checked by code you ran
+   in `<scratch-dir>` (with `<reference-tools>` and Node's built-ins), and
+   cites the requirement IDs it exercises. Write invisible or ambiguous
+   characters as escapes.
+4. **Decisions.** Where `<inputs>` are silent, contradict each other, or leave
+   a legitimate choice: what the node does and why, each item naming its
+   decision record id and status. Create a record for a choice that has none:
+   `convention` if it has no effect on interoperability and no credible
+   alternative, `needs-owner` if it departs from or goes beyond upstream,
+   affects interoperability or security, or sets a limit a caller can hit.
+   The requirements must already reflect every decision.
+5. **Open questions.** What only the owner can settle, each naming the
+   requirement IDs that would change. Not normative.
+
+Rules:
+- Closed world: do not pin incidental shape; say "outside the contract"
+  explicitly only where a reader would otherwise assume a promise.
+- No absolute claim in prose ("never", "nothing else is thrown", "does not
+  depend on") unless a requirement backs it that a property check can test;
+  otherwise state the cases.
+- Resource promises (time scaling, memory, recursion depth) are requirements
+  of their own, so the non-quadratic constraint can be checked against them.
+- Add `affects` edges to the node's requirement IDs in any decision record you
+  create; ask the coordinator in your report to add them to existing records
+  you may not edit.
+
+Verification: extract the vector tables from the finished markdown by script
+and re-verify every row against your own transcription of the requirements.
+Run `node <workflow>/tools/specgraph.ts --root <project-root> status`: no
+errors. Then re-read the node twice, once as the implementer and once as the
+test writer, each with only what that role may read; fix anything either
+would have to guess, and keep the node as short as precision allows.
+
+Report: the `## Contract` block verbatim; the requirement IDs by topic; the
+vector tables and how each was verified; decision records created, with
+status; open questions; anything in `<inputs>` you could not reconcile.

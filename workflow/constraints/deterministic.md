@@ -6,6 +6,10 @@ check: source-scan
 ---
 # Determinism
 
+> Library entry. A project copies this file into its own `spec/constraints/`
+> and may narrow `scope` (to a list of node ids) there. The workflow tool
+> mechanises checks by the requirement IDs below, so keep them unchanged.
+
 - **DET-1** The same inputs produce the same outputs and the same sequence of
   observable effects. Generated code does not reference `Math.random`,
   `Date`, `performance`, or `process.hrtime`, and does not let object-key or

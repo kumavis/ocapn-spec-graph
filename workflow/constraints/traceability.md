@@ -6,6 +6,10 @@ check: trace
 ---
 # Traceability
 
+> Library entry. A project copies this file into its own `spec/constraints/`
+> and may narrow `scope` (to a list of node ids) there. The workflow tool
+> mechanises checks by the requirement IDs below, so keep them unchanged.
+
 - **TRACE-1** Every requirement ID in a node appears at the start of at least
   one test name in `gen/<id>/check/`.
 - **TRACE-2** Every requirement ID in a node appears in at least one

@@ -6,6 +6,10 @@ check: imports
 ---
 # Unit boundaries
 
+> Library entry. A project copies this file into its own `spec/constraints/`
+> and may narrow `scope` (to a list of node ids) there. The workflow tool
+> mechanises checks by the requirement IDs below, so keep them unchanged.
+
 - **BOUND-1** A file in `gen/<id>/` imports only: files inside `gen/<id>/`,
   `gen/<dep>/index.ts` for a `<dep>` listed in the node's `depends`, and
   `node:` built-ins.

@@ -6,6 +6,10 @@ check: scaling-test
 ---
 # No quadratic behaviour
 
+> Library entry. A project copies this file into its own `spec/constraints/`
+> and may narrow `scope` (to a list of node ids) there. The workflow tool
+> mechanises checks by the requirement IDs below, so keep them unchanged.
+
 - **NQ-1** Time and memory are O(n log n) or better in the size of any input
   that a remote peer controls (bytes received, element counts, nesting depth),
   unless the node's contract states a different bound.
@@ -14,4 +18,19 @@ check: scaling-test
   stack overflow.
 
 Check: each unit's checks include a scaling test for its remote-controlled
-inputs — run at n and 8n, assert the time ratio is below 24 — named `NQ-1: ...`.
+inputs, named `NQ-1: ...`:
+
+- run the operation at size n and at 8n and assert that the ratio of the two
+  times is below 24 (linear gives about 8, n log n a little more, quadratic
+  about 64);
+- measure CPU time with `process.cpuUsage` (user + system), not wall-clock
+  time, take the best of a few repetitions, and choose n large enough that the
+  smaller run is well above timer resolution;
+- the test must stay green with several suites running in parallel on the same
+  machine (verify by running four copies at once);
+- give the test a time budget: abort the 8n run (or skip it, failing the test)
+  once it has used a fixed multiple of the n run's time, so a quadratic
+  implementation fails in seconds instead of running for hours.
+
+The tool checks only that a test named `NQ-1: ...` exists; what it measures is
+the check writer's responsibility.
