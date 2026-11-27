@@ -63,6 +63,9 @@ QX    == <<"q", "A", <<"m", "x">>>>
 QYB   == <<"q", "B", <<"m", "y">>>>
 AnsXB == <<"ans", "B", "A", <<"m", "x">>>>
 
+\* the wire message M is a "deliver" of workload message m addressed d
+DeliverOf(M, m, d) == M.op = "deliver" /\ M.msg = m /\ M.to = d
+
 \* the field sets of the Contract's rows
 WireFields(op) ==
   CASE op = "deliver"  -> {"op", "to", "msg", "ans", "rm"}
@@ -142,6 +145,39 @@ GiftWaits ==
      /\ a[4][1] = "g"
      /\ cells[a].k = "fwd")
       => \E d \in deposits[a[2]] : d[1] = a[4]
+
+\* check: ORD-REF-5
+PresenceKind ==
+  \A c \in DOMAIN cells :
+    (c[1] = "imp" /\ cells[c].k = "remote") => (cells[c].isProm = (c[4][1] # "obj"))
+
+\* check: ORD-TERM-2
+TermOnlyWhenDone == (ENABLED Terminating) => Done
+
+\* A run-queue "resolve" item's resolver is for a promise not yet resolved:
+\* a pending cell (a resolver of ORD-PROM-5) or a remote one (ORD-DLV-2);
+\* each resolver is notified once per resolution of its target.
+\* check: ORD-DLV-2, ORD-PROM-5, ORD-RES-6
+ResolveTargetUnresolved ==
+  \A v \in Vats : \A i \in 1..Len(runq[v]) :
+    runq[v][i].k = "resolve" =>
+      cells[cells[runq[v][i].res].for].k \in {"pending", "remote"}
+
+\* A listener of a cell's own vat (the hold of ORD-PROM-5) waits for a
+\* promise of that vat that is still pending, and keeps it pending.
+\* check: ORD-PROM-5, ORD-RES-6
+OwnListenerHeld ==
+  \A c \in DOMAIN cells :
+    cells[c].k \in {"pending", "remote"} =>
+      \A l \in cells[c].ls :
+        l[1] = cells[c].vat => cells[cells[l[2]].for].k = "pending"
+
+\* Only an unresolved promise gets listeners: no defer (ORD-RES-2) and no
+\* hold (ORD-PROM-5) onto a presence of an object.
+\* check: ORD-PROM-5, ORD-RES-2
+ListenOnlyOnPromises ==
+  \A c \in DOMAIN cells :
+    (cells[c].k = "remote" /\ cells[c].ls # {}) => cells[c].isProm
 
 \* check: ORD-TYPE-1
 TypeOK ==
@@ -360,20 +396,6 @@ NoDepositFirst == ~(deposits["C"] # {} /\ withdrawals["C"] = {})
 \* check: ORD-SCN-14
 NoWithdrawFirst == ~(withdrawals["C"] # {} /\ deposits["C"] = {})
 
-\* denies: B to A starts with a fulfill then a deliver
-\* check: ORD-SCN-15
-NoFulfillThenDeliver ==
-  ~(/\ Len(chan[<<"B", "A">>]) >= 2
-    /\ chan[<<"B", "A">>][1].op = "fulfill"
-    /\ chan[<<"B", "A">>][2].op = "deliver")
-
-\* denies: B to A starts with a deliver then a fulfill
-\* check: ORD-SCN-15
-NoDeliverThenFulfill ==
-  ~(/\ Len(chan[<<"B", "A">>]) >= 2
-    /\ chan[<<"B", "A">>][1].op = "deliver"
-    /\ chan[<<"B", "A">>][2].op = "fulfill")
-
 \* denies: q_x resolved to A's own question for y3 (returned as export)
 \* check: ORD-SCN-16
 NoOwnPromiseExport ==
@@ -390,5 +412,87 @@ NoOwnAnswerReturn ==
 \* check: ORD-SCN-17
 NoAnswerGift ==
   ~\E d \in deposits["C"] : d[2] = <<"ans", "C", "B", <<"m", "y">>>>
+
+
+\* ORD-SCN-15: the step condition R (ans_x, pending with a queue and a
+\* listener, resolves and the step sends at least two messages B to A),
+\* and F, the op of the first message that step sends to A
+SCN15R ==
+  /\ AnsXB \in DOMAIN cells
+  /\ AnsXB \in DOMAIN cells'
+  /\ cells[AnsXB].k = "pending"
+  /\ cells[AnsXB].q # <<>>
+  /\ cells[AnsXB].ls # {}
+  /\ cells'[AnsXB].k = "fwd"
+  /\ Len(chan'[<<"B", "A">>]) >= Len(chan[<<"B", "A">>]) + 2
+
+SCN15F == chan'[<<"B", "A">>][Len(chan[<<"B", "A">>]) + 1].op
+
+\* denies: a resolving step of ans_x that notifies first
+\* check: ORD-SCN-15, ORD-PROM-2
+NoNotifyFirstStep == [][~(SCN15R /\ SCN15F = "fulfill")]_vars
+
+\* denies: a resolving step of ans_x that routes first
+\* check: ORD-SCN-15, ORD-PROM-2
+NoRouteFirstStep == [][~(SCN15R /\ SCN15F = "deliver")]_vars
+
+\* denies: C fulfills A with an import-promise of C's question for y2
+\* check: ORD-SCN-18
+NoPendingToReceiver ==
+  ~\E k \in 1..Len(chan[<<"C", "A">>]) :
+     /\ chan[<<"C", "A">>][k].op = "fulfill"
+     /\ chan[<<"C", "A">>][k].val = [t |-> "import-promise", pos |-> <<"q", "C", <<"m", "y2">>>>]
+
+\* denies: a deliver in flight with a resolve-me resolver
+\* check: ORD-SCN-19
+NoDeliverWithResolver ==
+  ~\E p \in Pairs : \E k \in 1..Len(chan[p]) :
+     chan[p][k].op = "deliver" /\ chan[p][k].rm # None
+
+\* denies: an answer-requesting deliver in flight without a resolver
+\* check: ORD-SCN-19
+NoAnsweredDeliverWithoutResolver ==
+  ~\E p \in Pairs : \E k \in 1..Len(chan[p]) :
+     /\ chan[p][k].op = "deliver"
+     /\ chan[p][k].ans # None
+     /\ chan[p][k].rm = None
+
+\* denies: a withdraw in flight with a resolve-me resolver
+\* check: ORD-SCN-19
+NoWithdrawWithResolver ==
+  ~\E p \in Pairs : \E k \in 1..Len(chan[p]) :
+     chan[p][k].op = "withdraw" /\ chan[p][k].rm # None
+
+\* denies: a withdraw in flight without a resolver
+\* check: ORD-SCN-19
+NoWithdrawWithoutResolver ==
+  ~\E p \in Pairs : \E k \in 1..Len(chan[p]) :
+     chan[p][k].op = "withdraw" /\ chan[p][k].rm = None
+
+\* denies: A listens on its question to the host (bounce)
+\* check: ORD-SCN-20
+NoListenToHost ==
+  ~\E k \in 1..Len(chan[<<"A", "B">>]) : chan[<<"A", "B">>][k].op = "listen"
+
+\* denies: the Receiver A listens to the Exporter C (handoff)
+\* check: ORD-SCN-20
+NoReceiverListen ==
+  ~\E k \in 1..Len(chan[<<"A", "C">>]) : chan[<<"A", "C">>][k].op = "listen"
+
+\* denies: z forwarded at once, pipelined on y's answer (chain)
+\* check: ORD-SCN-21, ORD-PROM-1
+NoPipelinedForward ==
+  ~\E k \in 1..Len(chan[<<"B", "C">>]) :
+     DeliverOf(chan[<<"B", "C">>][k], "z", [t |-> "answer", pos |-> <<"m", "y">>])
+
+\* denies: z held on ans_x while ans_x waits on qy_B through B's own resolver
+\* check: ORD-SCN-21, ORD-PROM-5, ORD-RES-6
+NoHeldQueue ==
+  ~(/\ AnsXB \in DOMAIN cells
+    /\ QYB \in DOMAIN cells
+    /\ cells[AnsXB].k = "pending"
+    /\ InSeq("z", cells[AnsXB].q)
+    /\ cells[QYB].k \in {"pending", "remote"}
+    /\ <<"B", <<"res", "B", AnsXB>>>> \in cells[QYB].ls)
 
 =============================================================================

@@ -13,10 +13,6 @@
         },
         "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "export",
             "pos": [
@@ -24,16 +20,16 @@
               "bob"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "A",
+          "peer": "B",
           "listened": false
         },
         "[\"imp\",\"B\",\"C\",[\"obj\",\"carol\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "B",
           "to": {
             "t": "export",
             "pos": [
@@ -41,8 +37,12 @@
               "carol"
             ]
           },
-          "peer": "C",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "B",
+          "peer": "C",
           "listened": false
         }
       },
@@ -119,10 +119,6 @@
         },
         "[\"q\",\"A\",[\"m\",\"x\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "answer",
             "pos": [
@@ -130,16 +126,16 @@
               "x"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": true,
+          "vat": "A",
+          "peer": "B",
           "listened": true
         },
         "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "export",
             "pos": [
@@ -147,16 +143,16 @@
               "bob"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "A",
+          "peer": "B",
           "listened": false
         },
         "[\"imp\",\"B\",\"C\",[\"obj\",\"carol\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "B",
           "to": {
             "t": "export",
             "pos": [
@@ -164,8 +160,12 @@
               "carol"
             ]
           },
-          "peer": "C",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "B",
+          "peer": "C",
           "listened": false
         }
       },
@@ -332,10 +332,6 @@
         },
         "[\"q\",\"A\",[\"m\",\"x\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "answer",
             "pos": [
@@ -343,8 +339,12 @@
               "x"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": true,
+          "vat": "A",
+          "peer": "B",
           "listened": true
         },
         "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
@@ -373,10 +373,6 @@
         },
         "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "export",
             "pos": [
@@ -384,16 +380,16 @@
               "bob"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "A",
+          "peer": "B",
           "listened": false
         },
         "[\"imp\",\"B\",\"C\",[\"obj\",\"carol\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "B",
           "to": {
             "t": "export",
             "pos": [
@@ -401,8 +397,12 @@
               "carol"
             ]
           },
-          "peer": "C",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "B",
+          "peer": "C",
           "listened": false
         }
       },
@@ -598,10 +598,6 @@
         },
         "[\"q\",\"A\",[\"m\",\"x\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "answer",
             "pos": [
@@ -609,13 +605,16 @@
               "x"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": true,
+          "vat": "A",
+          "peer": "B",
           "listened": true
         },
         "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
           "k": "fwd",
-          "vat": "B",
           "to": [
             "imp",
             "B",
@@ -624,14 +623,11 @@
               "obj",
               "carol"
             ]
-          ]
+          ],
+          "vat": "B"
         },
         "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "export",
             "pos": [
@@ -639,16 +635,16 @@
               "bob"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "A",
+          "peer": "B",
           "listened": false
         },
         "[\"imp\",\"B\",\"C\",[\"obj\",\"carol\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "B",
           "to": {
             "t": "export",
             "pos": [
@@ -656,8 +652,12 @@
               "carol"
             ]
           },
-          "peer": "C",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "B",
+          "peer": "C",
           "listened": false
         }
       },
@@ -987,10 +987,6 @@
         },
         "[\"q\",\"A\",[\"m\",\"x\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "answer",
             "pos": [
@@ -998,13 +994,16 @@
               "x"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": true,
+          "vat": "A",
+          "peer": "B",
           "listened": true
         },
         "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
           "k": "fwd",
-          "vat": "B",
           "to": [
             "imp",
             "B",
@@ -1013,14 +1012,11 @@
               "obj",
               "carol"
             ]
-          ]
+          ],
+          "vat": "B"
         },
         "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "export",
             "pos": [
@@ -1028,16 +1024,16 @@
               "bob"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "A",
+          "peer": "B",
           "listened": false
         },
         "[\"imp\",\"B\",\"C\",[\"obj\",\"carol\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "B",
           "to": {
             "t": "export",
             "pos": [
@@ -1045,8 +1041,12 @@
               "carol"
             ]
           },
-          "peer": "C",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "B",
+          "peer": "C",
           "listened": false
         }
       },
@@ -1408,10 +1408,6 @@
         },
         "[\"q\",\"A\",[\"m\",\"x\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "answer",
             "pos": [
@@ -1419,16 +1415,16 @@
               "x"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": true,
+          "vat": "A",
+          "peer": "B",
           "listened": true
         },
         "[\"q\",\"A\",[\"g\",[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "answer",
             "pos": [
@@ -1447,13 +1443,16 @@
               ]
             ]
           },
-          "peer": "C",
+          "ls": {
+            "$set": []
+          },
           "isProm": true,
+          "vat": "A",
+          "peer": "C",
           "listened": false
         },
         "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
           "k": "fwd",
-          "vat": "B",
           "to": [
             "imp",
             "B",
@@ -1462,14 +1461,11 @@
               "obj",
               "carol"
             ]
-          ]
+          ],
+          "vat": "B"
         },
         "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "export",
             "pos": [
@@ -1477,16 +1473,16 @@
               "bob"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "A",
+          "peer": "B",
           "listened": false
         },
         "[\"imp\",\"B\",\"C\",[\"obj\",\"carol\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "B",
           "to": {
             "t": "export",
             "pos": [
@@ -1494,8 +1490,12 @@
               "carol"
             ]
           },
-          "peer": "C",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "B",
+          "peer": "C",
           "listened": false
         }
       },
@@ -1853,6 +1853,18 @@
         "A": [
           {
             "k": "resolve",
+            "res": [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
             "val": [
               "q",
               "A",
@@ -1869,18 +1881,6 @@
                       "x"
                     ]
                   ]
-                ]
-              ]
-            ],
-            "res": [
-              "res",
-              "A",
-              [
-                "q",
-                "A",
-                [
-                  "m",
-                  "x"
                 ]
               ]
             ]
@@ -1954,10 +1954,6 @@
         },
         "[\"q\",\"A\",[\"m\",\"x\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "answer",
             "pos": [
@@ -1965,16 +1961,16 @@
               "x"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": true,
+          "vat": "A",
+          "peer": "B",
           "listened": true
         },
         "[\"q\",\"A\",[\"g\",[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "answer",
             "pos": [
@@ -1993,8 +1989,12 @@
               ]
             ]
           },
-          "peer": "C",
+          "ls": {
+            "$set": []
+          },
           "isProm": true,
+          "vat": "A",
+          "peer": "C",
           "listened": false
         },
         "[\"ans\",\"C\",\"A\",[\"g\",[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]]]": {
@@ -2007,7 +2007,6 @@
         },
         "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
           "k": "fwd",
-          "vat": "B",
           "to": [
             "imp",
             "B",
@@ -2016,14 +2015,11 @@
               "obj",
               "carol"
             ]
-          ]
+          ],
+          "vat": "B"
         },
         "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "export",
             "pos": [
@@ -2031,16 +2027,16 @@
               "bob"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "A",
+          "peer": "B",
           "listened": false
         },
         "[\"imp\",\"B\",\"C\",[\"obj\",\"carol\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "B",
           "to": {
             "t": "export",
             "pos": [
@@ -2048,8 +2044,12 @@
               "carol"
             ]
           },
-          "peer": "C",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "B",
+          "peer": "C",
           "listened": false
         }
       },
@@ -2454,6 +2454,18 @@
         "A": [
           {
             "k": "resolve",
+            "res": [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
             "val": [
               "q",
               "A",
@@ -2470,18 +2482,6 @@
                       "x"
                     ]
                   ]
-                ]
-              ]
-            ],
-            "res": [
-              "res",
-              "A",
-              [
-                "q",
-                "A",
-                [
-                  "m",
-                  "x"
                 ]
               ]
             ]
@@ -2555,10 +2555,6 @@
         },
         "[\"q\",\"A\",[\"m\",\"x\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "answer",
             "pos": [
@@ -2566,16 +2562,16 @@
               "x"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": true,
+          "vat": "A",
+          "peer": "B",
           "listened": true
         },
         "[\"q\",\"A\",[\"g\",[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "answer",
             "pos": [
@@ -2594,8 +2590,12 @@
               ]
             ]
           },
-          "peer": "C",
+          "ls": {
+            "$set": []
+          },
           "isProm": true,
+          "vat": "A",
+          "peer": "C",
           "listened": false
         },
         "[\"ans\",\"C\",\"A\",[\"g\",[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]]]": {
@@ -2608,7 +2608,6 @@
         },
         "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
           "k": "fwd",
-          "vat": "B",
           "to": [
             "imp",
             "B",
@@ -2617,14 +2616,11 @@
               "obj",
               "carol"
             ]
-          ]
+          ],
+          "vat": "B"
         },
         "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "export",
             "pos": [
@@ -2632,16 +2628,16 @@
               "bob"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "A",
+          "peer": "B",
           "listened": false
         },
         "[\"imp\",\"B\",\"C\",[\"obj\",\"carol\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "B",
           "to": {
             "t": "export",
             "pos": [
@@ -2649,8 +2645,12 @@
               "carol"
             ]
           },
-          "peer": "C",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "B",
+          "peer": "C",
           "listened": false
         }
       },
@@ -3062,6 +3062,18 @@
         "A": [
           {
             "k": "resolve",
+            "res": [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
             "val": [
               "q",
               "A",
@@ -3078,18 +3090,6 @@
                       "x"
                     ]
                   ]
-                ]
-              ]
-            ],
-            "res": [
-              "res",
-              "A",
-              [
-                "q",
-                "A",
-                [
-                  "m",
-                  "x"
                 ]
               ]
             ]
@@ -3163,10 +3163,6 @@
         },
         "[\"q\",\"A\",[\"m\",\"x\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "answer",
             "pos": [
@@ -3174,16 +3170,16 @@
               "x"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": true,
+          "vat": "A",
+          "peer": "B",
           "listened": true
         },
         "[\"q\",\"A\",[\"g\",[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "answer",
             "pos": [
@@ -3202,21 +3198,24 @@
               ]
             ]
           },
-          "peer": "C",
+          "ls": {
+            "$set": []
+          },
           "isProm": true,
+          "vat": "A",
+          "peer": "C",
           "listened": false
         },
         "[\"ans\",\"C\",\"A\",[\"g\",[\"res\",\"A\",[\"q\",\"A\",[\"m\",\"x\"]]]]]": {
           "k": "fwd",
-          "vat": "C",
           "to": [
             "obj",
             "carol"
-          ]
+          ],
+          "vat": "C"
         },
         "[\"ans\",\"B\",\"A\",[\"m\",\"x\"]]": {
           "k": "fwd",
-          "vat": "B",
           "to": [
             "imp",
             "B",
@@ -3225,14 +3224,11 @@
               "obj",
               "carol"
             ]
-          ]
+          ],
+          "vat": "B"
         },
         "[\"imp\",\"A\",\"B\",[\"obj\",\"bob\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "A",
           "to": {
             "t": "export",
             "pos": [
@@ -3240,16 +3236,16 @@
               "bob"
             ]
           },
-          "peer": "B",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "A",
+          "peer": "B",
           "listened": false
         },
         "[\"imp\",\"B\",\"C\",[\"obj\",\"carol\"]]": {
           "k": "remote",
-          "ls": {
-            "$set": []
-          },
-          "vat": "B",
           "to": {
             "t": "export",
             "pos": [
@@ -3257,8 +3253,12 @@
               "carol"
             ]
           },
-          "peer": "C",
+          "ls": {
+            "$set": []
+          },
           "isProm": false,
+          "vat": "B",
+          "peer": "C",
           "listened": false
         }
       },
@@ -3638,6 +3638,18 @@
         "A": [
           {
             "k": "resolve",
+            "res": [
+              "res",
+              "A",
+              [
+                "q",
+                "A",
+                [
+                  "m",
+                  "x"
+                ]
+              ]
+            ],
             "val": [
               "q",
               "A",
@@ -3654,18 +3666,6 @@
                       "x"
                     ]
                   ]
-                ]
-              ]
-            ],
-            "res": [
-              "res",
-              "A",
-              [
-                "q",
-                "A",
-                [
-                  "m",
-                  "x"
                 ]
               ]
             ]
