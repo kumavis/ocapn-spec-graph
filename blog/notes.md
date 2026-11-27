@@ -214,3 +214,29 @@ lands end to end. Usage figures are in `agent-usage.tsv` (see caveats at the end
 - The reviser also caught a false claim the previous revision had made (two
   whole orders reach the same states as every interleaving: false in one
   workload, 17,828 against 17,904).
+
+## Log: end of session (handoff written)
+
+- State at handoff: four TypeScript units fresh (messages includes the op:flush
+  wire record); the TLA+ ordering node carries the op:flush revision,
+  unreviewed, model and checks not regenerated. See `HANDOFF.md`.
+- New notes for the post:
+  - The owner chose to commit decisions first and assess impact later. The
+    decision log (`ocapn/research/owner-decisions-flush.md`) records each
+    question as asked next to the answer, because several answers were one word
+    and only make sense with the question.
+  - A coordinator recommendation ("follow the PR's concurrent-shortening rule")
+    was accepted and then contradicted by the model inside one revision cycle.
+    The method made that cheap to find; it did not stop the recommendation from
+    being made on a hand argument.
+  - Scale of the session: 86 delegated runs, about 19.9M subagent tokens by
+    plain sum, of which the TLA+ work from tool support to the flush revision is
+    roughly a quarter.
+  - Blind agents repeatedly predicted each other's results exactly (state
+    counts, which single check would fail red-first). That agreement is the
+    strongest evidence the method produces, and it costs two agents per unit.
+  - Stop-hook commits of half-finished agent work happened about ten times; the
+    selective path's "compare against the last locked commit" needed a manual
+    `--ref` each time. A tool-recorded "last locked commit" would remove that.
+  - Renaming finished agents' scratch directories is how blindness between
+    agents was enforced. It is a convention, not a mechanism.
