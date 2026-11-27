@@ -46,7 +46,10 @@ says so):
   node's `diagram:` names another), appended to by every action that sends,
   delivers or does a local step worth showing, with records
   `[type |-> "send" | "deliver" | "local", proc |-> p, peer |-> q, msg |-> id, label |-> "..."]`.
-  A send and its delivery carry the same `msg`.
+  A send and its delivery carry the same `msg`. Where the Contract asks for
+  them, records also carry `flow |-> "..."` (the stream a message belongs
+  to), `seq |-> n` (its position in the stream) and, on the local event that
+  hands a message to its consumer, `final |-> TRUE`.
 - Everything the node allows, nondeterministically: if a rule says a step
   *may* happen, it is an enabled action, not a choice you make for it.
 - `EXTENDS` and `INSTANCE` only standard modules, your own model modules, and

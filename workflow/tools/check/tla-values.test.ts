@@ -183,3 +183,49 @@ CHECK_DEADLOCK TRUE
   assert.equal(c.base, 'CONSTANTS N = 2\n  Procs = {a, b}\nSPECIFICATION Spec\n');
   fs.rmSync(path.dirname(p), { recursive: true, force: true });
 });
+
+test('tla sources: comment conventions count only in real \\* comments, not in block comments or strings', () => {
+  const cfg = tmpFile('Props.cfg', `\\* bound: N = 2
+(* An older run, kept for reference:
+\\* expect: violation Fifo
+\\* bound: N = 9
+*)
+CONSTANT Note = "\\* check: X-A-1" \\* check: X-B-2
+SPECIFICATION Spec
+INVARIANT Fifo
+`);
+  const c = readTlaCfg(cfg, 'check/Props.cfg');
+  assert.equal(c.bound, 'N = 2');
+  assert.deepEqual(c.expects, []);
+  assert.deepEqual(c.ids, [], 'a header is a whole-line comment');
+  const mod = tmpFile('M.tla', `---- MODULE M ----
+(* \\* req: X-A-1 *)
+Msg == "\\* req: X-B-2"
+\\* req: X-C-3
+A == 1 \\* req: X-D-4
+(*
+\\* check: X-E-5
+*)
+B == 2
+====
+`);
+  const m = readTlaModule(mod, 'M.tla', false);
+  assert.deepEqual(m.citations.map((x) => [x.ids, x.line]), [[['X-C-3'], 4], [['X-D-4'], 5]]);
+  assert.deepEqual(m.checkLines, []);
+  assert.deepEqual(m.defs.map((d) => [d.name, d.check]), [['Msg', null], ['A', null], ['B', null]]);
+  fs.rmSync(path.dirname(cfg), { recursive: true, force: true });
+  fs.rmSync(path.dirname(mod), { recursive: true, force: true });
+});
+
+test('tla cfg: string constants keep their text in the base, whatever they contain; comments do not', () => {
+  const p = tmpFile('Props.cfg', `\\* bound: one mode
+CONSTANT Mode = "INVARIANT (* not a comment *)" \\* a "quoted" comment
+  Esc = "say \\"hi\\"" (* "gone" *)
+SPECIFICATION Spec
+INVARIANT Fifo
+`);
+  const c = readTlaCfg(p, 'check/Props.cfg');
+  assert.deepEqual(c.invariants.map((x) => x.name), ['Fifo'], 'a keyword inside a string is not a section');
+  assert.equal(c.base, 'CONSTANT Mode = "INVARIANT (* not a comment *)"\n  Esc = "say \\"hi\\""\nSPECIFICATION Spec\n');
+  fs.rmSync(path.dirname(p), { recursive: true, force: true });
+});

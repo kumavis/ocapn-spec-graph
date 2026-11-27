@@ -170,8 +170,12 @@ export interface BehaviourNode extends DocBase {
   models: string[];
   /** `checked-only:` (target tla only): requirement IDs the model does not cite, because they are guarantees its checks verify. */
   checkedOnly: string[];
-  /** `diagram:` (target tla only): the history variable space-time diagrams are drawn from, and the lifeline order. */
-  diagram: { history: string; processes: string[] };
+  /**
+   * `diagram:` (target tla only): the history variable space-time diagrams are drawn from, the
+   * lifeline order, and a regular expression whose one capture group takes the flow of a history
+   * record that carries none from its label (null: none).
+   */
+  diagram: { history: string; processes: string[]; flowFromLabel: string | null };
 }
 
 export interface ConstraintNode extends DocBase {
@@ -705,8 +709,8 @@ export function inScope(c: ConstraintNode, id: string, target: TargetName): bool
 export const unitTarget = (spec: Spec, id: string): TargetName => spec.nodes.get(id)?.target ?? DEFAULT_TARGET;
 
 /**
- * A frontmatter flow mapping, `{ key: value, key: [a, b] }`: values are single words or
- * lists of words. Used for `diagram:`.
+ * A frontmatter flow mapping, `{ key: value, key: [a, b] }`: values are single words, quoted
+ * strings (which may hold commas and brackets) or lists of words. Used for `diagram:`.
  */
 export function parseFlowMapping(s: string): { map: Map<string, string | string[]> } | { error: string } {
   const t = s.trim();
@@ -717,7 +721,15 @@ export function parseFlowMapping(s: string): { map: Map<string, string | string[
   const parts: string[] = [];
   let depth = 0;
   let cur = '';
+  // Inside a quoted value (a regular expression, say) brackets and commas are text.
+  let quote = '';
   for (const ch of inner) {
+    if (quote !== '') {
+      if (ch === quote) quote = '';
+      cur += ch;
+      continue;
+    }
+    if ((ch === '"' || ch === "'") && cur.trim().endsWith(':')) quote = ch;
     if (ch === '[') depth++;
     if (ch === ']') depth--;
     if (ch === ',' && depth === 0) {
@@ -740,6 +752,15 @@ export function parseFlowMapping(s: string): { map: Map<string, string | string[
     else map.set(key, unquote(raw));
   }
   return { map };
+}
+
+/** The number of capture groups of a regular expression source, or why it does not compile. */
+function regexGroups(src: string): number | string {
+  try {
+    return (new RegExp(`${src}|`).exec('')?.length ?? 1) - 1;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
 }
 
 export function loadSpec(root: string): Spec {
@@ -816,7 +837,7 @@ export function loadSpec(root: string): Spec {
     };
     const models = listKey('models');
     const checkedOnly = listKey('checked-only');
-    const diagram = { history: 'history', processes: [] as string[] };
+    const diagram = { history: 'history', processes: [] as string[], flowFromLabel: null as string | null };
     const diagramV = fm.get('diagram');
     if (diagramV !== undefined) {
       const r = typeof diagramV === 'string' ? parseFlowMapping(diagramV) : { error: 'must be a mapping, e.g. { history: hist }' };
@@ -825,9 +846,15 @@ export function loadSpec(root: string): Spec {
         for (const [k, v] of r.map) {
           if (k === 'history' && typeof v === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) diagram.history = v;
           else if (k === 'processes' && Array.isArray(v)) diagram.processes = v;
+          else if (k === 'flowFromLabel' && typeof v === 'string') {
+            const groups = regexGroups(v);
+            if (typeof groups === 'string') errors.push({ file, line: 1, message: `'diagram' flowFromLabel is not a valid regular expression: ${groups}` });
+            else if (groups !== 1) errors.push({ file, line: 1, message: `'diagram' flowFromLabel must have exactly one capture group, the flow (it has ${groups})` });
+            else diagram.flowFromLabel = v;
+          } else if (k === 'flowFromLabel') errors.push({ file, line: 1, message: `'diagram' flowFromLabel must be a quoted regular expression (got ${JSON.stringify(v)})` });
           else if (k === 'history') errors.push({ file, line: 1, message: `'diagram' history must be a TLA+ variable name (got ${JSON.stringify(v)})` });
           else if (k === 'processes') errors.push({ file, line: 1, message: "'diagram' processes must be a list, e.g. [a, b]" });
-          else errors.push({ file, line: 1, message: `'diagram' has unknown key '${k}' (expected history, processes)` });
+          else errors.push({ file, line: 1, message: `'diagram' has unknown key '${k}' (expected history, processes, flowFromLabel)` });
         }
       }
     }
@@ -2160,15 +2187,23 @@ const child = spawn(process.execPath, args, { stdio: 'inherit', detached: proces
 const killGroup = () => {
   try { if (process.platform === 'win32') child.kill('SIGKILL'); else process.kill(-child.pid, 'SIGKILL'); } catch {}
 };
-const finish = (code) => { killGroup(); process.exit(code); };
+// Exit only once the message is written: process.exit right after a write to a full pipe drops
+// what is still queued. The first reason to end wins.
+let ending = false;
+const finish = (code, msg) => {
+  killGroup();
+  if (ending) return;
+  ending = true;
+  process.stderr.write(msg || '', () => process.exit(code));
+};
 const timer = setTimeout(() => {
-  process.stderr.write('# specgraph: tests timed out after ' + Math.round(Number(ms) / 1000) + ' s; their process group was killed\\n');
-  finish(124);
+  finish(124, '# specgraph: tests timed out after ' + Math.round(Number(ms) / 1000) + ' s; their process group was killed\\n');
 }, Number(ms));
-const watch = setInterval(() => { if (process.ppid !== parent) finish(129); }, 500);
+// The tool went away: nobody reads the output any more.
+const watch = setInterval(() => { if (process.ppid !== parent) { killGroup(); process.exit(129); } }, 500);
 watch.unref();
 for (const [sig, n] of [['SIGTERM', 143], ['SIGINT', 130], ['SIGHUP', 129]]) process.on(sig, () => finish(n));
-child.on('error', (e) => { process.stderr.write('# specgraph: ' + e.message + '\\n'); finish(127); });
+child.on('error', (e) => finish(127, '# specgraph: ' + e.message + '\\n'));
 child.on('exit', (code, signal) => { clearTimeout(timer); finish(code ?? (signal ? 128 : 1)); });
 `;
 
@@ -2248,6 +2283,9 @@ const running = new Map();
 const results = new Array(jobs.length);
 const killGroup = (pid) => { try { if (process.platform === 'win32') process.kill(pid, 'SIGKILL'); else process.kill(-pid, 'SIGKILL'); } catch {} };
 const finish = (code) => { for (const pid of running.keys()) killGroup(pid); process.exit(code); };
+// The results can be far larger than a pipe buffer: exit only once they are written (process.exit
+// right after the write would drop what is still queued).
+const emit = (text) => process.stdout.write(text, () => process.exit(0));
 const watch = setInterval(() => { if (process.ppid !== parent) finish(129); }, 500);
 watch.unref();
 for (const [sig, n] of [['SIGTERM', 143], ['SIGINT', 130], ['SIGHUP', 129]]) process.on(sig, () => finish(n));
@@ -2269,7 +2307,7 @@ const start = () => {
       if (child && child.pid !== undefined) { killGroup(child.pid); running.delete(child.pid); }
       results[i] = { status, timedOut, output: Buffer.concat(chunks).toString('utf8'), error, ms: Date.now() - t0 };
       done++;
-      if (done === jobs.length) { process.stdout.write(JSON.stringify(results), () => process.exit(0)); }
+      if (done === jobs.length) emit(JSON.stringify(results));
       start();
     };
     const timer = setTimeout(() => { timedOut = true; if (child && child.pid !== undefined) killGroup(child.pid); }, j.timeoutMs);
@@ -2283,8 +2321,8 @@ const start = () => {
     child.on('close', (code) => settle(code, ''));
   }
 };
-if (jobs.length === 0) { process.stdout.write('[]'); process.exit(0); }
-start();
+if (jobs.length === 0) emit('[]');
+else start();
 `;
 
 /**

@@ -743,9 +743,11 @@ The dependant `config` (illustrative) would say `depends: [textcodec]`,
 A node with `target: tla` may also say `models: [<unit>...]` (the ts units
 whose behaviour the model abstracts; informational, shown by `status` and
 `trace`), `checked-only: [<REQ-ID>...]` (the guarantees its checks verify and
-the model does not cite) and `diagram: { history: <variable>, processes: [<p>...] }`
-(the history variable diagrams are drawn from, default `history`, and the
-order of the lifelines); its `## Contract` is prose (with a ```` ```tla ````
+the model does not cite) and `diagram: { history: <variable>, processes: [<p>...], flowFromLabel: "<regex>" }`
+(the history variable diagrams are drawn from, default `history`; the order
+of the lifelines; and a quoted regular expression with exactly one capture
+group that takes a history record's flow from its label, checked when the
+graph loads; see "Diagrams"); its `## Contract` is prose (with a ```` ```tla ````
 block if useful) and needs no ```` ```ts ```` block ("Targets"). These keys
 on a ts node are graph errors.
 
@@ -1144,14 +1146,38 @@ by every action that sends, delivers or does something worth showing. A send
 and a deliver with the same `msg` are one message. `diagram <id>` renders
 traces (all of the unit's, or the ones named) as SVG: a lifeline per process
 (in the order `diagram: { processes: [...] }` gives, then in order of
-appearance), time running downward with one row per history event and the
-step and action that produced it in the margin, an arrow per message from its
-send to its delivery (crossing arrows are reorderings), labels on arrows,
-local events as dots, a message still in flight at the end dashed, and a
-message overtaken by a later one on the same sender-receiver pair in a colour
-of its own. The title names the unit, the cfg and the property (and whether
-the counterexample was expected); the bound is under it. The SVG is
-self-contained and deterministic, and readable on light and dark backgrounds.
+appearance), time running downward with one row per history event and, on
+every row, the step and action that produced it in the margin, an arrow per
+message from its send to its delivery (crossing arrows are reorderings),
+labels near the sending end of each arrow (on a halo, moved up or down a
+little where that keeps them off other labels and arrows), local events as
+dots, a message still in flight at the end dashed, and a message overtaken by
+a later one on the same sender-receiver pair in a colour of its own. The
+title names the unit, the cfg and the property (and whether the
+counterexample was expected); the bound is under it. The canvas is as wide
+as the lifelines need: the title, the bound and the legend wrap to it. The
+SVG is self-contained and deterministic, and readable on light and dark
+backgrounds.
+
+*Flows.* A reordering that matters end to end often involves messages on
+different channels (one relayed, one sent directly), which the per-channel
+colour cannot show. A record may also carry `flow |-> <string>` (the
+application-level stream it belongs to, a reference say), `seq |-> <integer>`
+(its position in the flow) and, on a local event, `final |-> TRUE` (the
+flow's delivery to its consumer). When the model does not emit `flow`, the
+node's `diagram: { flowFromLabel: "<regex>" }` takes it from the label: the
+regex's one capture group is the flow (a record that does not match has
+none). The arrows and local events of a flow share a colour from a fixed
+colour-blind-safe palette, with a legend entry per flow; messages and local
+events outside every flow are drawn in grey, and an arrow of a flow that is
+overtaken on its channel says so in its label. A flow's deliveries at a
+process are its `deliver` records there, or its final local events there if
+it has any. Each event's position in its flow is its `seq`; or, for a
+delivery, its message's; or the order in which its label was first sent in
+the flow (a relayed message keeps its label). A delivery whose position is
+below that of an earlier delivery of the same flow at the same process is
+out of order: both are ringed, joined by a bracket, and marked "delivered out
+of order". With no flow anywhere the diagram is drawn as above.
 
 **What the target does not do yet.** `mutate` and `compare` refuse a tla unit
 (exit 2). So `lock` does not warn about missing mutation or comparison

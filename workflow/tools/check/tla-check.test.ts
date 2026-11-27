@@ -102,6 +102,42 @@ test('tla check: a model or a property module that does not parse makes its chec
   });
 });
 
+test('tla check: a cfg\'s string constants reach TLC as written, even when they look like comments or keywords', { skip: await needsTlc() }, async () => {
+  // Mode decides both properties: blanked or cut, ModeKnown fails in both cfgs and the
+  // expected counterexample to ModeOrder is never found.
+  const cfg = (mode: string, expect: boolean): string => `\\* bound: N = 2 messages, reordering allowed, Mode = ${mode}
+${expect ? '\\* expect: violation ModeOrder\n' : ''}CONSTANTS
+  N = 2
+  Reorder = TRUE
+  Mode = "${mode}" (* the mode, a string *)
+SPECIFICATION Spec
+INVARIANT ModeKnown ModeOrder
+`;
+  await withTla((f) => {
+    const d = details(f, 'chan');
+    assert.deepEqual([...d.values()].filter((x) => x.cfg.startsWith('ChanMode')).map((x) => [x.name, x.outcome, x.detail]), [
+      ['ChanMode.fifo: ModeKnown', 'pass', 'holds'],
+      ['ChanMode.fifo: ModeOrder', 'pass', 'expected violation found'],
+      ['ChanMode.lax: ModeKnown', 'pass', 'holds'],
+      ['ChanMode.lax: ModeOrder', 'pass', 'holds'],
+    ]);
+  }, {
+    'gen/chan/check/ChanMode.tla': `---- MODULE ChanMode ----
+EXTENDS Chan
+CONSTANT Mode
+
+\\* check: CHAN-FIFO-1
+ModeKnown == Mode \\in {"fifo", "INVARIANT (* lax"}
+
+\\* check: CHAN-REORD-1
+ModeOrder == Mode = "fifo" => \\A k \\in 1..Len(got) : got[k] = k
+====
+`,
+    'gen/chan/check/ChanMode.fifo.cfg': cfg('fifo', true),
+    'gen/chan/check/ChanMode.lax.cfg': cfg('INVARIANT (* lax', false),
+  });
+});
+
 test('tla check: temporal properties are told apart by running them alone; a lasso trace; an expected deadlock that is never reached', { skip: await needsTlc() }, async () => {
   await withTla((f) => {
     f.write('gen/tick/check/TickProps.nodead.cfg', '\\* bound: M = 2\n\\* expect: deadlock\n\\* check: TICK-STEP-1\nCONSTANT M = 2\nSPECIFICATION Spec\nINVARIANT InRange\n');

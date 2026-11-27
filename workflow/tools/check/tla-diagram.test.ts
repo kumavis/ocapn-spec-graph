@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import test from 'node:test';
-import { arrowsOf, historyEvents, renderSpaceTime, type SpaceTimeStep } from '../spacetime.ts';
+import { arrowsOf, historyEvents, outOfOrder, renderSpaceTime, type SpaceTimeStep, wrapText } from '../spacetime.ts';
 import { type Fixture } from './fixture.ts';
 import { makeTlaFixture } from './tla-fixture.ts';
 
@@ -29,13 +29,21 @@ function steps(): SpaceTimeStep[] {
 
 test('diagram: history events are read from a sequence of records, with clear errors otherwise', () => {
   assert.deepEqual(historyEvents([send('a', 'b', 1, 'x'), { type: 'local', proc: 'c' }]), [
-    { type: 'send', proc: 'a', peer: 'b', msg: '1', label: 'x' },
-    { type: 'local', proc: 'c', peer: null, msg: null, label: '' },
+    { type: 'send', proc: 'a', peer: 'b', msg: '1', label: 'x', flow: null, seq: null, final: false },
+    { type: 'local', proc: 'c', peer: null, msg: null, label: '', flow: null, seq: null, final: false },
   ]);
+  assert.deepEqual(historyEvents([{ type: 'local', proc: 'c', flow: 'r1', seq: 2, final: true, label: 'use' }]), [
+    { type: 'local', proc: 'c', peer: null, msg: null, label: 'use', flow: 'r1', seq: 2, final: true },
+  ]);
+  assert.deepEqual(historyEvents([{ type: 'send', proc: 'a', label: 'put k on ref-7' }, { type: 'send', proc: 'a', label: 'other' }], ' on (\\S+)$'), [
+    { type: 'send', proc: 'a', peer: null, msg: null, label: 'put k on ref-7', flow: 'ref-7', seq: null, final: false },
+    { type: 'send', proc: 'a', peer: null, msg: null, label: 'other', flow: null, seq: null, final: false },
+  ], 'the flow from the label');
   assert.deepEqual(historyEvents({ $set: [] }), { error: 'the history variable is not a sequence' });
   assert.deepEqual(historyEvents([1]), { error: 'history element 1 is not a record' });
   assert.deepEqual(historyEvents([{ type: 'recv', proc: 'a' }]), { error: 'history element 1 has type "recv", not "send", "deliver" or "local"' });
   assert.deepEqual(historyEvents([{ type: 'send' }]), { error: 'history element 1 has no proc' });
+  assert.deepEqual(historyEvents([{ type: 'send', proc: 'a', seq: 'one' }]), { error: 'history element 1 has seq "one", not an integer' });
 });
 
 test('diagram: sends pair with deliveries by msg; an arrow overtaken on its channel, one in flight, a delivery without a send', () => {
@@ -88,6 +96,103 @@ test('diagram: the SVG is self-contained, deterministic, adapts to dark mode, an
   // step labels: the state (1-based, as TLC numbers them) and the action that added each event
   for (const l of ['2: Send', '3: Send', '4: Deliver', '5: Tick', '6: Deliver', '7: Send']) assert.ok(svg.includes(`>${l}<`), l);
   assert.match(svg, />overtaken by a later message on its channel</);
+  assert.doesNotMatch(svg, /class="f\d|class="ooo|flow /, 'no flow: no flow colours, legend entries or marks');
+  assert.doesNotMatch(svg, /NaN|undefined/);
+});
+
+test('diagram: every row names its step and action, also when one step adds several events', () => {
+  const h = [send('a', 'b', 1, 'm1'), deliver('b', 'a', 1, 'm1'), { type: 'local', proc: 'b', label: 'handle m1' }];
+  const svg = renderSpaceTime({ title: 't', notes: [], steps: [{ action: null, history: [] }, { action: 'Send', history: h.slice(0, 1) }, { action: 'Receive', history: h }], processes: [] });
+  assert.ok(typeof svg === 'string');
+  assert.deepEqual([...svg.matchAll(/font-size="11" text-anchor="end">([^<]+)</g)].map((m) => m[1]), ['2: Send', '3: Receive', '3: Receive']);
+});
+
+test('diagram: the title and notes wrap to the width the lifelines need; the canvas does not grow with them', () => {
+  const base = { title: 'chan · Props — Fifo violated', steps: steps(), processes: [] };
+  const short = renderSpaceTime({ ...base, notes: ['bound: N = 2'] });
+  const long = renderSpaceTime({ ...base, notes: [`bound: ${'N = 2 messages, three processes, every interleaving; '.repeat(8)}`] });
+  assert.ok(typeof short === 'string' && typeof long === 'string');
+  const width = (svg: string): string => /width="([\d.]+)"/.exec(svg)?.[1] ?? '';
+  assert.equal(width(long), width(short));
+  const noteLines = (svg: string): number => [...svg.matchAll(/<text class="dim" x="20" /g)].length;
+  assert.equal(noteLines(short), 1);
+  assert.ok(noteLines(long) >= 3, 'the bound takes several lines');
+  assert.deepEqual(wrapText('aaa bbb ccc', 50), ['aaa bbb', 'ccc']);
+  assert.deepEqual(wrapText('averyveryverylongword x', 20), ['averyveryverylongword', 'x']);
+});
+
+test('diagram: an arrow label near its sender moves up or down a little when that keeps it off another arrow', () => {
+  // c → a crosses the place right above b's send, where b → c's label would go.
+  const h = [send('c', 'a', 1, 'first'), send('b', 'c', 2, 'second'), deliver('a', 'c', 1, 'first'), deliver('c', 'b', 2, 'second')];
+  const svg = renderSpaceTime({ title: 't', notes: [], steps: [{ action: null, history: h }], processes: ['a', 'b', 'c'] });
+  assert.ok(typeof svg === 'string');
+  const y = (label: string): number => Number(new RegExp(`y="([\\d.]+)"[^>]*>${label}<`).exec(svg)?.[1]);
+  const row = (k: number): number => Number([...svg.matchAll(/<line class="guide" x1="[\d.]+" y1="([\d.]+)"/g)][k]?.[1]);
+  assert.equal(y('first'), row(0) - 7, 'nothing in the way: just above its send');
+  assert.equal(y('second'), row(1) - 7 - 12, 'nudged up, off the c → a arrow');
+});
+
+/** A history in which a flow's messages take different routes: r2, sent after r1, arrives first at c. */
+const relayed = (): Record<string, unknown>[] => [
+  send('a', 'b', 1, 'put 1 on ref'),
+  send('a', 'b', 9, 'unrelated'),
+  deliver('b', 'a', 1, 'put 1 on ref'),
+  send('b', 'c', 2, 'put 1 on ref'),
+  send('a', 'c', 3, 'put 2 on ref'),
+  deliver('c', 'a', 3, 'put 2 on ref'),
+  deliver('c', 'b', 2, 'put 1 on ref'),
+  deliver('b', 'a', 9, 'unrelated'),
+];
+
+test('diagram: flows: deliveries out of a flow\'s order across channels, by first-send order, seq, or final local events', () => {
+  const withFlow = relayed().map((r) => (String(r['label']).endsWith(' on ref') ? { ...r, flow: 'ref' } : r));
+  let ev = historyEvents(withFlow);
+  assert.ok(Array.isArray(ev));
+  assert.deepEqual(arrowsOf(ev).map((a) => [a.label, a.flow, a.overtaken]), [
+    ['put 1 on ref', 'ref', false],
+    ['unrelated', null, false],
+    ['put 1 on ref', 'ref', false],
+    ['put 2 on ref', 'ref', false],
+  ], 'no channel carries both: nothing is overtaken on its channel');
+  assert.deepEqual(outOfOrder(ev), [{ flow: 'ref', proc: 'c', early: 5, late: 6 }], 'put 1 (first sent) reaches c after put 2');
+  // The same from the labels.
+  ev = historyEvents(relayed(), ' on (\\S+)$');
+  assert.ok(Array.isArray(ev));
+  assert.deepEqual(outOfOrder(ev), [{ flow: 'ref', proc: 'c', early: 5, late: 6 }]);
+  // seq decides over first-send order: here put 2 comes first in the flow, so c's order is right.
+  const seqd = withFlow.map((r) => (r['flow'] === 'ref' ? { ...r, seq: String(r['label']).includes('put 2') ? 1 : 2 } : r));
+  ev = historyEvents(seqd);
+  assert.ok(Array.isArray(ev));
+  assert.deepEqual(outOfOrder(ev), []);
+  // Final local events: where a process has them, they alone are its deliveries of the flow.
+  const finals = [
+    ...withFlow,
+    { type: 'local', proc: 'c', label: 'use 1', flow: 'ref', seq: 0, final: true },
+    { type: 'local', proc: 'c', label: 'use 2', flow: 'ref', seq: 1, final: true },
+  ];
+  ev = historyEvents(finals);
+  assert.ok(Array.isArray(ev));
+  assert.deepEqual(outOfOrder(ev), [], 'c used them in order, whatever order they arrived in');
+  [finals[8], finals[9]] = [finals[9] ?? {}, finals[8] ?? {}];
+  ev = historyEvents(finals);
+  assert.ok(Array.isArray(ev));
+  assert.deepEqual(outOfOrder(ev), [{ flow: 'ref', proc: 'c', early: 8, late: 9 }]);
+});
+
+test('diagram: flows: one colour per flow with a legend entry, the rest recedes, out-of-order deliveries marked', () => {
+  const input = { title: 't', notes: [], steps: [{ action: null, history: relayed() }], processes: ['a', 'b', 'c'], flowFromLabel: ' on (\\S+)$' };
+  const svg = renderSpaceTime(input);
+  assert.ok(typeof svg === 'string');
+  assert.equal(renderSpaceTime(input), svg, 'deterministic');
+  assert.equal([...svg.matchAll(/<line class="f0" [^>]*marker-end="url\(#ahf0\)"/g)].length, 4, 'the flow\'s three arrows and its legend entry');
+  assert.match(svg, /\.f0\{stroke:#0072b2;fill:none\}/);
+  assert.match(svg, /@media \(prefers-color-scheme: dark\)\{[^}]*\}?.*\.f0\{stroke:#56b4e9\}/s);
+  assert.match(svg, />flow ref</);
+  assert.match(svg, />message \(no flow\)</);
+  assert.equal([...svg.matchAll(/<circle class="ooo" [^>]*r="8"/g)].length, 2, 'both deliveries ringed');
+  assert.match(svg, /<path class="ooo" d="M[^"]+"/, 'the bracket between them');
+  assert.match(svg, />delivered out of order</);
+  assert.match(svg, />delivered out of its flow&#39;s order<|>delivered out of its flow's order</);
   assert.doesNotMatch(svg, /NaN|undefined/);
 });
 
@@ -151,5 +256,19 @@ test('diagram command: a trace without the history variable, one that is not a t
     const r2 = f.run('diagram', 'chan', 'gen/chan/traces/A.P.json');
     assert.equal(r2.code, 0, r2.stderr);
     assert.match(f.read('gen/chan/traces/A.P.svg'), />hello \(in flight\)</);
+  });
+});
+
+test('diagram command: the node\'s flowFromLabel puts messages in flows and marks deliveries out of order', async () => {
+  await withChan((f) => {
+    f.edit('spec/nodes/chan.md', 'checked-only: [CHAN-FIFO-1]', 'checked-only: [CHAN-FIFO-1]\ndiagram: { processes: [a, b], flowFromLabel: "^(m)[0-9]+$" }');
+    const h = [send('a', 'b', 1, 'm1'), send('a', 'b', 2, 'm2'), deliver('b', 'a', 2, 'm2'), deliver('b', 'a', 1, 'm1')];
+    f.write('gen/chan/traces/ChanProps.reorder.InOrder.json', traceJson([[], h.slice(0, 1), h.slice(0, 2), h.slice(0, 3), h]));
+    const r = f.run('diagram', 'chan');
+    assert.equal(r.code, 0, r.stderr);
+    const svg = f.read('gen/chan/traces/ChanProps.reorder.InOrder.svg');
+    assert.match(svg, />flow m</);
+    assert.match(svg, />m1 \(overtaken\)</, 'overtaken on its channel: said in the label, the arrow keeps its flow\'s colour');
+    assert.match(svg, />delivered out of order</);
   });
 });

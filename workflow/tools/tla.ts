@@ -262,8 +262,29 @@ export const SIDE_EFFECT_OPERATORS = ['Print', 'PrintT', 'Assert', 'TLCSet'];
  * string literals replaced by spaces: line and column positions are kept.
  */
 export function stripTla(text: string): string {
+  return scanTla(text, null);
+}
+
+/** A `\*` comment that is really one (not inside a block comment or a string), with its text after `\*`. */
+export interface LineComment {
+  /** 1-based. */
+  line: number;
+  text: string;
+  /** Nothing but blanks before it on its line. */
+  whole: boolean;
+}
+
+/** The `\*` comments of TLA+ or cfg text, by line: what the tool's comment conventions are read from. */
+export function lineComments(text: string): Map<number, LineComment> {
+  const out = new Map<number, LineComment>();
+  scanTla(text, out);
+  return out;
+}
+
+function scanTla(text: string, comments: Map<number, LineComment> | null): string {
   const out: string[] = [];
   let depth = 0;
+  const found: { from: number; to: number }[] = [];
   for (let i = 0; i < text.length; i++) {
     const c = text[i] ?? '';
     const n = text[i + 1] ?? '';
@@ -284,16 +305,18 @@ export function stripTla(text: string): string {
       out.push('  ');
       i++;
     } else if (c === '\\' && n === '*') {
+      const from = i;
       while (i < text.length && text[i] !== '\n') {
         out.push(' ');
         i++;
       }
+      found.push({ from, to: i });
       if (i < text.length) out.push('\n');
     } else if (c === '"') {
       out.push('"');
       i++;
       while (i < text.length && text[i] !== '"' && text[i] !== '\n') {
-        if (text[i] === '\\') {
+        if (text[i] === '\\' && text[i + 1] !== undefined && text[i + 1] !== '\n') {
           out.push(' ');
           i++;
         }
@@ -303,7 +326,17 @@ export function stripTla(text: string): string {
       if (i < text.length) out.push(text[i] === '"' ? '"' : '\n');
     } else out.push(c);
   }
-  return out.join('');
+  const stripped = out.join('');
+  if (comments !== null) {
+    let line = 1;
+    let at = 0;
+    for (const { from, to } of found) {
+      for (; at < from; at++) if (text[at] === '\n') line++;
+      const start = stripped.lastIndexOf('\n', from - 1) + 1;
+      comments.set(line, { line, text: text.slice(from + 2, to).replace(/\r$/, ''), whole: stripped.slice(start, from).trim() === '' });
+    }
+  }
+  return stripped;
 }
 
 interface Token {
@@ -359,6 +392,9 @@ export function readTlaModule(abs: string, rel: string, inCheck: boolean): TlaMo
   const raw = text.split(/\r?\n/);
   const stripped = stripTla(text);
   const code = stripped.split('\n');
+  // The comment conventions are read from real `\*` comments only: not from inside a block
+  // comment (commented-out code) or a string literal.
+  const comments = lineComments(text);
   const mod: TlaModule = { abs, rel, name: null, nameLine: 1, inCheck, defs: [], imports: [], citations: [], problems: [], sideEffects: [], checkLines: [] };
   for (let i = 0; i < code.length; i++) {
     const m = /^\s*-{4,}\s*MODULE\s+([A-Za-z0-9_]+)\s*-{4,}/.exec(code[i] ?? '');
@@ -368,13 +404,13 @@ export function readTlaModule(abs: string, rel: string, inCheck: boolean): TlaMo
       break;
     }
   }
-  const isComment = (l: string): boolean => /^\s*\\\*/.test(l);
+  const isComment = (line: number): boolean => comments.get(line)?.whole === true;
   for (let i = 0; i < code.length; i++) {
     const m = DEF_RE.exec(code[i] ?? '');
     if (!m) continue;
     let check: TlaDefinition['check'] = null;
-    for (let j = i - 1; j >= 0 && isComment(raw[j] ?? ''); j--) {
-      const c = /^\s*\\\*\s*check:\s*(.*)$/.exec(raw[j] ?? '');
+    for (let j = i - 1; j >= 0 && isComment(j + 1); j--) {
+      const c = /^\s*check:\s*(.*)$/.exec(comments.get(j + 1)?.text ?? '');
       if (c) {
         check = { ids: parseIds(c[1] ?? '').ids, line: j + 1 };
         break;
@@ -402,9 +438,9 @@ export function readTlaModule(abs: string, rel: string, inCheck: boolean): TlaMo
     }
   }
   mod.imports.sort((a, b) => a.line - b.line || cmp(a.name, b.name));
-  raw.forEach((l, i) => {
-    const line = i + 1;
-    const none = /\\\*\s*req-none:\s*(.*)$/.exec(l);
+  for (const { line, text: comment } of comments.values()) {
+    const l = raw[line - 1] ?? '';
+    const none = /^\s*req-none:\s*(.*)$/.exec(comment);
     if (none) {
       const { ids, rest } = parseIds(none[1] ?? '');
       const reason = rest.replace(/^[\s—–:-]+/, '').trim();
@@ -413,21 +449,21 @@ export function readTlaModule(abs: string, rel: string, inCheck: boolean): TlaMo
         if (reason === '') mod.problems.push({ req: 'TLA-7', line, message: `\\* req-none: ${ids.join(', ')} has no reason (expected '— <why>')` });
         mod.citations.push({ kind: 'req-none', ids, line, name: '', note: reason });
       }
-      return;
+      continue;
     }
-    const req = /\\\*\s*req:\s*(.*)$/.exec(l);
+    const req = /^\s*req:\s*(.*)$/.exec(comment);
     if (req) {
       const { ids } = parseIds(req[1] ?? '');
       if (ids.length === 0) mod.problems.push({ req: 'TLA-7', line, message: `malformed \\* req: comment: ${l.trim()}` });
       else mod.citations.push({ kind: 'req', ids, line, name: '', note: '' });
-      return;
+      continue;
     }
-    const chk = /\\\*\s*check:\s*(.*)$/.exec(l);
+    const chk = /^\s*check:\s*(.*)$/.exec(comment);
     if (chk) {
       mod.checkLines.push(line);
       if (parseIds(chk[1] ?? '').ids.length === 0) mod.problems.push({ req: 'TLA-7', line, message: `malformed \\* check: comment: ${l.trim()}` });
     }
-  });
+  }
   return mod;
 }
 
@@ -473,10 +509,12 @@ export function readTlaCfg(abs: string, rel: string): TlaCfg {
     rel, abs, stem, module: stem.split('.')[0] ?? stem, specification: null, init: null, next: null, invariants: [], properties: [],
     checkDeadlock: null, bound: null, expects: [], ids: [], idsLine: 0, problems: [], base: '',
   };
-  text.split(/\r?\n/).forEach((l, i) => {
-    const line = i + 1;
-    const h = /^\s*\\\*\s*(bound|expect|check):\s*(.*?)\s*$/.exec(l);
-    if (!h) return;
+  // Header lines: whole-line `\*` comments (not ones inside a block comment or a string).
+  const raw = text.split(/\r?\n/);
+  for (const { line, text: comment, whole } of lineComments(text).values()) {
+    const l = raw[line - 1] ?? '';
+    const h = whole ? /^\s*(bound|expect|check):\s*(.*?)\s*$/.exec(comment) : null;
+    if (!h) continue;
     const v = h[2] ?? '';
     if (h[1] === 'bound') {
       if (v === '') cfg.problems.push({ req: 'TLA-4', line, message: '\\* bound: is empty: state the bounds the model is checked within' });
@@ -492,7 +530,7 @@ export function readTlaCfg(abs: string, rel: string): TlaCfg {
       cfg.ids.push(...ids);
       cfg.idsLine = line;
     }
-  });
+  }
   const stripped = stripTla(text);
   const lines = stripped.split('\n');
   // Sections: a keyword and the tokens up to the next keyword. INVARIANT, PROPERTY and CHECK_DEADLOCK
@@ -1286,7 +1324,7 @@ export function runTlaChecks(spec: Spec, id: string): ChecksRun {
       writeIfChanged(path.join(tracesDir, `${base}.json`), JSON.stringify(st.traceData, null, 2) + '\n');
       keep.add(`${base}.json`);
       st.result.trace = `traces/${base}.json`;
-      const svg = diagramOf(id, st.check.cfg.stem, st.check.property ?? 'deadlock', st.traceData, node?.diagram ?? { history: 'history', processes: [] }, st.check.cfg.bound, st.check.expectViolation);
+      const svg = diagramOf(id, st.check.cfg.stem, st.check.property ?? 'deadlock', st.traceData, node?.diagram ?? { history: 'history', processes: [], flowFromLabel: null }, st.check.cfg.bound, st.check.expectViolation);
       if (typeof svg === 'string') {
         writeIfChanged(path.join(tracesDir, `${base}.svg`), svg);
         keep.add(`${base}.svg`);
@@ -1367,7 +1405,7 @@ export function checkTlaUnits(spec: Spec, ids: string[], runChecks: boolean, opt
  * The space-time diagram of a trace, from the history variable of its last state (the last one
  * that is not a lasso's return); a string saying why not when the trace has no usable history.
  */
-export function diagramOf(unit: string, cfg: string, property: string, trace: TlaState[], diagram: { history: string; processes: string[] }, bound: string | null, expected: boolean): string | { error: string } {
+export function diagramOf(unit: string, cfg: string, property: string, trace: TlaState[], diagram: { history: string; processes: string[]; flowFromLabel: string | null }, bound: string | null, expected: boolean): string | { error: string } {
   const last = [...trace].reverse().find((s) => s.backTo === undefined);
   if (last === undefined) return { error: 'the trace has no states' };
   if (!(diagram.history in last.vars)) return { error: `the trace has no variable '${diagram.history}' (the node's diagram: { history: <var> } names the history variable)` };
@@ -1375,7 +1413,7 @@ export function diagramOf(unit: string, cfg: string, property: string, trace: Tl
   const what = property === 'deadlock' ? (expected ? 'deadlock reached (expected)' : 'deadlock reached') : expected ? `${property}: counterexample found (expected: a reachability witness)` : `${property} violated`;
   const loop = trace[trace.length - 1]?.backTo;
   const notes = [`bound: ${bound ?? 'not stated'}`, ...(loop !== undefined ? [`the behaviour then returns to state ${loop + 1} and repeats`] : [])];
-  return renderSpaceTime({ title: `${unit} · ${cfg} — ${what}`, notes, steps, processes: diagram.processes });
+  return renderSpaceTime({ title: `${unit} · ${cfg} — ${what}`, notes, steps, processes: diagram.processes, flowFromLabel: diagram.flowFromLabel });
 }
 
 /**

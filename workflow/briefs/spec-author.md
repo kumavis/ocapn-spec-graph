@@ -74,8 +74,15 @@ rely on:
 - **Frontmatter**: `target: tla`; `depends` naming tla units only;
   `models: [<unit>...]`, the ts units whose behaviour the model abstracts;
   `checked-only: [<ID>...]`, the guarantees (below); and, if the history
-  variable is not called `history` or the lifelines should come in a given
-  order, `diagram: { history: <var>, processes: [<p>, ...] }`.
+  variable is not called `history`, the lifelines should come in a given
+  order, or diagrams should colour messages by the application-level stream
+  they belong to, `diagram: { history: <var>, processes: [<p>, ...], flowFromLabel: "<regex>" }`
+  (the regex's one capture group takes the flow from a history record's
+  label, for a model that does not record `flow` itself; README "Diagrams").
+  Where the node's guarantees are about the order of a stream end to end,
+  have the Contract require `flow` (and `seq`, or `final |-> TRUE` on the
+  consumer's local event) in the history records, so a diagram marks a
+  delivery out of the stream's order even across channels.
 - **Contract**: the model's interface, exactly: the module name (and file
   name); every constant with its type (a natural, a set of model values, a
   boolean) and what it means; every variable with its type or shape (a

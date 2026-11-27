@@ -63,10 +63,21 @@ test('tla graph: target, models, checked-only and diagram are validated', async 
     assert.ok(e.includes("spec/nodes/chan.md: 'models' names 'nope', which is not a behaviour node"), e.join('\n'));
     assert.ok(e.includes("spec/nodes/chan.md: 'models' names 'chan', a tla unit: a model abstracts the behaviour of code units"));
     assert.ok(e.includes("spec/nodes/chan.md: 'checked-only' names 'ALPHA-ADD-1', which is not a requirement of this node"));
-    assert.ok(e.includes("spec/nodes/chan.md: 'diagram' has unknown key 'colour' (expected history, processes)"));
+    assert.ok(e.includes("spec/nodes/chan.md: 'diagram' has unknown key 'colour' (expected history, processes, flowFromLabel)"));
     f.edit('spec/nodes/chan.md', ', colour: red', '');
     assert.deepEqual(errorsOf(f).filter((x) => /diagram/.test(x)), []);
-    assert.deepEqual(loadSpec(f.root).nodes.get('chan')?.diagram, { history: 'hist', processes: ['b', 'a'] });
+    assert.deepEqual(loadSpec(f.root).nodes.get('chan')?.diagram, { history: 'hist', processes: ['b', 'a'], flowFromLabel: null });
+    // flowFromLabel: a quoted regular expression with exactly one capture group (the flow)
+    const flowFrom = (v: string): string[] => {
+      f.edit('spec/nodes/chan.md', /diagram: \{.*\}/.exec(f.read('spec/nodes/chan.md'))?.[0] ?? '', `diagram: { history: hist, flowFromLabel: ${v} }`);
+      return errorsOf(f).filter((x) => /diagram/.test(x));
+    };
+    assert.deepEqual(flowFrom('"^m[0-9]+ on ([a-z,]+)$"'), [], 'commas and brackets inside the quotes are the regex\'s');
+    assert.equal(loadSpec(f.root).nodes.get('chan')?.diagram.flowFromLabel, '^m[0-9]+ on ([a-z,]+)$');
+    assert.deepEqual(flowFrom('"on (x"'), ["spec/nodes/chan.md: 'diagram' flowFromLabel is not a valid regular expression: Invalid regular expression: /on (x|/: Unterminated group"]);
+    assert.deepEqual(flowFrom('"(a)-(b)"'), ["spec/nodes/chan.md: 'diagram' flowFromLabel must have exactly one capture group, the flow (it has 2)"]);
+    assert.deepEqual(flowFrom('"(?:on) [a-z]+"'), ["spec/nodes/chan.md: 'diagram' flowFromLabel must have exactly one capture group, the flow (it has 0)"]);
+    assert.deepEqual(flowFrom('[a, b]'), ["spec/nodes/chan.md: 'diagram' flowFromLabel must be a quoted regular expression (got [\"a\",\"b\"])"]);
     // tla-only keys on a ts node
     f.edit('spec/nodes/alpha.md', 'depends: []   # leaf', 'depends: []\nmodels: [beta]\nchecked-only: []\ndiagram: { history: h }');
     const e2 = errorsOf(f);
