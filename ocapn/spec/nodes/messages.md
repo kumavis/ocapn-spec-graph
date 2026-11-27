@@ -5,6 +5,7 @@ prefix: MSG
 depends: [syrup, locators, crypto]
 upstream:
   - ocapn:draft-specifications/CapTP Specification.md
+  - ocapn-pr277:draft-specifications/CapTP Specification.md
   - ocapn:draft-specifications/Netlayers.md
   - ocapn-test-suite:utils/captp_types.py
   - ocapn-test-suite:netlayers/base.py
@@ -13,8 +14,9 @@ upstream:
 
 This unit is the CapTP wire codec and nothing else, for the dialect of the
 CapTP draft pinned at d05fd19 (2026-08-16), which Endo, Goblins and the
-ocapn-test-suite speak. It maps between Syrup values (through the `syrup`
-contract) and immutable typed TS data for the nine CapTP operations and the
+ocapn-test-suite speak, extended with the `op:flush` operation of ocapn/ocapn
+PR #277 (054a400). It maps between Syrup values (through the `syrup`
+contract) and immutable typed TS data for the ten CapTP operations and the
 seven descriptors, validating every label, arity, field type and range. It
 also provides a depth-bounded traversal that finds the descriptors embedded in
 message arguments, helpers that build and verify the two signed structures
@@ -126,10 +128,15 @@ export interface OpGcExports {
   readonly wireDeltas: readonly number[];     // each 1..MAX_POSITION
 }
 export interface OpGcAnswers { readonly type: 'op:gc-answers'; readonly answerPositions: readonly number[]; }
+export interface OpFlush {
+  readonly type: 'op:flush';
+  readonly to: DescExport;
+  readonly confirm: ImportDesc;
+}
 
 export type Op =
   | OpStartSession | OpDeliver | OpAbort | OpListen
-  | OpGet | OpIndex | OpUntag | OpGcExports | OpGcAnswers;
+  | OpGet | OpIndex | OpUntag | OpGcExports | OpGcAnswers | OpFlush;
 
 // ---------- Errors ----------
 
@@ -336,6 +343,7 @@ Observable behaviour that the types do not show:
   | `op:untag` | `receiver` desc(export, answer); `tag` text; `newAnswerPos` positive |
   | `op:gc-exports` | `exportPositions` list(position); `wireDeltas` list(positive) |
   | `op:gc-answers` | `answerPositions` list(position) |
+  | `op:flush` | `to` desc(export); `confirm` desc(import-object, import-promise) |
   | `desc:import-object` | `position` position |
   | `desc:import-promise` | `position` position |
   | `desc:export` | `position` position |
@@ -344,7 +352,7 @@ Observable behaviour that the types do not show:
   | `desc:handoff-give` | `receiverKey` pubkey; `exporterLocation` peer; `session` bytes(32); `gifterSide` bytes(32); `giftId` bytes(0..1024) |
   | `desc:handoff-receive` | `receivingSession` bytes(32); `receivingSide` bytes(32); `handoffCount` position; `signedGive` desc(sig-envelope) with *A* = {handoff-give} |
 
-  The first nine rows are the *operations*, the last seven the
+  The first ten rows are the *operations*, the last seven the
   *descriptors*. In desc(…) the names abbreviate the descriptor labels
   (`export` is `desc:export`, and so on). *A*, the set a sig-envelope's
   `signed` may be, is {handoff-give, handoff-receive}, except for the envelope
@@ -381,9 +389,9 @@ Observable behaviour that the types do not show:
 - **MSG-DEC-1** `opFromSyrup(v)` applies these checks in order and throws the
   first failure:
   1. `v` is not a record (`!isRecord(v)`) → `NOT_RECORD`;
-  2. the label is not a symbol whose name is one of the nine operation labels
+  2. the label is not a symbol whose name is one of the ten operation labels
      → `UNKNOWN_OP`. This includes String labels, labels that are records,
-     operations this draft does not define (`op:deliver-only`, `op:pick`,
+     operations this unit does not define (`op:deliver-only`, `op:pick`,
      `op:gc-export`, …), and every descriptor label: a descriptor is never a
      message;
   3. `fields.length` differs from the row's field count → `WRONG_ARITY`,
@@ -402,7 +410,8 @@ Observable behaviour that the types do not show:
   two-field `op:listen`: arity is exact, no field may be omitted or added, and
   the November 2026 draft shapes are rejected like any other malformed record
   (5-field `op:deliver` with a listen-mode, 5-field `op:start-session` with a
-  crypto-version, raw ByteArray keys and signatures, `op:deliver-only`).
+  crypto-version, raw ByteArray keys and signatures, `op:deliver-only`), and
+  so is the Endo draft's `op:flush` with a bare position as its first field.
   Positions may be 0 in every `position` field. Duplicate positions in gc
   lists are kept, in order. Empty gc lists are valid.
 
@@ -724,8 +733,12 @@ string was decoded and re-encoded byte-identically by the ocapn-test-suite's
 `cryptography` (OpenSSL), and the K structures were compared with the
 d05fd19 Cryptography section. The mixed-order key of SV14–SV16 is A + Z5 (Z5
 is the crypto node's order-8 point), with signatures chosen so that
-k ≡ 0 mod 8: OpenSSL's cofactorless verification accepts them. Every vector
-is self-contained.
+k ≡ 0 mod 8: OpenSSL's cofactorless verification accepts them. The `op:flush`
+rows (OP30, OP31, MF149–MF155, TE29) were built with the syrup unit's
+`record`, `symbol` and `encode`, extracted back out of this file and
+re-evaluated against a transcription of MSG-DEC-1 and MSG-REC-2, and decoded
+and re-encoded byte-identically by `contrib/syrup.py`. Every vector is
+self-contained.
 
 Row checks:
 
@@ -794,6 +807,8 @@ Row checks:
 | OP27 | `{ type: 'op:untag', receiver: { type: 'desc:export', position: 0 }, tag: 'caf\u00e9', newAnswerPos: 1 }` | `3c38276f703a756e7461673c313127646573633a6578706f7274302b3e3522636166c3a9312b3e` | untag, non-ASCII tag |
 | OP28 | `{ type: 'op:deliver', to: { type: 'desc:answer', position: 4 }, args: [symbol('get')], answerPos: 6, resolveMe: false }` | `3c3130276f703a64656c697665723c313127646573633a616e73776572342b3e5b33276765745d362b663e` | pipelined, no resolver (a later `op:listen`) |
 | OP29 | `{ type: 'op:deliver', to: { type: 'desc:export', position: 0 }, args: [symbol('withdraw-gift'), decode(hexOf('DE20'))], answerPos: 1, resolveMe: { type: 'desc:import-object', position: 3 } }` | `3c3130276f703a64656c697665723c313127646573633a6578706f7274302b3e5b31332777697468647261772d67696674{DE20}5d312b3c313827646573633a696d706f72742d6f626a656374332b3e3e` | the CapTP `withdraw-gift` example, carrying DE20 |
+| OP30 | `{ type: 'op:flush', to: { type: 'desc:export', position: 1 }, confirm: { type: 'desc:import-object', position: 2 } }` | `3c38276f703a666c7573683c313127646573633a6578706f7274312b3e3c313827646573633a696d706f72742d6f626a656374322b3e3e` | flush (MSG-REC-1, D22) |
+| OP31 | `{ type: 'op:flush', to: { type: 'desc:export', position: 0 }, confirm: { type: 'desc:import-promise', position: 9007199254740991 } }` | `3c38276f703a666c7573683c313127646573633a6578706f7274302b3e3c313927646573633a696d706f72742d70726f6d697365393030373139393235343734303939312b3e3e` | flush, position 0, a promise `confirm`, largest position (MSG-REC-1, MSG-TYPE-2) |
 
 ### DE — valid descriptors
 
@@ -974,6 +989,13 @@ Row checks:
 | MF146 | opFromSyrup | `3c38276f703a756e7461673c313127646573633a616e73776572312b3e313a78322b3e` | `BAD_FIELD_TYPE` |  | tag as a ByteArray |
 | MF147 | opFromSyrup | `3c38276f703a756e7461673c313127646573633a616e73776572312b3e3122783e` | `WRONG_ARITY` |  |  |
 | MF148 | opFromSyrup | `3c38276f703a756e7461673c313127646573633a6578706f7274312b3e312278302b3e` | `OUT_OF_RANGE` |  |  |
+| MF149 | opFromSyrup | `3c38276f703a666c7573683c313127646573633a6578706f7274312b3e3e` | `WRONG_ARITY` |  | op:flush minus last field (OP30; MSG-DEC-1 step 3) |
+| MF150 | opFromSyrup | `3c38276f703a666c7573683c313127646573633a6578706f7274312b3e3c313827646573633a696d706f72742d6f626a656374322b3e663e` | `WRONG_ARITY` |  | op:flush plus `f` (OP30; MSG-DEC-3) |
+| MF151 | opFromSyrup | `3c38276f703a666c7573683c313127646573633a616e73776572312b3e3c313827646573633a696d706f72742d6f626a656374322b3e3e` | `BAD_FIELD_TYPE` |  | `to` must be a `desc:export`, not an answer (MSG-REC-1) |
+| MF152 | opFromSyrup | `3c38276f703a666c7573683c313127646573633a6578706f7274312b3e663e` | `BAD_FIELD_TYPE` |  | `confirm` `f`: desc, not desc-or-false (MSG-REC-2) |
+| MF153 | opFromSyrup | `3c38276f703a666c757368342b3c313827646573633a696d706f72742d6f626a65637431322b3e3e` | `BAD_FIELD_TYPE` |  | the Endo draft's `<op:flush position resolve-me-desc>` (MSG-DEC-3, D22) |
+| MF154 | opFromSyrup | `3c38276f703a666c7573683c313127646573633a6578706f7274312b3e3c313127646573633a6578706f7274322b3e3e` | `BAD_FIELD_TYPE` |  | `confirm` must be an import (MSG-REC-1) |
+| MF155 | opFromSyrup | `3c38276f703a666c7573683c313127646573633a6578706f7274312b3e3c313827646573633a696d706f72742d6f626a656374312d3e3e` | `OUT_OF_RANGE` |  | `confirm` position checked (MSG-REC-2, MSG-TYPE-2) |
 
 ### TE — invalid typed values (`opToSyrup` / `descToSyrup` throw `MessageError`)
 
@@ -999,6 +1021,7 @@ Row checks:
 | TE26 | opToSyrup | `{ type: 'op:deliver', to: { type: 'desc:export', position: 1 }, args: [], answerPos: 1.5, resolveMe: false }` | `OUT_OF_RANGE` |  |
 | TE27 | opToSyrup | `{ type: 'op:untag', receiver: { type: 'desc:export', position: 1 }, tag: 't', newAnswerPos: 2 ** 53 }` | `OUT_OF_RANGE` |  |
 | TE28 | descToSyrup | `{ ...DE13, receiverKey: hex('00'.repeat(33)) }` | `BAD_LENGTH` |  |
+| TE29 | opToSyrup | `{ type: 'op:flush', to: { type: 'desc:export', position: 1 }, confirm: { type: 'desc:import-object', position: -1 } }` | `OUT_OF_RANGE` |  |
 
 ### FR — frame decoder
 
@@ -1187,17 +1210,18 @@ at the pinned commit d05fd19; "item n" is an entry of
   operations (CapTP:850-851, 867) and the seven descriptors (CapTP:886-1017).
   There is no `op:deliver-only` and no listen-mode; the November 2026 draft
   shapes are malformed (MSG-DEC-3). Endo's codecs (`operations.js`,
-  `descriptors.js`) and the suite have the same shapes. This supersedes
+  `descriptors.js`) and the suite have the same shapes. The one operation
+  added beyond d05fd19 is `op:flush` (D22). This supersedes
   `follow-nov-2026-drafts`, and makes `no-legacy-shape-decoding`,
   `no-test-suite-profile` and `crypto-version-strings` void or moot (their
   final Rulings).
 - **D2: `op:listen` has three fields on emit, two or three on decode
-  (working choice in `target-pre-september-drafts`, awaiting the owner).**
+  (decided: `op-listen-third-field-optional`).**
   CapTP:672-673 has two fields; Endo (`OpListenCodec`, `wantsPartial:
   'boolean'`) and the suite (`OpListen`, `len(record.args) == 3`) send and
   require a third, a Boolean `wants-partial`. We emit three so that they
   accept our messages and accept two so that a peer following the draft text
-  is understood (MSG-DEC-1 step 3, MSG-RT-1, O67-O68). See Q1.
+  is understood (MSG-DEC-1 step 3, MSG-RT-1, O67-O68).
 - **D3: `captp-version` must be the String `"1.0"` exactly** (CapTP:515,
   534). A mismatch has its own code, `UNSUPPORTED_VERSION`, so the session can
   abort with a precise reason.
@@ -1309,13 +1333,23 @@ at the pinned commit d05fd19; "item n" is an entry of
 - **D21: Signatures cover the canonical encoding (decided:
   `sign-canonical-encoding`; also `strict-syrup-decoding`,
   `reject-noncanonical-nan`, `reject-syrup-whitespace`)**, so MSG-SIG-6 holds.
+- **D22: `op:flush` is PR #277's `<op:flush to-desc confirm-desc>` (decided:
+  `op-flush-pr277`).** An extension beyond d05fd19, taken from ocapn/ocapn PR
+  #277 at 054a400 (its `op:flush` section). The owner chose it over the Endo
+  draft's `<op:flush position resolve-me-desc>`, which is malformed here
+  (MF153). `to` is a `desc:export` ("MUST be a `desc:export`"), so
+  `desc:answer` is `BAD_FIELD_TYPE` (MF151); `confirm` is either import
+  descriptor, as the PR's grammar comment lists (OP31). The field names `to`
+  and `confirm` (the PR's `to-desc` and `confirm-desc` without the suffix, as
+  for `op:deliver`'s `to`) are the coordinator's convention, recorded in the
+  same decision. Whether `to` names a resolver exported on
+  the session, whether `confirm` is a resolver, and which import descriptor a
+  sender emits are the session layer's concern (D10).
 
 ## Open questions
 
-- **Q1 (owner): `op:listen` arity.** D2 emits three fields and accepts two or
-  three. If the owner follows the draft text (two fields only), MSG-REC-1,
-  MSG-DEC-1 step 3, MSG-RT-1 and vectors OP13-OP15, MF26, MF27, MF89-MF94,
-  O67 and O68 change, and Endo and the suite would reject our `op:listen`.
+- **Q1: `op:listen` arity.** Settled by the owner (decision
+  `op-listen-third-field-optional`, hole `messages-0012`); D2 states it.
 - **Q2 (owner): `new-answer-pos` 0.** D8 follows Endo and rejects 0, against
   the letter of `positions-allow-zero`. Accepting it changes the `positive`
   kind of three MSG-REC-1 rows and vectors OP24, MF138, MF148 and TE22.

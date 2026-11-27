@@ -13,5 +13,10 @@
     "url": "https://github.com/ocapn/ocapn-test-suite",
     "commit": "31f0b806108a55d76a6ede5af7e413818dfb9221",
     "use": "Conformance reference (older than the drafts; diverges)"
+  },
+  "ocapn-pr277": {
+    "url": "https://github.com/ocapn/ocapn",
+    "commit": "054a40016da0c587e867be542bf5fcff64d78fb9",
+    "use": "draft-specifications/CapTP Specification.md at the head of ocapn/ocapn PR #277 (op:flush); only its op:flush section is used (decision op-flush-pr277)"
   }
 }
