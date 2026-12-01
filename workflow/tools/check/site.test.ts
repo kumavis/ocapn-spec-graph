@@ -21,6 +21,8 @@ const LONG = `tools/${'deep-directory-name/'.repeat(5)}a-file-whose-path-is-long
 const FILES: Record<string, string> = {
   'ADOPTING.md': `# Adopting it\n\nRead ${ph('SITE_URL')}llms.txt (version ${ph('VERSION')}). Markup: <b>&</b>.\n`,
   'README.md': `# The method\n\nA method in one paragraph,\nover two lines.\n\nMore at ${ph('SITE_URL')}.\n`,
+  'WRITING-SPECS.md': `# Writing spec text\n\nHow to word it; raw at ${ph('SITE_URL')}workflow/WRITING-SPECS.md.\n`,
+  'STYLE.md': '# Style notes\n\nAnother method document.\n',
   'briefs/README.md': '# Briefs\n\nTemplates.\n',
   'briefs/worker.md': `# Brief: WORKER\n\nUses ${ph('SITE_URL')}workflow/README.md.\n`,
   'constraints/tidy.md': '---\nid: tidy\nkind: constraint\n---\n# Tidiness\n\nBody.\n',
@@ -129,14 +131,17 @@ test('site: the file set, and substitution in every published file', () => {
     assert.match(html, /<pre>[^]*Markup: &lt;b&gt;&amp;&lt;\/b&gt;\.[^]*<\/pre>/);
     for (const f of ['ADOPTING.md', 'llms.txt', 'llms-full.txt', 'specgraph-workflow.tgz', 'workflow/README.md']) assert.ok(html.includes(`href="${BASE}${f}"`), f);
     assert.doesNotMatch(html, /<script|<link|src=/i);
-    // llms-full.txt: entry, README, briefs, constraints, each after a separator naming file and URL
+    // llms-full.txt: entry, the other top-level documents (in path order), README, briefs,
+    // constraints, each after a separator naming file and URL
     const full = read('llms-full.txt');
     const order = [...full.matchAll(/^FILE: (.*)\nURL: (.*)$/gm)].map((m) => [m[1], m[2]]);
     assert.deepEqual(
       order,
-      ['ADOPTING.md', 'workflow/README.md', 'workflow/briefs/README.md', 'workflow/briefs/worker.md', 'workflow/constraints/tidy.md'].map((p) => [p, BASE + p]),
+      ['ADOPTING.md', 'workflow/STYLE.md', 'workflow/WRITING-SPECS.md', 'workflow/README.md', 'workflow/briefs/README.md', 'workflow/briefs/worker.md', 'workflow/constraints/tidy.md'].map((p) => [p, BASE + p]),
     );
     assert.ok(full.includes(read('workflow/README.md')));
+    assert.ok(full.includes(read('workflow/WRITING-SPECS.md')));
+    assert.equal(read('workflow/WRITING-SPECS.md'), `# Writing spec text\n\nHow to word it; raw at ${BASE}workflow/WRITING-SPECS.md.\n`);
   });
 });
 
@@ -200,6 +205,40 @@ test('site: every llms.txt link names a file that was written', () => {
     assert.ok(llms.includes(`(${BASE}workflow/constraints/tidy.md): Tidiness\n`));
     assert.ok(llms.includes(`(${BASE}workflow/tools/tool.ts): The tool: does things.\n`));
   });
+});
+
+test('site: the top-level documents besides the entry and the README are method documents', () => {
+  withWorkflow((w) => {
+    assert.equal(build(w, 'out').status, 0);
+    const llms = fs.readFileSync(path.join(w.root, 'out', 'llms.txt'), 'utf8');
+    const sections = new Map([...llms.matchAll(/^## (.+)\n\n((?:- .*\n)+)/gm)].map((m) => [m[1], m[2] ?? '']));
+    assert.equal(
+      sections.get('Method'),
+      [
+        `- [README.md](${BASE}workflow/README.md): The method`,
+        `- [STYLE.md](${BASE}workflow/STYLE.md): Style notes`,
+        `- [WRITING-SPECS.md](${BASE}workflow/WRITING-SPECS.md): Writing spec text`,
+      ].join('\n') + '\n',
+    );
+    // listed once: not again under Optional, and the entry document only under Start here
+    for (const [name, body] of sections) {
+      if (name !== 'Method') assert.ok(!body.includes('WRITING-SPECS.md') && !body.includes('STYLE.md'), name);
+    }
+    assert.ok(!(sections.get('Method') ?? '').includes('ADOPTING.md'));
+    assert.match(llms, /llms-full\.txt\): ADOPTING\.md, the method documents, every brief and every constraint, in one file/);
+  });
+  // a workflow directory with no other top-level document still builds, with the README alone
+  withWorkflow(
+    (w) => {
+      assert.equal(build(w, 'out').status, 0);
+      const llms = fs.readFileSync(path.join(w.root, 'out', 'llms.txt'), 'utf8');
+      assert.match(llms, /\n## Method\n\n- \[README\.md\]\([^)]+\): The method\n\n## Briefs/);
+      const full = fs.readFileSync(path.join(w.root, 'out', 'llms-full.txt'), 'utf8');
+      assert.deepEqual([...full.matchAll(/^FILE: (.*)$/gm)].map((m) => m[1]).slice(0, 2), ['ADOPTING.md', 'workflow/README.md']);
+    },
+    {},
+    ['WRITING-SPECS.md', 'STYLE.md'],
+  );
 });
 
 test('site: refuses a missing entry document, a base URL without a slash, and a placeholder left', () => {

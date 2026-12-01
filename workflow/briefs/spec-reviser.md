@@ -21,7 +21,9 @@
 
 Project: a spec-driven TypeScript project at `<project-root>` built with the
 spec-graph workflow. Read `<workflow>/README.md` fully (method, node format,
-"Closed world", "Authored nodes", "Holes") and
+"Closed world", "Authored nodes", "Holes"), `<workflow>/WRITING-SPECS.md`
+(how to word the node, and how to edit it so that the cheapest tier of change
+stays open; review the node against its checklist before you report) and
 `<project-root>/spec/constraints/*.md`. Code and checks are regenerated from
 your node by two independent agents who see only the node, the `## Contract`
 sections of its dependencies and the constraints. Every behaviour the node
@@ -56,8 +58,10 @@ Inputs to apply:
    the end (a Ruling overrides the Decision text above it). Decisions with
    status `decided` or `convention` are settled; `needs-owner` ones stand as
    working defaults. Each item in your node's `## Decisions` names the
-   decision record id and its status; fix any label that attributes a choice to
-   the owner when the record does not support it.
+   decision record id, and neither its status nor who chose: remove any
+   status label or attribution you find there. You may not edit records:
+   report each one that contradicts the node, states a superseded choice, or
+   speaks of the state of other items (`WRITING-SPECS.md`, section 7).
 3. Every OPEN hole in `spec/holes/` whose `about` touches your node (your node
    id or one of its requirement IDs), following its `## Resolution` proposal
    and any ruling notes, unless that conflicts with a decision or, in a
@@ -66,7 +70,8 @@ Inputs to apply:
    (closed world)").
    Remove any list of pending corrections from `## Open questions` once
    applied.
-4. `<node-changes>`.
+4. `<node-changes>`, restated as behaviour: the node never quotes the owner
+   or says who chose.
 5. `<adv-tests>`: promote each. Read the test in its evidence file, state
    what it checks as a vector or a property in the node (it tests a
    requirement the node already has, so this is a clarification), and add "Promoted: <vector or
@@ -93,5 +98,5 @@ a requirement a property check can test.
 Report: the new `## Contract` ts block verbatim; each contract change as a
 bullet; requirement IDs changed / added / withdrawn; vector IDs added /
 retired; holes resolved, applied and promoted; `adv-` tests not promoted,
-with the reason; line count before and after; anything unresolved or needing
-the owner.
+with the reason; line count before and after; the records reported under
+item 2; anything unresolved or needing the owner.

@@ -20,7 +20,7 @@ spec-graph workflow (Node 22.18 or later; `.ts` runs directly via type
 stripping; tests use `node:test` + `node:assert/strict`; run with
 `node --test "gen/<unit>/check/*.test.ts"` from `<project-root>` — the
 bare-directory form does not work). `spec/` is the source; `gen/` is a
-throwaway build artifact. A different agent is concurrently writing the
+build artifact derived from it. A different agent is concurrently writing the
 implementation in `gen/<unit>/*.ts` from the same spec. Your tests must be
 derived from the spec alone, so that a disagreement reveals a spec ambiguity or
 a generation fault, and must remain valid against any future regeneration of

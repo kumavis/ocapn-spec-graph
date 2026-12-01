@@ -21,7 +21,9 @@
 
 Project: a spec-driven TypeScript project at `<project-root>` built with the
 spec-graph workflow. Read `<workflow>/README.md` fully (node format, "Closed
-world", "Authored nodes", "Holes", "Full generation of a unit") and
+world", "Authored nodes", "Holes", "Full generation of a unit"),
+`<workflow>/WRITING-SPECS.md` (how to word the node and every record you
+create; review both against its checklist before you report) and
 `<project-root>/spec/constraints/*.md`. Two independent agents will generate
 code and checks from your node seeing only the node, the `## Contract`
 sections of `<dependencies>` and the constraints, so everything the unit
@@ -58,14 +60,19 @@ Write the node in this order:
    characters as escapes.
 4. **Decisions.** Where `<inputs>` are silent, contradict each other, or leave
    a legitimate choice: what the node does and why, each item naming its
-   decision record id and status. Create a record for a choice that has none:
+   decision record id (not its status: that is the record's). Create a record
+   for a choice that has none, stating the choice in full, the alternatives
+   with what would change, and the reason as consequences, never who chose
+   it (`WRITING-SPECS.md`, section 4), with status
    `needs-owner` if it departs from or goes beyond an upstream source, affects
    compatibility with other implementations or stored data, is
    security-relevant, or sets a limit reachable by untrusted input;
    otherwise `convention` if it is internal shape or style with no credible
    alternative. The requirements must already reflect every decision.
 5. **Open questions.** What only the owner can settle, each naming the
-   requirement IDs that would change. Not normative.
+   requirement IDs that would change and the `needs-owner` or `open` decision
+   record you created for it, so that `holes --owner` lists it. Not
+   normative.
 
 A node for a tla unit. Two agents generate the model and its properties
 from the node without seeing each other's work, so the node fixes what both

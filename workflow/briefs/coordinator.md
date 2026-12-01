@@ -11,7 +11,9 @@
 > It never edits generated code by hand.
 
 Read `<workflow>/README.md` completely before starting, and every brief you
-are about to use.
+are about to use. Read `<workflow>/WRITING-SPECS.md` too: you write every
+decision and hole by it, and review every node an agent hands you against its
+checklist.
 
 ## Full generation of a unit
 
@@ -104,8 +106,11 @@ decides.
 1. **Confirm the reading.** When the owner's instruction is terse, restate the
    change you will make (requirement IDs, old and new behaviour, the vector
    that tells them apart) and get it confirmed before editing the spec.
-2. **Record and edit.** Record the ruling in the decision record (status
-   `decided` only for what the owner actually said), edit the node — promoting
+2. **Record and edit.** Record the ruling by rewriting the decision record to
+   state the ruled choice in full (status `decided` only once the owner has
+   settled it; who ruled and when go in the commit message), edit the node,
+   worded so that the cheapest tier stays open (`WRITING-SPECS.md`, section
+   9) — promoting
    the unit's unpromoted `adv-` tests in the same revision — and declare the
    edit a clarification or a behaviour change. Commit.
 3. **Plan.** Run `plan <unit>`. On "full regeneration required", take a blind
@@ -343,8 +348,14 @@ as an `adv-` file. The adjudication reviewer reads the hole records, and
 
 ## Decisions
 
-Mark a decision `decided` only for what the owner actually said, quoting or
-dating the ruling. A choice made by an agent is `convention` only when it is
+Mark a decision `decided` only once the owner has settled it; the status says
+who may change the choice, and the record states the choice in full, its
+alternatives and its reason as consequences, never who chose it or that
+another implementation does the same (`WRITING-SPECS.md`, section 4). A
+choice the owner delegated to you is yours, classed by the rules below. When
+a choice changes, rewrite its record; when it goes void, delete it; never
+leave a superseded record standing or append a ruling that contradicts the
+text above it. A choice made by an agent is `convention` only when it is
 internal shape or style with no credible alternative; it is `needs-owner`
 otherwise, and always when it departs from or goes beyond an upstream source,
 affects compatibility with other implementations or stored data, is

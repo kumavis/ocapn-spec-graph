@@ -10,7 +10,9 @@
 // Writes into <dir>:
 //   index.html                    the entry document, escaped in a <pre>, under a header of links
 //   ADOPTING.md                   the entry document, raw
-//   llms.txt, llms-full.txt       an index of the documents, and the documents in one file
+//   llms.txt, llms-full.txt       an index of the documents, and the documents in one file: the
+//                                 entry document, the other top-level markdown documents (the
+//                                 method documents), the README, the briefs, the constraints
 //   workflow/<path>               every published file at its own path, and workflow/VERSION
 //   specgraph-workflow.tgz        the same tree (top-level directory workflow/), reproducible
 //   specgraph-workflow.tgz.sha256 its sha256, in sha256sum format
@@ -246,11 +248,14 @@ function build(o: { out: string; baseUrl: string; version: string | undefined; w
   const docs = (dir: string): string[] => [...tree.keys()].filter((p) => p.startsWith(`workflow/${dir}/`) && p.endsWith('.md') && p.split('/').length === 3);
   const briefs = docs('briefs');
   const constraints = docs('constraints');
+  // The method documents besides the README: every other markdown file at the top of the
+  // workflow directory (the writing guide, say), in path order.
+  const methodDocs = [...tree.keys()].filter((p) => /^workflow\/[^/]+\.md$/.test(p) && p !== `workflow/${ENTRY}` && p !== 'workflow/README.md');
   const tools = [...tree.keys()].filter((p) => /^workflow\/tools\/[^/]+\.ts$/.test(p));
-  const listed = new Set([`workflow/${ENTRY}`, 'workflow/README.md', ...briefs, ...constraints, ...tools]);
+  const listed = new Set([`workflow/${ENTRY}`, 'workflow/README.md', ...methodDocs, ...briefs, ...constraints, ...tools]);
   const other = [...tree.keys()].filter((p) => !listed.has(p));
 
-  const fullOrder = [ENTRY, 'workflow/README.md', ...briefs, ...constraints].filter((p) => site.has(p));
+  const fullOrder = [ENTRY, ...methodDocs, 'workflow/README.md', ...briefs, ...constraints].filter((p) => site.has(p));
   const rule = '='.repeat(78);
   site.set('llms-full.txt', Buffer.from(fullOrder.map((p) => `${rule}\nFILE: ${p}\nURL: ${url(p)}\n${rule}\n\n${text(p === ENTRY ? `workflow/${ENTRY}` : p).replace(/\n*$/, '\n')}`).join('\n')));
 
@@ -268,10 +273,10 @@ function build(o: { out: string; baseUrl: string; version: string | undefined; w
       `# ${title}\n\n> ${summary}\n\nVersion ${version}. Start with ${ENTRY}; every document below is also in llms-full.txt, and the whole directory, tool included, is in ${TARBALL}.\n` +
         section('Start here', [
           item(ENTRY),
-          `- [llms-full.txt](${url('llms-full.txt')}): ${ENTRY}, the method, every brief and every constraint, in one file`,
+          `- [llms-full.txt](${url('llms-full.txt')}): ${ENTRY}, the method documents, every brief and every constraint, in one file`,
           `- [${TARBALL}](${url(TARBALL)}): the workflow directory (documents, tool sources and tests) as a tarball, with workflow/VERSION; sha256 in [${TARBALL}.sha256](${url(`${TARBALL}.sha256`)})`,
         ]) +
-        section('Method', site.has('workflow/README.md') ? [item('workflow/README.md')] : []) +
+        section('Method', [...(site.has('workflow/README.md') ? [item('workflow/README.md')] : []), ...methodDocs.map((p) => item(p))]) +
         section('Briefs', briefs.map((p) => item(p))) +
         section('Constraints', constraints.map((p) => item(p))) +
         section('Tool', tools.map((p) => item(p))) +

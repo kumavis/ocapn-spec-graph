@@ -18,10 +18,9 @@
 
 Project: a spec-driven TypeScript project at `<project-root>` built with the
 spec-graph workflow (Node 22.18 or later; `.ts` files run directly via type
-stripping). `spec/` is the source; `gen/` is a throwaway build artifact
-regenerated from scratch. `gen/<unit>/` does not exist, or holds only
-`check/` and the tool's records (a blind reimplementation): you generate the
-implementation fresh. An earlier generation exists in the git history; you
+stripping). `spec/` is the source; `gen/` is a build artifact derived from
+it. `gen/<unit>/` does not exist, or holds only `check/` and the tool's
+records (a blind reimplementation): you generate the implementation fresh. An earlier generation exists in the git history; you
 may not read it.
 Your output is judged solely against the spec by checks written by a different
 agent who has not seen your code, then attacked by adversarial reviewers.

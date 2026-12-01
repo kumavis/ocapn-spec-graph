@@ -48,7 +48,9 @@ Common reasons to disagree: a ruling of "outside the contract" or "not
 promised" where a requirement does state the behaviour; an "equivalent" mutant
 that changes an outcome a vector or requirement pins; a "spec defect" that the
 node's text in fact settles, so the code is at fault; the wrong `world` rule
-applied.
+applied; a ruling that rests on who decided, or on what another
+implementation does, instead of on the node's text (`<workflow>/WRITING-SPECS.md`,
+section 1).
 
 Report only:
 - each ruling you disagree with: hole id, the ruling, why it is wrong per the

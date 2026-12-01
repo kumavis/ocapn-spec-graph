@@ -1,9 +1,15 @@
 # Spec-graph driven development
 
 A workflow for building software in which **the spec is the source and the
-only documentation**. Code and its checks are build artifacts: they are
-generated from the spec by agents, checked mechanically, attacked by other
-agents, and thrown away and regenerated when the spec changes.
+only documentation**: a linked graph of spec items (requirements, grouped in
+behaviour nodes; constraints; decisions; upstream records; holes), each with
+an id, joined by typed links, with links from every requirement to the code
+and tests that realise it. The spec is what people edit. Code and its checks
+are downstream of it: generated from the spec by agents, checked mechanically,
+attacked by other agents, and kept. When the spec changes, the code takes the
+smallest change the spec change allows ("Changing a requirement"); it is
+thrown away and regenerated only when the spec has diverged from it too far
+for that.
 
 It addresses two problems:
 
@@ -21,18 +27,24 @@ behaviour, checked with the TLC model checker (its node says `target: tla`;
 "Targets", below): one spec graph then drives the code and a model of the
 same behaviour, linked only through the spec.
 
-This directory holds the method (this file), a library of constraints
-(`constraints/`), briefs for the agent roles (`briefs/`) and the tooling
-(`tools/`). It refers to no particular project. Every id, requirement ID and
-file name in the examples below is **illustrative**, taken from an invented
-small project with a `textcodec` unit (encodes and decodes text to bytes) and a
-`config` unit that depends on it.
+This directory holds the method (this file), the guide to writing spec text
+(`WRITING-SPECS.md`: how to word nodes, decisions, upstream records and
+holes), a library of constraints (`constraints/`), briefs for the agent roles
+(`briefs/`) and the tooling (`tools/`). It refers to no particular project.
+Every id, requirement ID and file name in the examples below is
+**illustrative**, taken from an invented small project with a `textcodec`
+unit (encodes and decodes text to bytes) and a `config` unit that depends on
+it.
 
 **Rule: code is never fixed by hand.** If behaviour is wrong, either
 
 - the generated code violates the spec — a check fails — so regenerate it; or
 - the code satisfies the spec and is still wrong — so the spec is wrong or
   silent; change the spec, then regenerate.
+
+Regenerating means the cheapest tier of "Changing a requirement" that the
+change allows: only the code that cites a changed requirement, as long as the
+spec has not diverged too far from the code for that.
 
 ## Project layout
 
@@ -103,8 +115,8 @@ gen/<id>/compare.json   written by the tool: the comparison with the previous ge
 3. If the spec is derived from external documents, list their repositories
    with pinned commits in `spec/sources.json` ("Authored nodes") and run
    `fetch-upstream`.
-4. Write the first behaviour node (`briefs/spec-author.md`) and run a full
-   generation of it (below).
+4. Write the first behaviour node (`briefs/spec-author.md`, worded by
+   `WRITING-SPECS.md`) and run a full generation of it (below).
 
 The tools need Node 22.18 or later (they run as TypeScript through type
 stripping) and the `typescript` package (compiler API) available to them;
@@ -228,7 +240,10 @@ chain settles in one run.
 
 The table above is the coarse rule: any edit to a node's normative text marks
 the whole unit `stale-body`. The change is then made in one of three tiers,
-from the cheapest to the most thorough:
+from the cheapest to the most thorough. Code is kept by default: the cheapest
+tier that applies is taken, and the code is replaced whole only when the
+change or the drift since the last full lock rules the cheaper tiers out (how
+to word an edit so that they stay open: `WRITING-SPECS.md`, section 9).
 
 | Tier | Code | Checks | Evidence | Lock |
 |---|---|---|---|---|
@@ -577,11 +592,11 @@ alternatives.
 ---
 id: codec-reject-overlong
 kind: decision
-status: decided        # decided:     the owner chose
+status: decided        # who may change the choice:
+                       # decided:     settled by the owner; only the owner changes it
                        # convention:  chosen by an agent; internal shape or style, no effect on
                        #              compatibility with other implementations or with stored
-                       #              data, no credible alternative. Recorded so requirements
-                       #              have a reason.
+                       #              data, no credible alternative; an agent may change it.
                        # needs-owner: chosen by an agent as a working default, but it departs from
                        #              or goes beyond an upstream source, affects compatibility
                        #              with other implementations or stored data, is
@@ -591,14 +606,19 @@ status: decided        # decided:     the owner chose
 affects: [CODEC-DEC-3, CONFIG-PARSE-2]   # requirement IDs; a bare node id means the whole node
 sources: [upstream:codec-format-decoding]
 ---
-# Title
-## Decision
+# Title             (the choice, as a sentence about behaviour)
+## Decision          (the behaviour chosen, in full, and the reason as consequences)
 ## Alternatives      (each with what would change)
 ```
 
-Only what the owner actually said is `decided`. When the owner rules on a
-`needs-owner` record, the ruling is appended (a `Ruling` line overrides the
-Decision text above it) and the status changes.
+A record is `decided` only once the owner has settled the choice. The status
+is the only statement of who may change it: the text states the choice and
+its reason, never who chose or that another implementation does the same
+(`WRITING-SPECS.md`, section 4). When the owner rules on a `needs-owner`
+record, the record is rewritten to state the ruled choice in full, with the
+losing choice among the alternatives, and the status changes; who ruled and
+when belong in the commit message. (In an older record, a `Ruling` line
+appended at the end overrides the Decision text above it.)
 
 **Upstream** (`spec/upstream/<id>.md`) — one section of a pinned external
 document.
@@ -731,12 +751,13 @@ Concrete input/output pairs, in a form a test can consume directly.
 
 ## Decisions
 Where upstream is silent or contradicts itself: what we chose and why, naming
-the decision record and its status. A decision is normative; the requirements
-must already reflect it.
+the decision record (its status is in the record, not repeated here). A
+decision is normative; the requirements must already reflect it.
 
 ## Open questions
 Things the spec owner (a human) must settle. Each names the requirement IDs
-that would change.
+that would change and the `needs-owner` or `open` decision record, or the
+hole, that holds it (`holes --owner` lists those; nothing lists this section).
 ```
 
 The dependant `config` (illustrative) would say `depends: [textcodec]`,
