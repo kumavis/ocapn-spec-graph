@@ -61,8 +61,9 @@ Write the node in this order:
    cites the requirement IDs it exercises. Write invisible or ambiguous
    characters as escapes.
 4. **Decisions.** Where `<inputs>` are silent, contradict each other, or leave
-   a legitimate choice: what the node does and why, each item naming its
-   decision record id (not its status: that is the record's). Create a record
+   a legitimate choice: one line each, saying in one sentence what the node
+   does and naming the decision record id and the requirement IDs (the
+   reason, alternatives and status are the record's). Create a record
    for a choice that has none, stating the choice in full, the alternatives
    with what would change, and the reason as consequences, never who chose
    it (`WRITING-SPECS.md`, section 4), with status

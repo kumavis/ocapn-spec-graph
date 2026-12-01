@@ -598,10 +598,12 @@ alternatives.
 
 ```
 ---
-id: tax-round-per-line
+id: tax-rounding
 kind: decision
 status: decided        # who may change the choice:
-                       # decided:     settled by the owner; only the owner changes it
+                       # decided:     settled by the owner, directly or by a rule the owner
+                       #              stated (a decided record of its own); only the owner
+                       #              changes it
                        # convention:  chosen by an agent; internal shape or style, no effect on
                        #              compatibility with other programs (clients, other
                        #              implementations) or with stored data, no credible
@@ -620,14 +622,18 @@ sources: [upstream:taxguide-rounding]
 ## Alternatives      (each with what would change)
 ```
 
-A record is `decided` only once the owner has settled the choice. The status
+A record is `decided` only once the owner has settled the choice. A rule the
+owner states for many choices is a `decided` record of its own, and a choice
+that two agents applying that rule would make identically is `decided` too,
+naming the rule's record. The status
 is the only statement of who may change it: the text states the choice and
 its reason, never who chose or that another implementation does the same
 (`WRITING-SPECS.md`, section 4). When the owner rules on a `needs-owner`
 record, the record is rewritten to state the ruled choice in full, with the
 losing choice among the alternatives, and the status changes; who ruled and
-when belong in the commit message. (In an older record, a `Ruling` line
-appended at the end overrides the Decision text above it.)
+when belong in the commit message. A new ruling is applied by rewriting,
+never appended; when reading an older record with a `Ruling` line appended
+at the end, that line overrides the Decision text above it.
 
 **Upstream** (`spec/upstream/<id>.md`) — one section of a pinned external
 document.
@@ -761,9 +767,10 @@ or an effect the contract makes observable), in a form a test can consume
 directly.
 
 ## Decisions
-Where upstream is silent or contradicts itself: what we chose and why, naming
-the decision record (its status is in the record, not repeated here). A
-decision is normative; the requirements must already reflect it.
+One line per decision the node follows: in one sentence what the node does,
+naming the decision record and the requirement IDs. The reason, alternatives
+and status are in the record only. A decision is normative; the requirements
+must already reflect it.
 
 ## Open questions
 Things the spec owner (a human) must settle. Each names the requirement IDs

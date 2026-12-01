@@ -39,8 +39,8 @@ not its content. None is spec text, as content or as reason. Who may change a
 choice is a decision's `status` (section 4); an outside source is a pinned
 upstream record (section 5); who said what, and when, is in git history.
 What was *observed* is content: the output a named version of some code gave,
-the bytes another implementation sends, the counterexample a model checker
-found (sections 4 and 6).
+what another program sends or accepts (where one matters), the counterexample
+a model checker found (sections 4 and 6).
 
 ## 2. The items and their links
 
@@ -87,21 +87,22 @@ void requirement becomes a one-line "Withdrawn: …" bullet.
 
 **State everything a caller can observe**: *inputs*, with their domain, edge
 values (empty, zero, the maximum) and whether bounds are inclusive;
-*outputs*, exactly; *errors*, with class and `code`, and which is reported
-when faults coincide; the *order of checks*, which decides that; *limits*,
-when they are checked and what exceeding one does; the *unit* of every number
-("64 UTF-16 code units", not "64"). Write invisible or ambiguous characters
-as escapes (`"\u00a0"`).
+*outputs*, exactly; *errors*, with what identifies them to a caller (class,
+`code`, status), and which is reported when faults coincide; the *order of
+checks*, which decides that; *limits*, when they are checked and what
+exceeding one does; the *unit* of every number ("64 UTF-16 code units", not
+"64"). Write invisible or ambiguous characters as escapes (`"\u00a0"`).
 
 **Quantifiers have domains.** "Every", "any", "no" and "always" claim
 something of a set: name it ("for every `title` of type `string`").
 
 **Absolute claims** ("never", "nothing else is thrown", "does not affect the
-output") are the commonest defect review finds in node prose: each was false
-for some input nobody listed. Write each one *backed by a property* (a
-requirement quantifying over a named domain, so a property check can draw
-inputs from it: SLUG-ERR-3 below) or *bounded by listed cases* ("throws only
-as SLUG-ERR-1 and SLUG-ERR-2 state"). If you can do neither, delete it.
+output") were the commonest defect review found in node prose on the project
+the method was developed with: each was false for some input nobody listed.
+Write each one *backed by a property* (a requirement quantifying over a named
+domain, so a property check can draw inputs from it: SLUG-ERR-3 below) or
+*bounded by listed cases* ("throws only as SLUG-ERR-1 and SLUG-ERR-2
+state"). If you can do neither, delete it.
 
 **Contract, requirements or vectors.** The place decides what a later change
 costs. `## Contract` holds declarations, and prose only for what types cannot
@@ -192,7 +193,7 @@ the status.
   data, other parties or limits ("callers can size storage for it", never "the
   owner preferred it"). The reason includes the consequences that decide the
   status: who can observe the choice, whether untrusted input reaches it,
-  which upstream text it departs from (quoted).
+  and any upstream text it departs from (quoted).
 - **`## Alternatives`**: each legitimate alternative, with what would change
   (requirement IDs, vectors and their new outcomes, the contract) and the
   consequence that made it lose. "Not chosen." alone, or a reason such as "no
@@ -204,28 +205,31 @@ the status.
   internal shape or style with no credible alternative; an agent may change
   it. `needs-owner`: a working default the requirements follow until the owner
   rules; required when the choice departs from or goes beyond an upstream
-  source, affects compatibility with other implementations or stored data, is
-  security-relevant, or sets a limit untrusted input can reach. `open`: no
-  working choice; the behaviour is outside the contract until there is one.
+  source, affects compatibility with other programs (clients, other
+  implementations) or stored data, is security-relevant, or sets a limit
+  untrusted input can reach. `open`: no working choice; the behaviour is
+  outside the contract until there is one.
 
 **Delegated choices.** A choice the owner delegated ("decide it yourself") is
 an agent's choice, classed by the rules above. A rule the owner states for
-many choices ("add no check the format does not require") is a `decided`
-record of its own, worded as behaviour, whose `affects` lists what it shapes;
-a choice that two agents applying it would make identically is `decided`
-too, its reason stating what the rule yields here and naming the rule's
-record. What the rule leaves open, such as a numeric limit, is classed above.
+many choices ("every time the API returns is an ISO 8601 string in UTC") is
+a `decided` record of its own, worded as behaviour, whose `affects` lists
+what it shapes; a choice that two agents applying it would make identically
+is `decided` too, its reason stating what the rule yields here and naming
+the rule's record. What the rule leaves open, such as a numeric limit, is
+classed above.
 
-**Other implementations.** What another implementation sends and accepts is
-content when it is a consequence of this choice: what then happens between
-the two under this choice and under each alternative ("a peer that writes
-keys in insertion order is rejected"; "the exact-length alternative rejects
-every message from a writer that sends 16 bytes"). Name its commit, say
-whether the behaviour was seen running or read from source, and pin it
-(section 5) if a requirement rests on it. That it "does the same" is never
-the reason, and a code survey (files, lines, verdicts) is not decision text:
-carry its findings into the reason and alternatives, and make a difference
-this record does not decide a hole.
+**Other programs.** If other programs read or write what the unit does
+(clients, other implementations, files an earlier version wrote), what one
+sends and accepts is content when it is a consequence of this choice: what
+then happens between the two under this choice and under each alternative
+("the exact-length alternative rejects every file an earlier version wrote
+with a 16-byte key"). Name its version, say whether the behaviour was seen
+running or read from source, and pin it (section 5) if a requirement rests
+on it. That it "does the same" is never the reason, and a code survey
+(files, lines, verdicts) is not decision text: carry its findings into the
+reason and alternatives, and make a difference this record does not decide
+a hole.
 
 **When the owner rules**, rewrite the record: `## Decision` states the ruled
 choice in full, the losing choice moves to `## Alternatives`, the title
@@ -265,12 +269,13 @@ caller choose a fallback. Every caller observes the difference.
 
 ## 5. Upstream records
 
-An upstream record is evidence that the requirements it `affects` were written
-to agree with one section of a pinned document; once `fetch-upstream` has
-cloned the source, `status` reports `upstream-changed` when those lines change.
+Only a project whose requirements rest on external documents (a standard,
+an API reference) has upstream records. One is evidence that the
+requirements it `affects` agree with one section of a pinned document;
+`status` reports `upstream-changed` when those lines change.
 
-- **The requirement restates; it never points.** "As the format's section on
-  labels says" sends the reader to interpret a document. State the rule in
+- **The requirement restates; it never points.** "As the guide's section on
+  rounding says" sends the reader to interpret a document. State the rule in
   full: the requirement must read the same with the record deleted.
 - **One version.** `lines`, `sha256` and the summary describe the text at the
   commit `spec/sources.json` pins, and the requirements follow that text; a
@@ -281,10 +286,10 @@ cloned the source, `status` reports `upstream-changed` when those lines change.
   record `status` reports, re-cite the lines (`upstream-hash`), rewrite the
   summary, and bring the requirements into line or record a departure.
 - **The summary describes the source and nothing else**: not what this spec
-  does with it ("rejected shape"), and not the commit, which `sources.json`
+  does with it ("not supported here"), and not the commit, which `sources.json`
   holds; both go stale when a decision or the pin moves.
 - **Cite pinned text by record and quotation**: a decision or hole quotes the
-  words it relies on and names the record. A bare `format.md:512` in prose is
+  words it relies on and names the record. A bare `rounding.md:512` in prose is
   checked by nothing and points at other text once the pin moves.
 - **Another implementation** used as a source is pinned in `sources.json` and
   recorded the same way: evidence for a requirement, never its definition.
@@ -292,15 +297,16 @@ cloned the source, `status` reports `upstream-changed` when those lines change.
 
 ```
 ---
-id: codec-labels
+id: taxguide-line-rounding
 kind: upstream
-source: codecspec:format.md
-section: Labels
+source: taxguide:rounding.md
+section: Rounding per line
 lines: 3-6
-sha256: <the hash upstream-hash prints for these lines>
-affects: [CODEC-LBL-1]
+sha256: bdfadd812c1d1e7977338ca3a96b9da6d4d084bb04490b1dc03c74841b32fe5e
+affects: [PRICE-TAX-3]
 ---
-A label is 1 to 255 bytes of UTF-8; labels starting with `$` are reserved.
+Tax is computed on each order line and rounded to a whole cent, halves away
+from zero.
 ```
 
 ## 6. Holes
@@ -311,7 +317,7 @@ one item about the past: it quotes the text it was found against.
 
 - **One finding per hole.** **Title**: the finding, not the fix; a
   `decision` or `upstream-gap` hole may ask its question if the title names
-  both readings ("Is a `+` in a value a space or a plus?"). **Body**: the
+  both readings ("Does a discount apply before or after tax?"). **Body**: the
   readings, each as behaviour, and an input that tells them apart with its
   outcome under each; or the failing test or surviving mutant, its file in
   `evidence`.
@@ -322,8 +328,8 @@ one item about the past: it quotes the text it was found against.
   generation or reviewer in the body. What they observed is the content.
   Name the code it was observed on by commit, or put the test in `evidence`;
   a result from a prototype or a run that is not saved there is a claim no
-  one can repeat, so save its input (a model and its configuration, a
-  script) with the command that reproduces it.
+  one can repeat, so save its input (a script, a recorded request, a model
+  and its configuration) with the command that reproduces it.
 - **`## Resolution`**, proposed while open: the requirement IDs to change, the
   new rule, and the vector that will tell the readings apart. Once resolved,
   rewrite it as what was done, by requirement and vector ID; do not append
@@ -376,8 +382,8 @@ one costs no regeneration, so correct it as soon as it is wrong.
   the day they are written. Link instead (`affects`, `about`, an open hole);
   read the state from the item and from `status`, `holes` and `impact`.
 - **Each fact in one place.** The rule is in its requirement; the choice's
-  reason, alternatives, status and the behaviour of other implementations are
-  in its record. A node's `## Decisions` line says in one sentence what the
+  reason, alternatives, status and the behaviour of other programs are in its
+  record. A node's `## Decisions` line says in one sentence what the
   node does and names the record and the requirement IDs; a number, status
   or reason repeated there drifts from the record. A line whose fact has no
   record gets one.
@@ -390,7 +396,7 @@ one costs no regeneration, so correct it as soon as it is wrong.
 
 ```sh
 grep -rnE --include='*.md' \
-  -e '[Oo]wner\b|\bPM\b|([Cc]hosen|[Pp]roposed|[Aa]dopted|[Dd]ecided|[Ss]aid|[Rr]uled|[Cc]onfirmed|[Aa]sked) by|[Jj]udge?ment' \
+  -e '[Oo]wner\b|\bPM\b|[Tt]he (lead|reviewer)\b|([Cc]hosen|[Pp]roposed|[Aa]dopted|[Dd]ecided|[Ss]aid|[Rr]uled|[Cc]onfirmed|[Aa]sked) by|[Jj]udge?ment' \
   -e '^(Ruling|Triage|History)\b|[Vv]erdict:|\b[Ii]tems? [0-9]|research note|the (thread|discussion|chat)|[Ss]cratch' \
   -e '[Ss]ame as|(does|do) the same|as before|[Pp]reviously|[Gg]eneration [0-9]|[Rr]evision [0-9]|(19|20)[0-9]{2}-[0-9]{2}-[0-9]{2}' \
   -e '[Ss]upersede|VOID|REVERSED|[Rr]evers(ed|es) the|still says|(does|do|is|are) not yet|NOT yet|[Aa]waiting' \
@@ -444,7 +450,7 @@ regeneration**. To keep the cheapest tier open for a small change:
 
 ## 10. Before and after
 
-Defects review has found, each followed by its rewrite.
+Invented examples of defects review finds, each followed by its rewrite.
 
 - **A survey and a ruling instead of a reason.** Before, under the decision:
   "## Survey: the reference reader (`reader.c:88`) rejects it too. Verdict:
@@ -459,8 +465,8 @@ Defects review has found, each followed by its rewrite.
   "Timestamps are written as seconds since the epoch", then "Ruling:
   reversed; use milliseconds." After: id `time-unit`; title and `## Decision`
   both say integer milliseconds since 1970-01-01T00:00:00Z; seconds are an
-  alternative ("CODEC-TIME-1 and vectors T1 to T4 change; two events in one
-  second decode equal").
+  alternative ("LOG-TIME-1 and vectors T1 to T4 change; two events in one
+  second sort as equal").
 - **A stale statement about another item.** Before: "Idle timeout raised to
   2 minutes. The node still says 30 seconds; awaiting the owner on the cap."
   After: the decision states the default (120000 ms) and the cap, its title
@@ -474,9 +480,9 @@ Defects review has found, each followed by its rewrite.
   empty is a parse error (CONFIG-ERR-3)", with a vector: `"\u00a0port = 1"`
   has key `"\u00a0port"`.
 - **A hole that narrates its discovery.** Before: "Found by the second review
-  round: generation 3 hangs on an empty chunk (checked in a scratch script)."
-  After: "`push(new Uint8Array(0))` on a new decoder never returns, on the
-  code at commit `1a2b3c4`", with `evidence` naming the test that times out.
+  round: generation 3 hangs on an empty file (checked in a scratch script)."
+  After: "`importCsv("")` never settles, on the code at commit `1a2b3c4`",
+  with `evidence` naming the test that times out.
 - **An open question with no record; a status in two places.** Before,
   closing a node: "Should an empty document be an error? It returns `{}` for
   now", and "D3: duplicate keys are an error (`config-dup-keys`,
@@ -484,20 +490,20 @@ Defects review has found, each followed by its rewrite.
   "An empty document parses to an empty table" that `## Open questions`
   names, and "D3: a duplicate key is a parse error (CONFIG-PARSE-4;
   `config-dup-keys`)."
-- **An upstream summary of another version, with a stance.** Before: "labels
-  are at most 63 bytes (rejected)", quoting a later draft, where the pinned
-  lines and CODEC-LBL-1 say 255. After: the pinned lines' content, no more.
+- **An upstream summary of another version, with a stance.** Before: "half
+  to even (not supported here)", quoting a later edition, where the pinned
+  lines say halves away from zero. After: the pinned lines' content alone.
 
 ## 11. Checklist
 
 - [ ] No attribution, history, dates, pointers to notes or conversations, or
-      state of other items; another implementation appears only as what it
-      does on the wire, at a pinned version, as a consequence.
+      state of other items; another program appears only as what it sends or
+      accepts, at a named version, as a consequence.
 - [ ] Every link is in frontmatter; every ID is written in full; `status`
       shows no errors; no note or report sits in `spec/`.
 - [ ] One checkable statement per requirement ID; no ID renumbered or reused.
-- [ ] Inputs with domains, outputs, errors with class and code, order of
-      checks, limits with units and when they are checked.
+- [ ] Inputs with domains, outputs, errors with what identifies them, order
+      of checks, limits with units and when they are checked.
 - [ ] Every quantifier names its domain; every absolute claim is a property
       over a named domain or a list of cases.
 - [ ] Numbers and limits are in requirements, not contract prose.

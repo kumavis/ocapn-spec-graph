@@ -54,8 +54,10 @@ Inputs to apply:
    that used a form the dependency no longer has, and rely only on facts the
    dependency's Contract now states.
 2. Every decision record in `spec/decisions/` whose `affects` lists a
-   requirement of your node or your node id, INCLUDING its `Ruling` lines at
-   the end (a Ruling overrides the Decision text above it). Decisions with
+   requirement of your node or your node id. New rulings are applied by
+   rewriting the record; an older record may still carry `Ruling` lines at
+   the end, and such a line overrides the Decision text above it (report the
+   record, so it is rewritten). Decisions with
    status `decided` or `convention` are settled; `needs-owner` ones stand as
    working defaults. Each item in your node's `## Decisions` names the
    decision record id, and neither its status nor who chose: remove any

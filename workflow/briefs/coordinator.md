@@ -352,6 +352,9 @@ Mark a decision `decided` only once the owner has settled it; the status says
 who may change the choice, and the record states the choice in full, its
 alternatives and its reason as consequences, never who chose it or that
 another implementation does the same (`WRITING-SPECS.md`, section 4). A
+rule the owner states for many choices is a `decided` record of its own, and
+a choice that two agents applying that rule would make identically is
+`decided` too, naming the rule's record. A
 choice the owner delegated to you is yours, classed by the rules below. When
 a choice changes, rewrite its record; when it goes void, delete it; never
 leave a superseded record standing or append a ruling that contradicts the

@@ -358,8 +358,9 @@ The tool enforces hashes, gates and checks. These rules it cannot enforce:
   old and new behaviour, an input that tells them apart. Wait for
   confirmation (on the project the method was developed with, misread short
   instructions caused most misapplied changes).
-- **A decision is `decided` only once the owner has settled it**, and then
-  only the owner changes it. The record states the choice in full as
+- **A decision is `decided` only once the owner has settled it** (directly,
+  or by a rule the owner stated; writing guide, section 4), and then only
+  the owner changes it. The record states the choice in full as
   behaviour, never "the owner said"; who ruled and when go in the commit
   message (writing guide, section 4).
 - **A subagent's report is neither approval nor verification.** Re-run each
