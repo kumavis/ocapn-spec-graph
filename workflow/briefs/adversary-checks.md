@@ -53,10 +53,13 @@ work; your work is the judgment. Below, `specgraph` is
    text that occurs once in that file>", "replace": "<text>", "note": "<what
    bug this resembles>" }`. Guide them by the requirements: the wrong check
    order when two faults coincide; a limit checked after instead of before;
-   an off-by-one at a boundary the vectors do not reach; a resumable decoder
-   that re-parses or never frees; a result that aliases its input; a
+   an off-by-one at a boundary the vectors do not reach; a resumable parser
+   that re-reads or never frees; a result that aliases its input; a
    validation skipped on one entry point only; a canonical-form rule relaxed;
-   an error code reused for the wrong fault. A `find` that does not occur
+   an error code reused for the wrong fault; an effect performed twice, or
+   before the check that should guard it; a cache or a retry that keeps stale
+   state; an `await` dropped, or two awaited steps swapped (the mechanical
+   operators make none of these). A `find` that does not occur
    exactly once comes back invalid; fix it and run again.
 3. **Classify every survivor**, including, in a narrow pass, every survivor
    of the changed set that the coordinator has not classified: on the

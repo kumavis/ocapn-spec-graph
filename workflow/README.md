@@ -32,9 +32,9 @@ This directory holds the method (this file), the guide to writing spec text
 holes), a library of constraints (`constraints/`), briefs for the agent roles
 (`briefs/`) and the tooling (`tools/`). It refers to no particular project.
 Every id, requirement ID and file name in the examples below is
-**illustrative**, taken from an invented small project with a `textcodec`
-unit (encodes and decodes text to bytes) and a `config` unit that depends on
-it.
+**illustrative**, taken from an invented small project with a `pricing`
+unit (computes an order's total from its lines, discounts and tax) and an
+`invoice` unit that depends on it.
 
 **Rule: code is never fixed by hand.** If behaviour is wrong, either
 
@@ -89,27 +89,33 @@ gen/<id>/compare.json   written by the tool: the comparison with the previous ge
 1. Create the layout above. Copy the constraints the project wants from
    `workflow/constraints/` into its `spec/constraints/`; adjust a constraint's
    `scope` if it should not apply to every unit. Requirement IDs of the
-   library constraints are what the tool mechanises, so keep them.
+   library constraints are what the tool mechanises, so keep them. Which
+   constraints a project takes is the owner's choice: the library was
+   written for a dependency-free library that reads untrusted input
+   (`constraints/*.md` say what each costs; `ADOPTING.md`, section 3).
 2. Add package scripts that call the tools with `--root` pointing at the
-   project, for example (paths relative to the project):
+   spec root, for example (run from the repository root, with the tool in
+   `workflow/` and the spec root at the repository root; `ADOPTING.md`,
+   section 3, sets up one `spec` script that does the same for every
+   command):
 
    ```json
-   "spec:status":   "node ../workflow/tools/specgraph.ts --root . status",
-   "spec:lock":     "node ../workflow/tools/specgraph.ts --root . lock",
-   "spec:plan":     "node ../workflow/tools/specgraph.ts --root . plan",
-   "spec:redfirst": "node ../workflow/tools/specgraph.ts --root . redfirst",
-   "spec:recheck":  "node ../workflow/tools/specgraph.ts --root . recheck",
-   "spec:mutate":   "node ../workflow/tools/specgraph.ts --root . mutate",
-   "spec:compare":  "node ../workflow/tools/specgraph.ts --root . compare",
-   "spec:trace":    "node ../workflow/tools/specgraph.ts --root . trace",
-   "spec:impact":   "node ../workflow/tools/specgraph.ts --root . impact",
-   "spec:holes":    "node ../workflow/tools/specgraph.ts --root . holes",
-   "spec:fetch":    "node ../workflow/tools/specgraph.ts --root . fetch-upstream",
-   "spec:fetch-tools": "node ../workflow/tools/specgraph.ts --root . fetch-tools",
-   "spec:diagram":  "node ../workflow/tools/specgraph.ts --root . diagram",
-   "check":         "node ../workflow/tools/specgraph.ts --root . check",
-   "spec:graph":    "node ../workflow/tools/specgraph-svg.ts --root .",
-   "spec:explorer": "node ../workflow/tools/specgraph-explorer.ts --root ."
+   "spec:status":   "node workflow/tools/specgraph.ts --root . status",
+   "spec:lock":     "node workflow/tools/specgraph.ts --root . lock",
+   "spec:plan":     "node workflow/tools/specgraph.ts --root . plan",
+   "spec:redfirst": "node workflow/tools/specgraph.ts --root . redfirst",
+   "spec:recheck":  "node workflow/tools/specgraph.ts --root . recheck",
+   "spec:mutate":   "node workflow/tools/specgraph.ts --root . mutate",
+   "spec:compare":  "node workflow/tools/specgraph.ts --root . compare",
+   "spec:trace":    "node workflow/tools/specgraph.ts --root . trace",
+   "spec:impact":   "node workflow/tools/specgraph.ts --root . impact",
+   "spec:holes":    "node workflow/tools/specgraph.ts --root . holes",
+   "spec:fetch":    "node workflow/tools/specgraph.ts --root . fetch-upstream",
+   "spec:fetch-tools": "node workflow/tools/specgraph.ts --root . fetch-tools",
+   "spec:diagram":  "node workflow/tools/specgraph.ts --root . diagram",
+   "check":         "node workflow/tools/specgraph.ts --root . check",
+   "spec:graph":    "node workflow/tools/specgraph-svg.ts --root .",
+   "spec:explorer": "node workflow/tools/specgraph-explorer.ts --root ."
    ```
 
 3. If the spec is derived from external documents, list their repositories
@@ -182,7 +188,7 @@ Invalidation:
 A unit in `recheck` is otherwise fresh: `missing`, `stale-body` and
 `stale-dep` take precedence, and the status detail names the constraints that
 changed and the dependencies that changed without changing their contract
-("dependency textcodec changed without changing its contract: re-run this
+("dependency pricing changed without changing its contract: re-run this
 unit's checks"). `recheck [unit...]` runs the unit's constraint checks and
 tests. If all pass, it rewrites only the constraint and dependency hashes in
 `lock.json`; the node and file hashes are untouched. It refuses, changing
@@ -207,7 +213,7 @@ it prints what failed, leaves the lock, and the dependant is regenerated.
 `fresh`: lock the dependency first.
 
 A **behaviour change behind an unchanged contract** — a requirement of
-`textcodec` rewritten, a selective patch, a clarification — leaves the types
+`pricing` rewritten, a selective patch, a clarification — leaves the types
 dependants compile against as they were, but not necessarily what their tests
 see. So `lock.json` records, for each dependency, its node hash beside its
 contract hash: the node hash the dependency's own lock records, the node its
@@ -442,9 +448,10 @@ three; the rest are judged by the coordinator before step 2:
   from the spec is the remedy, and that it still passes is the proof the spec
   pins the behaviour.
 
-Passing checks only prove what the checks cover. Mutation testing of suites
-that were fully green has found real gaps every time it has been run, so
-steps 6 and 7 are not optional; the tool enforces step 6.
+Passing checks only prove what the checks cover (on the project the method
+was developed with, mutation testing of fully green suites found real gaps
+every time it was run), so steps 6 and 7 are not optional; the tool enforces
+step 6.
 
 For a tla unit the tiers are the same, with two differences while `mutate`
 and `compare` do not support models: a selective patch skips step 6 (the
@@ -453,25 +460,25 @@ lock says so), and its narrow adversarial pass is the model adversary's
 reimplementation or a full regeneration has no comparison with the old
 generation, so the full adversarial review carries that weight.
 
-An illustrative case: a blind check for `CODEC-DEC-3` disagrees with the
+An illustrative case: a blind check for `PRICE-TAX-3` disagrees with the
 code; the owner rules on the reading; the node's text is clarified with a
-vector that tells the readings apart. `plan textcodec` lists `CODEC-DEC-3`
+vector that tells the readings apart. `plan pricing` lists `PRICE-TAX-3`
 as changed, two tests and one code location citing it, and "selective path
-available". The `CODEC-DEC-3` tests are regenerated; `redfirst textcodec`
-reports them failing on the old code: captured. The one file of `textcodec`
-carrying `// req: CODEC-DEC-3` is regenerated; the whole suite passes;
-`mutate textcodec --changed` runs the 14 mutants on the lines the patch
+available". The `PRICE-TAX-3` tests are regenerated; `redfirst pricing`
+reports them failing on the old code: captured. The one file of `pricing`
+carrying `// req: PRICE-TAX-3` is regenerated; the whole suite passes;
+`mutate pricing --changed` runs the 14 mutants on the lines the patch
 changed: 13 are killed, and the coordinator classes the survivor, a `<=`
-where `<` cannot differ for the lengths the code reaches, as equivalent; a
-narrow adversarial pass on `CODEC-DEC-3` finds nothing, the adjudication
-reviewer agrees with the rulings, and `lock --selective textcodec` prints
+where `<` cannot differ for the amounts the code reaches, as equivalent; a
+narrow adversarial pass on `PRICE-TAX-3` finds nothing, the adjudication
+reviewer agrees with the rulings, and `lock --selective pricing` prints
 that classification, takes the patch counter from 0 to 1 and
-`generation.changed` to `[CODEC-DEC-3]`, and ends by listing `config`, now in
-`recheck` because `textcodec` changed behind its unchanged contract;
-`recheck config` passes, and only its dependency hashes change. Had
-the owner only reworded `CODEC-DEC-3`, `redfirst` would have found nothing
-failing and `lock --clarification textcodec` would have left both alone
-(`config` would still be rechecked once: a clarification changes the node).
+`generation.changed` to `[PRICE-TAX-3]`, and ends by listing `invoice`, now in
+`recheck` because `pricing` changed behind its unchanged contract;
+`recheck invoice` passes, and only its dependency hashes change. Had
+the owner only reworded `PRICE-TAX-3`, `redfirst` would have found nothing
+failing and `lock --clarification pricing` would have left both alone
+(`invoice` would still be rechecked once: a clarification changes the node).
 
 ## Comparing generations
 
@@ -541,18 +548,18 @@ compares against it again at any time. A full `lock` warns when the unit
 replaces a committed generation and there is no `compare.json` for the node
 and implementation as they stand.
 
-An illustrative case: `textcodec` has taken three selective patches and
-`CODEC-DEC-3` changes again. `plan` would allow a fourth, but the change is a
+An illustrative case: `pricing` has taken three selective patches and
+`PRICE-TAX-3` changes again. `plan` would allow a fourth, but the change is a
 property over all inputs, so the coordinator takes a blind reimplementation:
-the `CODEC-DEC-3` checks are regenerated, the implementation files are
+the `PRICE-TAX-3` checks are regenerated, the implementation files are
 removed and written afresh by an implementer who sees only the spec, and the
-whole suite passes. `compare textcodec` reports 2000 cases, 1987 the same, 12
-explained (all naming `CODEC-DEC-3`) and one unexplained: an empty input
-with a byte-order mark now decodes to `""` where it threw before, and the
+whole suite passes. `compare pricing` reports 2000 cases, 1987 the same, 12
+explained (all naming `PRICE-TAX-3`) and one unexplained: an order with no
+lines now totals `0` where it threw before, and the
 node says nothing about it. B and C each report one expected failure (the
-old and the new `CODEC-DEC-3` tests) and no finding. The owner pins the
-empty-input case in `CODEC-DEC-5` with a vector; once the checks carry it,
-`compare` is clean and `lock textcodec` takes the patch counter back to 0.
+old and the new `PRICE-TAX-3` tests) and no finding. The owner pins the
+empty-order case in `PRICE-TOTAL-4` with a vector; once the checks carry it,
+`compare` is clean and `lock pricing` takes the patch counter back to 0.
 
 ## Closed world
 
@@ -568,7 +575,8 @@ every value of those types. A node says "outside the contract" explicitly only
 where a reader would otherwise assume a promise.
 
 **Open world.** A unit whose callers are not trusted code — anything
-reachable by guest or third-party code — says `world: open` in its
+reachable by untrusted code: plugins, scripts loaded at run time, other
+tenants' code — says `world: open` in its
 frontmatter, backed by a decision record whose `affects` names that node. For
 such a unit, how arguments are read (which properties, how often, what an
 imitation object or a hostile getter gets) and the shape of what is returned
@@ -590,21 +598,22 @@ alternatives.
 
 ```
 ---
-id: codec-reject-overlong
+id: tax-round-per-line
 kind: decision
 status: decided        # who may change the choice:
                        # decided:     settled by the owner; only the owner changes it
                        # convention:  chosen by an agent; internal shape or style, no effect on
-                       #              compatibility with other implementations or with stored
-                       #              data, no credible alternative; an agent may change it.
+                       #              compatibility with other programs (clients, other
+                       #              implementations) or with stored data, no credible
+                       #              alternative; an agent may change it.
                        # needs-owner: chosen by an agent as a working default, but it departs from
                        #              or goes beyond an upstream source, affects compatibility
-                       #              with other implementations or stored data, is
-                       #              security-relevant, or sets a limit reachable by untrusted
-                       #              input. Stands until the owner rules.
+                       #              with other programs or stored data, is security-relevant,
+                       #              or sets a limit reachable by untrusted input. Stands until
+                       #              the owner rules.
                        # open:        no working choice yet
-affects: [CODEC-DEC-3, CONFIG-PARSE-2]   # requirement IDs; a bare node id means the whole node
-sources: [upstream:codec-format-decoding]
+affects: [PRICE-TAX-3, INVOICE-LINE-2]   # requirement IDs; a bare node id means the whole node
+sources: [upstream:taxguide-rounding]
 ---
 # Title             (the choice, as a sentence about behaviour)
 ## Decision          (the behaviour chosen, in full, and the reason as consequences)
@@ -625,13 +634,13 @@ document.
 
 ```
 ---
-id: codec-format-decoding
+id: taxguide-rounding
 kind: upstream
-source: codecspec:format.md      # <name>:<path>; <name> is a key of spec/sources.json
-section: Decoding                # heading text at the pinned commit
+source: taxguide:rounding.md     # <name>:<path>; <name> is a key of spec/sources.json
+section: Rounding                # heading text at the pinned commit
 lines: 120-188
 sha256: <hash of those lines>    # changes when upstream changes; upstream-hash computes it
-affects: [CODEC-DEC-1, CODEC-DEC-3]
+affects: [PRICE-TAX-1, PRICE-TAX-3]
 ---
 One-line summary.
 ```
@@ -639,8 +648,8 @@ One-line summary.
 The repositories are pinned in `spec/sources.json`:
 
 ```json
-{ "codecspec": { "url": "https://example.org/codecspec.git",
-                 "commit": "<full sha>", "use": "the format textcodec implements" } }
+{ "taxguide": { "url": "https://example.org/taxguide.git",
+                "commit": "<full sha>", "use": "the rounding rules pricing follows" } }
 ```
 
 Once the file exists, an upstream record whose `source` names a repository
@@ -660,16 +669,16 @@ the checks. Holes are not normative and never invalidate a unit.
 
 ```
 ---
-id: textcodec-0007
+id: pricing-0007
 kind: hole
-about: [CODEC-DEC-3, CONFIG-PARSE-2]   # requirement IDs or node ids
+about: [PRICE-TAX-3, INVOICE-LINE-2]   # requirement IDs or node ids
 found-by: adversary-code       # spec-author | tool-builder | implementer | checker | adversary-code | adversary-checks | differential
 class: contradiction           # see table; the class decides whether it blocks
 status: open                   # open | resolved
-applied: [textcodec]           # optional: touched units whose nodes applied the resolution
+applied: [pricing]             # optional: touched units whose nodes applied the resolution
 # blocks: false                # optional: overrides the class default ...
 # blocks-reason: <one line>    # ... and then, while open, must say why
-evidence: [spec/holes/evidence/textcodec/dec-3.test.ts]
+evidence: [spec/holes/evidence/pricing/tax-3.test.ts]
 ---
 # Title
 What was found: the readings and the input that tells them apart, or the
@@ -724,11 +733,11 @@ spelled exactly as below. Subheadings (`###`) are allowed inside any section.
 
 ```
 ---
-id: textcodec
+id: pricing
 kind: behaviour
 depends: []                 # node ids; only their contracts may be used
-upstream: [codecspec:format.md]   # name:path, see spec/sources.json
-prefix: CODEC               # optional; requirement-ID prefix, default is the id upper-cased
+upstream: [taxguide:rounding.md]  # name:path, see spec/sources.json
+prefix: PRICE               # optional; requirement-ID prefix, default is the id upper-cased
 randomness: false           # optional; true lets the unit call node:crypto random functions (DET-2)
 world: closed               # optional; closed (default) or open, see "Closed world"
 target: ts                  # optional; ts (default) or tla, see "Targets"
@@ -743,11 +752,13 @@ declarations, plus prose for anything observable that types cannot say
 (errors thrown, ordering, mutation, resource use).
 
 ## Requirements
-- **CODEC-DEC-1** One testable statement per bullet. IDs are
+- **PRICE-TAX-1** One testable statement per bullet. IDs are
   `<PREFIX>-<TOPIC>-<n>`, never renumbered, never reused.
 
 ## Vectors
-Concrete input/output pairs, in a form a test can consume directly.
+Concrete examples, each an input and its outcome (a returned value, an error,
+or an effect the contract makes observable), in a form a test can consume
+directly.
 
 ## Decisions
 Where upstream is silent or contradicts itself: what we chose and why, naming
@@ -760,8 +771,8 @@ that would change and the `needs-owner` or `open` decision record, or the
 hole, that holds it (`holes --owner` lists those; nothing lists this section).
 ```
 
-The dependant `config` (illustrative) would say `depends: [textcodec]`,
-`prefix: CONFIG`, and use only what `textcodec`'s `## Contract` states.
+The dependant `invoice` (illustrative) would say `depends: [pricing]`,
+`prefix: INVOICE`, and use only what `pricing`'s `## Contract` states.
 
 A node with `target: tla` may also say `models: [<unit>...]` (the ts units
 whose behaviour the model abstracts; informational, shown by `status` and
@@ -926,7 +937,8 @@ spec in the same way; there is no `compare`. Step 3 is the model adversary
 guards stronger than the rules. Its findings are holes like any other, with
 the cfg that shows them as evidence.
 
-Lessons recorded from running this:
+Lessons from the project the method was developed with (one project, a
+library; keep what fits yours):
 
 - Timing checks use CPU time (`process.cpuUsage`), not wall-clock time, and
   must pass with several suites running at once.
@@ -1182,10 +1194,10 @@ as the lifelines need: the title, the bound and the legend wrap to it. The
 SVG is self-contained and deterministic, and readable on light and dark
 backgrounds.
 
-*Flows.* A reordering that matters end to end often involves messages on
-different channels (one relayed, one sent directly), which the per-channel
-colour cannot show. A record may also carry `flow |-> <string>` (the
-application-level stream it belongs to, a reference say), `seq |-> <integer>`
+*Flows.* A reordering that matters end to end can involve messages on
+different channels (one through an intermediary, one direct), which the
+per-channel colour cannot show. A record may also carry `flow |-> <string>` (the
+application-level stream it belongs to, one client's requests say), `seq |-> <integer>`
 (its position in the flow) and, on a local event, `final |-> TRUE` (the
 flow's delivery to its consumer). When the model does not emit `flow`, the
 node's `diagram: { flowFromLabel: "<regex>" }` takes it from the label: the
@@ -1223,8 +1235,8 @@ bad value is a graph error.
 In both directions:
 
 - every test name starts with the requirement ID(s) it checks:
-  `test('CODEC-DEC-1: ...')`, several as `'CODEC-DEC-1, CODEC-DEC-2: ...'`;
-- implementation code carries `// req: CODEC-DEC-1` on the code that exists
+  `test('PRICE-TAX-1: ...')`, several as `'PRICE-TAX-1, PRICE-TAX-2: ...'`;
+- implementation code carries `// req: PRICE-TAX-1` on the code that exists
   because of that requirement; a requirement that needs no code of its own is
   listed in a `// req-none: <ID> — <why>` comment in `index.ts`.
 
@@ -1270,6 +1282,7 @@ above these are `npm run spec:status`, `npm run check`,
 `npm run spec:lock -- <id>`, `npm run spec:mutate -- <id> --sample 200`, and
 so on.
 
+For whoever publishes the workflow itself (an adopter needs none of this):
 `node <workflow>/tools/site.ts --out <dir> --base-url <url/> [--version <v>]`
 builds the static site that publishes this directory for agents that cannot
 clone it: `index.html` and `ADOPTING.md` (the entry document), `llms.txt`,
@@ -1278,7 +1291,8 @@ tree as `specgraph-workflow.tgz` (reproducible, with `workflow/VERSION`) and
 its `.sha256`. The site's URL and the version (default: the commit) replace
 their placeholders, `SITE_URL` and `VERSION` in double braces, in every file;
 the build fails if `ADOPTING.md` is missing or a placeholder is left
-(`npm run site -- --base-url <url/>` writes `../_site`).
+(`npm run site -- --base-url <url/>`, run in the workflow directory, writes
+`../_site`).
 
 ## Status
 

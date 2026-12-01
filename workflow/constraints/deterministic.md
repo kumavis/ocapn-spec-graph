@@ -23,3 +23,9 @@ check: source-scan
 Scope note: files under `check/` are exempt from DET-1 and DET-2 so scaling
 tests can read a clock; they must still be reproducible (fixed seeds).
 The insertion-order clause of DET-1 is not mechanically checked.
+
+A choice, not the method: it makes every unit reproducible from its inputs,
+which suits code that computes values. A unit that reads files or the
+network through `node:` built-ins passes the source scan but does not meet
+DET-1's first sentence; narrow `scope` for such units, or have the contract
+take the I/O as a parameter so that tests can substitute it.

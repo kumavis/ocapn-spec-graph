@@ -11,8 +11,8 @@
 // delivered after it, or not at all — is drawn in a colour of its own, so reorderings stand out;
 // a message still in flight at the end is dashed.
 //
-// Flows. A record may name the application-level stream it belongs to (`flow`, e.g. a
-// reference), or the node's `diagram: { flowFromLabel: "<regex>" }` derives it from the label
+// Flows. A record may name the application-level stream it belongs to (`flow`, e.g. one
+// client's requests), or the node's `diagram: { flowFromLabel: "<regex>" }` derives it from the label
 // (the regex's one capture group). The arrows and local events of a flow share a colour of a
 // fixed colour-blind-safe palette, one legend entry per flow. A flow's deliveries are its
 // `deliver` records and its `local` records with `final |-> TRUE`; where a process has final
@@ -21,7 +21,7 @@
 // in which its label was first sent in the flow (a relayed message keeps its label). A delivery
 // at a process whose position is below that of a delivery of the same flow before it there is
 // delivered out of order: both events are ringed and joined by a marked bracket. Without any
-// flow the diagram is as before.
+// flow the diagram is as described above, without flow colours.
 //
 // The output is deterministic: the same input gives the same bytes (no timestamps, fixed number
 // formatting, ordering from the history alone).

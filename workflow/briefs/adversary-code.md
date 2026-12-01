@@ -47,7 +47,9 @@ A. CODE VIOLATES A REQUIREMENT. Read the implementation line by line against
    every requirement (not just the vectors) and hunt for inputs where promised
    behaviour deviates: wrong error code when several faults coincide; check
    order; boundary values of every limit and option; resumable state machines
-   at every chunk boundary; ordering and canonical-form rules; aliasing and
+   at every chunk boundary; ordering and canonical-form rules; state left
+   behind by an error or a partial failure; the number and order of calls to
+   callbacks or handles the contract takes; aliasing and
    freezing of results where promised; resource promises (find an input
    family that is superlinear — measure n versus 8n in CPU time with
    `process.cpuUsage`; a ratio of 24 or more violates NQ-1 — and memory

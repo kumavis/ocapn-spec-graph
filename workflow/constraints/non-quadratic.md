@@ -34,3 +34,10 @@ party controls, named `NQ-1: ...`:
 
 The tool checks only that a test named `NQ-1: ...` exists; what it measures is
 the check writer's responsibility.
+
+A choice, not the method: it guards code that reads input from parties it
+does not trust (bytes received, uploaded files, request bodies). The tool
+requires an `NQ-1` test in every unit in scope, whether or not the unit reads
+such input, so narrow `scope` to the units that do. The ratio of 24 and the
+four-copy rule held on the project this entry was written for; they are not
+measured limits.

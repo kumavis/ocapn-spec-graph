@@ -16,8 +16,8 @@ The **spec** is the product people edit, and the only documentation: a
 linked graph of spec items in markdown files, each with an id. A **behaviour
 node** (`spec/nodes/<id>.md`) states what one **unit** does: its contract
 (exported TypeScript declarations), numbered requirements, and vectors
-(input/output examples). A **constraint node** states what must hold of all
-code. **Decision**, **upstream** and **hole** records link to the
+(worked examples: inputs and their outcomes). A **constraint node** states
+what must hold of all code. **Decision**, **upstream** and **hole** records link to the
 requirements they bear on, and every requirement links to the code and tests
 that realise it (`// req:` comments, test names), so the tool can follow a
 change from any item to the code (`trace`, `impact`). Code and tests in
@@ -29,7 +29,8 @@ who cannot ask anyone: `{{SITE_URL}}workflow/WRITING-SPECS.md` ("the writing
 guide") says how.
 
 - **Roles** (one brief each in `{{SITE_URL}}workflow/briefs/`): the *owner*,
-  a human, makes choices; the *coordinator* runs the method; a *spec author*
+  a human (one person, or a team that names one person to rule), makes
+  choices; the *coordinator* runs the method; a *spec author*
   writes the node; an *implementer* writes code and a *check writer* tests;
   *adversarial reviewers* attack both; an *adjudication reviewer* rereads
   the coordinator's rulings.
@@ -61,7 +62,12 @@ to agree. Figures in section 9.
 **Not suited to** behaviour that cannot be stated as testable requirements
 (UI layout, prototypes), code that must import npm packages or other code of
 the repository (6.1), languages other than TypeScript and TLA+, or teams
-that want to edit generated code by hand.
+that want to edit generated code by hand. In a service, a command-line tool
+or a data pipeline, only a core of TypeScript functions fits; the entry
+point, the framework and the drivers stay hand-written around it (section 9).
+The method was developed on one project, a dependency-free library
+implementing written specifications; the further a project is from that, the
+more section 9 matters.
 
 ## 2. Get the tool
 
@@ -136,11 +142,19 @@ script is enough: every command is `npm run spec -- <command>`
 `traceability`, and `tla` (TLA+ units only). The tool checks a constraint
 only while its file is in `spec/constraints/`. Narrowing one (`scope:`) or
 deleting it is the owner's call. Keep the requirement IDs: the checks are
-keyed to them.
+keyed to them. `typescript`, `boundaries` and `traceability` are what the
+method rests on. `no-deps`, `deterministic` and `non-quadratic` were chosen
+for a library that reads untrusted input, and they are not the method:
+**ask the owner** which units each should cover, after reading what each
+costs (its file says). Deleting `no-deps` alone does not allow npm packages:
+`BOUND-1` refuses them too.
 
-**External documents** (a standard, an RFC, a design note in a git
-repository) are pinned in `$ROOT/spec/sources.json` and fetched with
+**External documents**, if the project has any (a standard, an API
+reference, a design note in a git repository), are pinned in
+`$ROOT/spec/sources.json` and fetched with
 `npm run spec -- fetch-upstream` (README, "Authored nodes"; section 6.3).
+Without them there are no upstream records; decisions alone carry the
+owner's choices.
 
 ## 4. The first unit, from scratch
 
@@ -152,7 +166,8 @@ unit with no dependencies and a contract of a few declarations. Then run a
 full generation (`briefs/coordinator.md`, "Full generation of a unit"; read
 it and the README completely first). Each step spawns a fresh agent from a
 brief, with the placeholders filled in (absolute paths) and a scratch
-directory of its own outside the repository.
+directory of its own outside the repository; if you cannot start agents,
+read section 8 first.
 
 | Step | Who (brief) | Then run | Done when |
 |---|---|---|---|
@@ -240,7 +255,8 @@ steps that stand in for a missing feature.
 
 **6.2 Choose the first unit** with the owner: a leaf module that imports
 nothing else from the repository, has a narrow exported surface and tests,
-and is deterministic (time and randomness can be passed in).
+imports no npm package, and, if `deterministic` covers it, can take time and
+randomness as parameters.
 
 **6.3 Pin the existing code** (*workaround*: there is no way to cite code in
 the same repository other than as a pinned upstream source). Commit, then
@@ -299,7 +315,9 @@ git switch -
 ```
 
 Adapt the paths: the old tests must import `../index.ts`; old TypeScript is
-copied as `legacy.ts`.
+copied as `legacy.ts`. `compare` runs the old tests with `node --test`: tests
+written for another runner (Jest, Mocha, Vitest) do not run there, so leave
+them out of generation 0 and rely on cross-checks A and C.
 
 **6.7 Full generation**, as in section 4. Tell the implementer and the check
 writer explicitly that the old module, its tests and `.upstream/` are out of
@@ -338,7 +356,8 @@ The tool enforces hashes, gates and checks. These rules it cannot enforce:
 
 - **Restate a terse instruction before acting on it**: the requirement IDs,
   old and new behaviour, an input that tells them apart. Wait for
-  confirmation; misread short instructions caused most misapplied changes.
+  confirmation (on the project the method was developed with, misread short
+  instructions caused most misapplied changes).
 - **A decision is `decided` only once the owner has settled it**, and then
   only the owner changes it. The record states the choice in full as
   behaviour, never "the owner said"; who ruled and when go in the commit
@@ -352,9 +371,9 @@ The tool enforces hashes, gates and checks. These rules it cannot enforce:
   agent starts; hand files over yourself.
 - **Clean up processes**: after each agent, look for leftover `node --test`
   (and `java`) processes; the tool cleans up only its own runs.
-- **Absolute claims are the commonest spec defect** ("never", "nothing
-  else", "does not depend on"): back them with a property check or list the
-  cases. Yours too.
+- **Absolute claims** ("never", "nothing else", "does not depend on") were
+  the commonest spec defect on that project: back them with a property check
+  or list the cases. Yours too.
 - **Record every ruling as a hole**, dismissals included.
 - **Do not take `fresh` as verified.** Section 9 lists the gates that can be
   passed without the evidence they stand for; cover each by hand.
@@ -390,6 +409,29 @@ designed, with files handed over between them.
 - The layout is fixed (`spec/`, `gen/<id>/`, one directory per unit), and
   generated code may import only other units and `node:` built-ins.
 - There is no `init` or import command. Sections 3 and 6 are manual.
+- **Shape.** One repository, one spec root, one owner who rules, and a
+  coordinator that can start fresh agents from a brief and hand them files.
+  Blindness between agents is by instruction only (section 8 covers working
+  without agents).
+- **What a unit can be.** TypeScript ES modules behind a declared contract,
+  tested with `node --test` and `node:assert`. Neither the code nor its tests
+  may import an npm package (`BOUND-1`, `NODEPS-1`): no test framework, web
+  framework or database driver. A unit may use `node:` built-ins (files,
+  sockets, child processes). In a service, a command-line tool or a data
+  pipeline, the units are the logic; the entry point (`main`, the `bin`
+  script, the server and its routes), configuration loading and anything
+  that needs a package stay hand-written outside the spec root, with no
+  spec, lock or traceability, and pass what the units need through their
+  contracts (a clock, a store interface, callbacks).
+- **The evidence assumes code that computes values.** `compare` compares
+  what each case returns or throws, so a unit's effects count only where its
+  cases return them (the calls made to injected callbacks, say). The
+  mutation operators change comparisons, arithmetic, conditions, error
+  paths, freezing and copies of byte arrays; none changes an `await`, the
+  order of effects or an I/O call, so for code that is mostly effects the
+  semantic mutants (`adversary-checks.md`) carry the weight. `mutate` runs
+  several copies of a unit's tests at once: tests that use fixed file paths
+  or ports collide, so give each run its own temporary directory and port.
 - Blindness, the choice of tier, the adversarial loop, survivor
   classification and decision statuses are convention, not mechanism
   (README, "Status", lists what is enforced and what is not).
@@ -412,9 +454,10 @@ designed, with files handed over between them.
     Do not touch `check/` between `redfirst` and `lock --selective`, and read
     the `not captured by any failing test` line.
   - A symlink under `gen/<id>/` is not hashed or checked. Allow none.
-- Cost as reported by one agent harness on one project of five units (not
-  billed cost; coordinator excluded): 76 delegated runs, about 17.3 million
-  tokens by plain sum (resumed runs count twice). Per run: a node 170–400k
+- Cost as reported by one agent harness on one project of five units (a
+  library implementing written specifications: four TypeScript units and one
+  TLA+ model; not billed cost; coordinator excluded): 76 delegated runs,
+  about 17.3 million tokens by plain sum (resumed runs count twice). Per run: a node 170–400k
   tokens, an implementation 140–210k, checks 200–390k, an adversarial review
   160–280k; one small selective patch about 370k in all. A full mutation run
   took 30–60 minutes per unit; some check writers ran over two hours.

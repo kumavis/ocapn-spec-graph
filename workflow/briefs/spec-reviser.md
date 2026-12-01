@@ -80,8 +80,8 @@ Inputs to apply:
    asserts something the node should not promise is not promoted: report
    it.
 
-Verification: every literal in a new or changed vector (encoded bytes, hashes,
-signatures, error codes, counts) must be produced or checked by code you ran,
+Verification: every literal in a new or changed vector (computed amounts,
+encoded output, hashes, dates, error codes, counts) must be produced or checked by code you ran,
 in scratch scripts under `<scratch-dir>`, using `<reference-tools>` and Node's
 built-ins. Do not rely on `gen/`. After writing, extract the vector tables back
 out of the finished markdown with a script and re-verify every row against your

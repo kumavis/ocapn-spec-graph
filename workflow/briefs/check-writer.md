@@ -48,7 +48,9 @@ Read, completely, and treat as your ONLY sources of truth:
   NODEPS-1 (`node:` built-ins are fine); TRACE-1 (every requirement ID starts
   at least one test name; EVERY test name starts with a literal requirement
   ID, several as `'X-A-1, X-B-2: …'`); TRACE-3; the non-quadratic check
-  (scaling tests named `NQ-1: …`).
+  (scaling tests named `NQ-1: …`), if that constraint covers the unit. Which
+  constraints apply is the project's choice: follow those present, no
+  others.
 - `<project-root>/tsconfig.json`
 
 Write `gen/<unit>/check/*.test.ts` plus helper modules (not named
@@ -57,9 +59,13 @@ committed `.ts` data module (tests must not read the spec at runtime) and
 encode EVERY row of EVERY table as data-driven tests. Cover every requirement
 with a test that would fail if it were violated. Write an independent
 reference model of the node's rules and use it as oracle in property tests
-with a deterministic PRNG (fixed seeds): round trips, random valid inputs,
-mutation fuzz asserting only the node's error class is thrown with the
-reference's code. Assert error codes, never messages.
+with a deterministic PRNG (fixed seeds), as far as the node's operations
+allow: random valid inputs; round trips where the node has inverse
+operations; invalid or fuzzed inputs, asserting only the errors the node
+states, as the reference model predicts them. Assert what the node states
+about an error (its class, `code` or kind), never its message unless the
+node fixes it. Where the unit acts through callbacks or handles its contract
+takes, pass in recording fakes and assert the calls the node promises.
 
 Also write `gen/<unit>/check/compare.ts`, from the spec alone like the
 tests. It is not a test: `specgraph compare <unit>` runs its cases against
@@ -89,13 +95,16 @@ export function bench(): Iterable<{ name: string; sizes: readonly number[]; run(
 - `run(unit)` uses the unit through its contract only and returns the
   outcome as plain data that captures what the node promises and nothing it
   does not (closed world: no prototypes, no incidental fields, no key order
-  the node leaves open); or it lets the unit's error propagate.
+  the node leaves open), including, for a unit that acts through callbacks
+  or handles, the calls it made to the fakes `run` passed in; or it lets the
+  unit's error propagate.
 - What a good generator covers, spreading `count` across the families: every
   vector row; every error code, and the precedence when several faults
   coincide; both sides of every limit and option (n − 1, n, n + 1); empty,
   minimal and maximal inputs; the defaults of optional arguments; random
   valid inputs across the whole input space, and the same inputs mutated
-  (fuzzed) into invalid ones; round trips; for resumable or streaming APIs,
+  (fuzzed) into invalid ones; round trips where there are inverse
+  operations; for resumable or streaming APIs,
   every split point of a few inputs. Reuse your reference model's
   generators; you may import check helpers, never test files.
 - `bench()` (optional): for each operation with a resource requirement, a
@@ -106,7 +115,7 @@ export function bench(): Iterable<{ name: string; sizes: readonly number[]; run(
   case against the unit once `index.ts` exists (outside the project, in
   `<scratch-dir>`). It is a check file: the constraints apply to it.
 
-Timing and memory checks:
+Timing and memory checks, where the node or a constraint asks for them:
 - measure time as CPU time with `process.cpuUsage`, never wall-clock time;
   compare n with 8n and assert the ratio is below 24;
 - give each scaling test a time budget, so a quadratic implementation fails
@@ -135,7 +144,8 @@ HARD RULES:
   `node <workflow>/tools/specgraph.ts --root <project-root> check <unit> --allow-unlocked-changes`
   at the end and report its output.
 
-Final report: files and test counts; coverage (all requirement IDs + NQ-1);
+Final report: files and test counts; coverage (all requirement IDs, and NQ-1 where it
+applies);
 the case families of `check/compare.ts` and how `count` is spread over them;
 results (pass/fail; per failure: name, expected per spec with requirement ID,
 actual); the parallel-run result; the fault-injection table; every place the

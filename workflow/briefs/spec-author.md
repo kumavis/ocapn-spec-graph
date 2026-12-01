@@ -36,8 +36,9 @@ unit" below as well.
 Write the node in this order:
 
 0. **World.** Set `world` in the frontmatter: `closed` (the default) unless
-   the unit's callers are not trusted code — anything reachable by guest or
-   third-party code — then `open`, backed by a decision record whose
+   the unit's callers are not trusted code — anything reachable by untrusted
+   code: plugins, scripts loaded at run time, other tenants' code — then
+   `open`, backed by a decision record whose
    `affects` names the node (create it as `needs-owner` if none exists). In
    an open-world unit, how arguments are read and the shape of what is
    returned are part of the contract: state them as requirements, with
@@ -52,7 +53,8 @@ Write the node in this order:
    upper-cased). Precise enough that two independent implementations agree on
    every promised behaviour. Where several faults can coincide, state which is
    reported. State limits as "checked before …" or "after …".
-3. **Vectors.** Concrete input/output pairs in tables a test can consume
+3. **Vectors.** Concrete inputs and their outcomes (a value, an error, or an
+   effect the contract makes observable) in tables a test can consume
    directly, self-contained (no reference to an external file), with the
    notation explained once. Every row is produced or checked by code you ran
    in `<scratch-dir>` (with `<reference-tools>` and Node's built-ins), and
@@ -65,7 +67,8 @@ Write the node in this order:
    with what would change, and the reason as consequences, never who chose
    it (`WRITING-SPECS.md`, section 4), with status
    `needs-owner` if it departs from or goes beyond an upstream source, affects
-   compatibility with other implementations or stored data, is
+   compatibility with other programs (clients, other implementations) or
+   stored data, is
    security-relevant, or sets a limit reachable by untrusted input;
    otherwise `convention` if it is internal shape or style with no credible
    alternative. The requirements must already reflect every decision.
@@ -130,7 +133,8 @@ Rules:
   depend on") unless a requirement backs it that a property check can test;
   otherwise state the cases.
 - Resource promises (time scaling, memory, recursion depth) are requirements
-  of their own, so the non-quadratic constraint can be checked against them.
+  of their own, so that the non-quadratic constraint, where it covers the
+  unit, can be checked against them.
 - Add `affects` edges to the node's requirement IDs in any decision record you
   create; ask the coordinator in your report to add them to existing records
   you may not edit.

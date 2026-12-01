@@ -244,7 +244,7 @@ export function upstreamMd(id: string, o: { source?: string; section?: string; l
 id: ${id}
 kind: upstream
 source: ${o.source ?? 'up:docs/Spec.md'}
-section: ${o.section ?? 'op:deliver'}
+section: ${o.section ?? 'Doubling'}
 lines: ${o.lines ?? '2-3'}
 sha256: ${o.sha256 ?? '0'.repeat(64)}
 affects:

@@ -17,7 +17,7 @@ test('compare: canonical serialisation of every value kind', () => {
   assert.deepEqual(canonical(NaN), { $number: 'NaN' });
   assert.deepEqual(canonical(-Infinity), { $number: '-Infinity' });
   assert.deepEqual(canonical(12345678901234567890n), { $bigint: '12345678901234567890' });
-  assert.deepEqual(canonical(Symbol.for('op:deliver')), { $symbol: 'op:deliver', registered: true });
+  assert.deepEqual(canonical(Symbol.for('app:ready')), { $symbol: 'app:ready', registered: true });
   assert.deepEqual(canonical(Symbol('local')), { $symbol: 'local', registered: false });
   assert.deepEqual(canonical(new Uint8Array([1, 2, 255])), { $bytes: '0102ff', type: 'Uint8Array' });
   const buf = new Uint8Array([9, 8, 7, 6]);

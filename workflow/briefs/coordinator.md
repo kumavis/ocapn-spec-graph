@@ -358,7 +358,8 @@ leave a superseded record standing or append a ruling that contradicts the
 text above it. A choice made by an agent is `convention` only when it is
 internal shape or style with no credible alternative; it is `needs-owner`
 otherwise, and always when it departs from or goes beyond an upstream source,
-affects compatibility with other implementations or stored data, is
+affects compatibility with other programs (clients, other implementations)
+or stored data, is
 security-relevant, or sets a limit reachable by untrusted input. A unit marked
 `world: open` needs a decision record affecting its node. `holes --owner`
 lists what awaits the owner; keep it short and current.
