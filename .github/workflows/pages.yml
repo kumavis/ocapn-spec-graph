@@ -1,0 +1,56 @@
+# Publishes the workflow directory's documentation and tool to GitHub Pages
+# (built by workflow/tools/site.ts). Only workflow/ is checked out, so nothing
+# else in the repository can reach the site.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'workflow/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer run waits instead of cancelling one in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: workflow
+          persist-credentials: false
+
+      # The generator uses Node's standard library only: no npm ci.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+          check-latest: true
+          package-manager-cache: false
+
+      - id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Build the site
+        run: node workflow/tools/site.ts --out _site --base-url "${{ steps.pages.outputs.base_url }}/" --version "${{ github.sha }}"
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+          # .nojekyll is a dot-file, left out by default
+          include-hidden-files: true
+
+      - id: deployment
+        uses: actions/deploy-pages@v5

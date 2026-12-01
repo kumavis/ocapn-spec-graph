@@ -1247,6 +1247,16 @@ above these are `npm run spec:status`, `npm run check`,
 `npm run spec:lock -- <id>`, `npm run spec:mutate -- <id> --sample 200`, and
 so on.
 
+`node <workflow>/tools/site.ts --out <dir> --base-url <url/> [--version <v>]`
+builds the static site that publishes this directory for agents that cannot
+clone it: `index.html` and `ADOPTING.md` (the entry document), `llms.txt`,
+`llms-full.txt`, every file git tracks here under `workflow/`, and the same
+tree as `specgraph-workflow.tgz` (reproducible, with `workflow/VERSION`) and
+its `.sha256`. The site's URL and the version (default: the commit) replace
+their placeholders, `SITE_URL` and `VERSION` in double braces, in every file;
+the build fails if `ADOPTING.md` is missing or a placeholder is left
+(`npm run site -- --base-url <url/>` writes `../_site`).
+
 ## Status
 
 What the tool enforces today:

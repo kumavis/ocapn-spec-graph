@@ -2,3 +2,4 @@ node_modules/
 .upstream/
 # agent worktrees created by the harness; never committed
 .claude/worktrees/
+_site/
