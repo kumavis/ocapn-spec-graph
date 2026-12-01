@@ -9,6 +9,7 @@ the role may and may not read.
 
 | Brief | Role | Used when |
 |---|---|---|
+| `../ADOPTING.md` | coordinator | first: getting the tool and setting up a project, new or existing, before `coordinator.md` applies |
 | `coordinator.md` | coordinator | always: the playbook of the session that runs the workflow |
 | `spec-author.md` | spec author | a new behaviour node is written (full generation, step 1) |
 | `spec-reviser.md` | spec reviser | an existing node absorbs rulings, decisions, holes, `adv-` tests to promote or a dependency's changed contract (full generation, step 1; the node edit before "Changing a requirement", when delegated) |

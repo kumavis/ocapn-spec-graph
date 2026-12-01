@@ -72,6 +72,8 @@ gen/<id>/compare.json   written by the tool: the comparison with the previous ge
 
 ## Adopting the workflow
 
+`ADOPTING.md` is the step-by-step procedure, for a new repository or an existing one; what follows is the short form.
+
 1. Create the layout above. Copy the constraints the project wants from
    `workflow/constraints/` into its `spec/constraints/`; adjust a constraint's
    `scope` if it should not apply to every unit. Requirement IDs of the
