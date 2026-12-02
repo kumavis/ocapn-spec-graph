@@ -1,0 +1,112 @@
+S = '/tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/'
+W = S + 'work6/'
+import shutil
+shutil.copy(S + 'targets.step6.ts', W + 'targets.ts')
+s = open(W + 'specgraph.ts').read()
+
+def rep(a, b, cnt=1):
+    global s
+    assert s.count(a) == cnt, (a, s.count(a))
+    s = s.replace(a, b)
+
+rep("import { DEFAULT_TARGET, type Target, evidenceDirs, targetNamed, targetNames, targetOf, targets } from './targets.ts';",
+    "import { type ProjectTargets, type Target, builtinTargets, evidenceDirs, loadProjectTargets, targetNamed, targetOf } from './targets.ts';")
+# Spec records its targets.
+rep("""  /** Each target's settings (its loadConfig of spec/config.json under its name), by target name. */""",
+    """  /** The targets the project uses (spec/config.json "targets"; the built-in ones when it names none). */
+  targetList: readonly Target[];
+  /** The target of a node without `target:` (null: the config declares targets but no default). */
+  defaultTarget: string | null;
+  /** Each target's settings (its loadConfig of spec/config.json under its name), by target name. */""")
+rep("export const unitTarget = (spec: Spec, id: string): string => spec.nodes.get(id)?.target ?? DEFAULT_TARGET;",
+    "export const unitTarget = (spec: Spec, id: string): string => spec.nodes.get(id)?.target ?? spec.defaultTarget ?? '';")
+# loadSpec: load the project's targets first.
+rep("""export function loadSpec(root: string): Spec {
+  const errors: Issue[] = [];""", """export function loadSpec(root: string): Spec {
+  const errors: Issue[] = [];
+  const project: ProjectTargets = loadProjectTargets(root);
+  const tlist = project.list;
+  const names = tlist.map((t) => t.name);
+  const named = (name: string): Target => targetNamed({ targetList: tlist, defaultTarget: project.defaultTarget }, name);""")
+rep("""    let target: string = DEFAULT_TARGET;
+    if (targetV !== undefined) {
+      const t = targetNames().find((x) => x === targetV);
+      if (t === undefined) errors.push({ file, line: 1, message: `'target' must be one of ${targetNames().join(' | ')} (got ${JSON.stringify(targetV)})` });
+      else target = t;
+    }""", """    let target: string = project.defaultTarget ?? '';
+    if (targetV !== undefined) {
+      const t = names.find((x) => x === targetV);
+      if (t === undefined) errors.push({ file, line: 1, message: `'target' must be one of ${names.join(' | ')} (got ${JSON.stringify(targetV)})` });
+      else target = t;
+    } else if (project.defaultTarget === null) errors.push({ file, line: 1, message: `no 'target', and spec/config.json names no "defaultTarget"` });""")
+rep("    for (const t of targets()) for (const [k, v] of t.readNodeKeys?.(fm,", "    for (const t of tlist) for (const [k, v] of t.readNodeKeys?.(fm,")
+rep("""    const own = targetNamed(target);
+    for (const t of targets()) {""", """    const own = named(target);
+    for (const t of tlist) {""")
+rep("""    let targets: string[] = [DEFAULT_TARGET];
+    if (tv !== undefined) {
+      if (typeof tv === 'string' || tv.length === 0) errors.push({ file: d.file, line: 1, message: `'targets' must be a non-empty list of ${targetNames().join(', ')}, e.g. [${DEFAULT_TARGET}]` });""", """    let targets: string[] = project.defaultTarget !== null ? [project.defaultTarget] : [];
+    if (tv === undefined && project.defaultTarget === null) errors.push({ file: d.file, line: 1, message: `no 'targets', and spec/config.json names no "defaultTarget"` });
+    if (tv !== undefined) {
+      if (typeof tv === 'string' || tv.length === 0) errors.push({ file: d.file, line: 1, message: `'targets' must be a non-empty list of ${names.join(', ')}, e.g. [${project.defaultTarget ?? names[0] ?? ''}]` });""")
+rep("""          const known = targetNames().find((x) => x === t);
+          if (known === undefined) errors.push({ file: d.file, line: 1, message: `'targets' names unknown target '${t}' (expected ${targetNames().join(', ')})` });""", """          const known = names.find((x) => x === t);
+          if (known === undefined) errors.push({ file: d.file, line: 1, message: `'targets' names unknown target '${t}' (expected ${names.join(', ')})` });""")
+rep("        const asked = [targetNamed(n.target), targetNamed(dn.target)].filter(", "        const asked = [named(n.target), named(dn.target)].filter(")
+rep("    for (const t of targets()) t.validateNode?.(n, spec0,", "    for (const t of tlist) t.validateNode?.(n, spec0,")
+rep("""  const selective = loadSelective(root, errors);""", """  // The project's targets: errors of loading them, after the config's own (loadSelective).
+  const selective = loadSelective(root, errors, project);
+  errors.push(...project.errors);""")
+rep("  const targetConfig = loadTargetConfigs(root, errors);", "  const targetConfig = loadTargetConfigs(root, errors, tlist);")
+rep("selective, targetConfig, tla, uncovered,", "selective, targetList: tlist, defaultTarget: project.defaultTarget, targetConfig, tla, uncovered,")
+rep("function loadTargetConfigs(root: string, errors: Issue[]): Map<string, unknown> {", "function loadTargetConfigs(root: string, errors: Issue[], tlist: readonly Target[]): Map<string, unknown> {")
+rep("""  const out = new Map<string, unknown>();
+  for (const t of targets()) {
+    if (t.loadConfig === undefined) continue;""", """  const out = new Map<string, unknown>();
+  for (const t of tlist) {
+    if (t.loadConfig === undefined) continue;""")
+rep("export function loadSelective(root: string, errors: Issue[]): SelectiveThresholds {",
+    "export function loadSelective(root: string, errors: Issue[], project: ProjectTargets = loadProjectTargets(root)): SelectiveThresholds {")
+rep("""  const keys = ['selective', ...targets().filter((t) => t.loadConfig !== undefined).map((t) => t.name)];
+  for (const k of Object.keys(v)) if (!keys.includes(k)) errors.push({ file, line: 0, message: `unknown key '${k}' (expected ${keys.join(', ')})` });""",
+    """  // The keys of a project that declares its targets: also targets and defaultTarget; settings go under a target's name.
+  const keys = ['selective', ...(project.declared ? ['targets', 'defaultTarget'] : []), ...project.list.filter((t) => t.loadConfig !== undefined).map((t) => t.name)];
+  for (const k of Object.keys(v)) if (!keys.includes(k) && !(k === 'defaultTarget' && !project.declared)) errors.push({ file, line: 0, message: `unknown key '${k}' (expected ${keys.join(', ')})` });""")
+# The rest of the core: the spec's targets.
+rep("    const target = targetNamed(t);\n    const traced", "    const target = targetNamed(spec, t);\n    const traced")
+rep("        const owners = (d: string): string => targets().filter(", "        const owners = (d: string): string => spec.targetList.filter(")
+rep("""      for (const t of targets()) {
+        const r = t.traceFile?.(abs, rel, inCheck);""", """      for (const t of spec.targetList) {
+        const r = t.traceFile?.(abs, rel, inCheck);""")
+rep("const usage = (): string => [CORE_USAGE, ...targets().flatMap(", "const usage = (list: readonly Target[] = builtinTargets()): string => [CORE_USAGE, ...list.flatMap(")
+rep("""function targetCommand(name: string): TargetCommand | null {
+  for (const t of targets()) {""", """function targetCommand(name: string, list: readonly Target[]): TargetCommand | null {
+  for (const t of list) {""")
+rep("const commandFlags = (cmd: string): readonly string[] => COMMAND_FLAGS[cmd] ?? targetCommand(cmd)?.flags ?? [];",
+    "const commandFlags = (cmd: string, list: readonly Target[]): readonly string[] => COMMAND_FLAGS[cmd] ?? targetCommand(cmd, list)?.flags ?? [];")
+rep("const isAsyncCommand = (cmd: string): boolean => cmd === 'mutate' || cmd === 'compare' || targetCommand(cmd)?.async === true;",
+    "const isAsyncCommand = (cmd: string, list: readonly Target[]): boolean => cmd === 'mutate' || cmd === 'compare' || targetCommand(cmd, list)?.async === true;")
+rep("  if (cmd === undefined || !isAsyncCommand(cmd)) return run(argv, cwd);",
+    "  const project = loadProjectTargets(root).list;\n  if (cmd === undefined || !isAsyncCommand(cmd, project)) return run(argv, cwd);")
+rep("  const own = targetCommand(cmd);\n  if (own !== null) return own.run(ctx,", "  const own = targetCommand(cmd, project);\n  if (own !== null) return own.run(ctx,")
+rep("""    const node = loadSpec(root).nodes.get(unit);
+    const t = node ? targetNamed(node.target) : null;""", """    const spec = loadSpec(root);
+    const node = spec.nodes.get(unit);
+    const t = node ? targetNamed(spec, node.target) : null;""")
+rep("""  const [cmd, ...args] = pos;
+  if (cmd !== undefined && isAsyncCommand(cmd)) return""", """  const [cmd, ...args] = pos;
+  const project = loadProjectTargets(root).list;
+  if (cmd !== undefined && isAsyncCommand(cmd, project)) return""")
+rep("  const badFlags = [...flags].filter((f) => !commandFlags(cmd ?? '').includes(f));", "  const badFlags = [...flags].filter((f) => !commandFlags(cmd ?? '', project).includes(f));")
+rep("  const own = targetCommand(cmd);\n  if (own !== null) {", "  const own = targetCommand(cmd, spec.targetList);\n  if (own !== null) {")
+rep("""  const own = targetNamed(n.target);
+  const mine = own.statusNotes?.(n, spec);
+  if (n.target !== DEFAULT_TARGET) out.push(""", """  const own = targetNamed(spec, n.target);
+  const mine = own.statusNotes?.(n, spec);
+  if (n.target !== spec.defaultTarget) out.push(""")
+rep("  for (const t of targets()) out.push(...((t === own ? mine :", "  for (const t of spec.targetList) out.push(...((t === own ? mine :")
+rep("target: n?.target ?? DEFAULT_TARGET, models:", "target: n?.target ?? spec.defaultTarget, models:")
+# spec0 for validateNode: the targets too.
+rep("  const spec0 = { root, nodes, constraints, requirements } as unknown as Spec;", "  const spec0 = { root, nodes, constraints, requirements, targetList: tlist, defaultTarget: project.defaultTarget } as unknown as Spec;")
+open(W + 'specgraph.ts', 'w').write(s)
+print('ok')

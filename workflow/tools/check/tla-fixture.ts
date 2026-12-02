@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { runAsync } from '../specgraph.ts';
-import { TLA_TOOLS, javaVersion } from '../tla.ts';
+import { TLA_TOOLS, javaVersion } from '../tla/tla.ts';
 import { type Fixture, makeFixture } from './fixture.ts';
 
 export const CHAN_MD = `---

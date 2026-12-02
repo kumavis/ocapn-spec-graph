@@ -1,4 +1,5 @@
-// Targets: what a unit is written in and how it is checked; the built-in targets, registered here.
+// Targets: what a unit is written in and how it is checked; the registry of the targets a
+// project uses.
 //
 // One spec graph drives units of more than one target. Everything else (the lock, status,
 // staleness, plan, redfirst, the lock forms, recheck, holes, trace and impact) is the same for
@@ -9,112 +10,47 @@
 // by specgraph.ts's inScope. Which files are implementation is the same rule for every target:
 // everything outside check/ (and outside the tool's records and evidence).
 //
-// Two targets are built in for now: `ts` (TypeScript, node --test; in specgraph.ts) and `tla`
-// (TLA+ models checked with TLC; in tla.ts). Nothing here is evaluated at load time beyond
-// literals, because specgraph.ts and tla.ts import this module and each other.
+// Two targets are built in for now: `ts` (TypeScript, node --test; tools/ts/) and `tla` (TLA+
+// models checked with TLC; tools/tla/). Each module's default export is a TargetFactory; the
+// targets are made on first use, never while the modules are still evaluating (they and the
+// core import each other).
 
-import { type Spec, analyzeTsUnit, tsContract, tsFindings, tsReadNodeKeys, tsRunChecks } from './specgraph.ts';
-import { MECHANISED_TLA, TLA_NODE_KEYS, analyzeTlaUnit, tlaChecksRun, tlaDependencyError, tlaFindings, tlaReadNodeKeys, tlaStatusNotes, tlaValidateNode } from './tla.ts';
-import type { BehaviourNode } from './specgraph.ts';
-import { type CitationForms, TARGET_API, type Target as TargetApi, type TargetFindings } from './target-api.ts';
+import { ID_SRC, cmp, listFiles, parseIdList, relTo, runSupervised, runSupervisedAsync, runSupervisedBatch, sha256, unitFiles } from './specgraph.ts';
+import { type Host, TARGET_API, type Target, type TargetFactory } from './target-api.ts';
+import tlaFactory from './tla/target.ts';
+import tsFactory from './ts/target.ts';
+
+export type { Target } from './target-api.ts';
 
 /** The target of a node that does not name one, and of a constraint without `targets:`. */
 export const DEFAULT_TARGET = 'ts';
 
-/**
- * A built-in target: the descriptive members of target-api.ts's Target, and the operations it
- * has not taken over yet.
- */
-export interface Target extends Pick<TargetApi, 'api' | 'name' | 'description' | 'runner' | 'runnerInRecords' | 'evidenceDirs' | 'constraintLibrary' | 'mechanised' | 'analyze' | 'citationForms' | 'findings' | 'runChecks' | 'nodeKeys' | 'readNodeKeys' | 'validateNode' | 'contract' | 'dependencyError'> {
-  /** Notes under a node in status and trace: `target` extends the core's target note of the target's own nodes. */
-  statusNotes?(node: BehaviourNode, spec: Spec): { target?: string; notes: string[] };
-  /** null when the command is supported for units of this target, else why not. */
-  unsupported(command: 'mutate' | 'compare'): string | null;
+/** What the core lends a target. */
+export function host(): Host {
+  return { runSupervised, runSupervisedAsync, runSupervisedBatch, unitFiles, parseIdList, ID_SOURCE: ID_SRC, sha256, listFiles, relTo, cmp };
 }
 
-/** Requirement IDs the ts target checks mechanically, and how. Others are reported as `manual`. */
-export const MECHANISED_TS: Record<string, string> = {
-  'BOUND-1': 'import specifiers',
-  'BOUND-2': 'index.ts exports vs contract declarations',
-  'BOUND-3': 'check/ imports of the unit',
-  'NODEPS-1': 'import specifiers',
-  'TS-1': 'tsc (compiler API) over the unit',
-  'TS-2': 'tsconfig erasableSyntaxOnly + .ts relative import extensions',
-  'TS-3': 'AST scan for any / as / <T> casts',
-  'DET-1': 'AST scan for Math.random, Date, performance, process.hrtime (ordering leakage not mechanised)',
-  'DET-2': 'AST scan for node:crypto random functions',
-  'NQ-1': 'presence of an NQ-1 test',
-  'TRACE-1': 'test names',
-  'TRACE-2': '// req: and // req-none: comments',
-  'TRACE-3': 'cited IDs exist',
-};
+/** A target from its factory, or the errors that refuse it. */
+export function makeTarget(factory: TargetFactory, name: string): Target | { errors: string[] } {
+  const t = factory(host(), name);
+  if ('errors' in t) return t;
+  if (t.api !== TARGET_API) return { errors: [`target '${name}' implements target API ${String(t.api)}, not ${TARGET_API}`] };
+  return t;
+}
 
-/** The ts target's notation in the core's traceability messages. */
-const TS_FORMS: CitationForms = {
-  cites: { req: '// req:', 'req-none': '// req-none:', test: 'test name', 'skipped-test': 'test name', suite: 'test name' },
-  missingCheck: 'no test in gen/{unit}/check/ whose name starts with {id}',
-  missingImpl: 'no // req: {id} in gen/{unit}/ (outside check/) and no // req-none: in index.ts',
-};
-
-const TS: Target = {
-  api: TARGET_API,
-  name: 'ts',
-  description: 'TypeScript units, checked with node --test',
-  runner: 'node --test',
-  evidenceDirs: [],
-  constraintLibrary: '../constraints',
-  mechanised: MECHANISED_TS,
-  // `randomness:` is read on every node and refused on none (a key of no target's nodeKeys).
-  readNodeKeys: (fm, report) => tsReadNodeKeys(fm, report),
-  contract: (section) => tsContract(section),
-  analyze: (unit, opts) => analyzeTsUnit(unit.spec, unit.id, opts.scan),
-  citationForms: TS_FORMS,
-  findings: (units) => tsFindings(units),
-  runChecks: (unit, opts) => tsRunChecks(unit.root, unit.id, opts?.timeoutMs),
-  unsupported: () => null,
-};
-
-const TLA: Target = {
-  api: TARGET_API,
-  name: 'tla',
-  description: 'TLA+ models, checked with TLC',
-  runner: 'tlc',
-  runnerInRecords: true,
-  evidenceDirs: ['traces'],
-  constraintLibrary: '../constraints',
-  // A getter: tla.ts may not have finished evaluating when this module does (they import each other).
-  get mechanised() {
-    return MECHANISED_TLA;
-  },
-  get nodeKeys() {
-    return TLA_NODE_KEYS;
-  },
-  readNodeKeys: (fm, report) => tlaReadNodeKeys(fm, report),
-  validateNode: (node, spec, report) => tlaValidateNode(node, spec, report),
-  dependencyError: (dependant, dependency) => tlaDependencyError(dependant, dependency),
-  statusNotes: (node, spec) => tlaStatusNotes(node, spec),
-  analyze: (unit) => analyzeTlaUnit(unit.spec, unit.id),
-  // TLA-7 is the tla target's traceability; it does not mechanise TRACE-1..3, so the core uses these words nowhere yet.
-  citationForms: {
-    cites: { req: '\\* req:', 'req-none': '\\* req-none:', test: 'check', 'skipped-test': 'check', suite: 'check' },
-    missingCheck: 'no check of gen/{unit}/check/ cites {id}',
-    missingImpl: 'no \\* req: {id} in the model (gen/{unit}/*.tla) and no \\* req-none:',
-  },
-  findings: (units) => {
-    const out = new Map<string, TargetFindings>();
-    for (const u of units) {
-      const { findings, warnings } = tlaFindings(u.spec, u.id);
-      out.set(u.id, { byRequirement: findings, warnings });
-    }
-    return out;
-  },
-  runChecks: (unit) => tlaChecksRun(unit.spec, unit.id),
-  unsupported: (command) => `${command} is not yet supported for target tla`,
-};
+let builtins: Target[] | null = null;
 
 /** The targets this tool knows, in the order messages list them. */
 export function targets(): readonly Target[] {
-  return [TS, TLA];
+  if (builtins === null) {
+    builtins = [];
+    for (const [factory, name] of [[tsFactory, 'ts'], [tlaFactory, 'tla']] as const) {
+      const t = makeTarget(factory, name);
+      if ('errors' in t) throw new Error(t.errors.join('; '));
+      builtins.push(t);
+    }
+  }
+  return builtins;
 }
 
 /** The evidence directories of every known target. */
@@ -125,10 +61,11 @@ export const targetNames = (): string[] => targets().map((t) => t.name);
 
 /** The target called `name`; the default target for a name no target has (the graph reports it). */
 export function targetNamed(name: string): Target {
-  return targets().find((t) => t.name === name) ?? TS;
+  const all = targets();
+  return all.find((t) => t.name === name) ?? all.find((t) => t.name === DEFAULT_TARGET) ?? (all[0] as Target);
 }
 
 /** The target of unit `id`: its node's, or the default target for a unit without a node. */
-export function targetOf(spec: Spec, id: string): Target {
+export function targetOf(spec: { nodes: ReadonlyMap<string, { target: string }> }, id: string): Target {
   return targetNamed(spec.nodes.get(id)?.target ?? DEFAULT_TARGET);
 }

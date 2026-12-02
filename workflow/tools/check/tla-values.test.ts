@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import test from 'node:test';
-import { compareTlaJson, interpretTlc, parseTlcState, parseTlcValue, readTlaCfg, readTlaModule, sanyError, stripTla, tlcTrace, tlcMessages } from '../tla.ts';
+import { compareTlaJson, interpretTlc, parseTlcState, parseTlcValue, readTlaCfg, readTlaModule, sanyError, stripTla, tlcTrace, tlcMessages } from '../tla/tla.ts';
 
 test('tla values: every kind TLC prints converts to JSON', () => {
   assert.equal(parseTlcValue('42'), 42);

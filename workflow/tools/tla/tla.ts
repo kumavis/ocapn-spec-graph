@@ -37,8 +37,7 @@ import {
   type CommandContext,
   type FileAnalysis,
   type Finding,
-  type Issue,
-  type RunResult,
+    type RunResult,
   type Spec,
   type TestRun,
   cmp,
@@ -50,8 +49,8 @@ import {
   runSupervisedBatch,
   unitDirOf,
   unitFiles,
-} from './specgraph.ts';
-import type { CheckResult, ChecksRun } from './target-api.ts';
+} from '../specgraph.ts';
+import type { CheckResult, ChecksRun } from '../target-api.ts';
 
 /** A tla unit's run in its own shape (its tests read it): the record, and the failing checks classified. */
 export interface TlaRun {
@@ -188,27 +187,15 @@ export const DEFAULT_TLA_CONFIG: TlaConfig = {
 
 const TLA_KEYS = ['jar', 'java', 'javaOptions', 'workers', 'jobs', 'timeoutSeconds'];
 
-/** spec/config.json "tla" over the defaults. JSON syntax errors are reported by loadSelective, not again here. */
-export function loadTlaConfig(root: string, errors: Issue[]): TlaConfig {
+/** spec/config.json "tla" (`raw`; undefined when absent) over the defaults; JSON syntax errors are the core's to report. */
+export function tlaLoadConfig(raw: unknown, root: string): { config: TlaConfig; errors: string[] } {
   const out: TlaConfig = { ...DEFAULT_TLA_CONFIG, javaOptions: [...DEFAULT_TLA_CONFIG.javaOptions] };
-  const file = 'spec/config.json';
-  const abs = path.join(root, file);
-  if (!fs.existsSync(abs)) return out;
-  let v: unknown;
-  try {
-    v = JSON.parse(fs.readFileSync(abs, 'utf8'));
-  } catch {
-    return out;
-  }
-  if (!isPlainObject(v) || v['tla'] === undefined) return out;
-  const t = v['tla'];
-  if (!isPlainObject(t)) {
-    errors.push({ file, line: 0, message: "'tla' must be an object" });
-    return out;
-  }
-  for (const [k, x] of Object.entries(t)) {
+  const errors: string[] = [];
+  if (raw === undefined) return { config: out, errors };
+  if (!isPlainObject(raw)) return { config: out, errors: ["'tla' must be an object"] };
+  for (const [k, x] of Object.entries(raw)) {
     const err = (message: string): void => {
-      errors.push({ file, line: 0, message: `tla.${k}: ${message}` });
+      errors.push(`tla.${k}: ${message}`);
     };
     if (k === 'jar' || k === 'java') {
       if (typeof x !== 'string' || x.trim() === '') err(`must be a non-empty string (got ${JSON.stringify(x)})`);
@@ -222,7 +209,7 @@ export function loadTlaConfig(root: string, errors: Issue[]): TlaConfig {
       else out[k] = x;
     } else err(`unknown key (expected ${TLA_KEYS.join(', ')})`);
   }
-  return out;
+  return { config: out, errors };
 }
 
 const sha256 = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex');

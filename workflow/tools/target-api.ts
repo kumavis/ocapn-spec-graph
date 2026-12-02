@@ -182,6 +182,8 @@ export interface TreeRun {
   ms: number;
   /** The checks that failed (assertion or errored), sorted by file and name. */
   failing: CheckResult[];
+  /** A failure the target cannot pin on a check (no failing check, or a file that failed as a whole): the unit may not even load. */
+  suspect: boolean;
 }
 
 export interface TreeCapability {
@@ -223,9 +225,8 @@ export interface MutationCapability {
   loads?(treeRoot: string, unit: string, file: string): Promise<string>;
 }
 
-/** A process the core runs under its supervisor. */
+/** A node process the core runs under its supervisor (the runtime the tool runs on). */
 export interface Job {
-  command: string;
   args: string[];
   /** Where the job writes its JSON result. */
   out: string;
@@ -237,7 +238,7 @@ export interface ComparisonCapability {
   /** Writes `{ cases: [{ name, ids, out }] }` or `{ error }` to `out`. */
   cases(treeRoot: string, unit: string, seed: number, count: number, out: string): Job;
   /** Writes `{ bench: [{ name, sizes, cpuUs }] | null }` or `{ error }` to `out`. */
-  bench?(treeRoot: string, unit: string, out: string): Job;
+  bench?(treeRoot: string, unit: string, seed: number, count: number, out: string): Job;
 }
 
 export interface TargetCommand {

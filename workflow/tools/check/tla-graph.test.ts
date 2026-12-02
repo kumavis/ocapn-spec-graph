@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import test from 'node:test';
 import { checkUnits, loadSpec, type ReqResult } from '../specgraph.ts';
-import { TLA_TOOLS } from '../tla.ts';
+import { TLA_TOOLS } from '../tla/tla.ts';
 import { type Fixture, runIn } from './fixture.ts';
 import { CHAN_CFG, CHAN_MD, CHAN_MODEL, CHAN_PROPS, makeTlaFixture, tlaJar } from './tla-fixture.ts';
 

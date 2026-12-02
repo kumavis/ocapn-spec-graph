@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadSpec } from '../specgraph.ts';
-import { runTlaChecks, type TlaCheckResult } from '../tla.ts';
+import { runTlaChecks, type TlaCheckResult } from '../tla/tla.ts';
 import { type Fixture, processesIn, settled } from './fixture.ts';
 import { CHAN_REORDER_CFG, TICK_FILES, makeTlaFixture, needsTlc } from './tla-fixture.ts';
 
