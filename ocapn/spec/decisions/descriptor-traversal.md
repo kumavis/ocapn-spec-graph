@@ -3,55 +3,68 @@ id: descriptor-traversal
 kind: decision
 status: decided
 affects: [MSG-WALK-1, MSG-WALK-2, MSG-WALK-3, MSG-WALK-4, MSG-WALK-5, MSG-WALK-6]
-sources: [upstream:captp-sending-handoff-give, messages#D15, divergences#33]
+sources: [upstream:captp-sending-handoff-give, upstream:captp-d05-handoff-gifter, upstream:captp-d05-op-gc-exports]
 ---
-# Descriptor traversal: every occurrence counts, envelopes are opaque, validate before mapping
+# Every descriptor-labelled record in a value is one reference, envelopes are not entered, and a malformed one fails the whole walk before any mapping
 
 ## Decision
 
-Every descriptor-labelled record anywhere (including labels and struct keys) is
-an occurrence, counted per occurrence; a malformed one fails the whole call;
-envelope contents are not walked (a handoff is one reference); `mapDescriptors`
-validates everything before the first `fn` call; the walk uses an explicit
-stack. Chosen by the messages author (D15) so a session never miscounts or
-half-applies reference counts.
+`collectDescriptors` and `mapDescriptors` walk a value depth-first in
+pre-order through lists, structs (each entry's key, then its value) and
+records (the label, then the fields) (MSG-WALK-1). Every record reached whose
+label is a Symbol naming one of the seven descriptor labels is a descriptor
+occurrence, including one used as a struct key or a record label (TR4, TR6);
+each occurrence counts separately, so a descriptor present k times yields k
+occurrences (TR3) (MSG-WALK-2). An occurrence is parsed by `descFromSyrup` and
+its children are not walked: a `desc:sig-envelope`, with the give or receive
+it signs, is one occurrence (TR8). Any other record, a String-labelled
+`desc:export` or a `desc:error` included, is an ordinary container (TR5,
+TR7). A descriptor-labelled record that `descFromSyrup` rejects fails the whole
+call with that error, and the first failure in walk order is thrown (MSG-WALK-3,
+TR10 to TR12, TR19). `collectDescriptors` returns the occurrences in walk
+order (MSG-WALK-4). `mapDescriptors` completes the walk and all its checks
+before its first `fn` call, so `fn` is never called for a value that fails
+(MSG-WALK-5). The walk uses an explicit stack bounded by `maxDepth`, up to
+1000 levels without a stack overflow (MSG-WALK-6, O41, O42).
 
-Triage: needs-owner — fills an upstream gap in what counts as a reference (keys, labels, envelopes) and rejects messages with malformed descriptors, which affects GC counting between peers.
+Reason: the session uses the occurrences to count references received, and
+the pinned draft counts per send: "Each time a reference is sent, the count
+MUST be incremented" (section `op:gc-exports`, upstream record
+`captp-d05-op-gc-exports`). Counting every occurrence, wherever it sits,
+means no position in a value can carry a reference the count misses; failing
+on a malformed descriptor-labelled record means a reference cannot pass as
+data. A signed give stands in for one third-party reference: "The signed
+`desc:handoff-give` is used in any place that takes a Passable value (such as
+`op:deliver` args) to represent the third-party Reference" (section "Sending
+the `desc:handoff-give`", upstream record `captp-d05-handoff-gifter`), so the
+envelope counts once and its contents are not separate references. Validating
+before mapping means a session never applies part of a message's reference
+changes for a message it then rejects. The draft does not say whether a
+descriptor in a struct key or record label is a reference; this record
+decides it.
+
+Who observes it: the peer, through the reference counts its `op:gc-exports`
+messages report. Endo at 04974c8 counts each descriptor it reads, reads a
+`desc:sig-envelope` as one unit, commits counts only after the whole message
+decodes, and aborts the session on a malformed descriptor; its struct keys
+must be Strings and it rejects records with unknown labels, so it never sends
+a descriptor as a key or label. For every message Endo sends, both sides
+therefore count the same references.
 
 ## Alternatives
 
-- **Skip malformed descriptors as data**: MSG-WALK-3 changes; references could
-  be hidden. Not chosen.
-- **Walk into envelopes**: MSG-WALK-2 changes. Not chosen.
-
-## Endo
-
-Endo has no separate walk: references are translated while the message is
-decoded. The passable union's record branch includes the reference codecs
-(`packages/ocapn/src/codecs/passable.js:144-153`, `...ReferenceCodec.getChildCodecs()`),
-and each descriptor codec's `read` calls the reference kit directly, e.g.
-`return referenceKit.provideRemoteObjectValue(position);`
-(`packages/ocapn/src/codecs/descriptors.js:152`). Each occurrence counts:
-`ocapnTable.recordReceivedSlot(slot)` runs per read
-(`packages/ocapn/src/client/ref-kit.js:246`), and the counter adds 1 per call
-(`packages/ocapn/src/captp/refcount.js:29-30`). Counts are only committed after the
-whole message decodes (`packages/ocapn/src/client/ocapn.js:1213-1219`,
-`ocapnTable.commitReceivedRefCounts()`, with `clearPendingRefCounts()` on a failure).
-A `desc:sig-envelope` is read as one unit by `HandOffUnionCodec`
-(`packages/ocapn/src/codecs/descriptors.js:225-236`), so envelopes are opaque. A
-malformed descriptor throws and the session is aborted. Descriptors can't occur as
-keys or labels: struct keys must be strings (`packages/ocapn/src/codecs/subtypes.js:124`,
-`const key = syrupReader.readString();`), and records with unknown labels are
-rejected (`packages/ocapn/src/syrup/codec.js:681-684`). Unlike ours, the decode
-recurses and has no depth limit. It also runs side effects before the rest of the
-message is checked: new import slots are registered
-(`packages/ocapn/src/client/ref-kit.js:241-244`), and reading a handoff-give starts
-`provideSession` for the exporter at once (`packages/ocapn/src/client/ocapn.js:1092-1098`).
-
-Endo-verdict: same
-Endo-change: none on the wire: occurrence counting, opaque envelopes and
-whole-message failure match. Endo's recursive single pass with commit-after-success
-is an API difference from MSG-WALK-5 and MSG-WALK-6, not a change to which inputs
-are accepted.
-
-Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo does the same; the working choice stands.
+- **Treat a malformed descriptor-labelled record as data**: MSG-WALK-3
+  changes and TR10 to TR12 and TR19 return results instead of throwing. A
+  record such as `<desc:export -1>` would be passed through uncounted, while
+  Endo at 04974c8 aborts the session on it, so the two sides would disagree
+  on whether the message was valid.
+- **Walk into envelopes**: MSG-WALK-2 changes and TR8 also yields the signed
+  give. One handoff would be counted as two references.
+- **Look for descriptors only outside struct keys and record labels**:
+  MSG-WALK-1 changes, and TR4 and TR6 yield fewer occurrences. A descriptor
+  placed in a key or label would carry a reference no count records.
+- **Call `fn` during the walk**: MSG-WALK-5 changes. When a later occurrence
+  is malformed, `fn` has already run for the earlier ones, and the session
+  must undo reference changes for a message it rejects.
+- **A recursive walk**: MSG-WALK-6 changes; a deeply nested value can
+  overflow the stack, a failure the Contract excludes.

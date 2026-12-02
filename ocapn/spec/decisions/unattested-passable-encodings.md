@@ -3,49 +3,47 @@ id: unattested-passable-encodings
 kind: decision
 status: decided
 affects: [MSG-WALK-2]
-sources: [divergences#11]
+sources: []
 ---
-# Encodings for Undefined, Null, Tagged and Error: <void>, <null>, <desc:tagged>, <desc:error>
+# Undefined, Null, Tagged and Error are sent as `<void>`, `<null>`, `<desc:tagged tag payload>` and `<desc:error message>`
 
 ## Decision
 
-No pinned source gives a wire encoding for these Model types. The PM picked the
-labels other implementations reportedly use (`<void>`, `<null>`, `<desc:tagged
-tag payload>`, `<desc:error message>`), any value as a break reason, and
-unknown labels in passable positions as protocol errors (item 11, labelled
-"owner" there but never confirmed). The only current requirement it touches is
-MSG-WALK-2, which names `desc:error` as an example of an ordinary
-(non-descriptor) record; its real consumer is the future passable-value node.
+Four Model types with no wire encoding in any pinned text are encoded as
+Syrup records:
 
-Triage: needs-owner — fills an upstream gap with wire encodings no pinned source gives.
+- Undefined: `<void>`, with no fields;
+- Null: `<null>`, with no fields;
+- Tagged: `<desc:tagged tag payload>`, two fields, the payload any passable
+  value;
+- Error: `<desc:error message>`, one field.
+
+A promise may be broken with any passable value as its reason. A record with
+any other label in a position that takes a passable value is a protocol
+error. None of these records is a descriptor: in this unit, `desc:error` and
+`desc:tagged` are ordinary containers that the traversal walks into, and a
+descriptor inside one is an occurrence (MSG-WALK-2, TR5). The rest of the
+choice applies to the representation of passable values, which no
+requirement of this unit states.
+
+Reason: the pinned Model defines these types and their equality but gives no
+Syrup form for them, and neither the pinned CapTP draft nor the pinned Syrup
+draft does; without a form, no message can carry an `undefined`, a `null`, a
+tagged value or an error. These labels and arities are what Endo at 04974c8
+reads and writes, and its passable record union holds only these four labels
+and the reference descriptors, rejecting any other label; so values encoded
+this way are accepted by Endo, and Endo's values are read as the same types
+under this choice. Endo reads
+`desc:tagged`'s tag as a Symbol and `desc:error`'s one field as a String,
+breaks promises with arbitrary passable values, and rejects Syrup Sets in
+passable positions.
 
 ## Alternatives
 
-- **Wait for upstream (#142, #248)**: nothing changes now; the passable-value
-  node cannot be written. Open.
-- **Other labels**: the future passable-value node changes. Confirm against
-  Endo/Goblins before freezing.
-
-## Endo
-
-Endo uses exactly these labels:
-- Undefined is `<void>` with no fields (`packages/ocapn/src/codecs/passable.js:27-38`).
-- Null is `<null>` (`packages/ocapn/src/codecs/passable.js:40-51`).
-- Tagged is `<desc:tagged tagName payload>`, where the tag is a **Symbol**,
-  `syrupReader.readSelectorAsString()`, and the payload is any passable
-  (`packages/ocapn/src/codecs/passable.js:101-120`).
-- Error is `<desc:error message>`, one String field, rebuilt as `Error(message)`
-  (`packages/ocapn/src/codecs/passable.js:128-141`).
-
-The passable record union holds only these four plus the reference codecs
-(`packages/ocapn/src/codecs/passable.js:144-153`). Any other label throws
-"Unexpected record type" (`packages/ocapn/src/syrup/codec.js:681-684`). Break
-reasons are arbitrary passables, sent as `E.sendOnly(resolveMeDesc).break(reason)`
-(`packages/ocapn/src/client/ocapn.js:785`). Syrup sets are not in the read table
-(`packages/ocapn/src/codecs/passable.js:183-193`), so they are rejected.
-
-Endo-verdict: same
-Endo-change: none. When the passable-value node is written, state that the
-`desc:tagged` tag is a Symbol and that `desc:error` has exactly one String field.
-
-Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo does the same; the working choice stands.
+- **No encoding until a pinned upstream text gives one**: MSG-WALK-2 is
+  unchanged, and no message can carry these four types, so a passable value
+  holding one cannot be sent at all.
+- **Other labels or arities**: MSG-WALK-2's example of an ordinary record may
+  change. Endo rejects any record label outside its passable union, so values
+  encoded another way fail at Endo, and Endo's encodings would not be read
+  as these types.

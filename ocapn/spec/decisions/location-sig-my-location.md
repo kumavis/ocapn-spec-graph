@@ -3,39 +3,42 @@ id: location-sig-my-location
 kind: decision
 status: decided
 affects: [MSG-SIG-1, MSG-SIG-2, MSG-SIG-3]
-sources: [upstream:captp-op-start-session, upstream:ig-starting-sessions, upstream:ts-op-start-session, messages#D4, messages#Q3, divergences#17]
+sources: [upstream:captp-op-start-session, upstream:ig-starting-sessions, upstream:ts-op-start-session]
 ---
-# The location signature covers <my-location LOCATOR>
+# The `op:start-session` location signature covers `<my-location LOCATOR>`, not the bare locator
 
 ## Decision
 
-`acceptable-location-sig` signs the canonical encoding of `<my-location
-<ocapn-peer ...>>` (label Symbol `my-location`, one field). The Implementation
-Guide and the test suite wrap it to prevent context confusion; CapTP says "the
-serialized acceptable-location". Proposed by the PM (item 17, labelled "owner")
-and adopted by the messages author (D4, labelled "owner"); never confirmed by
-the owner.
+The bytes the `acceptable-location-sig` signs are the canonical Syrup encoding
+of a record with the Symbol label `my-location` and one field, the
+`ocapn-peer` record of the location: `myLocationRecord(location)` returns
+`record(symbol('my-location'), [peerToSyrup(location)])` (MSG-SIG-1, O33).
+`buildStartSession` signs that record with the session key (MSG-SIG-2; SG1
+and SG2 give the signed bytes `3c3131276d792d6c6f636174696f6e{LOC_T}3e`), and
+`verifyStartSession` verifies the signature over it (MSG-SIG-3, SV1 to SV5).
 
-Triage: needs-owner — departs from CapTP's literal text on what the location signature covers.
+Reason: this departs from the literal text of the pinned CapTP draft, which
+says "The `acceptable-location-sig` is the signature of the serialized
+`acceptable-location`" (section `op:start-session`, upstream record
+`captp-op-start-session`). The Implementation Guide at the same pinned
+commit wraps it: "She uses the private key she just generated to
+sign her `acceptable-location` wrapped within a `my-location` record", and
+gives the reason, "to provide sufficient context to prevent context confusion
+vulnerabilities" (upstream record `ig-starting-sessions`). The wrapper makes a
+location signature unusable as a signature over any other value that happens
+to encode as the bare locator. The ocapn-test-suite (31f0b80) verifies over
+`syrup.Record(syrup.Symbol("my-location"), [self.location.to_syrup_record()])`
+(upstream record `ts-op-start-session`), and Endo at 04974c8 signs and
+verifies the same record. Every peer that starts a session observes the
+choice: a start-session this unit builds verifies at both, and theirs verify
+here.
 
 ## Alternatives
 
-- **Sign the bare locator record (CapTP:508-509 literally)**: MSG-SIG-1..3
-  change (no `myLocationRecord`); vectors SG1, SG2, SV1-SV5, OP3 change. Not
-  chosen: fails against the test suite and Goblins and loses the context
-  separation.
-
-## Endo
-
-Endo signs and verifies `<my-location <ocapn-peer …>>`. `getLocationBytesForSignature`
-serializes `{ type: 'my-location', location }` (`packages/ocapn/src/cryptography.js:197-203`)
-with a one-field record codec, `'my-location', { location: OcapnPeerCodec }`
-(`packages/ocapn/src/codecs/components.js:61-67`). It is used both by `signLocation`
-(`packages/ocapn/src/cryptography.js:210-213`) and by `assertLocationSignatureValid`
-(`packages/ocapn/src/cryptography.js:222-229`). The signature itself is carried as
-gcrypt `(sig-val (eddsa (r …) (s …)))`, not 64 raw bytes (see no-test-suite-profile).
-
-Endo-verdict: same
-Endo-change: none (for what is signed)
-
-Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo does the same; the working choice stands.
+- **Sign the bare `ocapn-peer` record, as the CapTP text reads**: MSG-SIG-1 is
+  withdrawn and `myLocationRecord` leaves the Contract, MSG-SIG-2 and
+  MSG-SIG-3 sign and verify `peerToSyrup(location)`, and SG1, SG2, OP3 and
+  SV1 to SV5 change. Every start-session from the test suite and from Endo
+  would fail verification here, and every one built here would fail there,
+  so no session could start with either; the context separation the Guide
+  asks for is lost.

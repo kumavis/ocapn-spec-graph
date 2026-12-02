@@ -3,36 +3,44 @@ id: only-handoffs-signed
 kind: decision
 status: decided
 affects: [MSG-REC-1, MSG-DEC-2, MSG-ENC-1, MSG-SIG-4]
-sources: [upstream:captp-desc-sig-envelope, upstream:captp-desc-handoff-give, upstream:captp-desc-handoff-receive, messages#D12]
+sources: [upstream:captp-desc-sig-envelope, upstream:captp-desc-handoff-give, upstream:captp-desc-handoff-receive, upstream:captp-d05-handoff-give, upstream:captp-d05-handoff-receive]
 ---
-# A sig-envelope may only hold a handoff-give or handoff-receive
+# A `desc:sig-envelope` signs only a `desc:handoff-give` or a `desc:handoff-receive`
 
 ## Decision
 
-CapTP says the signed field is a "captp-object" but only ever envelopes gives
-and receives, and a receive's `signed-give` must envelope a give; restricting
-the set keeps descriptor nesting constant (at most 5 records), so parsing needs
-no depth limit. Chosen by the messages author (D12).
+The `signed` field of `desc:sig-envelope` is a descriptor from the set *A*
+(MSG-REC-1): *A* is {`desc:handoff-give`, `desc:handoff-receive`} for an
+envelope decoded or encoded at top level or found in arguments (MSG-DEC-2,
+MSG-ENC-1), and {`desc:handoff-give`} for the envelope in a receive's
+`signedGive`. Anything else in `signed` is `BAD_FIELD_TYPE`: another
+descriptor (MF130, TR12), the signed bytes instead of the record (MF131), an
+envelope inside an envelope (MF132), or a receive inside a receive's
+`signedGive` (MF128). The Contract's `Signable` type is the union of the two
+handoff descriptors, so `signEnvelope` signs only those (MSG-SIG-4). Parsing a
+descriptor therefore nests at most a fixed number of records (envelope,
+receive, envelope, give, peer) plus the key and signature structures, and
+needs no depth limit (Contract, Resources).
 
-Triage: needs-owner — narrows CapTP's "captp-object" and so rejects envelopes another implementation may accept.
+Reason: the pinned draft types the field loosely: its grammar comment for
+`signed` is "captp-object", and the section opens "This encapsulates a CapTP
+object and provides a signature" (section `desc:sig-envelope`, upstream record
+`captp-desc-sig-envelope`), but every use it describes wraps a handoff:
+"This message MUST always be encapsulated in a `desc:sig-envelope`" for the
+give (upstream record `captp-d05-handoff-give`) and for the receive, whose
+`signed-give` is a "desc:sig-envelope containing desc:handoff-give" (upstream
+record `captp-d05-handoff-receive`). Narrowing "captp-object" to these two is
+a departure from the wording, observable by a peer that envelopes anything
+else: its message is rejected. Endo at 04974c8 reads an envelope's content as
+exactly a give or a receive, types a receive's `signedGive` as a give
+envelope, and rejects anything else in an envelope, so every envelope Endo
+sends is accepted here and every envelope this unit sends is accepted by Endo.
 
 ## Alternatives
 
-- **Any CapTP object inside an envelope**: MSG-REC-1 (*A*), MSG-DEC-2,
-  MSG-ENC-1 and MSG-SIG-4 change, and descriptor parsing needs a depth limit.
-  Not chosen.
-
-## Endo
-
-The envelope content is a union of exactly `DescHandoffGiveCodec` and
-`DescHandoffReceiveCodec` (`packages/ocapn/src/codecs/descriptors.js:124-139`). A
-receive's `signedGive` is typed as a give envelope,
-`signedGive: DescHandoffGiveSigEnvelopeCodec` (`packages/ocapn/src/codecs/descriptors.js:111`).
-Anything else in an envelope is "Unexpected record type". The envelope's
-`signature` is the gcrypt `sig-val` structure, not 64 bytes
-(`packages/ocapn/src/codecs/descriptors.js:100`).
-
-Endo-verdict: same
-Endo-change: none
-
-Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo does the same; the working choice stands.
+- **Any CapTP object in an envelope**: *A* in MSG-REC-1 becomes every
+  descriptor or operation, MSG-DEC-2, MSG-ENC-1 and MSG-SIG-4 change, the
+  `Signable` type widens, and MF130, MF132 and TR12 are accepted. Envelopes
+  could nest without bound, so descriptor parsing would need a depth limit and
+  an error for exceeding it, for signed objects the draft never describes and
+  Endo rejects.
