@@ -1,106 +1,181 @@
-# Separation, stage 1: status at the pause
+# Separation, stage 1: final status
 
-Branch `worktree-agent-a7a06d565f1874257`, started from `claude/tender-noether-okosm9` at 27ade4b.
-The design is `design/separation-design.md` (section 6, steps 0–6).
+Stage 1 (design/separation-design.md section 6, steps 0–6) is complete on branch
+`worktree-agent-a7a06d565f1874257`. It started from `claude/tender-noether-okosm9` at 27ade4b and
+merged that branch again at 16e1544 (the document split) in 38cec99.
 
 ## Steps
 
-| Step | State | Commit | Verification run |
-|---|---|---|---|
-| 0 baseline | done | (none: scratch only, numbers below) | saved status/check output, lock and file hashes, per-file test counts |
-| 1 target-api.ts, names as strings | done | 0876da9 | tsc clean; suite 306/306; ocapn status --json and check --json of all 5 units identical to baseline; real checks run (568/275/977/462 pass, ordering 196 TLC pass, same TLA-7 rows) |
-| 2 core assembles results | done | 8a6fd73 | same as step 1, all identical, real checks run |
-| 3 node hooks | done | e1ba180 | same as step 1, all identical, real checks run |
-| 4 CheckResult[] runs | done | 2fffa96 | same as step 1, all identical, real checks run |
-| 5 split + move to tools/ts, tools/tla | in progress, committed WIP (unverified) | the WIP commit after 2fffa96 | tsc clean (with --noUnusedLocals too, bar one pre-existing unused `root` in tla.ts); tla-graph + trace tests pass (20/20); full suite stopped by the pause after 169 passes, 0 failures; ocapn status text looked unchanged; ocapn check/compare NOT run |
-| 6 config loader | not started in the worktree; a draft exists | design/stage1-step6-draft/ | the draft typechecked against the step-5 tree; never run |
+| Step | Commit | Verification run |
+|---|---|---|
+| 0 baseline | (scratch; numbers below) | status/check output, lock and file hashes, per-file test counts |
+| 1 target-api.ts; names as strings | 0876da9 | suite 306/306; ocapn identical; real checks |
+| 2 core assembles results | 8a6fd73 | suite 306/306; ocapn identical; real checks |
+| 3 node hooks | e1ba180 | suite 306/306; ocapn identical; real checks |
+| 4 CheckResult[] runs | 2fffa96 | suite 306/306; ocapn identical; real checks |
+| 5 split and move to tools/ts, tools/tla | be97232 (WIP), 83db89c (verified, after the merge) | suite 331/331; ocapn identical; real checks |
+| 6 config loader | b5b1a3b | suite 336/336 (5 new); ocapn identical; real checks |
 
-The check comparison normalises only timings (TAP `duration_ms`, TLC "N s" and `ms`).
+Every row: `npx tsc --noEmit -p .` clean. "ocapn identical" means `--json status` and `--json`
+plus text `check <unit>` of all five units matched the step-0 baseline, with only timings
+normalised (TAP `duration_ms`, TLC "N s" and `ms`). "Real checks" means crypto 275, locators
+977, messages 462, syrup 568 tests passing, and ordering 196/196 TLC with the same TLA-7 rows
+failing. In every row, no lock file and no recorded file hash changed.
 
 ## Baseline (step 0, from 27ade4b)
 
-- `status --json`: exit 0. crypto, locators, messages, syrup `fresh` (syrup: 1 selective patch);
-  ordering `stale-body` (18 changed, 20 added requirements; sections contract, vectors, other;
-  1 selective patch; note "target tla"). 98 decisions, 110 upstream records (0 changed), 9 open
-  holes, 0 blocking. Build order ordering -> syrup -> crypto -> locators -> messages.
-- `check <unit>` (no flags): crypto 275/275, locators 977/977, messages 462/462, syrup 568/568
-  `node --test` passed, all OK, exit 0 (syrup warns: vectors.test.ts:261 test name does not
-  start with a requirement ID). ordering: exit 1, FAILED on TLA-7 only (6 "no \* req: ... in the
-  model" rows: ORD-REF-6, ORD-FL-1..5; 14 "checked-only, and no check cites it" rows: ORD-FLG-1..3,
-  ORD-HIST-2, ORD-SCN-22..31); tests `tlc 196/196 checks passed, 0 failed; TLC 2.19`.
-- Lock files (sha256): crypto 4c84f77a…9efa, locators f9a6a6c1…3845, messages 23065463…a174,
-  ordering 2912a523…8e8a, syrup 9a48431f…4d4c.
-- filesHash impl/check: crypto 7e687345…bd8c / ece24b18…522d; locators 26508b78…4db7 /
-  9b63d511…19de5; messages 35142cac…8170 / 522d72a8…101ec; syrup 9103786a…ee7a / 9cb251a4…d116;
-  ordering de009ea9…f879 / da1330b4…63a8.
-- Suite: 306 tests, 306 pass, 166 s. Per file: agnostic 2, authored 36, changed 12, check 26,
-  compare 11, depnode 10, errored 6, gates 8, holes 15, lock 4, mutate 25, processes 4,
-  recheck 13, redfirst 13, requirements 17, selective 18, site 7, sources 15, status 13,
-  tla-check 6, tla-diagram 12, tla-graph 17, tla-lifecycle 2, tla-values 11, trace 3.
+- `status --json`: exit 0. crypto, locators, messages, syrup `fresh` (syrup: 1 selective
+  patch); ordering `stale-body` (18 changed, 20 added requirements; sections contract,
+  vectors, other; 1 selective patch; note "target tla").
+- `check <unit>`: crypto 275/275, locators 977/977, messages 462/462, syrup 568/568 passed, exit
+  0. ordering: exit 1, FAILED on TLA-7 only (6 "no \* req: … in the model" rows: ORD-REF-6,
+  ORD-FL-1..5; 14 "checked-only, and no check cites it" rows: ORD-FLG-1..3, ORD-HIST-2,
+  ORD-SCN-22..31); `tlc 196/196 checks passed, 0 failed; TLC 2.19`.
+- Lock files (sha256 prefixes): crypto 4c84f77a, locators f9a6a6c1, messages 23065463,
+  ordering 2912a523, syrup 9a48431f. filesHash impl/check: crypto 7e687345/ece24b18, locators
+  26508b78/9b63d511, messages 35142cac/522d72a8, syrup 9103786a/9cb251a4, ordering
+  de009ea9/da1330b4.
+- Suite before the document split: 306 tests, all pass. After the split it was 331; it is 336
+  with step 6's targets-config.test.ts.
 
-## Deviations from the design so far
+## Layout after stage 1
 
-- Interface (target-api.ts): factory is `(host, name)`, settings through `loadConfig`;
-  `readNodeKeys` added (parses a target's keys); `dependencyError` returns the message instead
-  of `mayDependOn` (keeps the tla wording); `statusNotes` returns `{ target?, notes }`;
-  `traceFile` takes `inCheck`; `UnitView` carries the `Spec` (not a narrowed GraphView: target-
-  internal functions that tests call take a Spec); `UnitView.analyses` lent by the core;
-  `runnerInRecords` keeps check --json byte-identical (ts records have no `runner`); ChecksRun
-  adds `stopped`, `files`, `counts`, `output`, `failed`; TreeCapability adds `checks`, `run`,
-  `runHint`; TreeRun has `suspect`; Job is node arguments only (no `command`); comparison
-  `bench` takes seed/count; MutationCapability adds `sources`.
-- Citation kinds keep today's names (req, req-none, test, skipped-test, suite); `counts:false`
+- Core: `workflow/tools/specgraph.ts`, `mutate.ts` and `compare.ts` (the protocol halves),
+  `targets.ts` (the loader, plus the built-in fallback), and `target-api.ts` (types only, apart
+  from `TARGET_API`).
+- ts target, `workflow/tools/ts/`:
+  - `target.ts`: the factory, with the tree, mutation and comparison capabilities and
+    `constraintLibrary` `../../../targets/ts/constraints`.
+  - `analyze.ts`: contract, citations, per-file scans.
+  - `typecheck.ts`: the typecheck and the findings.
+  - `tap.ts`: node --test runs and the TAP parsing.
+  - `mutants.ts`: the operators.
+  - `compare-runner.ts`: canonical serialisation, run as `--runner`.
+- tla target, `workflow/tools/tla/`:
+  - `target.ts`: the factory, with commands fetch-tools and diagram, `loadConfig`, and
+    `constraintLibrary` `../../../targets/tla/constraints`.
+  - `tla.ts` and `spacetime.ts`: moved with history.
+- `ocapn/spec/config.json`: `{ "targets": { "ts": "../workflow/tools/ts/target.ts", "tla":
+  "../workflow/tools/tla/target.ts" }, "defaultTarget": "ts" }`.
+
+## spec/config.json after step 6
+
+- Accepted keys:
+  - With `targets` present: `selective`, `targets`, `defaultTarget`, and the name of each
+    configured target that has `loadConfig` (today `tla`).
+  - Without `targets`: `selective`, `defaultTarget`, `tla`.
+  - Any other key: `unknown key '<k>' (expected <list>)`. Without `targets` the list is still
+    "selective, tla".
+- `targets` is an object mapping a name to a module path.
+  - Names are `^[a-z][a-z0-9-]*$`.
+  - Paths are resolved against the spec root (the `--root` directory, the one holding `spec/`).
+  - Loading is synchronous (`createRequire`). The module's default export is a
+    `TargetFactory` (host, name).
+  - Errors are graph errors of `spec/config.json`, each `target '<name>': …`:
+    - the name is not well-formed;
+    - the path is not a non-empty string;
+    - `<path> does not exist`;
+    - `<path> is under node_modules, where Node does not run TypeScript: copy the target
+      directory into the repository, as for workflow/`;
+    - `<path> uses top-level await, so it cannot be loaded synchronously`;
+    - `<path> failed to load: <first line>`;
+    - `<path> has no default export that makes the target (a TargetFactory of
+      tools/target-api.ts)`;
+    - `implements target API <n>, not 1`;
+    - `calls itself '<x>', not the name the config gives it`;
+    - errors the factory returns.
+  - Across targets: `targets 'a' and 'b' both claim the command|evidence directory '<x>'`.
+  - A non-object `targets` gives `'targets' must be an object: …`.
+- `defaultTarget` is a string: the target of a node without `target:` and of a constraint
+  without `targets:`.
+  - Not a string: `'defaultTarget' must be a target name (got …)`.
+  - Not configured: `'defaultTarget' names '<x>', which is not a configured target (<names>)`.
+    Without `targets` it is checked against the built-ins.
+  - With `targets` and no `defaultTarget`, each node and constraint lacking one gets `no
+    'target', and spec/config.json names no "defaultTarget"` (or `no 'targets', …`).
+- Node `target:` and constraint `targets:` are checked against the configured names, with the
+  same messages as before.
+- A target's settings sit under its own name (`"tla": { … }`), validated by its `loadConfig`
+  as before.
+- Without `targets`: the built-in ts and tla targets, with default ts. TEMPORARY: this is
+  `builtinTargets()` in `workflow/tools/targets.ts`, which statically imports the two
+  factories.
+
+## Deviations from the design
+
+- Interface (target-api.ts):
+  - The factory is `(host, name)`; settings come through `loadConfig`.
+  - Added `readNodeKeys`.
+  - `dependencyError` returns the message instead of a `mayDepend…` boolean, to keep the tla
+    wording. No identifier with that guarded name exists.
+  - `statusNotes` returns `{ target?, notes }`; `traceFile` takes `inCheck`.
+  - `UnitView` carries the `Spec` (target-internal functions that tests call take a Spec), plus
+    `analyses` lent by the core.
+  - `runnerInRecords` keeps check --json byte-identical.
+  - `ChecksRun` adds `stopped`, `files`, `counts`, `output` and `failed`.
+  - `TreeCapability` adds `checks`, `run` and `runHint`; `TreeRun.suspect` replaces the core's
+    "a .ts file failed as a whole" test.
+  - `Job` is node arguments only; `bench` takes seed and count; `MutationCapability.sources`.
+- Citation kinds keep their names (req, req-none, test, skipped-test, suite). `counts: false`
   marks a ts req-none outside index.ts.
-- TRACE-1..3 are computed by the core only for a target whose `mechanised` lists them (tla
-  keeps them `manual`, as before); the "how" text is the target's.
-- Counts (tests/pass/fail) are the runner's own, not derived from results: node counts subtests.
-- `--no-tests` keeps today's meaning (all constraint checks, no runs); `implOnly` is never true.
-- Step 3: an invalid `randomness:` is reported after the node's world/target errors (before,
-  it came first); `randomness` is in no nodeKeys table so a tla node carrying it is still not
-  refused; validateNode is asked for every node (as models was validated on every node).
-- Step 5: the mutant id function moved with the operators into tools/ts/mutants.ts (unchanged
-  code, so ids are unchanged); refusals for a missing capability keep the old text
-  "<cmd> is not yet supported for target <name>".
-- Core still names targets (stage 2): BehaviourNode compat fields randomness/models/checkedOnly/
-  diagram; `Spec.tla` (type-imported from tools/tla/tla.ts); status --json `models`,
-  `modelledBy`, `checkedOnly` and core `modelledBy`; trace's "checked-only" line; resolveExtra's
-  "not an implementation .ts file"; USAGE for --help lists the built-in targets' commands.
-  Targets import core helpers at run time (specgraph.ts exports ID_SRC, splitLines,
-  parseIdList, etc.); tools/ts/analyze.ts holds its own copy of ID_SRC (evaluation order).
-- `constraintLibrary`: `'../../constraints'` in tools/ts/target.ts and tools/tla/target.ts
-  (workflow/constraints/ today); repoint at merge.
+- TRACE-1..3 are computed by the core only for targets that list them in `mechanised`; tla
+  keeps them `manual`, as before.
+- Counts (tests, pass, fail) are the runner's own: node counts subtests.
+- `--no-tests` keeps its meaning (all constraint checks, nothing run); `implOnly` is never true.
+- Step 3: an invalid `randomness:` is now reported after the node's world/target errors.
+  `randomness` is refused on no node; `validateNode` is asked for every node.
+- Step 5: the mutant id function moved, unchanged, with the operators. Refusals for a missing
+  capability keep "<cmd> is not yet supported for target <name>".
+- Step 6: the CLI starts via `setImmediate`, so a required target can import specgraph.ts.
+  `evidenceDirs()` (records never hashed) is the union of the built-in targets' directories,
+  not of the configured ones, because `unitFiles` has no spec.
 
-## Tests edited (import paths only, step 5)
+## Tests edited
 
-changed, compare, errored, gates, mutate, processes (moved ts symbols: implSources, unitMutants,
-OPERATORS, generateMutants → ts/mutants.ts; canonical, caseOutcome, thrownOutcome →
-ts/compare-runner.ts; classifiedFailures, failingTests, unreportedTests, runTests → ts/tap.ts);
-tla-check, tla-graph, tla-values, tla-fixture (`../tla.ts` → `../tla/tla.ts`); tla-diagram
-(`../spacetime.ts` → `../tla/spacetime.ts`). No assertion changed.
+All edits are import paths only, made in step 5:
+- changed, compare, errored, gates, mutate, processes: ts symbols moved to `../ts/mutants.ts`,
+  `../ts/compare-runner.ts` and `../ts/tap.ts`.
+- tla-check, tla-graph, tla-values, tla-fixture: `../tla.ts` → `../tla/tla.ts`.
+- tla-diagram: `../spacetime.ts` → `../tla/spacetime.ts`.
+
+New in step 6: `targets-config.test.ts`.
 
 ## Gate fixes (212779c) carried
 
-unreportedTests → `not-run` results (structured `unreportedTestList`; string form kept);
-`check --no-tests`; drift status untouched; recheck.json failing tests derived from results;
-red-first check-file binding untouched; SYMLINK row kept in core checkUnits; dependant checks
-after lock go through checkUnits.
+- unreportedTests results become `not-run` results; the string form is kept.
+- `check --no-tests` is kept.
+- recheck.json failing tests come from the results.
+- The SYMLINK row is in core `checkUnits`.
+- Dependant checks still go through `checkUnits`.
 
-## What the next session must do
+## For stage 2
 
-Step 5: run, from workflow/, `npx tsc --noEmit -p .` and the full suite (expect 306); from
-ocapn/, `--json status` and `--json check <unit>` for the five units and compare with the
-baseline above (normalising timings); the four ts units must pass 568/275/977/462 and ordering
-196 TLC with the same TLA-7 rows; no lock or file hash may change. Fix anything that differs,
-then amend the WIP commit into a proper "Separation step 5" commit.
-
-Step 6: start from design/stage1-step6-draft/: `targets.ts.draft` replaces tools/targets.ts
-(loader: spec/config.json `targets` and `defaultTarget`, createRequire loading, node_modules
-refusal, duplicate command/evidence-dir errors, built-in fallback when no `targets` key);
-`apply-to-specgraph.py.draft` is the scripted edit of tools/specgraph.ts (Spec gains
-targetList/defaultTarget; every targets()/targetNamed()/DEFAULT_TARGET use goes through the
-spec or the loaded project; loadSelective accepts targets/defaultTarget). Adjust its paths
-(it edited a scratch copy), apply, typecheck, then add ocapn/spec/config.json:
-`{ "targets": { "ts": "../workflow/tools/ts/target.ts", "tla": "../workflow/tools/tla/target.ts" }, "defaultTarget": "ts" }`
-and run the full verification. Check that require(esm) of the target modules works under
-`node --test` and that the "(expected selective, tla)" message is unchanged for projects
-without `targets`. Remove design/stage1-step6-draft/ when done.
+- **Fallback:** `builtinTargets()` and `DEFAULT_TARGET` in `workflow/tools/targets.ts`, with
+  static imports of `./ts/target.ts` and `./tla/target.ts`. To remove them:
+  - make `makeFixture` write `spec/config.json`;
+  - repoint `ocapn/spec/config.json` to `../targets/...`;
+  - delete the static imports;
+  - make `evidenceDirs()`, `usage()` and the `--help` command list come from the loaded
+    targets.
+- **Runtime imports across the line (to become `host` or type-only):**
+  - Everything in `tools/ts/*` and `tools/tla/tla.ts` imports helpers from `../specgraph.ts`:
+    unitFiles, relTo, cmp, isInside, firstLine, plural, listFiles, unitDirOf, splitLines,
+    parseIdList, runSupervised, runSupervisedAsync, runSupervisedBatch, sha256, isImplFile,
+    TEST_TIMEOUT_MS, isPlainObject, parseFlowMapping.
+  - `tools/ts/analyze.ts` keeps its own copy of ID_SRC because of evaluation order.
+  - `compare-runner.ts` imports `cmp`.
+- **Core code that still names a target:**
+  - `BehaviourNode` compat fields randomness, models, checkedOnly and diagram, filled by
+    `compatKeys`.
+  - `Spec.tla`, with `import type { TlaConfig } from './tla/tla.ts'`.
+  - Status --json `models`, `modelledBy` and `checkedOnly`, and core `modelledBy()`.
+  - trace's "checked-only: …" line.
+  - `checkFilesSince`'s `adv-*.test.ts` rule and its refusal text.
+  - `resolveExtra`'s "not an implementation .ts file".
+  - `DEFAULT_TARGET = 'ts'`.
+  - Comments in USAGE, the `TestRun.runner` doc and `target-api.ts` examples.
+  - `specgraph-svg.ts` counts `*.ts` lines.
+- **Tests:** the tla tests still read node.models, node.diagram and spec.tla. Port them to
+  `keys` and `targetConfig` when they move, then drop the compat fields.
+- **separation.test.ts:** the guard should exclude `tools/ts` and `tools/tla` until the move
+  (step 8).
