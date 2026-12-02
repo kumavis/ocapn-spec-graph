@@ -3,8 +3,12 @@ id: captp-op-gc-answers
 kind: upstream
 source: ocapn:draft-specifications/CapTP Specification.md
 section: op:gc-answers
-lines: 791-806
-sha256: dd5513e6ad6d05571aca1928566efe6d8b3cb1a2cd1fa83e22936c39ba95e2e2
+lines: 854-868
+sha256: 1cff19c14cf614d1227e2428b20f723535898fc766d32d0964f417aa24de7482
 affects: [MSG-REC-1, MSG-DEC-1]
 ---
-`<op:gc-answers answer-pos-list>` releases answer positions for reuse.
+`<op:gc-answers answer-pos-list>` (a "list of positive integers") lets the
+receiver of an `op:deliver` with an `answer-pos` garbage-collect the promise
+created there: each element "MUST correspond to the `answer-pos` in an
+`op:deliver` message that you are no longer interested in". Once sent, "the
+`answer-pos` can be re-used".

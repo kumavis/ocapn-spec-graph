@@ -3,8 +3,13 @@ id: captp-bootstrap-withdraw-gift
 kind: upstream
 source: ocapn:draft-specifications/CapTP Specification.md
 section: withdraw-gift Method
-lines: 445-465
-sha256: 0641e77aa911064cf5edb02152d0ebf8db963623aac3031a5472b8156ede6872
+lines: 465-483
+sha256: baef21b57d9fc3335dcde53866b85d7e576d1812ce7a2f24c7cf2010ed27e71f
 affects: [MSG-DEC-3, MSG-TYPE-2]
 ---
-`withdraw-gift` takes the desc:handoff-receive; the example gives a non-negative (>=0) answer position.
+`withdraw-gift` takes one argument, the `desc:handoff-receive`, and is sent
+with `op:deliver`; "the response the bootstrap object should give is the gift
+which was (or will be) deposited". In the example the argument is commented
+"sig:envelope containing desc:handoff-receive", the answer position `1`
+"Non-negative integer (>=0)", and the resolver `<desc:import-object 3>`
+"should receive the gift".

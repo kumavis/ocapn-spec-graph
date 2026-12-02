@@ -3,8 +3,10 @@ id: captp-desc-import-object
 kind: upstream
 source: ocapn:draft-specifications/CapTP Specification.md
 section: desc:import-object
-lines: 816-827
-sha256: d6ee604b00c2b43f6ad284d8b0ef8543b98285786fddc1d49b3a5f37a0c678f7
+lines: 879-889
+sha256: bd4c29950636b5c63811ca34db512324a509d1a2ef3a7cedc86fe54eb0c6721e
 affects: [MSG-REC-1, MSG-TYPE-2, MSG-DEC-3, MSG-WALK-2]
 ---
-`<desc:import-object position>`; position 0 is reserved for the bootstrap object.
+`<desc:import-object position>`: an exported object is described with a
+positive integer that "MUST be unique to this CapTP session" and refers to
+that object. "Position `0` is reserved for the bootstrap object."

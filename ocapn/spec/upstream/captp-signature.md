@@ -3,8 +3,10 @@ id: captp-signature
 kind: upstream
 source: ocapn:draft-specifications/CapTP Specification.md
 section: Signature
-lines: 281-284
-sha256: b9ff5b00a9e5a9f377fe89808b0be5a7b39a0627501fb49400551c405ba73913
-affects: [CRYPTO-CONST-1, CRYPTO-SIGN-1, CRYPTO-VER-1, MSG-REC-1]
+lines: 289-299
+sha256: c7cefd71b21b4617f432581e8425e0749eb913db82599d1d04a616398df6bf28
+affects: [CRYPTO-CONST-1, CRYPTO-SIGN-1, CRYPTO-WIRE-3, CRYPTO-WIRE-4, MSG-REC-1]
 ---
-Ed25519 signatures are a ByteArray of length 64.
+Signatures use "gcrypt's s-expression format" and the EdDSA signature scheme,
+written `['sig-val ['eddsa ['r r_value] ['s s_value]]]`, where `r_value` and
+`s_value` are ByteArray values "each of 32 bytes".

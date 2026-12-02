@@ -2,9 +2,16 @@
 id: captp-op-deliver-only
 kind: upstream
 source: ocapn:draft-specifications/CapTP Specification.md
-section: op:deliver-only
-lines: 557-577
-sha256: 955c5218f9d13be4cd485baec7fa6981d699ee2917c5a06e06db8fd192a1caf0
+section: answer-pos
+lines: 599-616
+sha256: 2a1697b042e905da565e96dd3805f13863f7f2bbd5299edbf80c2c66ec463fb6
 affects: [MSG-REC-1]
 ---
-`<op:deliver-only to-desc args>` with to-desc a desc:export or desc:answer and args a List.
+With promise pipelining, `answer-pos` is where the receiver creates the
+promise, chosen by the sender: "a positive integer, which must be unique
+within the CapTP session", usually incrementing; it is referenced with
+`desc:answer`, and `op:gc-answer` tells the other side when it is no longer
+needed. "If no result is expected from the message being sent, then this
+value MUST be false. If a result is expected but no promise pipelining is
+needed, this value can be false so long as a non-false `resolve-me-desc` is
+provided."

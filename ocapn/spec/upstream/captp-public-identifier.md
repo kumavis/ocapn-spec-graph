@@ -3,8 +3,10 @@ id: captp-public-identifier
 kind: upstream
 source: ocapn:draft-specifications/CapTP Specification.md
 section: Public Identifier
-lines: 262-269
-sha256: 57e864e00010d5a500b8ae26c917da3fa633044151e4872f04bf0711cc033149
-affects: [CRYPTO-CONST-1, CRYPTO-ID-1, CRYPTO-ID-2, MSG-REC-1]
+lines: 270-276
+sha256: 2132ca4004391abbfd31cbf4393fe65738767e4dced5c87c0c843ea71e5ef822
+affects: [CRYPTO-CONST-1, CRYPTO-ID-1, MSG-REC-1]
 ---
-Public Identifier = SHA256(SHA256(serialized public key)), a ByteArray of length 32.
+The Public Identifier of a peer is "a ByteArray of length 32": serialize the
+per-session public key as the Public Key section describes, hash the result
+with SHA256, and hash that with SHA256 again.
