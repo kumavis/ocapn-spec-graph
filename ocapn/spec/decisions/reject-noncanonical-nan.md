@@ -3,39 +3,42 @@ id: reject-noncanonical-nan
 kind: decision
 status: decided
 affects: [SYRUP-DEC-8, SYRUP-DEC-17, SYRUP-PREFIX-4, CRYPTO-VER-5, MSG-RT-1, MSG-SIG-6]
-sources: [upstream:model-float64, upstream:notation-float64, syrup#D5, syrup#Q2, divergences#8]
+sources: [upstream:model-float64, upstream:notation-float64]
 ---
-# Reject non-canonical NaN encodings
+# Decoding accepts one NaN, 7f f8 00 00 00 00 00 00; every other NaN bit pattern is NON_CANONICAL_NAN
 
 ## Decision
 
-Only `D 7f f8 00 00 00 00 00 00` decodes to NaN; any other NaN bit pattern is
-NON_CANONICAL_NAN, tested on the input bytes. Chosen by the syrup author (D5)
-against the PM's recommendation (item 8: accept any NaN and collapse it) and
-Model.md's "any concrete NaN representation may validly round trip".
+After a `D` at index `p`, if the 8 bytes `p+1` to `p+8` encode a NaN
+(exponent bits all ones, mantissa not zero) and are not exactly
+`7f f8 00 00 00 00 00 00`, the decoder throws `NON_CANONICAL_NAN` with offset
+`p` (SYRUP-DEC-8); its trigger index is `p + 8` (SYRUP-PREFIX-4). The test is
+on the 8 input bytes, not on the decoded `number`: any difference in any bit,
+the sign bit and the lowest mantissa bit included, is rejected (vectors
+M21 to M24, M63 to M75, P25). Every other bit pattern, -0, the infinities and
+subnormals included, decodes to the `number` with exactly those bits.
 
-Triage: needs-owner — contradicts Model.md's "any concrete NaN representation may validly round trip".
+Reason: together with `canonical-nan-encoding` this keeps decoding a
+bijection (SYRUP-DEC-17): a byte string is accepted only if `encode` writes
+it back unchanged. So verifying a decoded value by re-encoding it checks the
+received bytes (CRYPTO-VER-5), and a decoded message re-encodes to the bytes
+that arrived (MSG-RT-1, MSG-SIG-6). The test must be on the input bytes
+because a JS engine may change a NaN's payload when it reads the float, so
+the decoded `number` cannot show a non-canonical NaN on every engine;
+M63 to M75 set one bit in each float byte to catch a test on the `number`.
+This departs from Model.md (upstream `model-float64`): "any concrete NaN
+representation may validly round trip even if it results in a different
+concrete representation". A peer that sends a NaN with another bit pattern,
+which Model.md admits, gets `NON_CANONICAL_NAN` and the value is not decoded.
+Endo's Syrup decoder at endojs/endo 04974c8 (read from source) also accepts
+only the canonical bytes, tested on the input, so between Endo and this unit
+a NaN is exchanged only in its canonical form.
 
 ## Alternatives
 
-- **Accept any NaN and collapse it to the single NaN (item 8)**: SYRUP-DEC-8
-  loses NON_CANONICAL_NAN and SYRUP-PREFIX-4 its trigger; SYRUP-DEC-17 weakens;
-  a signed value carrying such a NaN re-encodes to different bytes, so
-  CRYPTO-VER-5, MSG-RT-1 and MSG-SIG-6 need the "verify over re-encoding"
-  caveat. Vectors M21-M24, M63-M75, P25 flip. Not chosen: it breaks the
-  bijection.
-
-## Endo
-
-Endo rejects every NaN except the canonical bit pattern, and it tests the input bytes:
-`packages/ocapn/src/syrup/decode.js:35` `const canonicalNaN64 = freeze([0x7f, 0xf8, 0, 0, 0, 0, 0, 0]);`
-and `decode.js:242-245` `if (Number.isNaN(value)) {` … `if (!bufferReader.matchAt(start, canonicalNaN64)) {`
-… `Non-canonical NaN at index ${start} of Syrup ${name}`. The test
-`packages/ocapn/test/syrup/decode.test.js:81-108` rejects `D ff f8 00 00 00 00 00 00`. The error is a
-plain `Error` with no code, wrapped in a `cause` chain by `codec.js:49-62`. The same function also
-rejects -0 bytes (`decode.js:236-241` "Non-canonical zero"), which our SYRUP-DEC-8 accepts.
-
-Endo-verdict: same
-Endo-change: none for NaN. (Endo's -0 rejection on decode is a separate difference from SYRUP-DEC-8 and Model.md, reported separately.)
-
-Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo does the same; the working choice stands.
+- **Accept any NaN and decode it to `NaN`**: SYRUP-DEC-8 loses
+  `NON_CANONICAL_NAN` and SYRUP-PREFIX-4 that trigger; M21 to M24, M63 to M75
+  and P25 decode to `NaN`; SYRUP-DEC-17 holds only up to re-encoding. A signed
+  value holding such a NaN would re-encode to other bytes than those
+  received, so CRYPTO-VER-5, MSG-RT-1 and MSG-SIG-6 would need a caveat and a
+  signature made over the received bytes would fail `verifyValue`.

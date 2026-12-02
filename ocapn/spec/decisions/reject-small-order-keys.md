@@ -2,55 +2,61 @@
 id: reject-small-order-keys
 kind: decision
 status: decided
-affects: [CRYPTO-VER-1, CRYPTO-VER-2]
-sources: [crypto#D3, crypto#Q3]
+affects: [CRYPTO-VER-1, CRYPTO-VER-2, CRYPTO-PKV-1, CRYPTO-PKV-2, CRYPTO-PKV-3, MSG-SIG-3]
+sources: []
 ---
-# Small-order public keys are rejected
+# verify returns false for the 8 small-order public keys; isValidPublicKey also rejects mixed-order keys, and is run once when a key is received
 
 ## Decision
 
-Decided by the owner: reject small-order public keys, and keep requiring the
-key length (32 bytes). This reverses the crypto author's working choice (D3),
-which accepted them because RFC 8032 does not require the check and
-`node:crypto` does not offer it. With the identity key, R = identity and S = 0
-verifies every message.
+- **In `verify`.** For a public key `A` equal, byte for byte, to one of the 8
+  canonical encodings Z1 to Z8 of the points of order dividing 8, `verify`
+  returns `false`, even when the equation holds (CRYPTO-VER-1 condition 1,
+  CRYPTO-VER-2; vectors P1 to P4, P6 to P10). Their 6 non-canonical encodings
+  already fail strict decoding (`strict-rfc8032-verification`). A
+  mixed-order key, a prime-order point plus a small-order point, passes
+  `verify` whenever the equation holds (P5).
+- **`isValidPublicKey`.** For a 32-byte key it returns `true` if and only if
+  the key decodes strictly to a point, that point is not the identity, and
+  [L] times it is the identity (CRYPTO-PKV-1): `false` for Z1 to Z8,
+  mixed-order keys, off-curve keys and non-canonical encodings (V1 to V25),
+  `true` for every key `keyPairFromSeed` derives (CRYPTO-PKV-2; V26 to V34,
+  G11). It costs one scalar multiplication by L, about 1.5 ms on Node 22,
+  and is meant to be called once, when a key is first received
+  (CRYPTO-PKV-3). The messages unit calls it on the key of a received
+  `op:start-session` and returns `false` from `verifyStartSession` for a key
+  it rejects (MSG-SIG-3); which other received keys must pass it is for the
+  session and handoff layers.
 
-The crypto node does NOT yet reflect this decision: CRYPTO-VER-1 and
-CRYPTO-VER-2 still accept small-order keys, and vectors P1-P5 expect `true`.
-See hole crypto-0008.
-
-Not yet settled by the owner: whether mixed-order keys (a prime-order point
-plus a small-order component) are also rejected, and whether the check lives
-in `verify` or where a session starts.
+Reason: with the identity key, R = identity and S = 0 satisfy the equation
+for every message (P1, P2), and for each other small-order key the same
+signature verifies every message whose k is a multiple of the key's order
+(P3, P4, P6 to P10), so a peer presenting such a key could produce
+signatures without a private key. The comparison against 8 fixed byte strings is
+cheap enough for every `verify`. Excluding mixed-order keys needs a scalar
+multiplication that `node:crypto` does not offer, so that test is a separate
+function run once per received key rather than on every signature. Keys a
+peer generates honestly pass both. RFC 8032 does not require either check,
+and the pinned CapTP draft states none, so a peer presenting such a key is
+refused here. Endo at endojs/endo 04974c8 (read from source) has no
+small-order or mixed-order check: `@noble/curves` 1.9.0 in ZIP-215 mode
+skips its small-order test, and the cofactored equation ignores a torsion
+component. So signatures under these keys that Endo accepts are refused
+here, and an `op:start-session` carrying such a key, which Endo accepts, is
+refused by `verifyStartSession`.
 
 ## Alternatives
 
-- **Accept small-order keys (the previous working choice)**: no change to the
-  current node. Rejected by the owner.
-- **Reject only the 8 small-order points**: a byte comparison against their
-  canonical encodings; no arithmetic.
-- **Also reject mixed-order keys**: needs multiplication by the group order L,
-  so BigInt point arithmetic in the unit.
-- **Reject at op:start-session instead of in `verify`**: no crypto requirement
-  changes; a future session requirement is added.
-
-## Endo
-
-Endo has no small-order or mixed-order check, either in `verify` or at session start. At
-`op:start-session` it builds the key directly from the received bytes:
-`packages/ocapn/src/client/handshake.js:166` `const peerPublicKey = makeOcapnPublicKey(sessionPublicKey.q);`.
-It then verifies with `ed25519.verify(sigBytes, msgUint8, pkUint8)` (`packages/ocapn/src/cryptography.js:106`),
-from `@noble/curves` 1.9.0. That library's default is `zip215: true`
-(`esm/abstract/edwards.js:16`), and it skips its own small-order test in that mode:
-`edwards.js:402` `if (!zip215 && A.isSmallOrder()) return false;`. The cofactored equation (`edwards.js:407-408`)
-also ignores any torsion component, so small-order and mixed-order keys are both accepted.
-Key length is checked: the codec requires 32 bytes (`packages/ocapn/src/codecs/components.js:127`
-`bytestringWithLength('OcapnPublicKeyEccQValue', 32)`), as does `cryptography.js:161-162`
-`if (publicKeyDescriptor.q.byteLength !== 32)`. noble throws on any other length (`edwards.js:384`).
-
-Endo-verdict: differs-small
-Endo-change: Endo matches the reversed working choice: accept small-order keys (CRYPTO-VER-1/VER-2 unchanged, P1-P5 stay `true`). The owner's decision goes beyond Endo, so this is highlighted rather than changed.
-
-Ruling (2026-11-26, owner): as proposed by the PM and accepted with the other choices: `verify` returns false for a public key that is one of the 8 small-order points (a comparison against their canonical encodings). Mixed-order keys are not checked. Endo has no such check; this goes beyond it.
-
-Ruling (2026-11-26, owner): the owner left this to judgment: expect well-generated keys and reject anything odd. So: `verify` returns false for the 8 small-order points (a byte comparison), and the unit gains `isValidPublicKey(key)`, a full check (canonical encoding, on the curve, in the prime-order subgroup, so mixed-order keys fail) meant to be run once when a key is first received (session start, handoff), since the subgroup test needs a scalar multiplication. This supersedes the earlier 'mixed-order keys are not checked'.
+- **Accept small-order keys**: CRYPTO-VER-1 loses condition 1, P1 to P4 and
+  P6 to P10 become `true`, and anyone presenting such a key can make
+  signatures without a private key.
+- **Reject mixed-order keys inside `verify`**: CRYPTO-VER-1 gains the
+  subgroup test and P5 becomes `false`; every `verify` would pay a scalar
+  multiplication.
+- **No `isValidPublicKey`**: CRYPTO-PKV-1 to CRYPTO-PKV-3 and table V go,
+  and MSG-SIG-3 checks only the signature; mixed-order keys are accepted
+  everywhere.
+- **Check keys only at session start, not in `verify`**: CRYPTO-VER-1 loses
+  condition 1 and a session-level requirement takes its place; every other
+  caller of `verify`, a handoff's included, would have to remember the
+  check.

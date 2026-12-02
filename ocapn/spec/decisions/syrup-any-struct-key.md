@@ -3,39 +3,41 @@ id: syrup-any-struct-key
 kind: decision
 status: decided
 affects: [SYRUP-ENC-12, SYRUP-ENC-13, SYRUP-DEC-14]
-sources: [upstream:notation-struct, upstream:model-struct, upstream:syrup-dictionaries, syrup#D1, divergences#2]
+sources: [upstream:notation-struct, upstream:model-struct, upstream:syrup-dictionaries]
 ---
-# The Syrup codec accepts any value as a struct key
+# The Syrup codec encodes and decodes struct keys of every Syrup type
 
 ## Decision
 
-The codec encodes and decodes structs with keys of any type; String-only keys
-are enforced by the layers above (locator hints, future model layer). Chosen by
-the PM (item 2) to satisfy both Notation.md (any key) and Model.md (String
-keys).
+A struct key may be any `SyrupValue`. `encode` accepts a struct whose
+`entries` is an array of 2-element arrays and walks each key as a child,
+whatever its type (SYRUP-ENC-13). Keys are duplicates when their encodings
+are byte-identical: two `NaN` keys are duplicates, `0` and `-0` are distinct
+keys (SYRUP-ENC-12; vectors E7, E9, E10, V44). The decoder reads any value
+at a key position and orders and deduplicates keys by their input bytes
+(SYRUP-DEC-14; V42, V43, V56, M34, M36). The rule that keys are Strings is
+left to the layers that interpret a struct: locator hints, for example,
+reject a key that is not a `string` with `BAD_HINT` (LOC-SYR-4).
 
-Triage: needs-owner — resolves the Notation.md / Model.md disagreement on struct keys at the codec layer.
+Reason: Notation.md (upstream `notation-struct`) defines
+`_concrete-key_: _concrete-value_` and says "The [Model](Model.md) limits
+field names in structs to strings, but for purposes of
+[CapTP](CapTP%20Specification.md) surrounding data, the notation and
+representation allow any value"; Syrup's dictionaries section (upstream
+`syrup-dictionaries`) says "Any valid syrup value can be used as a key or
+value in a dictionary". Model.md (upstream `model-struct`) says "Each key
+must be a [String](#string)", which governs passable values, a layer above
+this unit. So every struct the pinned notation admits can be encoded and
+decoded here, and the String rule is enforced where Model.md's types apply.
+Endo's OCapN struct codec at endojs/endo 04974c8 (read from source) reads
+every key as a String, so a struct with a non-String key that this unit
+decodes or writes is rejected by Endo with an unexpected-type error; the
+String-keyed structs Endo writes are accepted here.
 
 ## Alternatives
 
-- **String keys only in the codec**: SYRUP-ENC-13 (struct validity) and
-  SYRUP-DEC-14 (key position) gain a type check, and SYRUP-ENC-12's NaN and
-  0/-0 key examples disappear; vector V42 becomes invalid. Not chosen: the
-  CapTP surrounding data may use any key (Notation.md).
-
-## Endo
-
-Endo's OCapN struct codec allows String keys only. On read,
-`packages/ocapn/src/codecs/subtypes.js:122-124` `// OCapN Structs are always string keys.` …
-`const key = syrupReader.readString();`, so a key of any other type throws `Unexpected type`
-(`packages/ocapn/src/syrup/decode.js:166-169`). On write it iterates `Object.keys(value)`
-(`subtypes.js:148`) of a `copyRecord`. Endo's debug Syrup codec, which the OCapN wire does not use,
-allows strings and selectors only (`packages/ocapn/src/syrup/js-representation.js:165-166`
-`Syrup dictionary keys must be strings or selectors`). Its README says "Future versions cannot support
-Syrup Dictionaries with non-string keys" (`packages/ocapn/src/syrup/README.md:18`). Notation.md:
-"the notation and representation allow any value" for keys.
-
-Endo-verdict: conflicts-with-drafts
-Endo-change: the record's own "String keys only in the codec" alternative: type checks in SYRUP-ENC-13 and SYRUP-DEC-14, SYRUP-ENC-12's NaN and 0/-0 key examples removed, vector V42 invalid. An "Endo debug" variant would also allow symbol keys.
-
-Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo differs because it follows an older dialect or is narrower than the drafts; the drafts win, so the working choice stands.
+- **String keys only in the codec**: SYRUP-ENC-13 and SYRUP-DEC-14 gain a
+  type check with an error for other keys, SYRUP-ENC-12 loses its NaN and
+  0/-0 examples, and V42 to V44, V56, E7, E9, E10, M34 and M36 become errors.
+  The codec would then reject structs that Notation.md admits for CapTP
+  surrounding data.

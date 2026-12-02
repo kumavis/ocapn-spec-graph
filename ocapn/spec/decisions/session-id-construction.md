@@ -3,38 +3,43 @@ id: session-id-construction
 kind: decision
 status: decided
 affects: [CRYPTO-SID-1, CRYPTO-SID-2]
-sources: [upstream:captp-session-id, crypto#D5, divergences#40]
+sources: [upstream:captp-session-id]
 ---
-# Session ID: raw ASCII "prot0", ascending bytewise order, equal IDs allowed
+# The Session ID is SHA-256(SHA-256(ASCII "prot0" ‖ lower ID ‖ higher ID)), the IDs in ascending unsigned byte order; equal IDs are hashed, not rejected
 
 ## Decision
 
-Session ID = SHA-256(SHA-256("prot0" ‖ lower ‖ higher)) with "prot0" as 5 raw
-bytes and the order unsigned bytewise ascending; equal IDs are computed, not
-rejected. Chosen by the PM (item 40, matching the test suite) and the crypto
-author (D5, mislabelled "owner").
+`sessionId(a, b)` is SHA-256(SHA-256(Q)), where Q is the 69 bytes
+`70 72 6f 74 30` (ASCII `prot0`, 5 raw bytes with no length prefix), then the
+lower of the two Public Identifiers, then the higher, lower and higher by
+syrup `compareBytes`, unsigned and bytewise (CRYPTO-SID-1; vectors D1 to D7).
+So `sessionId(a, b)` and `sessionId(b, a)` are byte-identical. When `a` and
+`b` are equal, Q is `prot0` followed by that ID twice, and no error is
+raised (CRYPTO-SID-2; D8).
 
-Triage: needs-owner — fills a hash-preimage and ordering gap in CapTP's Session ID.
+Reason: the pinned CapTP draft (upstream `captp-session-id`) says "2. Sort
+both IDs based on the resulting octets. 3. Concatinate the Public
+Identifiers in the order determined in step 2. 4. Prepend the string
+"prot0" to the beginning. 5. SHA256 hash the result from step 4. 6. SHA256
+hash the result from step 5." It does not say whether "the string" is
+Syrup-encoded or which way the sort runs; this spec reads it as the 5 raw
+bytes and ascending order. Both peers of a session must compute the same
+bytes, so every peer observes the reading. The ocapn-test-suite (31f0b80)
+uses the same reading, and Endo at endojs/endo 04974c8 (read from source)
+encodes `'prot0'` as 5 raw bytes, sorts the IDs ascending by unsigned bytes
+and hashes equal IDs without error; since both also compute Public
+Identifiers from the same 96-byte preimage (`public-id-preimage-syrup`),
+they compute the same Session ID as this unit. Equal IDs mean a peer
+presented this side's own key; whether that is an error depends on the
+session, which the crypto unit does not see, so it is left to the session
+layer.
 
 ## Alternatives
 
-- **Syrup string `5"prot0` prefix, or descending order**: CRYPTO-SID-1 and
-  table D change. Not chosen: the test suite agrees with the raw reading.
-- **Reject equal IDs**: CRYPTO-SID-2 changes; deferred to the session node.
-
-## Endo
-
-Endo builds the Session ID the same way. `packages/ocapn/src/cryptography.js:33`
-`const sessionIdHashPrefixBytes = textEncoder.encode('prot0');` gives 5 raw bytes. `cryptography.js:178-185`
-sorts with `compareUint8Arrays` (unsigned bytewise, `syrup/compare.js:69-82`):
-`result < 0 ? [peerIdOneBytes, peerIdTwoBytes] : [peerIdTwoBytes, peerIdOneBytes];` and then
-`concatBytes([sessionIdHashPrefixBytes, ...peerIds])`. The result is double-SHA-256 (`cryptography.js:187-188`).
-Equal IDs give `result === 0` and are hashed without error. The caller passes the two Public IDs
-(`packages/ocapn/src/client/handshake.js:218-221`). Those IDs come from Endo's different Public ID
-preimage (see public-id-preimage-syrup), so the Session ID bytes differ from ours even though the
-construction is the same.
-
-Endo-verdict: same
-Endo-change: none (the D table values change only if public-id-preimage-syrup is switched to Endo).
-
-Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo does the same; the working choice stands.
+- **Prefix the Syrup string `5"prot0`**: CRYPTO-SID-1 and table D change;
+  the Session ID then differs from the test suite's and Endo's, and no
+  session with them could agree on it.
+- **Descending order**: CRYPTO-SID-1 and D1 to D7 change, with the same
+  loss.
+- **Reject equal IDs**: CRYPTO-SID-2 changes and D8 throws; the crypto unit
+  would decide a session-level question without knowing the session.

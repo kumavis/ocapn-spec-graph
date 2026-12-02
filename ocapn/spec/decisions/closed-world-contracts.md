@@ -5,36 +5,43 @@ status: decided
 affects: [syrup, crypto, locators, messages]
 sources: []
 ---
-# Closed world: what a contract does not state is outside the contract
+# What a node's contract and requirements do not state is outside the contract, and arguments are assumed to be genuine values of their declared types
 
 ## Decision
 
-Decided by the owner (2026-11-26). A behaviour that a node's Contract and
-Requirements do not state is outside the contract: callers must not depend on
-it and checks must not assert it. This covers the incidental shape of what a
-unit returns (whether an error's `name` is an own property, prototypes of inner
-arrays, reflective detail) and how a unit reads its arguments (which properties
-of an input typed array or options object are read and how, overridden methods,
-objects that only imitate a typed array, the receiver of a method).
+For the syrup, crypto, locators and messages units, a behaviour that the
+node's Contract and Requirements do not state is outside the contract:
+callers must not depend on it and checks must not assert it. This covers:
 
-The owner's reason for the second half: these units are called by our own
-layers (netlayer, session), never by guest code, so hardening them against
-hostile argument objects is superfluous. Arguments are assumed to be genuine
-values of their declared TypeScript types.
+- the incidental shape of what a unit returns: whether an error's `name` is
+  an own property, the prototypes and key order of returned objects and
+  inner arrays where no requirement states them, and other reflective
+  detail;
+- how a unit reads its arguments: which properties of an input typed array
+  or options object are read and how, overridden methods, getters, `Proxy`
+  objects, objects that only imitate a typed array, inherited properties,
+  detached or shared buffers, and the receiver of a method.
 
-To revisit when a node's surface IS reachable by guest code (the runtime's
-object and promise API): there, how arguments are read becomes a real property
-and needs its own requirements.
+Arguments are assumed to be genuine values of their declared TypeScript
+types. The few argument faults a unit does detect, and the error each gets,
+are listed in its node's Throws rule (`runtime-argument-checks`).
 
-An adversary's "unpinned behaviour" finding now counts only when a caller could
-reasonably depend on the behaviour; the owner then chooses to pin it or leave
-it outside. Contradictions, code faults and check gaps are unaffected.
+Reason: only this implementation's own layers (netlayers, sessions) call
+these units; no guest code can reach them, so no caller can hand them a
+hostile imitation of a declared type, and hardening against one would add
+code and checks that no caller can observe. Without the rule, every detail
+of a result's shape that no requirement mentions would be a gap, and each
+node would carry a list of exclusions that could never be complete. The
+rule assumes that guest code cannot call the unit: for a unit whose surface
+guest code can reach, such as a runtime's object and promise API, how
+arguments are read is observable and needs requirements of its own.
 
 ## Alternatives
 
-- **Open world** (the previous rule in spec/README.md: "anything a caller could
-  depend on that is not stated is a spec gap"): every incidental detail is a
-  hole, and each node grows an incomplete list of exclusions. Rejected.
-- **Closed world for returned shapes, plus a constraint on how inputs are
-  read** (intrinsics only, no method calls on arguments): the PM's proposal.
-  Rejected by the owner as superfluous for units no guest code can call.
+- **Open world: anything a caller could depend on that is not stated is a
+  gap**: every incidental detail of every node becomes a hole to resolve,
+  and each node grows a list of exclusions.
+- **Closed world for returned shapes, plus a constraint on how arguments are
+  read (intrinsics only, no method calls on arguments)**: every unit gains
+  code and checks guarding against hostile argument objects, which no
+  caller of these units can supply.

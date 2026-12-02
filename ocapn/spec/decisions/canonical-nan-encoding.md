@@ -3,35 +3,42 @@ id: canonical-nan-encoding
 kind: decision
 status: decided
 affects: [SYRUP-ENC-4, SYRUP-ENC-12]
-sources: [upstream:model-float64, upstream:notation-float64, syrup#D5, divergences#8]
+sources: [upstream:model-float64, upstream:notation-float64]
 ---
-# Every NaN encodes as 7ff8000000000000
+# encode writes every NaN as the 9 bytes D 7f f8 00 00 00 00 00 00
 
 ## Decision
 
-Whatever its sign or payload, a NaN is encoded as the canonical bytes, so two
-NaN struct keys are duplicates. Chosen by the PM (item 8) and the syrup author
-(D5); Model.md only "encourages" a canonical NaN.
+`encode` writes every `number` that is a NaN, whatever its sign bit and
+payload bits, as exactly `D 7f f8 00 00 00 00 00 00` (SYRUP-ENC-4; vectors
+V11, E3, E4). Two NaN keys in one struct therefore have byte-identical
+encoded keys, and `encode` throws `DUPLICATE_KEY` (SYRUP-ENC-12; vector E9).
+Every other `number`, -0 included, keeps its exact bits (SYRUP-ENC-3).
 
-Triage: needs-owner — goes beyond Model.md's "encourages" and fixes the bytes emitted for every NaN.
+Reason: Model.md (upstream `model-float64`) says "OCapN collapses the complete
+set of NaN values to a single abstract NaN" and "we encourage use of a
+canonical representation for NaN. Concretely, the canonical NaN is
+`0x7ff8_0000_0000_0000`"; Notation.md (upstream `notation-float64`) gives
+`nan` as the bytes `44 7f f8 00 00 00 00 00 00`. With one encoding for the one
+abstract NaN, the decoder can accept exactly that pattern
+(`reject-noncanonical-nan`) and still decode everything `encode` writes, so
+SYRUP-DEC-17 holds in both directions and a signature over a value containing
+a NaN covers the same bytes on both sides. The output does not depend on
+which NaN payload the JS engine happens to hold, which it may change when it
+reads or stores a float. The choice goes beyond the pinned text, which only
+encourages the canonical NaN, and every peer observes it: a NaN this unit
+sends always arrives as those 8 bytes. The ocapn-test-suite's reference
+encoder (`contrib/syrup.py` at 31f0b80) keeps a NaN's payload, so for a NaN
+with a payload its bytes differ from this unit's (vectors E3, E4). Endo's
+Syrup encoder at endojs/endo 04974c8 (read from source) writes every NaN as
+the canonical bytes, and Endo's decoder rejects every other NaN pattern, so
+the NaNs this unit sends are accepted there.
 
 ## Alternatives
 
-- **Preserve NaN payload bits on encode**: SYRUP-ENC-4 changes and
-  SYRUP-ENC-12's NaN-duplicate example no longer holds; JS engines may
-  canonicalise payloads anyway. Not chosen.
-
-## Endo
-
-Endo's encoder writes every NaN as the canonical bytes: `packages/ocapn/src/syrup/encode.js:37`
-`const NAN64 = new Uint8Array([0x7f, 0xf8, 0, 0, 0, 0, 0, 0]);` and `encode.js:106-108`
-`} else if (Number.isNaN(value)) { // Canonicalize NaN  bufferWriter.write(NAN64);`. The OCapN
-passable path uses this writer for every JS `number` (`packages/ocapn/src/codecs/passable.js:200`
-`number: AtomCodecs.float64,`). The same branch also collapses -0 to +0
-(`encode.js:103-105` `if (value === 0) { // Canonicalize 0  bufferWriter.writeFloat64(0, false);`).
-That is a separate point: Model.md says "OCapN preserves the distinction between +0 and -0".
-
-Endo-verdict: same
-Endo-change: none for NaN. (The -0 collapse does not match SYRUP-ENC-12's "0 and -0 are distinct keys" or Model.md; this is reported separately.)
-
-Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo does the same; the working choice stands.
+- **Keep the NaN's sign and payload bits**: SYRUP-ENC-4 encodes the bits as
+  given, E3 and E4 write `7ff8000000000001` and `fff8000000000000`, E9
+  encodes instead of throwing, and SYRUP-ENC-12 loses its NaN example. The
+  decoder rejects those patterns (SYRUP-DEC-8), so `decode(encode(v))` would
+  fail for such a NaN and SYRUP-DEC-17 would break, and the bytes written
+  would depend on the payload the engine keeps.
