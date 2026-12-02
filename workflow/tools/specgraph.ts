@@ -54,7 +54,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CheckResult, TargetCommand, UnitView } from './target-api.ts';
-import { DEFAULT_TARGET, type Target, evidenceDirs, targetNamed, targetNames, targetOf, targets } from './targets.ts';
+import { type ProjectTargets, type Target, builtinTargets, evidenceDirs, loadProjectTargets, targetNamed, targetOf } from './targets.ts';
 import type { TlaConfig } from './tla/tla.ts';
 
 // ---------------------------------------------------------------------------
@@ -235,6 +235,10 @@ export interface Spec {
   sources: Map<string, UpstreamSource> | null;
   /** Thresholds, from spec/config.json over the defaults. */
   selective: SelectiveThresholds;
+  /** The targets the project uses (spec/config.json "targets"; the built-in ones when it names none). */
+  targetList: readonly Target[];
+  /** The target of a node without `target:` (null: the config declares targets but no default). */
+  defaultTarget: string | null;
   /** Each target's settings (its loadConfig of spec/config.json under its name), by target name. */
   targetConfig: Map<string, unknown>;
   /** The tla target's settings (compatibility, until callers read targetConfig: tests read it). */
@@ -654,7 +658,7 @@ export function inScope(c: ConstraintNode, id: string, target: string): boolean 
 }
 
 /** The target of unit `id` (its node's, or ts for a unit without a node). */
-export const unitTarget = (spec: Spec, id: string): string => spec.nodes.get(id)?.target ?? DEFAULT_TARGET;
+export const unitTarget = (spec: Spec, id: string): string => spec.nodes.get(id)?.target ?? spec.defaultTarget ?? '';
 
 /**
  * A frontmatter flow mapping, `{ key: value, key: [a, b] }`: values are single words, quoted
@@ -704,6 +708,10 @@ export function parseFlowMapping(s: string): { map: Map<string, string | string[
 
 export function loadSpec(root: string): Spec {
   const errors: Issue[] = [];
+  const project: ProjectTargets = loadProjectTargets(root);
+  const tlist = project.list;
+  const names = tlist.map((t) => t.name);
+  const named = (name: string): Target => targetNamed({ targetList: tlist, defaultTarget: project.defaultTarget }, name);
   const warnings: Issue[] = [];
   const nodes = new Map<string, BehaviourNode>();
   const constraints = new Map<string, ConstraintNode>();
@@ -754,18 +762,18 @@ export function loadSpec(root: string): Spec {
       errors.push({ file, line: 1, message: `'world' must be closed or open (got ${JSON.stringify(worldV)})` });
     }
     const targetV = fm.get('target');
-    let target: string = DEFAULT_TARGET;
+    let target: string = project.defaultTarget ?? '';
     if (targetV !== undefined) {
-      const t = targetNames().find((x) => x === targetV);
-      if (t === undefined) errors.push({ file, line: 1, message: `'target' must be one of ${targetNames().join(' | ')} (got ${JSON.stringify(targetV)})` });
+      const t = names.find((x) => x === targetV);
+      if (t === undefined) errors.push({ file, line: 1, message: `'target' must be one of ${names.join(' | ')} (got ${JSON.stringify(targetV)})` });
       else target = t;
-    }
+    } else if (project.defaultTarget === null) errors.push({ file, line: 1, message: `no 'target', and spec/config.json names no "defaultTarget"` });
     // The keys each target reads from a node's frontmatter (every node's: a key on a node of
     // another target is still read, then refused).
     const keys = new Map<string, unknown>();
-    for (const t of targets()) for (const [k, v] of t.readNodeKeys?.(fm, (message) => errors.push({ file, line: 1, message })) ?? []) keys.set(k, v);
-    const own = targetNamed(target);
-    for (const t of targets()) {
+    for (const t of tlist) for (const [k, v] of t.readNodeKeys?.(fm, (message) => errors.push({ file, line: 1, message })) ?? []) keys.set(k, v);
+    const own = named(target);
+    for (const t of tlist) {
       if (t === own) continue;
       for (const k of Object.keys(t.nodeKeys ?? {})) {
         if (fm.has(k) && own.nodeKeys?.[k] === undefined) errors.push({ file, line: 1, message: `'${k}' applies to a node with target: ${t.name} only` });
@@ -818,14 +826,15 @@ export function loadSpec(root: string): Spec {
       if (sc !== 'all') errors.push({ file: d.file, line: 1, message: "'scope' must be 'all' or a list of node ids" });
     } else scope = sc;
     const tv = d.fm.get('targets');
-    let targets: string[] = [DEFAULT_TARGET];
+    let targets: string[] = project.defaultTarget !== null ? [project.defaultTarget] : [];
+    if (tv === undefined && project.defaultTarget === null) errors.push({ file: d.file, line: 1, message: `no 'targets', and spec/config.json names no "defaultTarget"` });
     if (tv !== undefined) {
-      if (typeof tv === 'string' || tv.length === 0) errors.push({ file: d.file, line: 1, message: `'targets' must be a non-empty list of ${targetNames().join(', ')}, e.g. [${DEFAULT_TARGET}]` });
+      if (typeof tv === 'string' || tv.length === 0) errors.push({ file: d.file, line: 1, message: `'targets' must be a non-empty list of ${names.join(', ')}, e.g. [${project.defaultTarget ?? names[0] ?? ''}]` });
       else {
         targets = [];
         for (const t of tv) {
-          const known = targetNames().find((x) => x === t);
-          if (known === undefined) errors.push({ file: d.file, line: 1, message: `'targets' names unknown target '${t}' (expected ${targetNames().join(', ')})` });
+          const known = names.find((x) => x === t);
+          if (known === undefined) errors.push({ file: d.file, line: 1, message: `'targets' names unknown target '${t}' (expected ${names.join(', ')})` });
           else if (!targets.includes(known)) targets.push(known);
         }
       }
@@ -852,7 +861,7 @@ export function loadSpec(root: string): Spec {
   }
 
   // depends / scope references, and the targets' checks of their keys.
-  const spec0 = { root, nodes, constraints, requirements } as unknown as Spec; // narrow: validateNode reads nodes, constraints and requirements only
+  const spec0 = { root, nodes, constraints, requirements, targetList: tlist, defaultTarget: project.defaultTarget } as unknown as Spec; // narrow: validateNode reads nodes, constraints and requirements only
   for (const n of nodes.values()) {
     for (const d of n.depends) {
       const dn = nodes.get(d);
@@ -861,14 +870,14 @@ export function loadSpec(root: string): Spec {
         errors.push({ file: n.file, line: 1, message: `depends on '${d}', which is ${what}` });
       } else if (dn.target !== n.target) {
         // Across targets: the dependant's target decides, then the dependency's; neither says: refused.
-        const asked = [targetNamed(n.target), targetNamed(dn.target)].filter((t) => t.dependencyError !== undefined);
+        const asked = [named(n.target), named(dn.target)].filter((t) => t.dependencyError !== undefined);
         const why = asked.length === 0
           ? `depends on '${d}', a ${dn.target} unit: a ${n.target} unit may depend on ${n.target} units only`
           : asked.map((t) => t.dependencyError?.(n, dn) ?? null).find((x) => x !== null) ?? null;
         if (why !== null) errors.push({ file: n.file, line: 1, message: why });
       }
     }
-    for (const t of targets()) t.validateNode?.(n, spec0, (message) => errors.push({ file: n.file, line: 1, message }));
+    for (const t of tlist) t.validateNode?.(n, spec0, (message) => errors.push({ file: n.file, line: 1, message }));
   }
   for (const c of constraints.values()) {
     if (c.scope !== 'all') {
@@ -1058,8 +1067,10 @@ export function loadSpec(root: string): Spec {
       if (!sources.has(repo)) errors.push({ file: u.file, line: 1, message: `'source' names repository '${repo}', which is not listed in spec/sources.json` });
     }
   }
-  const selective = loadSelective(root, errors);
-  const targetConfig = loadTargetConfigs(root, errors);
+  // The project's targets: errors of loading them, after the config's own (loadSelective).
+  const selective = loadSelective(root, errors, project);
+  errors.push(...project.errors);
+  const targetConfig = loadTargetConfigs(root, errors, tlist);
   const tla = targetConfig.get('tla') as TlaConfig; // narrow: the tla target's loadConfig returns a TlaConfig
 
   for (const dec of decisions.values()) {
@@ -1177,7 +1188,7 @@ export function loadSpec(root: string): Spec {
     }
   }
 
-  return { root, nodes, constraints, requirements, decisions, upstream, holes, sources, selective, targetConfig, tla, uncovered, errors, warnings, notes, order, units };
+  return { root, nodes, constraints, requirements, decisions, upstream, holes, sources, selective, targetList: tlist, defaultTarget: project.defaultTarget, targetConfig, tla, uncovered, errors, warnings, notes, order, units };
 }
 
 const SOURCE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -1236,7 +1247,7 @@ export function loadSources(root: string, errors: Issue[]): Map<string, Upstream
 }
 
 /** Thresholds from spec/config.json (`{ "selective": { ... } }`) over the defaults. */
-export function loadSelective(root: string, errors: Issue[]): SelectiveThresholds {
+export function loadSelective(root: string, errors: Issue[], project: ProjectTargets = loadProjectTargets(root)): SelectiveThresholds {
   const file = 'spec/config.json';
   const r = readJsonFile(root, file, errors);
   const out: SelectiveThresholds = { ...DEFAULT_SELECTIVE };
@@ -1246,8 +1257,9 @@ export function loadSelective(root: string, errors: Issue[]): SelectiveThreshold
     errors.push({ file, line: 0, message: 'must be an object: { "selective": { ... } }' });
     return out;
   }
-  const keys = ['selective', ...targets().filter((t) => t.loadConfig !== undefined).map((t) => t.name)];
-  for (const k of Object.keys(v)) if (!keys.includes(k)) errors.push({ file, line: 0, message: `unknown key '${k}' (expected ${keys.join(', ')})` });
+  // The keys of a project that declares its targets: also targets and defaultTarget; settings go under a target's name.
+  const keys = ['selective', ...(project.declared ? ['targets', 'defaultTarget'] : []), ...project.list.filter((t) => t.loadConfig !== undefined).map((t) => t.name)];
+  for (const k of Object.keys(v)) if (!keys.includes(k) && !(k === 'defaultTarget' && !project.declared)) errors.push({ file, line: 0, message: `unknown key '${k}' (expected ${keys.join(', ')})` });
   const sel = v['selective'];
   if (sel === undefined) return out;
   if (!isPlainObject(sel)) {
@@ -1272,7 +1284,7 @@ export function loadSelective(root: string, errors: Issue[]): SelectiveThreshold
 }
 
 /** Each target's settings: its loadConfig of spec/config.json under its name (JSON errors are loadSelective's to report). */
-function loadTargetConfigs(root: string, errors: Issue[]): Map<string, unknown> {
+function loadTargetConfigs(root: string, errors: Issue[], tlist: readonly Target[]): Map<string, unknown> {
   const file = 'spec/config.json';
   let v: unknown;
   try {
@@ -1281,7 +1293,7 @@ function loadTargetConfigs(root: string, errors: Issue[]): Map<string, unknown> 
     v = undefined;
   }
   const out = new Map<string, unknown>();
-  for (const t of targets()) {
+  for (const t of tlist) {
     if (t.loadConfig === undefined) continue;
     const r = t.loadConfig(isPlainObject(v) ? v[t.name] : undefined, root);
     for (const message of r.errors) errors.push({ file, line: 0, message });
@@ -2078,7 +2090,7 @@ export function checkUnits(spec: Spec, ids: string[], runUnitTests = true, opts:
   }
   const done = new Map<string, UnitCheck>();
   for (const [t, tids] of byTarget) {
-    const target = targetNamed(t);
+    const target = targetNamed(spec, t);
     const traced = TRACE_IDS.some((x) => target.mechanised[x] !== undefined);
     const views = tids.map((id) => unitView(spec, id));
     // The core reads the citations once and lends them to the target's findings.
@@ -2111,7 +2123,7 @@ export function checkUnits(spec: Spec, ids: string[], runUnitTests = true, opts:
       // Another target's evidence directory in this unit would be files outside every check.
       const foreign = evidenceDirs().filter((d) => !target.evidenceDirs.includes(d) && fs.existsSync(path.join(v.dir, d)));
       if (foreign.length > 0) {
-        const owners = (d: string): string => targets().filter((x) => x.evidenceDirs.includes(d)).map((x) => x.name).join(' or ');
+        const owners = (d: string): string => spec.targetList.filter((x) => x.evidenceDirs.includes(d)).map((x) => x.name).join(' or ');
         results.push({ id: 'LAYOUT', constraint: '-', status: 'fail', how: 'evidence directories belong to other targets', findings: foreign.map((d) => ({ file: `gen/${id}/${d}/`, line: 0, message: `${d}/ is the evidence of a ${owners(d)} unit; a ${target.name} unit has none (its files would be outside every check)` })) });
       }
       for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
@@ -2239,7 +2251,7 @@ function tracePath(spec: Spec, arg: string, cwd: string) {
     // other file, by the first target that reads it on its own.
     const own = unit !== '' && targetOf(spec, unit).traceFile === undefined ? analyzeUnit(spec, unit, false).find((x) => x.abs === abs) : undefined;
     const alone = (): FileAnalysis | undefined => {
-      for (const t of targets()) {
+      for (const t of spec.targetList) {
         const r = t.traceFile?.(abs, rel, inCheck);
         if (r) return r;
       }
@@ -2819,11 +2831,11 @@ const CORE_USAGE = `usage: specgraph [--root <dir>] [--json] <command>
   fetch-upstream [name...]    clone each source of spec/sources.json at its pinned commit into .upstream/<name>/`;
 
 /** The usage text: the core's commands, then the targets'. */
-const usage = (): string => [CORE_USAGE, ...targets().flatMap((t) => Object.values(t.commands ?? {}).map((c) => c.usage))].join('\n');
+const usage = (list: readonly Target[] = builtinTargets()): string => [CORE_USAGE, ...list.flatMap((t) => Object.values(t.commands ?? {}).map((c) => c.usage))].join('\n');
 
 /** The command `name` a target adds, and its target; null when none does. */
-function targetCommand(name: string): TargetCommand | null {
-  for (const t of targets()) {
+function targetCommand(name: string, list: readonly Target[]): TargetCommand | null {
+  for (const t of list) {
     const c = t.commands?.[name];
     if (c !== undefined) return c;
   }
@@ -2843,7 +2855,7 @@ const COMMAND_FLAGS: Record<string, string[]> = {
 };
 
 /** The flags a command takes: the core's, or those of a target's command. */
-const commandFlags = (cmd: string): readonly string[] => COMMAND_FLAGS[cmd] ?? targetCommand(cmd)?.flags ?? [];
+const commandFlags = (cmd: string, list: readonly Target[]): readonly string[] => COMMAND_FLAGS[cmd] ?? targetCommand(cmd, list)?.flags ?? [];
 
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
@@ -2887,10 +2899,10 @@ function targetNotes(spec: Spec, id: string): string[] {
   const n = spec.nodes.get(id);
   if (!n) return [];
   const out: string[] = [];
-  const own = targetNamed(n.target);
+  const own = targetNamed(spec, n.target);
   const mine = own.statusNotes?.(n, spec);
-  if (n.target !== DEFAULT_TARGET) out.push(`target ${n.target}${mine?.target !== undefined ? `; ${mine.target}` : ''}`);
-  for (const t of targets()) out.push(...((t === own ? mine : t.statusNotes?.(n, spec))?.notes ?? []));
+  if (n.target !== spec.defaultTarget) out.push(`target ${n.target}${mine?.target !== undefined ? `; ${mine.target}` : ''}`);
+  for (const t of spec.targetList) out.push(...((t === own ? mine : t.statusNotes?.(n, spec))?.notes ?? []));
   return out;
 }
 
@@ -2993,7 +3005,7 @@ export interface CommandContext {
 }
 
 /** Commands that run their child processes in parallel or download, so only `runAsync` runs them: mutate, compare and the targets' asynchronous commands. */
-const isAsyncCommand = (cmd: string): boolean => cmd === 'mutate' || cmd === 'compare' || targetCommand(cmd)?.async === true;
+const isAsyncCommand = (cmd: string, list: readonly Target[]): boolean => cmd === 'mutate' || cmd === 'compare' || targetCommand(cmd, list)?.async === true;
 
 /**
  * The CLI: `mutate` and `compare` (own modules, asynchronous), every other command through
@@ -3016,16 +3028,18 @@ export async function runAsync(argv: string[], cwd: string = process.cwd(), opts
   }
   const at = rest.findIndex((a) => !a.startsWith('--'));
   const cmd = at < 0 ? undefined : rest[at];
-  if (cmd === undefined || !isAsyncCommand(cmd)) return run(argv, cwd);
+  const project = loadProjectTargets(root).list;
+  if (cmd === undefined || !isAsyncCommand(cmd, project)) return run(argv, cwd);
   if (!fs.existsSync(path.join(root, 'spec'))) return { code: 2, stdout: '', stderr: `no spec/ directory under ${root}\n` };
   const ctx: CommandContext = { root, json, cwd, args: rest.filter((_, i) => i !== at), progress: opts.progress ?? (() => undefined) };
-  const own = targetCommand(cmd);
+  const own = targetCommand(cmd, project);
   if (own !== null) return own.run(ctx, opts.extra ?? {}, () => loadSpec(root), new Map());
   // A command a unit's target lacks the capability for is refused before anything runs.
   const unit = ctx.args[0];
   if (unit !== undefined && !unit.startsWith('--')) {
-    const node = loadSpec(root).nodes.get(unit);
-    const t = node ? targetNamed(node.target) : null;
+    const spec = loadSpec(root);
+    const node = spec.nodes.get(unit);
+    const t = node ? targetNamed(spec, node.target) : null;
     if (t !== null && (t.tree === undefined || (cmd === 'mutate' && t.mutation === undefined))) return { code: 2, stdout: '', stderr: `${cmd} ${unit}: ${cmd} is not yet supported for target ${t.name}\n` };
   }
   if (cmd === 'mutate') return (await import('./mutate.ts')).mutateCommand(ctx, opts.extra ?? {});
@@ -3063,8 +3077,9 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     else pos.push(a);
   }
   const [cmd, ...args] = pos;
-  if (cmd !== undefined && isAsyncCommand(cmd)) return { code: 2, stdout: '', stderr: `'${cmd}' runs its processes in parallel: call runAsync (the CLI does)\n` };
-  const badFlags = [...flags].filter((f) => !commandFlags(cmd ?? '').includes(f));
+  const project = loadProjectTargets(root).list;
+  if (cmd !== undefined && isAsyncCommand(cmd, project)) return { code: 2, stdout: '', stderr: `'${cmd}' runs its processes in parallel: call runAsync (the CLI does)\n` };
+  const badFlags = [...flags].filter((f) => !commandFlags(cmd ?? '', project).includes(f));
   if (badFlags.length > 0) return { code: 2, stdout: '', stderr: `unknown option ${badFlags.join(', ')} for '${cmd ?? ''}'\n${usage()}\n` };
   const done = (code: number): RunResult => ({ code, stdout: out.length ? out.join('\n') + '\n' : '', stderr: err.length ? err.join('\n') + '\n' : '' });
   if (cmd === undefined) return { code: 2, stdout: '', stderr: usage() + '\n' };
@@ -3083,7 +3098,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       out.push(JSON.stringify({
         nodes: statuses.map((s) => {
           const n = spec.nodes.get(s.id);
-          return { ...s, world: n?.world ?? 'closed', target: n?.target ?? DEFAULT_TARGET, models: n?.models ?? [], modelledBy: modelledBy(spec, s.id), checkedOnly: n?.checkedOnly ?? [], depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0, requirementIds: n?.requirements.map((r) => r.id) ?? [] };
+          return { ...s, world: n?.world ?? 'closed', target: n?.target ?? spec.defaultTarget, models: n?.models ?? [], modelledBy: modelledBy(spec, s.id), checkedOnly: n?.checkedOnly ?? [], depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0, requirementIds: n?.requirements.map((r) => r.id) ?? [] };
         }),
         constraints: [...spec.constraints.values()].map((c) => ({ id: c.id, scope: c.scope, targets: c.targets, hash: c.hash, requirements: c.requirements.map((r) => r.id) })),
         order: spec.order,
@@ -3812,7 +3827,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     return done(0);
   }
 
-  const own = targetCommand(cmd);
+  const own = targetCommand(cmd, spec.targetList);
   if (own !== null) {
     const r = own.run({ root, json, cwd, args, progress: () => undefined }, {}, () => spec, options);
     return 'then' in r ? { code: 2, stdout: '', stderr: `'${cmd}' runs asynchronously: call runAsync (the CLI does)\n` } : r;
@@ -3836,10 +3851,11 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
 
 const invokedPath = process.argv[1];
 if (invokedPath !== undefined && fs.existsSync(invokedPath) && fs.realpathSync(invokedPath) === fs.realpathSync(fileURLToPath(import.meta.url))) {
-  // Not a top-level await: mutate.ts and compare.ts import this module, which must have finished evaluating.
-  void runAsync(process.argv.slice(2), process.cwd(), { progress: (line) => process.stderr.write(`${line}\n`) }).then((r) => {
+  // Not a top-level await, and not before this module has finished evaluating: mutate.ts,
+  // compare.ts and the target modules spec/config.json names (loaded with require) import it.
+  setImmediate(() => void runAsync(process.argv.slice(2), process.cwd(), { progress: (line) => process.stderr.write(`${line}\n`) }).then((r) => {
     process.stdout.write(r.stdout);
     process.stderr.write(r.stderr);
     process.exitCode = r.code;
-  });
+  }));
 }

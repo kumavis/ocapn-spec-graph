@@ -1,0 +1,7 @@
+{
+  "targets": {
+    "ts": "../workflow/tools/ts/target.ts",
+    "tla": "../workflow/tools/tla/target.ts"
+  },
+  "defaultTarget": "ts"
+}
