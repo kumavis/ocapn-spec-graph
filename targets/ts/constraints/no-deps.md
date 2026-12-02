@@ -2,6 +2,7 @@
 id: no-deps
 kind: constraint
 scope: all
+targets: [ts]
 check: imports
 ---
 # No runtime dependencies

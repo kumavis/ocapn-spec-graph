@@ -5,19 +5,13 @@ says how units of one language or formalism are built and checked; a node
 names it with `target:`. This is for whoever writes a target: what it must
 provide and why, what is optional, and how a project declares it. The
 reference targets, `targets/ts/README.md` and `targets/tla/README.md`, are
-worked examples of every point below.
+worked examples of every point below; the example target
+`examples/text-target/` is a small one, walked through at the end.
 
-**Reference tool status.** The reference tool in `tools/` implements this
-protocol. In this version the two reference targets, `ts` and `tla`, are
-still built into the tool; their documents, briefs and constraint libraries
-are already separate, under `targets/`. Moving their code out behind the
-interface in `WRITING-TARGETS.md` is in progress, and until it lands a
-project cannot yet add a target of its own without changing the tool.
-
-The interface below, and what the core does with it, are the designed ones:
-the tool does not load external targets yet, nor read `targets` or
-`defaultTarget` from `spec/config.json`. Where today's tool behaves
-differently, this document says so.
+The tool loads the targets a project names in its `spec/config.json` and no
+other; it has none built in. A target is a module that implements the
+interface in `tools/target-api.ts` ("The interface", below); writing one
+needs no change to the tool.
 
 ## What stays in the core
 
@@ -83,10 +77,18 @@ its own (the `tla` target's `TLA-7`).
 - **Contract**: read the `## Contract` section for its own checks (the `ts`
   target holds the unit's exported names to the declared ones); absent, the
   contract is prose.
-- **Dependencies between targets**: which targets its units may depend on;
-  absent, only its own. The reference targets keep code and models apart.
-- **Status notes** ("modelled by <unit>"); **settings** from its key in
+- **Dependencies between targets**: whether a unit may depend on a unit of
+  another target, as the message that refuses it (asked of the dependant's
+  target, then of the dependency's); absent on both, only units of the same
+  target. The reference targets keep code and models apart.
+- **Status notes** ("modelled by <unit>"), **status fields** that
+  `status --json` adds to each node, and **trace notes** that `trace <ID>`
+  prints under a requirement; **settings** from its key in
   `spec/config.json`; a **file outside any unit** for `trace <path>`.
+- **Added checks**: check files that may be added after a red-first run
+  and still let the selective lock through (the killing checks of mutation
+  gaps, `adv-` files for the `ts` target); absent, no check file may be
+  added.
 
 ## Optional capabilities
 
@@ -94,7 +96,7 @@ its own (the `tla` target's `TLA-7`).
 |---|---|---|
 | tree | prepares a copy of the project to run a unit's checks in (the `ts` target copies its project files and links its packages) | refuses `mutate` and `compare` (exit 2) |
 | mutation | operator names; mechanical mutants of implementation files, never on citations, with stable positions; whether a mutated file is well formed and whether the unit loads | refuses `mutate`; prints no mutation warnings at lock; `lock --selective` rests on red-first and the full check, and says so |
-| comparison | the name of its cases file in `check/`; a job that runs the cases and writes `[{ name, ids, outcome }]` with canonical outcomes; optionally a bench job | runs cross-checks B and C when it has a tree, and skips A and the bench with a note (designed; in this version `compare` refuses a unit of a target without comparison, exit 2) |
+| comparison | the name of its cases file in `check/`; a job that runs the cases and writes `{ cases: [{ name, ids, out }] }` with canonical outcomes; optionally a bench job | runs cross-checks B and C when it has a tree, and skips A and the bench with a note |
 | commands | commands of its own (`fetch-tools`, `diagram`) | — |
 
 Their evidence uses the protocol's records (`mutation.json`,
@@ -112,16 +114,42 @@ A project names the targets it uses in `spec/config.json`:
 }
 ```
 
-`targets` maps a name, the one nodes and constraints use, to a module path
-resolved against the spec root. `defaultTarget` is the target of a node
-without `target:` and of a constraint without `targets:`; it is required when
-any omits them. A top-level key equal to a target's name is that target's
-settings. Errors name the cause: an unknown target in a node, a module that
-fails to load, two targets claiming one command or evidence directory. A
-target is copied into the repository like the tool, never installed as a
-package under `node_modules` (the runtime refuses to strip types there); it
-imports nothing of the core at run time, only types, and receives what it
-needs from the host.
+`targets` maps a name, the one nodes and constraints use (lowercase letters,
+digits and hyphens, starting with a letter), to a module path resolved
+against the spec root. `defaultTarget` is the target of a node without
+`target:` and of a constraint without `targets:`; it is required when any
+omits them (`no 'target', and spec/config.json names no "defaultTarget"`). A
+top-level key equal to a target's name is that target's settings, passed to
+its `loadConfig`.
+
+**Loading.** For each entry the tool loads the module synchronously (so a
+target may not use top-level await), calls its default export, a
+`TargetFactory`, with the host and the name, and checks the result. Each
+refusal is an error of `spec/config.json` that starts
+`target '<name>': ` and names the cause: the module does not exist, is under
+`node_modules` (the runtime does not strip types there: copy the target into
+the repository, as for `workflow/`), fails to load (the first line of the
+error, such as a missing package), has no default export that makes the
+target, implements another `api` version than `TARGET_API`, or calls itself
+by another `name` than the config gives it; and the errors its factory
+returns. Two targets claiming one command or evidence directory, and a
+`defaultTarget` that is not a loaded target, are errors too. A node whose
+target is not configured is a graph error (`no target named '<x>' is
+configured (spec/config.json "targets")`); with no `targets` at all, every
+node is one (`no target is configured …`), and the commands that run a
+unit's target refuse.
+
+**What a target gets from the core.** A target imports nothing of the core
+at run time: it imports `tools/target-api.ts` with `import type` only (that
+module re-exports the core types a target needs: `BehaviourNode`, `Spec`,
+`FileAnalysis`, `Citation`, `Finding`, `CommandContext`, `RunResult` and
+others), and writes `api: 1` rather than importing `TARGET_API`. The
+services it needs come through the `host` its factory receives: running a
+process under the supervisor (synchronously, asynchronously, or a batch at a
+given concurrency), a unit's files, the requirement ID syntax and its
+parser, `sha256`, `listFiles`, `relTo` and `cmp`. Small pure helpers it
+keeps its own copies of. The tool's tests check this
+(`tools/check/separation.test.ts`).
 
 ## Briefs
 
@@ -135,69 +163,180 @@ writer and model adversary). Its README lists, per role, which it supplies.
 ## The interface
 
 The type is the tool's API, and the tool is written in the language of the
-`ts` target, so it is shown in that language; a target need not be.
+`ts` target, so it is shown in that language; a target's module is written
+in it too, since the tool loads it, but the units it builds need not be.
+The block abridges the comments of `tools/target-api.ts`, which is the
+definition; the core types it re-exports are summarised at the end.
 
 Illustration (target `ts`):
 
 ```ts
 // workflow/tools/target-api.ts — imported by targets with `import type` only.
 export const TARGET_API = 1;
-export type TargetFactory = (host: Host, name: string, config: unknown) => Target | { errors: string[] };
+export type TargetFactory = (host: Host, name: string) => Target | { errors: string[] };
 export interface Target {
-  readonly api: typeof TARGET_API;           // refused at load when it differs
+  readonly api: typeof TARGET_API;           // refused at load when it differs (a target writes `api: 1`)
+  readonly name: string;                     // the name the config gives it; refused when it differs
   readonly description: string;              // one line, for status and --help
   readonly runner: string;                   // how checks run, for the report
+  readonly runnerInRecords?: boolean;        // whether `check --json` run records name the runner
   readonly evidenceDirs: readonly string[];  // unit-relative dirs the target writes, never hashed
   readonly constraintLibrary: string;        // dir (relative to the module) of its constraint files
-  readonly mechanised: Readonly<Record<string, string>>; // requirement ID → how this target checks it
+  readonly mechanised: Readonly<Record<string, string>>; // requirement ID → how; others in scope are manual
+  // Nodes
   readonly nodeKeys?: Readonly<Record<string, NodeKey>>;
-  validateNode?(node: NodeView, graph: GraphView): Issue[];
+  readNodeKeys?(fm: ReadonlyMap<string, string | string[]>, report: (message: string) => void): Map<string, unknown>;
+  validateNode?(node: BehaviourNode, spec: Spec, report: (message: string) => void): void;
   contract?(section: { text: string; line: number }): { names: string[]; errors: string[] };
-  mayDepend?(dependencyTarget: string): boolean;          // absent: same target only
-  statusNotes?(node: NodeView, graph: GraphView): string[];
-  analyze(unit: UnitView, opts: { scan: boolean }): FileAnalysis[];         // citations + findings per file
-  readonly citationForms: { impl: string; none: string; check: string };  // for core messages
-  traceFile?(abs: string, rel: string): FileAnalysis | null;             // a path outside any unit
+  dependencyError?(dependant: BehaviourNode, dependency: BehaviourNode): string | null; // null: allowed
+  statusNotes?(node: BehaviourNode, spec: Spec): { target?: string; notes: string[] };
+  statusFields?(node: BehaviourNode, spec: Spec): Record<string, unknown>;       // status --json, after `target`
+  traceNotes?(node: BehaviourNode, requirementId: string, spec: Spec): string[]; // under a requirement in trace
+  readonly addedChecks?: { allows(rel: string): boolean; files: string; added: string };
+  // Traceability (both directions)
+  analyze(unit: UnitView, opts: { scan: boolean }): FileAnalysis[];   // citations + findings per file
+  readonly citationForms: CitationForms;                               // words of the core's messages
+  traceFile?(abs: string, rel: string, inCheck: boolean): FileAnalysis | null; // a path outside any unit
+  // Constraint checks and runs
   findings(units: UnitView[], opts: { implOnly: boolean }): Map<string, TargetFindings>;
-  runChecks(unit: UnitView, opts: { treeRoot?: string; timeoutMs?: number }): ChecksRun;
+  runChecks(unit: UnitView, opts?: { timeoutMs?: number }): ChecksRun;  // synchronous, under the supervisor
+  // Optional capabilities
   loadConfig?(raw: unknown, root: string): { config: unknown; errors: string[] };
-  tree?: TreeCapability;
-  mutation?: MutationCapability;
-  comparison?: ComparisonCapability;
-  commands?: Readonly<Record<string, TargetCommand>>;
+  readonly tree?: TreeCapability;
+  readonly mutation?: MutationCapability;
+  readonly comparison?: ComparisonCapability;
+  readonly commands?: Readonly<Record<string, TargetCommand>>;
 }
 export interface NodeKey { kind: 'bool' | 'list' | 'nodes' | 'requirements' | 'mapping'; help: string }
+export interface CitationForms {
+  cites: Readonly<Record<'req' | 'req-none' | 'test' | 'skipped-test' | 'suite', string>>; // TRACE-3 wording
+  missingCheck: string;   // TRACE-1; `{unit}` and `{id}` are filled in
+  missingImpl: string;    // TRACE-2; likewise
+}
 export interface TargetFindings { byRequirement: Map<string, Finding[]>; warnings: Finding[] }
-export interface FileAnalysis { rel: string; abs: string; inCheck: boolean; citations: Citation[];
-  findings: { req: string; line: number; message: string }[]; warnings: { line: number; message: string }[] }
-export interface Citation {
-  role: 'impl' | 'none' | 'check' | 'check-skipped' | 'group'; ids: string[]; line: number; name: string; note: string;
-  counts: boolean }               // false: shown by trace, not counted
+export interface UnitView { id: string; root: string; dir: string; node: BehaviourNode | null; spec: Spec;
+  analyses?: FileAnalysis[] }    // dir: gen/<id>/, absolute; analyses: when the core already made them
 export type Outcome = 'pass' | 'assertion' | 'errored' | 'not-run' | 'skipped';
 export interface CheckResult { name: string; file: string; ids: string[]; outcome: Outcome; error: string }
-export interface ChecksRun {      // results: one per declared top-level check; ok: the runner exited normally
-  results: CheckResult[]; ok: boolean; message: string; report?: string[]; details?: Record<string, unknown>[] }
-export interface TreeCapability { prepare(projectRoot: string, dest: string): void }
-export interface MutationCapability {
-  readonly operators: readonly string[];               // keys of mutation.json `operators`
-  mutants(impl: Map<string, string>): Mutant[];        // mechanical mutants, stable ids, never on citations
-  problem(file: string, text: string): string;         // '' when a mutated file is well formed, else why
-  loads?(treeRoot: string, unit: string): Promise<string>; // '' when the mutated unit loads
+export interface ChecksRun {     // results: one per check that reported, plus a `not-run` per declared check that did not
+  results: CheckResult[]; ok: boolean; stopped: string | null; message: string; files: string[];
+  counts: { tests: number; pass: number; fail: number }; output: string; failed: string[];
+  report?: string[]; details?: Record<string, unknown>[] }
+export interface TreeRun { status: 'pass' | 'fail' | 'timeout'; exit: number | null; ms: number;
+  failing: CheckResult[]; suspect: boolean }
+export interface TreeCapability {
+  prepare(projectRoot: string, dest: string): void;  // what the checks need besides gen/ in a copy
+  checks(treeRoot: string, unit: string): { files: string[] } | { error: string };
+  run(treeRoot: string, files: string[], timeoutMs: number): Promise<TreeRun>;
+  runHint(dir: string, unit: string): string;        // how a person runs the checks in a copy at dir
 }
+export interface MutantEdit { id: string; file: string; line: number; op: string; start: number; end: number;
+  original: string; replacement: string; note: string; problem: string }
+export interface MutationCapability {
+  readonly operators: readonly string[];                  // keys of mutation.json `operators`
+  sources(root: string, unit: string): Map<string, string>; // the files mutants are made of
+  readonly sourceFile: string;                            // 'an implementation file', for refusals
+  mutants(sources: Map<string, string>): MutantEdit[];    // stable ids, never on a citation
+  problem(file: string, text: string): string;            // '' when a mutated file is well formed
+  loads?(treeRoot: string, unit: string, file: string): Promise<string>; // '' when the mutated unit loads
+}
+export interface Job { args: string[]; out: string }      // a node process run under the supervisor
 export interface ComparisonCapability {
   readonly casesFile: string;
-  cases(treeRoot: string, unit: string, seed: number, count: number): Job; // writes [{ name, ids, outcome }]
-  bench?(treeRoot: string, unit: string): Job;                            // writes [{ name, sizes, cpuUs[] }]
+  cases(treeRoot: string, unit: string, seed: number, count: number, out: string): Job; // { cases: [{ name, ids, out }] } | { error }
+  bench?(treeRoot: string, unit: string, seed: number, count: number, out: string): Job; // { bench: [...] | null } | { error }
 }
-export interface Job { command: string; args: string[]; cwd: string; out: string } // run under the supervisor
-export type TargetCommand = { usage: string; run(ctx: CommandContext, host: Host): Promise<RunResult> | RunResult };
+export interface TargetCommand { usage: string; async: boolean; flags?: readonly string[];
+  run(ctx: CommandContext, extra: Record<string, unknown>, spec: () => Spec,
+      options: ReadonlyMap<string, string>): Promise<RunResult> | RunResult }
 export interface Host {  // what the core lends a target
   runSupervised: typeof runSupervised; runSupervisedAsync: typeof runSupervisedAsync;
   runSupervisedBatch: typeof runSupervisedBatch; unitFiles(root: string, id: string): Map<string, string>;
-  parseIdList(s: string): { ids: string[]; rest: string }; ID_SOURCE: string; sha256(d: string | Buffer): string;
+  parseIdList(s: string): { ids: string[]; rest: string }; ID_SOURCE: string; sha256(data: string | Buffer): string;
   listFiles(dir: string): string[]; relTo(root: string, abs: string): string; cmp(a: string, b: string): number;
 }
-// UnitView: { id, root, dir, files, node: NodeView | null, graph: GraphView }
-// NodeView: { id, file, requirements, depends, contractText, contractLine, keys: Map<string, unknown>, world }
-// GraphView: { node(id), hasRequirement(id), targetOf(id), constraintsInScope(id) }
+// Re-exported from specgraph.ts (types only), among others:
+// FileAnalysis: { abs, rel, inCheck, isTest, imports, findings: { req, line, message }[], citations: Citation[],
+//                 warnings: { line, message }[] }
+// Citation: { kind: 'req' | 'req-none' | 'test' | 'skipped-test' | 'suite', ids, line, name, note,
+//             template?, counts? }        // counts: false — shown by trace, not counted
+// BehaviourNode: { id, file, depends, requirements, contractLine, contractNames, keys, world, target, ... }
+// Spec: { root, nodes, constraints, requirements, targetList, defaultTarget, targetConfig, ... }
 ```
+
+## The example target, walked through
+
+`examples/text-target/` is a complete target in about 300 lines, small
+enough to read in one sitting; the tool's own tests drive the core with it.
+Its units are plain text: the implementation is the `*.txt` files of
+`gen/<id>/` outside `check/`, and the checks are `check/*.checks` files of
+one check per line. Its files:
+
+- `target.ts`: the module a project names. Its default export is the
+  factory; it imports `../../tools/target-api.ts` with `import type` only,
+  and uses the `host` for everything it needs of the core.
+- `run.ts`: the checker, which the target runs as a process of its own
+  under the host's supervisor; it prints one JSON line of results.
+- `constraints/text.md`: its constraint library, one constraint with
+  `targets: [text]` and one requirement, `TXT-1` (every implementation line
+  is at most 80 characters).
+- `README.md`: the unit's form, in a table.
+
+**Citations.** `analyze` reads every file of the unit through
+`host.unitFiles`. In an implementation file a line `req: ID, ID` is an
+implementation citation and `req-none: ID — why` a none-citation, which
+counts only in `main.txt` (elsewhere the citation gets `counts: false`, and
+`findings` reports it under `TRACE-2`). In a check file each line
+`ID[, ID]: <verb> <text>` is a check citation (`skip ID: …` a skipped one),
+its name the whole line. The IDs are parsed with `host.ID_SOURCE` and
+`host.parseIdList`, so they follow the protocol's ID syntax.
+`citationForms` gives the words the core's traceability messages use
+(`no check line in gen/{unit}/check/ cites {id}`).
+
+**Checks.** `findings` reports `TXT-1` per line over 80 characters;
+`mechanised` lists `TXT-1` and the three `TRACE` IDs. `runChecks` runs
+`run.ts` with `host.runSupervised`, giving it the unit's directory and
+those of the units it depends on (a check reads their text too). The
+checker answers each line: `contains`, `lacks`, `has` (a line equal to the
+text) or `agrees` pass or fail as an assertion; a malformed line or an
+unknown verb is errored; a `stop` line ends the run, so the checks after it
+come back as `not-run`, which the target adds for every declared check that
+reported nothing. Capabilities: a `tree` whose `prepare` copies nothing, and
+`mutation` with one operator, `drop` (delete one implementation line); no
+comparison, so `compare` runs only cross-checks B and C; no contract
+parsing, node keys or commands.
+
+**Trying it.** In a repository with the tool in `workflow/` (`ADOPTING.md`,
+section 2), with the spec root at the repository root:
+
+```sh
+mkdir -p spec/nodes spec/constraints gen/greeting/check
+cp workflow/constraints/traceability.md workflow/examples/text-target/constraints/text.md spec/constraints/
+printf '{ "targets": { "text": "workflow/examples/text-target/target.ts" }, "defaultTarget": "text" }\n' > spec/config.json
+printf -- '---\nid: greeting\nkind: behaviour\ndepends: []\nupstream: []\n---\n# Greeting\n\nWhat the front desk says.\n\n## Contract\nOne line of text that greets a visitor.\n\n## Requirements\n- **GREETING-HELLO-1** The greeting says `hello, visitor`.\n- **GREETING-CALM-1** The greeting has no `!`.\n\n## Vectors\n- a visitor arrives: `hello, visitor`\n\n## Decisions\nNone.\n\n## Open questions\nNone.\n' > spec/nodes/greeting.md
+node workflow/tools/specgraph.ts --root . status
+printf 'req: GREETING-HELLO-1\nhello, visitor\nreq-none: GREETING-CALM-1 — no line above has one\n' > gen/greeting/main.txt
+printf 'GREETING-HELLO-1: has hello, visitor\nGREETING-CALM-1, TXT-1: lacks !\n' > gen/greeting/check/greeting.checks
+node workflow/tools/specgraph.ts --root . check
+node workflow/tools/specgraph.ts --root . mutate greeting
+node workflow/tools/specgraph.ts --root . lock greeting
+node workflow/tools/specgraph.ts --root . status
+```
+
+The first `status` shows `constraints: 2` and the unit `missing`; `check`
+ends `check: 1 unit(s), 0 failed`; `mutate` kills its one mutant;
+`lock` prints `locked gen/greeting/ (2 files, 2 tests passed; full lock)`;
+and `status` then shows `greeting` `fresh`. After a hand edit,
+`printf '!\n' >> gen/greeting/main.txt`, `check` fails with `HAND-EDIT` and
+the `lacks !` check as an assertion, and `status` shows `drift`.
+
+**Adapting it.** Copy the directory into the repository (outside
+`node_modules`, under `targets/<name>/`, say), keep `api: 1`, and name it
+in `spec/config.json`. Change first what a unit is made of: the file
+extensions `analyze`, `checkFiles` and `mutation.sources` select, the
+citation syntax in `analyze` and its words in `citationForms`, and the
+`RUNNER`, which runs your checks and must report one outcome per declared
+check, telling an assertion failure from an error. Then the constraint
+library and `mechanised`, and `findings` to check it; the `drop` mutants
+last, or drop the `mutation` capability until you have operators of your
+own. Keep the import of `target-api.ts` type-only.

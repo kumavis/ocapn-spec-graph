@@ -98,7 +98,7 @@ test('tla graph: a tla unit depends on tla units only, and a ts unit never on a 
 
 test('tla graph: a constraint\'s targets decide which units it applies to (default [ts])', async () => {
   await withTla((f) => {
-    f.edit('spec/constraints/no-deps.md', 'scope: all', 'scope: all\ntargets: [ts, tla]');
+    f.edit('spec/constraints/no-deps.md', 'targets: [ts]', 'targets: [ts, tla]');
     assert.equal(rows(f, 'chan').get('NODEPS-1')?.status, 'manual', 'not mechanised for a tla unit');
     assert.equal(rows(f, 'alpha').get('NODEPS-1')?.status, 'pass');
     f.edit('spec/constraints/no-deps.md', 'targets: [ts, tla]', 'targets: [tla]');

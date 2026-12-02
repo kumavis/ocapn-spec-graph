@@ -13,13 +13,6 @@ Each reference target has its own documents under
 `{{SITE_URL}}targets/<name>/`, and its own one-file copy at
 `{{SITE_URL}}targets/<name>/llms-full.txt` (section 3).
 
-**Reference tool status.** The reference tool in `tools/` implements this
-protocol. In this version the two reference targets, `ts` and `tla`, are
-still built into the tool; their documents, briefs and constraint libraries
-are already separate, under `targets/`. Moving their code out behind the
-interface in `WRITING-TARGETS.md` is in progress, and until it lands a
-project cannot yet add a target of its own without changing the tool.
-
 ## 1. What it is, and what it costs
 
 The **spec** is the product people edit, and the only documentation: a
@@ -114,18 +107,17 @@ If `workflow/` is taken, extract elsewhere
 (`mkdir -p third_party && tar -xzf specgraph-workflow.tgz -C third_party`)
 and write `third_party/workflow` for `workflow` below.
 
-In this version the tool also loads, as it starts, the compiler package of
-the `ts` target, even in a project with no `ts` unit (Reference tool status,
-above). Before running it, install that target's packages as
-`{{SITE_URL}}targets/ts/ADOPTING.md`, section 2 ("Packages"), says: two
-commands, run from the repository root, which put the packages where Node
-finds them from `workflow/tools/`. No other step of that document is needed
-unless a unit uses the `ts` target.
+The tool itself needs no npm package to run: it loads only Node's built-in
+modules and the targets the project names (section 4). A target may need
+packages of its own; its `ADOPTING.md` says which.
 
-Optionally run the tool's tests (two minutes; done at `# fail 0`):
+Optionally run the tool's tests (under a minute; done at `# fail 0`). They
+need the development packages listed in `workflow/package.json`, which
+`npm install` puts in `workflow/node_modules/`; the command removes them
+again, so that they are not committed with `workflow/`:
 
 ```sh
-(cd workflow && npm test)
+(cd workflow && npm install --no-package-lock && npm test; rm -rf node_modules)
 ```
 
 Commit `workflow/`, naming the version in the message. To upgrade, delete
@@ -145,8 +137,12 @@ comparison of generations (`compare`). Everything else (the graph, the lock,
 staleness, the tiers and their gates, holes, `trace`, `impact`) is the same
 for every target (README, "Targets").
 
-**Ask the owner** which target the project's units use. The targets
-published with this version, each with its setup document:
+**Ask the owner** which target the project's units use. A target is one of
+three things: a reference target published with this version (below: get
+its bundle, extract it to `targets/<name>/`, follow its `ADOPTING.md`); the
+example target that comes with the tool, as a starting point; or a target
+the project writes ("If neither fits", below). The targets published with
+this version, each with its setup document:
 
 {{TARGETS}}
 
@@ -202,16 +198,20 @@ Done when it prints `verified` and the directory holds the target's
 `README.md` and `ADOPTING.md`. If `targets/` is taken, extract elsewhere as
 for the tool (`-C third_party`) and write `third_party/targets` for
 `targets` below. Commit `targets/<name>/` with the version in the message.
-In this version the tool does not read `targets/` (Reference tool status):
-the bundle brings the target's documents, brief additions and constraint
-library, which section 4 copies from and the coordinator gives to agents.
-Each target's `ADOPTING.md` holds its setup and its specifics; section 4
-says when to follow it.
+The bundle brings the target's code (its module, `targets/<name>/target.ts`,
+which the tool loads once `spec/config.json` names it; section 4), its
+documents, brief additions and constraint library, which section 4 copies
+from and the coordinator gives to agents. Each target's `ADOPTING.md` holds
+its setup and its specifics; section 4 says when to follow it.
 
-**If neither fits**, a project writes its own target:
+**If neither fits**, a project writes its own target: a module implementing
+the interface in `workflow/tools/target-api.ts`, committed in the
+repository and named in `spec/config.json`; the tool needs no change.
 `{{SITE_URL}}workflow/WRITING-TARGETS.md` says what a target is and must
-provide. In this version that also means changing the tool (Reference tool
-status); **ask the owner** before taking that on, and until then keep the
+provide, and walks through the example target that comes with the tool,
+`workflow/examples/text-target/` (units of plain text, checked line by
+line), which is a starting point to copy and adapt, or to try the tool
+with. **Ask the owner** before taking that on, and until then keep the
 behaviour that no target fits outside the spec root, hand-written.
 
 ## 4. Set up the spec graph
@@ -237,13 +237,37 @@ that `ROOT` is still set. It copies the target's constraints into
 `$ROOT/spec/constraints/` and makes what its units need to run; it ends by
 sending you back here.
 
-**Declaring targets.** The protocol has a project declare the targets it
-uses in `$ROOT/spec/config.json`, under `"targets"` (README, "Targets";
-`WRITING-TARGETS.md`). This version does not accept that key yet: with it,
-`status` fails with `unknown key 'targets' (expected selective, tla)`. Write
-no `targets` key. The tool knows `ts` and `tla` built in (Reference tool
-status); a node without `target:` is a `ts` unit, so a node of the `tla`
-target says `target: tla`. Then:
+**Declaring targets.** The tool loads only the targets that
+`$ROOT/spec/config.json` names (README, "Targets"; `WRITING-TARGETS.md`), so
+the file is required. Under `"targets"` it maps each target's name (the one
+nodes give in `target:`) to the path of the target's module, relative to the
+spec root; `"defaultTarget"` names the target of every node without
+`target:` and of every constraint without `targets:` (the protocol's
+`traceability` among them). Each target's `ADOPTING.md` gives its own entry
+and the rest of its setup; write the file with one entry per target chosen
+in section 3. For a target extracted to `targets/<name>/`, with the spec
+root at the repository root (`ROOT=.`):
+
+```json
+{ "targets": { "<name>": "targets/<name>/target.ts" }, "defaultTarget": "<name>" }
+```
+
+and with the spec root one level down (`ROOT=specgraph`):
+
+```json
+{ "targets": { "<name>": "../targets/<name>/target.ts" }, "defaultTarget": "<name>" }
+```
+
+With several targets, list each under `"targets"` and make the default the
+target most nodes use; a node of another target names it with `target:`.
+The example target's module is `workflow/examples/text-target/target.ts`
+(`../workflow/examples/text-target/target.ts` from `specgraph`); the
+walk-through at the end of `WRITING-TARGETS.md` gives its setup.
+Without a `"targets"` key, every node is a graph error
+(`no target is configured (spec/config.json "targets")`) and `check`,
+`lock` and the other commands that run a unit's target refuse; a target
+whose module cannot be loaded (a package it needs is not installed, say) is
+an error of `spec/config.json` that names the cause. Then:
 
 ```sh
 npm run spec -- status
@@ -253,8 +277,8 @@ Done when it prints no error, `spec/nodes/ has no nodes`, and a
 `constraints:` count of 1 (`traceability`) plus the files the targets'
 setups copied: 6 with the `ts` target alone, 2 with `tla` alone, 7 with both.
 One script is enough: every command is `npm run spec -- <command>`
-(`npm run spec -- -h` lists them); the README's per-command scripts are
-optional.
+(`npm run spec -- -h` lists them, those of the configured targets included);
+the README's per-command scripts are optional.
 
 **Constraints.** `traceability` (`{{SITE_URL}}workflow/constraints/traceability.md`)
 is the protocol's own: every requirement is cited by a check and by the
@@ -355,8 +379,10 @@ the coordinator brief:
   `npm run spec -- compare <id>`, which compares with the generation in
   `HEAD`. Done when it ends `verdict: clean`. Each difference it reports is
   ruled on as a hole. Then run the adversarial review and `lock <id>`. For a
-  target without comparison, `compare` refuses (exit 2): the adversarial
-  review carries the weight.
+  target without comparison cases, `compare` runs cross-checks B and C and
+  skips A and the bench with a note; for a target that cannot run checks in
+  a copy of the project it refuses (exit 2). Either way the adversarial
+  review carries the weight of what is skipped.
 
 After every lock, run `npm run spec -- recheck`. Done when the units that
 depend on this one are `fresh` again. Every lock also runs the checks of the
@@ -550,9 +576,10 @@ designed, with files handed over between them.
 
 ## 10. Limits today
 
-- The targets are the two built into the tool, `ts` and `tla` (Reference
-  tool status). Each target's `ADOPTING.md` lists its own limits: what a
-  unit can be, what its evidence sees, which commands refuse its units.
+- Two reference targets, `ts` and `tla`, ship as bundles beside the tool;
+  any other target is one the project writes (section 3). Each target's
+  `ADOPTING.md` lists its own limits: what a unit can be, what its evidence
+  sees, which commands refuse its units.
 - The layout is fixed (`spec/`, `gen/<id>/`, one directory per unit), and
   generated code may use only what its target allows: for both reference
   targets, nothing of the repository outside `gen/`.

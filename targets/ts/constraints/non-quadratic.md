@@ -2,6 +2,7 @@
 id: non-quadratic
 kind: constraint
 scope: all
+targets: [ts]
 check: scaling-test
 ---
 # No quadratic behaviour

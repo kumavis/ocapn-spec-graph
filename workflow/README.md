@@ -31,18 +31,13 @@ code and a model of the same behaviour, linked only through the spec. Two
 reference targets exist, `ts` (`targets/ts/README.md`) and `tla`
 (`targets/tla/README.md`).
 
-**Reference tool status.** The reference tool in `tools/` implements this
-protocol. In this version the two reference targets, `ts` and `tla`, are
-still built into the tool; their documents, briefs and constraint libraries
-are already separate, under `targets/`. Moving their code out behind the
-interface in `WRITING-TARGETS.md` is in progress, and until it lands a
-project cannot yet add a target of its own without changing the tool.
-
 This directory holds the method (this file), the guide to writing spec text
 (`WRITING-SPECS.md`: how to word nodes, decisions, upstream records and
 holes), what a target must provide (`WRITING-TARGETS.md`), the one
 protocol-level constraint (`constraints/traceability.md`), briefs for the
-agent roles (`briefs/`) and the tooling (`tools/`). It refers to no
+agent roles (`briefs/`), the tooling (`tools/`) and a small example target
+(`examples/text-target/`). The tool loads only the targets a project names
+in its `spec/config.json` ("Targets"); it has none built in. It refers to no
 particular project. Every id, requirement ID and file name in the examples
 below is **illustrative**, taken from an invented small project with a
 `pricing` unit (computes an order's total from its lines, discounts and tax)
@@ -72,7 +67,8 @@ spec/constraints/<id>.md
 spec/decisions/<id>.md  decision records
 spec/upstream/<id>.md   upstream records: one section of a pinned external document
 spec/sources.json       the pinned upstream repositories (url, commit, use)
-spec/config.json        optional: overrides of the tool's thresholds, settings of targets
+spec/config.json        the targets the project uses ("targets", "defaultTarget"; required
+                        once there is a node), overrides of the tool's thresholds, settings of targets
 spec/holes/<id>.md      findings; spec/holes/evidence/<unit>/ holds their evidence files
 gen/<id>/               the generated unit: its implementation outside check/,
                         its checks in check/ ("Generated unit layout")
@@ -87,14 +83,19 @@ gen/<id>/compare.json   written by the tool: the comparison with the previous ge
 
 A target adds what its units need: project files for its compiler or
 checker, an evidence directory under `gen/<id>/`, tools it downloads. Each
-target's README lists them.
+target's README lists them. The target itself (its module, documents and
+constraint library) is a directory committed in the repository, outside any
+`node_modules`, such as `targets/<name>/` beside `workflow/`;
+`spec/config.json` names its module by a path relative to the spec root
+("Targets").
 
 ## Adopting the workflow
 
 `ADOPTING.md` is the step-by-step procedure, for a new repository or an existing one; what follows is the short form.
 
 1. Create the layout above, and choose the targets the project's units are
-   built for; each target's `ADOPTING.md` sets it up. Copy the constraints
+   built for; each target's `ADOPTING.md` sets it up, and `spec/config.json`
+   names each one and the default ("Targets"). Copy the constraints
    the project wants into its `spec/constraints/`: the protocol's
    `constraints/traceability.md`, and those of each chosen target's library;
    adjust a constraint's `scope` if it should not apply to every unit.
@@ -124,8 +125,9 @@ target's README lists them.
 4. Write the first behaviour node (`briefs/spec-author.md`, worded by
    `WRITING-SPECS.md`) and run a full generation of it (below).
 
-The tool needs Node 22.18 or later (it runs through type stripping) and its
-own dependencies (`workflow/package.json`); `fetch-upstream`, `mutate
+The tool needs Node 22.18 or later (it runs through type stripping) and no
+package at run time (the development dependencies in `workflow/package.json`
+are for its own tests and type check); `fetch-upstream`, `mutate
 --changed` and `compare` also need `git`, and `compare` needs the project to
 be inside a git repository, since the previous generation of a unit is read
 from its history. A target may need more (a compiler, a model checker, a
@@ -168,8 +170,9 @@ Two kinds of node.
 **Behaviour nodes** (`spec/nodes/<id>.md`) say what a unit does. Each owns
 exactly one directory, `gen/<id>/`. A node may use other nodes only through
 their *contract*, and only those listed in `depends`. Each has a *target*
-("Targets"); a node without `target:` has the default target (in this version
-of the tool, `ts`). A unit depends only on units of its own target: code and
+("Targets"); a node without `target:` has the default target (the project's
+`defaultTarget` in `spec/config.json`; the tool has none of its own). A unit
+depends only on units of its own target: code and
 a model of it are linked through the spec, never through each other.
 
 **Constraint nodes** (`spec/constraints/<id>.md`) say what must be true of
@@ -529,8 +532,10 @@ that the difference in behaviour is exactly the difference in the spec. It
 compares the generation committed at a git ref (`--ref`, default `HEAD`)
 with the working tree, materialising the old one with git into a temporary
 directory; both run against the working tree's versions of the units they
-depend on. It needs a target that offers comparison ("Targets"); for a unit
-of any other target it refuses (exit 2).
+depend on. It needs a target that can run a unit's checks in a copy of the
+project ("Targets"); for a unit of any other target it refuses (exit 2). For
+a target without comparison cases it runs B and C and skips A and the bench,
+with a note.
 
 **Changed requirements** are the IDs whose text differs between the old
 generation's `lock.json` and the node now, added and removed IDs included.
@@ -1130,7 +1135,7 @@ Optional capabilities, and what the core does without them:
 |---|---|---|
 | a tree to run checks in a copy | what mutation and comparison run in | `mutate` and `compare` refuse (exit 2) |
 | mutation | `mutate`, and the mutation gate of `lock --selective` | `mutate` refuses; locks print no mutation warnings; `lock --selective` rests on the red-first evidence and the full check, and says so |
-| comparison | `compare`: the comparison cases (cross-check A), the bench, and cross-checks B and C | in this version `compare` refuses (exit 2): no comparison with the old generation, and the full adversarial review carries that weight; `WRITING-TARGETS.md` describes the designed split, not built yet, where a target with a tree but no cases still gets B and C |
+| comparison | `compare`: the comparison cases (cross-check A) and the bench | with a tree, `compare` runs cross-checks B and C and skips A and the bench with a note (`target <name> has no comparison cases: cross-check A and the bench were skipped`); the full adversarial review carries the weight of A |
 | commands | commands of its own (fetching its tools, drawing its evidence) | — |
 
 A constraint applies to the targets its `targets:` names (default: the
@@ -1140,11 +1145,33 @@ forms above; a target may mechanise the same rule under IDs of its own. In
 this version its file names no `targets`, so the tool applies it to units of
 the default target, and the `tla` target mechanises the rule as `TLA-7`.
 
-`WRITING-TARGETS.md` says what a target must provide and why, and how a
-project declares the targets it uses (in this version the tool's own,
-smaller interface is `tools/targets.ts`). The two reference targets are
-`targets/ts/README.md` (code, checked by tests) and `targets/tla/README.md`
-(a model, checked exhaustively within stated bounds).
+A project names the targets it uses in `spec/config.json`, each by the path
+of its module relative to the spec root, and the default target:
+
+```json
+{ "targets": { "<name>": "<module path, relative to the spec root>" }, "defaultTarget": "<name>" }
+```
+
+The tool loads those modules and no other target. A config that names no
+targets has none: every node is then a graph error (`no target is configured
+(spec/config.json "targets")`, or `no target named '<x>' is configured` for
+a node whose target is not named), and `check`, `lock`, `plan`, `redfirst`,
+`recheck`, `trace`, `impact`, `mutate` and `compare` refuse (exit 1);
+`status`, `holes`, `upstream-hash` and `fetch-upstream` still run.
+
+`WRITING-TARGETS.md` says what a target must provide and why, how a project
+declares the targets it uses, and walks through the example target
+(`examples/text-target/`). The interface is defined in `tools/target-api.ts`;
+`tools/targets.ts` is the loader. The core imports no target: its own tests
+(`tools/check/separation.test.ts`) hold that its modules import only the
+runtime's built-in modules and each other, that no name or string of the
+core names a reference target or that target's tools, that `status` and
+`check` run on a project of the example target with the reference targets'
+compiler package made unloadable, and that every module of a target, the
+example included, imports the core only as types from `tools/target-api.ts`.
+The two reference targets are `targets/ts/README.md` (code, checked by
+tests) and `targets/tla/README.md` (a model, checked exhaustively within
+stated bounds); each ships its code in its own directory.
 
 ## Traceability
 
@@ -1190,7 +1217,7 @@ node <workflow>/tools/specgraph.ts --root <project> [--json] <command>
 | `mutate <id> --changed [--ref <ref>] [--rerun] [--jobs <n>] [--extra <file.json>]` | every mechanical mutant (never a sample) on a line of an implementation file that differs from the commit at `<ref>` (default `HEAD`), and the extras; records the changed set as `changed` in `mutation.json`; reports the changed lines, the changed set's counts and survivors; exits 1 while a survivor of the changed set (or an extra) is unclassified or a gap. Needs git |
 | `mutate <id> --classify <mutant>=equivalent\|unpromised\|gap [--note <text>] ...` | record the class (and note) of survivors in `mutation.json`, then report |
 | `mutate <id> --show <mutant>` \| `--materialize <mutant> <dir>` \| `--list` | print a mutant as a unified diff \| write the mutated tree (the unit, its dependencies, and what the target adds to run its checks there) into `<dir>`, outside the project \| list every mutant generated for the implementation as it stands, with its outcome when it has one (the ids for `--only`) |
-| `compare <id> [--ref <ref>] [--cases <n>] [--seed <s>]` | (units whose target offers comparison; any other is refused, exit 2) compare the generation committed at `<ref>` (default `HEAD`) with the working tree: changed requirements; A, the comparison cases (default 2000, seed 1) against both, explained and unexplained differences; B, the old checks on the new code; C, the new checks on the old code; the bench; write `gen/<id>/compare.json`; exits 0 only when clean (and for a first generation, with nothing to compare) |
+| `compare <id> [--ref <ref>] [--cases <n>] [--seed <s>]` | (units whose target can run checks in a copy of the project; any other is refused, exit 2; for a target without comparison cases, A and the bench are skipped with a note) compare the generation committed at `<ref>` (default `HEAD`) with the working tree: changed requirements; A, the comparison cases (default 2000, seed 1) against both, explained and unexplained differences; B, the old checks on the new code; C, the new checks on the old code; the bench; write `gen/<id>/compare.json`; exits 0 only when clean (and for a first generation, with nothing to compare) |
 | `trace <REQ-ID \| path[:line]>` | requirement ↔ code and checks |
 | `impact <id...>` | blast radius of a decision, upstream record, hole, requirement or node id: requirements, checks and code files |
 | `holes [--owner] [--all]` | open holes by class, with applied and pending units (`--all`: resolved too; `--owner`: what needs the owner) |
@@ -1198,9 +1225,12 @@ node <workflow>/tools/specgraph.ts --root <project> [--json] <command>
 | `upstream-hash <name>:<path> <a>-<b>` | sha256 of lines a..b of `.upstream/<name>/<path>`, for upstream records |
 
 A target may add commands; each target's README lists its own (the `tla`
-target adds `fetch-tools` and `diagram`).
+target adds `fetch-tools` and `diagram`). They exist only in a project whose
+`spec/config.json` names the target.
 
-`--json` gives machine-readable output; `-h` prints the usage. Two more tools
+`--json` gives machine-readable output; `-h` prints the usage: the commands
+above and those of the targets the project at `--root` configures (none
+outside a project, or in one without targets). Two more tools
 take `--root` too: `specgraph-svg.ts` draws the graph as an SVG, and
 `specgraph-explorer.ts [out.json]` writes `spec/explorer-data.json`, the data
 for an interactive viewer page (units, constraints, requirements with their
@@ -1214,11 +1244,13 @@ For whoever publishes the workflow itself (an adopter needs none of this):
 builds the static site that publishes this directory for agents that cannot
 clone it: `index.html` and `ADOPTING.md` (the entry document), `llms.txt`,
 `llms-full.txt`, every file git tracks here under `workflow/`, and the same
-tree as `specgraph-workflow.tgz` (reproducible, with `workflow/VERSION`) and
-its `.sha256`. With the reference targets (`--targets`, default the
+tree as `specgraph-workflow.tgz` (reproducible, with `workflow/VERSION`: the
+core, the example target and the core's tests, no reference target's code)
+and its `.sha256`. With the reference targets (`--targets`, default the
 `targets/` directory beside this one when it exists) it also publishes each
 target's files under `targets/<name>/`, with its own `llms-full.txt` and a
-bundle `specgraph-target-<name>.tgz` and its `.sha256`. The site's URL, the
+bundle `specgraph-target-<name>.tgz` (the target's code and tests, its
+documents, briefs and constraint library) and its `.sha256`. The site's URL, the
 version (default: the commit) and the list of published targets replace
 their placeholders, `SITE_URL`, `VERSION` and `TARGETS` in double braces, in
 every file, the targets' included;
@@ -1240,6 +1272,12 @@ what it enforces besides):
   where an open hole overrides its class, upstream sources listed in
   `spec/sources.json`, `spec/config.json` thresholds and target settings,
   upstream hashes against the clones when present;
+- **targets as configured**: only the targets `spec/config.json` names are
+  loaded, each refused with its cause (a module that is missing, under
+  `node_modules`, fails to load, has no factory as its default export,
+  implements another interface version, calls itself by another name, or
+  claims a command or evidence directory another target claims), and a node
+  of a target that is not configured is a graph error;
 - **staleness** by node hash and by the contract hash of each dependency,
   `recheck` when an in-scope constraint changed since the lock or a
   dependency's node changed behind an unchanged contract (by the dependency
@@ -1285,7 +1323,9 @@ what it enforces besides):
 - **impact, trace, plan and hole queries**, and **fetch-upstream**;
 - **process hygiene**: every check run, mutant and comparison runs in a
   process group of its own, which is killed when the run ends or times out,
-  so nothing a check started outlives it.
+  so nothing a check started outlives it;
+- in the tool's own tests, the **separation of the core from the targets**
+  (`tools/check/separation.test.ts`; "Targets" says what it checks).
 
 What is convention, carried by the briefs and the coordinator, not enforced:
 

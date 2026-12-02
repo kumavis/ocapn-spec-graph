@@ -13,14 +13,9 @@ constraint, its node keys, the briefs it replaces, its commands and its
 limits. Setting it up in a project is `targets/tla/ADOPTING.md`. What a
 target is in general: `workflow/WRITING-TARGETS.md`.
 
-**Reference tool status.** The reference tool in `tools/` implements this
-protocol. In this version the two reference targets, `ts` and `tla`, are
-still built into the tool; their documents, briefs and constraint libraries
-are already separate, under `targets/`. Moving their code out behind the
-interface in `WRITING-TARGETS.md` is in progress, and until it lands a
-project cannot yet add a target of its own without changing the tool.
-
-A node chooses this target with `target: tla`.
+A project uses the target by naming it in `spec/config.json` under
+`"targets"`. A node chooses it with `target: tla`, or by omitting `target:`
+in a project whose `"defaultTarget"` is `tla`.
 
 ## What a model checks, and what it does not
 
@@ -36,9 +31,11 @@ report states the bounds.
 A project with `tla` units also needs a Java runtime (11 or later) and runs
 `fetch-tools` once, which downloads the pinned TLA+ tools into `.tools/`
 (not committed). Without them, `check` and `lock` of a `tla` unit fail with a
-message naming `fetch-tools`, and units of other targets are unaffected.
+message naming `fetch-tools`, and units of other targets are unaffected. It
+needs no npm package at run time.
 
 ```
+spec/config.json        "targets": { "tla": "<path of targets/tla/target.ts, relative to the spec root>" }
 .tools/                 not committed: the pinned TLA+ tools, written by fetch-tools
 ```
 
@@ -247,20 +244,21 @@ tool mechanises, by ID:
 ## Roles and briefs
 
 This target **replaces** three general roles with its own briefs in
-`targets/tla/briefs/`, each keeping the same blindness:
+`targets/tla/briefs/`, each keeping the same blindness, and adds an
+**addendum** to four others:
 
-| General role | Replaced by | Does |
+| General role | This target's brief | Does |
 |---|---|---|
 | implementer (`implementer.md`, and `selective-code.md` narrowed) | **model author** (`model-author.md`) | writes the model `gen/<id>/*.tla` from the spec alone; never reads the property modules or cfgs |
 | check writer (`check-writer.md`, and `selective-checks.md` narrowed) | **property writer** (`property-writer.md`) | writes the property modules and TLC configurations in `gen/<id>/check/` from the spec alone, with a bound for each and a reachability witness for each scenario the node says is reachable; reads the model only as far as the node's `## Contract` fixes it (it names the model's constants, variables and operators and runs it through the tool) |
 | code adversary and check adversary (`adversary-code.md`, `adversary-checks.md`) | **model adversary** (`adversary-model.md`) | attacks the model and its properties: vacuity, reachability witnesses, bounds, and guards stronger than the rules |
+| coordinator (`coordinator.md`) | addendum `coordinator.md` | which steps differ for a model, and which briefs to spawn |
+| spec author (`spec-author.md`) | addendum `spec-author.md` | what a node for a model states |
+| spec reviser (`spec-reviser.md`) | addendum `spec-reviser.md` | the Contract form of a model node, and `checked-only` kept true |
+| port adversary tests (`port-tests.md`) | addendum `port-tests.md` | ports a finding, a missing witness say, as a cfg in `check/`, not a test file |
 
-The other general briefs apply, two of them with an **addendum** in
-`targets/tla/briefs/`: `coordinator.md` (which steps differ for a model, and
-which briefs to spawn) and `spec-author.md` (what a node for a model
-states). `spec-reviser.md`, `port-tests.md` and `adjudication-review.md`
-have no addendum; `targets/tla/ADOPTING.md`, section 3, says what differs
-for them (a missing witness is ported as a cfg). The coordinator fills in
+The other general briefs apply as written; `adjudication-review.md` has no
+addendum. The coordinator fills in
 `<target-dir>`, the absolute path of this directory, in every brief of this
 target.
 
@@ -298,6 +296,11 @@ Until then the model adversary's review carries that judgment, and
 `lock --selective` of a `tla` unit has no mutation gate.
 
 ## Commands
+
+`fetch-tools` and `diagram` are commands this target adds to the tool: they
+exist only in a project whose `spec/config.json` names the target (elsewhere
+the tool answers `unknown command`), and `npm run spec -- -h` lists them
+there.
 
 | Command | Does |
 |---|---|
@@ -340,6 +343,26 @@ What is convention, not enforced:
 - that the model's guards are no stronger than the rules;
 - that a model is right about the code it `models` (nothing compares the two:
   they agree through the spec).
+
+## This directory
+
+The target's code is here, beside its documents; the tool's core loads it
+from the path `spec/config.json` gives and imports nothing else of it.
+
+```
+target.ts       the module spec/config.json names: its default export is the factory
+                of workflow/tools/target-api.ts, and it adds fetch-tools and diagram
+tla.ts          the target: layout, citations, TLA-n checks, SANY and TLC runs, traces
+spacetime.ts    the space-time diagrams
+host.ts         the services the core lends the target
+check/          the target's own tests
+```
+
+Its tests: `npm test` in `targets/tla/` (`node --test "check/**/*.test.ts"`),
+with `workflow/` and `targets/ts/` beside it (`../../workflow/`, `../ts/`:
+its fixtures are graphs of both targets, so they also need `typescript` and
+`@types/node` at the repository root), and Java for the TLC tests, which
+are skipped with a message without it.
 
 ## Limits
 

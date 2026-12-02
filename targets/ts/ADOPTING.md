@@ -3,9 +3,8 @@
 The setup and specifics of the `ts` reference target, for a repository
 following `workflow/ADOPTING.md` (`{{SITE_URL}}ADOPTING.md`, "the adopting
 guide"); it applies to any project and names none. Read it when the adopting
-guide sends you here: its section 2 sends every project to section 2 below
-(the tool needs these packages in this version), and its section 4 sends a
-project that chose this target to section 3. The rest is read with the
+guide sends you here: its section 4 sends a project that chose this target
+to section 3, which begins with the packages of section 2. The rest is read with the
 adopting guide's sections 5 to 10. The target's reference (layout,
 citations, checks, comparison cases, mutation operators) is
 `targets/ts/README.md` (`{{SITE_URL}}targets/ts/README.md`); "the README"
@@ -25,16 +24,16 @@ requirement that needs no code of its own), and every test name starts with
 the IDs it checks (`test('SLUG-LEN-1: ...')`). Node runs the files directly
 by type stripping; nothing is compiled. The target supports both optional
 capabilities: `mutate` (mutation testing) and `compare` (comparison of
-generations). In this version a node without `target:` is a `ts` unit.
+generations). A node without `target:` is a `ts` unit when the project's
+`spec/config.json` says `"defaultTarget": "ts"` (section 3).
 
 ## 2. Packages
 
-The target's typecheck needs the `typescript` package and `@types/node`,
-installed where Node finds them from `workflow/tools/` and from the spec
-root, that is, in the repository root. In this version the tool itself
-loads `typescript` as it starts, so every project installs them, whatever
-its targets (the adopting guide, "Reference tool status"). From the
-repository root:
+The target needs the `typescript` package and `@types/node`, installed
+where Node finds them from `targets/ts/` and from the spec root, that is,
+in the repository root: the target imports `typescript` as it loads, and
+its typecheck needs both. The tool's core loads no package, so only a
+project that uses this target installs them. From the repository root:
 
 ```sh
 npm init -y   # only if there is no package.json yet
@@ -42,14 +41,29 @@ npm install --save-dev typescript@~6.0.3 @types/node@~22.20.5
 ```
 
 Done when `node_modules/typescript` and `node_modules/@types/node` exist.
-Return to the adopting guide, section 2, if it sent you here.
 
 ## 3. Setup
 
-Run in the shell of the adopting guide's section 4, so that `ROOT` is set
-(`.` in a new repository, `specgraph` in an existing one). The project's
-`tsconfig.json` at the spec root covers `gen/` and must be strict
-(`TS-1`, `TS-2`): write it exactly so.
+Install the packages of section 2 first. Then run in the shell of the
+adopting guide's section 4, so that `ROOT` is set (`.` in a new repository,
+`specgraph` in an existing one).
+
+**The target's entry** in `$ROOT/spec/config.json` names the module
+`targets/ts/target.ts` by its path relative to the spec root, and makes
+`ts` the default target (a node without `target:` is then a `ts` unit):
+
+```sh
+M=targets/ts/target.ts   # with ROOT=specgraph: M=../targets/ts/target.ts
+printf '{\n  "targets": { "ts": "%s" },\n  "defaultTarget": "ts"\n}\n' "$M" > $ROOT/spec/config.json
+```
+
+If another target's setup has written that file already, add
+`"ts": "<the path above>"` to its `"targets"` instead, and set
+`"defaultTarget"` to `"ts"` if this target's nodes are to omit `target:`.
+
+The project's `tsconfig.json` at the spec root covers `gen/` and must be
+strict (`TS-1`, `TS-2`): write it exactly so (it is also
+`targets/ts/tsconfig.template.json`).
 
 ```sh
 cp targets/ts/constraints/*.md $ROOT/spec/constraints/

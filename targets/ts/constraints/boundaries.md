@@ -2,6 +2,7 @@
 id: boundaries
 kind: constraint
 scope: all
+targets: [ts]
 check: imports
 ---
 # Unit boundaries

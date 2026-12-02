@@ -2,6 +2,7 @@
 id: deterministic
 kind: constraint
 scope: all
+targets: [ts]
 check: source-scan
 ---
 # Determinism

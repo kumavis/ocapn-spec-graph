@@ -14,15 +14,18 @@ adoption guide beside it), the general briefs for the agent roles
 ([`workflow/constraints/traceability.md`](workflow/constraints/traceability.md))
 and the tool ([`workflow/tools/`](workflow/tools/): the `specgraph` CLI in
 `specgraph.ts`, with `mutate.ts` and `compare.ts` for its mutation and
-comparison commands and `targets.ts`, `tla.ts` and `spacetime.ts` for the
-targets it supports; `specgraph-svg.ts`, an SVG renderer of the graph;
+comparison commands, `target-api.ts`, the interface a target implements, and
+`targets.ts`, which loads the targets a project names in its
+`spec/config.json`; `specgraph-svg.ts`, an SVG renderer of the graph;
 `specgraph-explorer.ts`, the data generator of an explorer page; `site.ts`,
-the generator of the published site; and their tests in `tools/check/`). It
-names no implementation language and no particular project.
+the generator of the published site; and their tests in `tools/check/`),
+and an example target ([`workflow/examples/text-target/`](workflow/examples/text-target/README.md)).
+It names no implementation language and no particular project.
 
 **[`targets/`](targets/)** — the reference targets: what a unit is written in
-and how it is checked, each with its documents, its briefs (addenda to the
-general briefs, or replacements) and its constraint library.
+and how it is checked, each with its code (the module a project names, and
+its tests), its documents, its briefs (addenda to the general briefs, or
+replacements) and its constraint library.
 [`targets/ts/`](targets/ts/) builds units as TypeScript modules checked by
 `node:test` suites; [`targets/tla/`](targets/tla/) builds them as TLA+ models
 checked by TLC. A project chooses the targets its units use.
@@ -37,13 +40,13 @@ only.
 
 ## Install and test
 
-Node 22.18 or later. `workflow/` and `ocapn/` are npm workspaces (`targets/` is not
-one):
+Node 22.18 or later. `workflow/`, `ocapn/`, `targets/ts/` and `targets/tla/`
+are npm workspaces:
 
 ```
 npm install                 # at the repository root
-npm test                    # both suites: workflow tool tests and the project's unit tests
-npm run typecheck           # both
+npm test                    # every suite: the tool's, each reference target's and the project's unit tests
+npm run typecheck           # every workspace
 npm test -w workflow        # only the workflow's tool tests
 npm run check -w ocapn      # the project's full check (constraints + tests) through the tool
 ```

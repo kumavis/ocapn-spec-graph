@@ -24,11 +24,31 @@ and committed with the unit as evidence. The model cites requirements with
 
 ## 2. Setup
 
-Needed besides the tool: a Java runtime, 11 or later (`java -version`). In
-this version the tool itself also needs the `ts` target's packages, even in
-a project with no `ts` unit: the adopting guide's section 2 sends you to
-`targets/ts/ADOPTING.md`, section 2, for them. Run in the shell of the
-adopting guide's section 4, so that `ROOT` is set:
+Needed besides the tool: a Java runtime, 11 or later (`java -version`). No
+npm package is needed at run time. Run in the shell of the adopting guide's
+section 4, so that `ROOT` is set.
+
+**The target's entry** in `$ROOT/spec/config.json` names the module
+`targets/tla/target.ts` by its path relative to the spec root. With `tla`
+alone, write the file, making `tla` the default target too (a project needs
+one: the protocol's `traceability` names no `targets`):
+
+```sh
+M=targets/tla/target.ts   # with ROOT=specgraph: M=../targets/tla/target.ts
+printf '{\n  "targets": { "tla": "%s" },\n  "defaultTarget": "tla"\n}\n' "$M" > $ROOT/spec/config.json
+```
+
+With the `ts` target too, follow its setup first; it writes the file with
+`"defaultTarget": "ts"`. Then add the entry to its `"targets"`, and give
+every `tla` node `target: tla`:
+
+```sh
+M=targets/tla/target.ts   # with ROOT=specgraph: M=../targets/tla/target.ts
+node -e 'const fs = require("fs"), [f, m] = process.argv.slice(1), c = JSON.parse(fs.readFileSync(f, "utf8")); c.targets.tla = m; fs.writeFileSync(f, JSON.stringify(c, null, 2) + "\n")' $ROOT/spec/config.json "$M"
+```
+
+Until the file names the target, the tool does not know its commands
+(`unknown command 'fetch-tools'`). Then:
 
 ```sh
 cp targets/tla/constraints/tla.md $ROOT/spec/constraints/
@@ -64,10 +84,11 @@ The adopting guide's sections 5 and 6 apply, with these differences.
   `targets/tla/briefs/property-writer.md` replaces `check-writer.md` (and,
   narrowed, `selective-checks.md`); `targets/tla/briefs/adversary-model.md`
   replaces both `adversary-code.md` and `adversary-checks.md`. The other
-  briefs are the general ones, the coordinator's and the spec author's with
-  this target's addenda (`targets/tla/briefs/coordinator.md`,
-  `targets/tla/briefs/spec-author.md`); `port-tests.md` ports a missing
-  witness as a configuration in `check/` instead of a test file.
+  briefs are the general ones, the coordinator's, the spec author's, the
+  spec reviser's and the porter's with this target's addenda
+  (`targets/tla/briefs/coordinator.md`, `spec-author.md`, `spec-reviser.md`,
+  `port-tests.md`); `port-tests.md` ports a missing witness as a
+  configuration in `check/` instead of a test file.
 - **Step 2.** The model author and the property writer work in parallel,
   blind to each other; the property writer reads the model only as far as
   the node's `## Contract` fixes it (module name, constants, variables, the

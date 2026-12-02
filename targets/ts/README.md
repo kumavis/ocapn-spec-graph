@@ -12,15 +12,9 @@ comparison cases, which briefs it completes, and its limits. Setting it up
 in a project is `targets/ts/ADOPTING.md`. What a target is in general:
 `workflow/WRITING-TARGETS.md`.
 
-**Reference tool status.** The reference tool in `tools/` implements this
-protocol. In this version the two reference targets, `ts` and `tla`, are
-still built into the tool; their documents, briefs and constraint libraries
-are already separate, under `targets/`. Moving their code out behind the
-interface in `WRITING-TARGETS.md` is in progress, and until it lands a
-project cannot yet add a target of its own without changing the tool.
-
-In this version `ts` is the tool's default target: a node without
-`target:`, and a constraint without `targets:`, are `ts`.
+A project uses the target by naming it in `spec/config.json` under
+`"targets"`, and makes it its default with `"defaultTarget": "ts"`: a node
+without `target:`, and a constraint without `targets:`, are then `ts`.
 
 ## Project files
 
@@ -31,10 +25,13 @@ project with `ts` units has:
 package.json            "type": "module"; the scripts that call the tool
 tsconfig.json           strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes,
                         erasableSyntaxOnly; includes gen/
+spec/config.json        "targets": { "ts": "<path of targets/ts/target.ts, relative to the spec root>" }
 ```
 
-The tool itself needs the `typescript` package (its compiler API) available
-to it: it parses and type-checks `ts` units with it.
+This target needs the `typescript` package (its compiler API) and
+`@types/node` at the repository root: it parses and type-checks `ts` units
+with them. The tool's core loads no package; a project without `ts` units
+needs neither.
 
 ## Layout of a unit
 
@@ -115,8 +112,8 @@ siblings. Start every test name with its requirement ID as literal text.
 ## Constraints
 
 The library is `targets/ts/constraints/`: `typescript`, `boundaries`,
-`no-deps`, `deterministic`, `non-quadratic`. Each says what it costs; a
-project copies those it wants. The protocol's `traceability` constraint is
+`no-deps`, `deterministic`, `non-quadratic`. Each says `targets: [ts]` and
+what it costs; a project copies those it wants. The protocol's `traceability` constraint is
 checked for `ts` units in the forms above. What the tool mechanises, by ID:
 
 | ID | Requires | Mechanised by |
@@ -235,6 +232,29 @@ What is convention, not enforced:
   exists), and the insertion-order clause of `DET-1`;
 - that every test name starts with its requirement ID as literal text (a
   name that starts with a substitution is not matched to its result).
+
+## This directory
+
+The target's code is here, beside its documents; the tool's core loads it
+from the path `spec/config.json` gives and imports nothing else of it.
+
+```
+target.ts                the module spec/config.json names: its default export is the
+                         factory of workflow/tools/target-api.ts
+analyze.ts typecheck.ts  contracts, citations and the constraint scans; the typecheck
+tap.ts                   node --test runs, read from TAP
+mutants.ts               the mutation operators
+compare-runner.ts        runs check/compare.ts in a process of its own
+host.ts                  the services the core lends the target
+check/                   the target's own tests; tsconfig.template.json is the project
+                         tsconfig of targets/ts/ADOPTING.md, which their fixtures copy
+```
+
+Its tests: `npm test` in `targets/ts/` (`node --test "check/**/*.test.ts"`,
+about a minute), with `workflow/` and `targets/tla/` beside it
+(`../../workflow/`, `../tla/`: its fixtures configure both reference
+targets) and `typescript` and `@types/node` installed at the repository
+root.
 
 ## Limits
 

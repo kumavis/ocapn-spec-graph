@@ -2,6 +2,7 @@
 id: typescript
 kind: constraint
 scope: all
+targets: [ts]
 check: typecheck
 ---
 # TypeScript
