@@ -5,39 +5,82 @@ status: needs-owner
 affects: [ORD-E2E-1, ORD-P2P-1]
 sources: [upstream:captp-d05-overview, upstream:netlayers-d05-properties, upstream:captp-d05-op-deliver, upstream:captp-d05-promise-resolver-objects, upstream:model-d05-reference, upstream:ig-d05-pipelining-order]
 ---
-# The ordering guarantee checked is end-to-end reference FIFO
+# Messages one vat sends on one reference reach their object in the order sent, also when the reference's path changes
 
 ## Decision
 
-The pinned draft states no ordering guarantee beyond a "reliable, in-order"
-session (CapTP:59-61; the netlayer's in-order delivery is only a "should",
-Netlayers:32), and no rule about forwarding pipelined messages relative to
-resolution (hole `ordering-0001`). The guarantee the `ordering` node checks
-is taken from the group's stated intent (research note `op-flush.md` §1.2,
-§1.4: Mark Miller's "end to end reference FIFO", ocapn#40; the text of open PR
-#281): messages that one vat's application sends on one reference are
-delivered to the object they reach in the order sent, also when the path
-changes through promise resolution or a handoff. A later message may be
-delivered only after every earlier message on the same reference has been
-delivered to that object. Scope: per (sending vat, reference); nothing is
-claimed across different references, different senders, or references passed
-to another vat (forks). The clause of the intended guarantee for a message
-that can never be delivered (a break or an abort on its path) is vacuous in
-the model, which has neither (ORD-OMIT-1).
+The ordering guarantee is end-to-end reference FIFO, ORD-E2E-1: in every
+reachable state, for every vat `v`, all `i < j` in `1..Len(sent[v])` with
+`sent[v][i].ref = sent[v][j].ref`, and every object `o`, if
+`sent[v][j].msg` occurs in `delivered[o]` then `sent[v][i].msg` occurs in
+`delivered[o]` at a smaller index. A later message may therefore not be
+delivered while an earlier one on the same reference is still in flight or
+queued anywhere on its path.
 
-Working choice of the spec author: this wording, as ORD-E2E-1. It goes beyond
-the pinned draft, so it awaits the owner. The owner has asked for the
-ordering guarantee to be checked (decision `ordering-check-message-order`).
+- **Per sending vat and reference.** A reference is a cell of the sending
+  vat (ORD-REF-1; decision `ordering-positions`), so two references one vat
+  holds to the same object are unordered with each other, messages of
+  different senders are unordered, and a reference passed to another vat
+  (a fork) gives the recipient no order relative to the sender's messages.
+- **Every path counts.** The guarantee covers pipelining through a
+  promise's host, forwarding after the host resolves the promise,
+  shortening, `op:flush`, and third-party handoff.
+- **Undeliverable messages.** The intended guarantee exempts a message that
+  can never be delivered (a broken promise or an aborted session on its
+  path). The model has neither (ORD-OMIT-1), so that exemption never
+  applies there.
+
+ORD-P2P-1 is the same property restricted to references whose path never
+changes: `sent[v][i].ref = r` with `r[1] = "obj"`, or `r[1] = "imp"` and
+`r[4][1] = "obj"`. It holds in every workload with either value of `Flush`.
+
+Reason. The pinned draft promises order only per session: CapTP:59-61
+(record `captp-d05-overview`) runs a session over "a reliable, in-order
+OCapN Netlayer channel", and the netlayer text says only "Messages should
+be received in the order in which they were sent" (Netlayers:32, record
+`netlayers-d05-properties`). For a promise it says where messages go, not
+in what order: "Messages sent to this promise MUST be delivered to the
+object when the promise resolves (unless the promise breaks)" (CapTP:636-637,
+record `captp-d05-op-deliver`; also records
+`captp-d05-promise-resolver-objects` and `model-d05-reference`). The
+non-normative Implementation Guide reports messages "arriving in a strange
+order" after an implementation delayed its `resolve-me-desc` (IG:374-376,
+record `ig-d05-pipelining-order`). So ORD-E2E-1 goes beyond the pinned
+text. The wording corresponds to the text that upstream PR #281, which is open and
+not pinned in `sources.json`, proposes to add: "Messages sent from one peer to a
+particular object or promise on another peer MUST be received by the message
+target in the order they were sent by the sending peer. This order MUST be
+maintained even in the case of promise shortening."
+
+Who observes the choice: every application that sends more than one message
+on a promise, or on a reference that a resolution or a handoff later
+redirects. Under the pinned draft's rules (`Flush = FALSE`) such an
+application can see a later message delivered first: vector V1 ends with
+`delivered["a"] = <<"w", "z">>` although A sent `z` before `w` on the same
+reference. With `Flush = TRUE` the node claims ORD-E2E-1 in every workload
+of ORD-WL-1; with `Flush = FALSE` it holds in `local`, `localchain` and
+`twolisten` and is an expected violation in the other nine (ORD-SCN-1,
+ORD-SCN-2, ORD-SCN-3, ORD-SCN-9, ORD-SCN-10, ORD-SCN-16). Each result holds
+only for those fixed programs.
 
 ## Alternatives
 
-- **Per-session FIFO only** (what the draft states): already part of the
-  model's rules (ORD-SES-1), so checking it would check the model against
-  itself; ORD-P2P-1 checks its application-level consequence instead.
-- **Full E-order** (forks ordered too): needs a wormhole op the group has
-  retreated from (minutes 2026-05-12); ORD-E2E-1 would gain a fork clause and
-  every workload would need a reference passed in arguments.
-- **"Delivered in order if both are delivered"** (no claim while the earlier
-  message is in flight): weaker; the shortest counterexamples of Scenarios A
-  and B would then be the ones in which the earlier message arrives later,
-  not the ones in which it is still in flight.
+- **Per-session FIFO only** (what the pinned draft states): ORD-E2E-1 is
+  withdrawn. ORD-SES-1 makes every session FIFO by construction, so checking
+  per-session FIFO would check that rule against itself; ORD-P2P-1 already
+  checks its consequence at the application level. It says nothing about
+  the reorderings of V1 and V2, which happen with every session FIFO.
+- **Full E-order** (forks ordered too): ORD-E2E-1 gains a clause ordering a
+  recipient's messages on a passed reference after the sender's earlier
+  ones, and every workload needs references passed in message arguments,
+  which ORD-OMIT-1 leaves out. Neither the pinned draft nor PR #277 has an
+  operation that orders a recipient's messages behind the sender's, so no
+  rule the node takes from them could meet it.
+- **"In order if both are delivered"** (no claim while the earlier message
+  is undelivered): ORD-E2E-1's premise requires both messages in
+  `delivered[o]`. A state in which the later message has been delivered and
+  the earlier is still in flight satisfies it, so an object that has already
+  acted on the later message is not reported until the earlier one arrives;
+  the shortest counterexamples of ORD-SCN-1 and ORD-SCN-2 become those in
+  which the earlier message is delivered afterwards (V1 is reported at its
+  last delivery, not its first).

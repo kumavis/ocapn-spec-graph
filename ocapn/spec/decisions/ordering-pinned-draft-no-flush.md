@@ -5,26 +5,41 @@ status: decided
 affects: [ordering]
 sources: [upstream:captp-d05-op-deliver, upstream:captp-d05-op-listen, upstream:captp-d05-promise-resolver-objects]
 ---
-# The ordering model describes the pinned draft as it is, with no ordering fix
+# With `Flush = FALSE` the ordering model is the pinned draft as it is, with no ordering fix
 
 ## Decision
 
-Said by the owner (relayed by the coordinator, 2026-11-27): model the pinned
-draft (ocapn/ocapn d05fd19) first, with no flush. The `ordering` node models
-promise pipelining, resolution, shortening and third-party handoff exactly as
-the pinned draft has them, and adds no `op:flush`, embargo, disembargo or
-other mechanism that the draft lacks. An `op:flush` design is adopted later
-as a change to the spec, and that change is what the model of this generation
-is compared against.
+The `ordering` node models promise pipelining, resolution, listening,
+shortening and third-party handoff as the CapTP draft pinned at d05fd19 has
+them. With `Flush = FALSE` no rule adds anything the draft lacks: no
+`op:flush`, embargo, disembargo or other ordering mechanism; no cell, wire
+message or run-queue item of kind `"flush"` and no cell `<<"fl", …>>` or
+`<<"fp", …>>` ever exists, and every rule is the pinned draft's (ORD-FL-1 is
+the only rule that depends on `Flush`). Where the draft leaves a choice, the
+model allows every option (decision `ordering-silence-is-nondeterminism`).
 
-Applied by the `op:flush` revision (2026-11-27) as the model's `Flush =
-FALSE` configuration. Those checks keep demonstrating the draft's
-reorderings, beside `Flush = TRUE`, which adds the fix (decisions
-`op-flush-pr277`, `ordering-flush-gating`, `ordering-flush-mechanics`).
+So with `Flush = FALSE` the checks show what the pinned draft does:
+ORD-E2E-1 holds in `local`, `localchain` and `twolisten` and is an expected
+violation in `bounce`, `bounce3`, `handoff`, `chain`, `handoffp`, `bouncep`,
+`pingpong`, `pingpong3` and `bounceq`, with the witnesses ORD-SCN-1 to
+ORD-SCN-21 and vectors V1 to V9. The fix, PR #277's `op:flush`, is the
+`Flush = TRUE` setting (decisions `op-flush-pr277`, `ordering-flush-gating`,
+`ordering-flush-trigger`, `ordering-flush-mechanics`,
+`ordering-flush-concurrent-shortening`).
+
+Reason. The draft's reorderings are shown by the draft's own rules: a reader
+can tell from the `Flush = FALSE` counterexamples (V1, V2) that an
+implementation following the pinned draft exactly can deliver a later
+message on a reference before an earlier one, and that the fix is needed.
+Any mechanism added to those rules would make that claim one about a
+modified draft. Keeping the draft as one setting of the same model also
+shows that the properties detect the reordering the fix removes.
 
 ## Alternatives
 
-- **Model a fix (PR #277's `op:flush`, Endo PR #3248, or another) now**: the
-  end-to-end guarantee might then hold, but the generation would no longer
-  show the draft's reordering, which is what the owner wants demonstrated
-  first. Not chosen by the owner.
+- **Model only a fix** (PR #277's `op:flush`, an embargo, or another
+  mechanism): the `Flush` constant goes, and the expected violations of
+  ORD-E2E-1 with their witnesses (ORD-SCN-1, ORD-SCN-2, ORD-SCN-3,
+  ORD-SCN-9, ORD-SCN-10, ORD-SCN-16; vectors V1, V2) are withdrawn.
+  ORD-E2E-1 might then hold everywhere, but nothing would show that the
+  pinned draft reorders, or that the checks would detect it.
