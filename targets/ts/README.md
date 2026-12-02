@@ -19,8 +19,8 @@ are already separate, under `targets/`. Moving their code out behind the
 interface in `WRITING-TARGETS.md` is in progress, and until it lands a
 project cannot yet add a target of its own without changing the tool.
 
-`ts` is the default target: a node without `target:`, and a constraint
-without `targets:`, are `ts`.
+In this version `ts` is the tool's default target: a node without
+`target:`, and a constraint without `targets:`, are `ts`.
 
 ## Project files
 
@@ -204,7 +204,11 @@ above, the citation forms, how to run and type-check (`check <unit>
 --no-tests` for a blind implementer, `npx tsc --noEmit`), the test library
 (`node:test`, `node:assert`), the format of `check/compare.ts` and the `NQ-1`
 timing recipe. The `ts` target replaces no brief: implementer, check writer,
-code adversary and check adversary are the general roles.
+code adversary and check adversary are the general roles. Per role:
+
+| General brief | `ts` |
+|---|---|
+| `coordinator.md`, `spec-author.md`, `spec-reviser.md`, `implementer.md`, `check-writer.md`, `adversary-code.md`, `adversary-checks.md`, `port-tests.md`, `adjudication-review.md`, `selective-checks.md`, `selective-code.md` | addendum, the file of the same name in `targets/ts/briefs/` |
 
 Lessons from the project the method was developed with: timing checks use
 CPU time (`process.cpuUsage`), not wall-clock time, and must pass with

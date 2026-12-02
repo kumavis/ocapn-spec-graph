@@ -4,7 +4,9 @@
 > not spawned; it spawns the other roles from the briefs in this directory.
 > **Fill in** `<workflow>` and `<project-root>`; each time it spawns an agent,
 > it fills that brief's placeholders, `<target-addendum>` with the unit's
-> target's addendum for that brief (or "none"), and gives the agent a fresh
+> target's addendum for that brief (or "none"), `<target-dir>` (the absolute
+> path of that target's directory) wherever a target's brief or addendum
+> uses it, and gives the agent a fresh
 > `<scratch-dir>` of its own, outside the project.
 > **May read** everything, including the agents' reports and the files they
 > hand over. It writes the spec's authored records and holes, has gap-closing
@@ -134,14 +136,14 @@ decides.
 5. **Red first.** Run `redfirst <unit>` yourself, before any code is
    regenerated, and follow its verdict (the table in the method):
    - **errored checks**: a test failed without reaching an assertion (it
-     threw from its own helper, timed out, or its file did not load), so it
+     failed in its own helper, timed out, or its file did not load), so it
      may show only that the check is broken. Read the error each errored test
      prints. If the check is broken, send it back to the check writer
      (`selective-checks.md`, with the error lines) and rerun `redfirst`. If
-     the check is correct and the old code makes it throw (it returns
+     the check is correct and the old code makes it error (it returns
      something the test rejects before its assertion), rerun with
      `redfirst <unit> --accept-errored "<reason>"`, the reason saying which
-     old behaviour makes it throw and why the test is right to; the reason is
+     old behaviour makes it error and why the test is right to; the reason is
      recorded in `redfirst.json` and printed by the lock, as a ruling the
      adjudication review reads. Never accept an error you have not explained;
    - **captured**: go to step 6;

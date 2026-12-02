@@ -100,9 +100,9 @@ target's README lists them.
    adjust a constraint's `scope` if it should not apply to every unit.
    Requirement IDs of library constraints are what the tool mechanises, so
    keep them. Which constraints a project takes is the owner's choice (each
-   constraint file says what it costs; `ADOPTING.md`, section 3).
+   constraint file says what it costs; `ADOPTING.md`, section 4).
 2. Add package scripts that call the tools with `--root` pointing at the
-   spec root, one per command (`ADOPTING.md`, section 3, sets up one `spec`
+   spec root, one per command (`ADOPTING.md`, section 4, sets up one `spec`
    script that does the same for every command), for example, with the tool
    in `workflow/` and the spec root at the repository root:
 
@@ -1130,13 +1130,15 @@ Optional capabilities, and what the core does without them:
 |---|---|---|
 | a tree to run checks in a copy | what mutation and comparison run in | `mutate` and `compare` refuse (exit 2) |
 | mutation | `mutate`, and the mutation gate of `lock --selective` | `mutate` refuses; locks print no mutation warnings; `lock --selective` rests on the red-first evidence and the full check, and says so |
-| comparison | `compare`: the comparison cases (cross-check A), the bench, and cross-checks B and C | `compare` refuses (exit 2): no comparison with the old generation, and the full adversarial review carries that weight; `WRITING-TARGETS.md` describes the designed split, where a target with a tree but no cases still gets B and C |
+| comparison | `compare`: the comparison cases (cross-check A), the bench, and cross-checks B and C | in this version `compare` refuses (exit 2): no comparison with the old generation, and the full adversarial review carries that weight; `WRITING-TARGETS.md` describes the designed split, not built yet, where a target with a tree but no cases still gets B and C |
 | commands | commands of its own (fetching its tools, drawing its evidence) | — |
 
 A constraint applies to the targets its `targets:` names (default: the
 default target). The protocol's own constraint, `traceability`, is phrased in
 terms of citations and holds for every target that cites requirements in the
-forms above; a target may mechanise the same rule under IDs of its own.
+forms above; a target may mechanise the same rule under IDs of its own. In
+this version its file names no `targets`, so the tool applies it to units of
+the default target, and the `tla` target mechanises the rule as `TLA-7`.
 
 `WRITING-TARGETS.md` says what a target must provide and why, and how a
 project declares the targets it uses (in this version the tool's own,
@@ -1208,13 +1210,18 @@ scripts above these are `npm run spec:status`, `npm run check`,
 so on.
 
 For whoever publishes the workflow itself (an adopter needs none of this):
-`node <workflow>/tools/site.ts --out <dir> --base-url <url/> [--version <v>]`
+`node <workflow>/tools/site.ts --out <dir> --base-url <url/> [--version <v>] [--targets <dir>]`
 builds the static site that publishes this directory for agents that cannot
 clone it: `index.html` and `ADOPTING.md` (the entry document), `llms.txt`,
 `llms-full.txt`, every file git tracks here under `workflow/`, and the same
 tree as `specgraph-workflow.tgz` (reproducible, with `workflow/VERSION`) and
-its `.sha256`. The site's URL and the version (default: the commit) replace
-their placeholders, `SITE_URL` and `VERSION` in double braces, in every file;
+its `.sha256`. With the reference targets (`--targets`, default the
+`targets/` directory beside this one when it exists) it also publishes each
+target's files under `targets/<name>/`, with its own `llms-full.txt` and a
+bundle `specgraph-target-<name>.tgz` and its `.sha256`. The site's URL, the
+version (default: the commit) and the list of published targets replace
+their placeholders, `SITE_URL`, `VERSION` and `TARGETS` in double braces, in
+every file, the targets' included;
 the build fails if `ADOPTING.md` is missing or a placeholder is left
 (`npm run site -- --base-url <url/>`, run in the workflow directory, writes
 `../_site`).

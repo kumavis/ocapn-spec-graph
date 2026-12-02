@@ -29,7 +29,9 @@ NODEPS-1 (`node:` built-ins are fine).
 
 Citations (TRACE-1): every requirement ID starts at least one test name;
 EVERY test name starts with a literal requirement ID, several as
-`'X-A-1, X-B-2: …'`. Scaling tests are named `NQ-1: …`.
+`'X-A-1, X-B-2: …'`. Scaling tests are named `NQ-1: …` and follow the
+recipe of `non-quadratic` (n versus 8n, a ratio below 24), where that
+constraint covers the unit; report `NQ-1` in your coverage.
 
 Errors: assert the error's class, `code` or kind as the node states it.
 

@@ -46,10 +46,11 @@ Read, completely, and treat as your ONLY sources of truth:
 - every file in `<project-root>/spec/constraints/` — the constraints apply
   to check files as the target addendum says; TRACE-1 (every requirement ID
   is cited by at least one check; EVERY check cites literal requirement IDs,
-  in the check citation form of the unit's target); TRACE-3; the
-  non-quadratic check (scaling checks citing `NQ-1`), if that constraint
-  covers the unit. Which constraints apply is the project's choice: follow
-  those present, no others.
+  in the check citation form of the unit's target); TRACE-3; and any check a
+  constraint covering the unit asks for (a scaling check citing the
+  constraint's ID, say; the constraint and the target addendum give its
+  form). Which constraints apply is the project's choice: follow those
+  present, no others.
 - the project configuration files the target addendum names
 
 Write the unit's checks in `gen/<unit>/check/`, plus helper modules (which
@@ -111,7 +112,7 @@ generations; any other difference is put to the owner (see the method,
 
 Timing and memory checks, where the node or a constraint asks for them:
 - measure time as CPU time, never wall-clock time; compare n with 8n and
-  assert the ratio is below 24;
+  assert the ratio is below the bound the node or the constraint states;
 - give each scaling check a time budget, so a quadratic implementation fails
   fast instead of running for hours;
 - they must be reliable when several suites run at once: verify by running 4
@@ -140,8 +141,8 @@ HARD RULES:
   `node <workflow>/tools/specgraph.ts --root <project-root> check <unit> --allow-unlocked-changes`
   at the end and report its output.
 
-Final report: files and check counts; coverage (all requirement IDs, and NQ-1 where it
-applies);
+Final report: files and check counts; coverage (all requirement IDs, and the constraint IDs
+whose checks you wrote);
 the case families of the comparison cases and how `count` is spread over
 them;
 results (pass/fail; per failure: name, expected per spec with requirement ID,

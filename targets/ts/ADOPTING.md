@@ -25,7 +25,7 @@ requirement that needs no code of its own), and every test name starts with
 the IDs it checks (`test('SLUG-LEN-1: ...')`). Node runs the files directly
 by type stripping; nothing is compiled. The target supports both optional
 capabilities: `mutate` (mutation testing) and `compare` (comparison of
-generations). A node without `target:` is a `ts` unit.
+generations). In this version a node without `target:` is a `ts` unit.
 
 ## 2. Packages
 

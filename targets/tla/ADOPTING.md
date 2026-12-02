@@ -63,10 +63,11 @@ The adopting guide's sections 5 and 6 apply, with these differences.
   replaces `implementer.md` (and, narrowed, `selective-code.md`);
   `targets/tla/briefs/property-writer.md` replaces `check-writer.md` (and,
   narrowed, `selective-checks.md`); `targets/tla/briefs/adversary-model.md`
-  replaces both `adversary-code.md` and `adversary-checks.md`. The spec
-  author, port-tests, adjudication and coordinator briefs are the general
-  ones; `port-tests.md` ports a missing witness as a configuration in
-  `check/` instead of a test file.
+  replaces both `adversary-code.md` and `adversary-checks.md`. The other
+  briefs are the general ones, the coordinator's and the spec author's with
+  this target's addenda (`targets/tla/briefs/coordinator.md`,
+  `targets/tla/briefs/spec-author.md`); `port-tests.md` ports a missing
+  witness as a configuration in `check/` instead of a test file.
 - **Step 2.** The model author and the property writer work in parallel,
   blind to each other; the property writer reads the model only as far as
   the node's `## Contract` fixes it (module name, constants, variables, the

@@ -53,8 +53,8 @@ A. CODE VIOLATES A REQUIREMENT. Read the implementation line by line against
    behind by an error or a partial failure; the number and order of calls to
    callbacks or handles the contract takes; aliasing and
    freezing of results where promised; resource promises (find an input
-   family that is superlinear — measure n versus 8n in CPU time; a ratio of
-   24 or more violates NQ-1 — and memory
+   family that is superlinear — measure n versus 8n in CPU time, against
+   the bound the node or a constraint in scope states — and memory
    promises, measured the way the node says). Write your own reference model
    from the spec and run differential fuzz against it hard (hundreds of
    thousands to millions of cases where cheap), with deterministic seeds.

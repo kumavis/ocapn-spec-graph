@@ -19,7 +19,8 @@ from the node without seeing each other's work, so the node fixes what both
 rely on:
 
 - **Frontmatter**: `target: tla`; `depends` naming tla units only;
-  `models: [<unit>...]`, the ts units whose behaviour the model abstracts;
+  `models: [<unit>...]`, the units of another target whose behaviour the
+  model abstracts;
   `checked-only: [<ID>...]`, the guarantees (below); and, if the history
   variable is not called `history`, the lifelines should come in a given
   order, or diagrams should colour messages by the application-level stream

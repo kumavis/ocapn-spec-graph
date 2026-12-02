@@ -13,8 +13,11 @@ still built into the tool; their documents, briefs and constraint libraries
 are already separate, under `targets/`. Moving their code out behind the
 interface in `WRITING-TARGETS.md` is in progress, and until it lands a
 project cannot yet add a target of its own without changing the tool.
-The interface below is the designed one: the tool does not load external
-targets yet, nor read `targets` or `defaultTarget` from `spec/config.json`.
+
+The interface below, and what the core does with it, are the designed ones:
+the tool does not load external targets yet, nor read `targets` or
+`defaultTarget` from `spec/config.json`. Where today's tool behaves
+differently, this document says so.
 
 ## What stays in the core
 
@@ -91,7 +94,7 @@ its own (the `tla` target's `TLA-7`).
 |---|---|---|
 | tree | prepares a copy of the project to run a unit's checks in (the `ts` target copies its project files and links its packages) | refuses `mutate` and `compare` (exit 2) |
 | mutation | operator names; mechanical mutants of implementation files, never on citations, with stable positions; whether a mutated file is well formed and whether the unit loads | refuses `mutate`; prints no mutation warnings at lock; `lock --selective` rests on red-first and the full check, and says so |
-| comparison | the name of its cases file in `check/`; a job that runs the cases and writes `[{ name, ids, outcome }]` with canonical outcomes; optionally a bench job | runs cross-checks B and C when it has a tree, and skips A and the bench with a note |
+| comparison | the name of its cases file in `check/`; a job that runs the cases and writes `[{ name, ids, outcome }]` with canonical outcomes; optionally a bench job | runs cross-checks B and C when it has a tree, and skips A and the bench with a note (designed; in this version `compare` refuses a unit of a target without comparison, exit 2) |
 | commands | commands of its own (`fetch-tools`, `diagram`) | — |
 
 Their evidence uses the protocol's records (`mutation.json`,

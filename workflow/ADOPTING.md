@@ -6,8 +6,8 @@ Follow the sections in order. Where it says **Ask the owner**, stop and ask
 the person who owns the repository instead of guessing.
 
 Version `{{VERSION}}`. Raw text: `{{SITE_URL}}ADOPTING.md`. Everything in one
-file (this page, the writing guide, the README, every brief and constraint
-of the protocol): `{{SITE_URL}}llms-full.txt`. The full reference is
+file (this page, the writing guide, `WRITING-TARGETS.md`, the README, every
+brief and constraint of the protocol): `{{SITE_URL}}llms-full.txt`. The full reference is
 `{{SITE_URL}}workflow/README.md` ("the README"), cited below by section name.
 Each reference target has its own documents under
 `{{SITE_URL}}targets/<name>/`, and its own one-file copy at
@@ -145,8 +145,12 @@ comparison of generations (`compare`). Everything else (the graph, the lock,
 staleness, the tiers and their gates, holes, `trace`, `impact`) is the same
 for every target (README, "Targets").
 
-**Ask the owner** which target the project's units use. Two reference
-targets are published with this version:
+**Ask the owner** which target the project's units use. The targets
+published with this version, each with its setup document:
+
+{{TARGETS}}
+
+The two reference targets in short:
 
 - **`ts`** (`{{SITE_URL}}targets/ts/README.md`): a unit is statically typed
   modules that Node runs directly, behind a contract of type declarations
@@ -161,9 +165,10 @@ targets are published with this version:
   through its contract. Its evidence sees values, not effects: `compare`
   compares what each case returns or reports as an error, and no mutation
   operator changes the order of effects or an I/O call, so code that is
-  mostly effects is weakly covered. Its constraint library also brings
-  determinism, a ban on unbounded quadratic work and the typing rules; which
-  of them apply is the owner's choice (its `ADOPTING.md`, section 3).
+  mostly effects is weakly covered. Its constraint library holds the typing
+  and boundary rules the target rests on, and three constraints that are
+  choices, no packages, determinism and a ban on unbounded quadratic work,
+  which the owner decides on (its `ADOPTING.md`, section 3).
 - **`tla`** (`{{SITE_URL}}targets/tla/README.md`): a unit is a formal model
   of behaviour (states, actions, the properties that must hold), checked
   exhaustively by a model checker within the bounds its configurations set,

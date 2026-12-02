@@ -44,4 +44,4 @@ Why: the model and its properties are written by different agents from the
 node alone. TLA-2 and TLA-3 keep the properties out of the model, so a
 property cannot pass by being built into the behaviour it checks; TLA-4 keeps
 every result honest about the bounds it holds within; TLA-7 is the
-traceability of the TypeScript constraint, in TLA+ comments.
+protocol's `traceability` constraint, in TLA+ comments.

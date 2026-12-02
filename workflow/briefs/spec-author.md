@@ -94,8 +94,8 @@ Rules:
   depend on") unless a requirement backs it that a property check can test;
   otherwise state the cases.
 - Resource promises (time scaling, memory, recursion depth) are requirements
-  of their own, so that the non-quadratic constraint, where it covers the
-  unit, can be checked against them.
+  of their own, so that a resource constraint, where one covers the unit,
+  can be checked against them.
 - Add `affects` edges to the node's requirement IDs in any decision record you
   create; ask the coordinator in your report to add them to existing records
   you may not edit.

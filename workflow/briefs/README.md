@@ -3,7 +3,8 @@
 Task briefs for the roles of the workflow (`../README.md`, "Roles"). Each is a
 template: the coordinator fills in the placeholders (`<workflow>`,
 `<project-root>`, `<unit>`, `<node-file>`, `<dependencies>`, `<scratch-dir>`,
-`<target-addendum>` and any brief-specific ones listed in its header) and
+`<target-addendum>`, `<target-dir>` where a target's brief uses it, and any
+brief-specific ones listed in its header) and
 hands the result to a fresh agent. Each header says who spawns the brief,
 what to fill in, and what the role may and may not read.
 
@@ -80,7 +81,8 @@ forms per role:
 - **Replacement**: a brief that takes the place of a general brief, for a
   role the target shapes differently. It opens with a line naming the
   general brief(s) it replaces for this target, and restates the blindness
-  rule of that role. The coordinator spawns it instead of the general brief.
+  rule of that role. The coordinator spawns it instead of the general brief,
+  filling in its placeholders, `<target-dir>` included.
 
 An addendum may also add to the coordinator's playbook (`coordinator.md`):
 the steps that are different for the target's units. The coordinator reads
@@ -89,6 +91,6 @@ README lists, per role, "addendum" or "replaced by".
 
 The reference targets published with the workflow keep their briefs in
 `../../targets/ts/briefs/` (an addendum for every general brief) and
-`../../targets/tla/briefs/` (replacements for the implementer, the check
-writer and both adversaries, and addenda for the coordinator and the spec
-author).
+`../../targets/tla/briefs/` (replacements for the implementer and the check
+writer, with their selective variants, and for both adversaries; addenda
+for the coordinator and the spec author).

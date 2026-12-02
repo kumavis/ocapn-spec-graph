@@ -251,13 +251,18 @@ This target **replaces** three general roles with its own briefs in
 
 | General role | Replaced by | Does |
 |---|---|---|
-| implementer | **model author** (`model-author.md`) | writes the model `gen/<id>/*.tla` from the spec alone; never reads the property modules or cfgs |
-| check writer | **property writer** (`property-writer.md`) | writes the property modules and TLC configurations in `gen/<id>/check/` from the spec alone, with a bound for each and a reachability witness for each scenario the node says is reachable; reads the model only as far as the node's `## Contract` fixes it (it names the model's constants, variables and operators and runs it through the tool) |
-| code adversary and check adversary | **model adversary** (`adversary-model.md`) | attacks the model and its properties: vacuity, reachability witnesses, bounds, and guards stronger than the rules |
+| implementer (`implementer.md`, and `selective-code.md` narrowed) | **model author** (`model-author.md`) | writes the model `gen/<id>/*.tla` from the spec alone; never reads the property modules or cfgs |
+| check writer (`check-writer.md`, and `selective-checks.md` narrowed) | **property writer** (`property-writer.md`) | writes the property modules and TLC configurations in `gen/<id>/check/` from the spec alone, with a bound for each and a reachability witness for each scenario the node says is reachable; reads the model only as far as the node's `## Contract` fixes it (it names the model's constants, variables and operators and runs it through the tool) |
+| code adversary and check adversary (`adversary-code.md`, `adversary-checks.md`) | **model adversary** (`adversary-model.md`) | attacks the model and its properties: vacuity, reachability witnesses, bounds, and guards stronger than the rules |
 
-The other general briefs (coordinator, spec author and reviser, port-tests,
-selective briefs, adjudication review) apply; where they need this target's
-detail, `targets/tla/ADOPTING.md` and the briefs above say what.
+The other general briefs apply, two of them with an **addendum** in
+`targets/tla/briefs/`: `coordinator.md` (which steps differ for a model, and
+which briefs to spawn) and `spec-author.md` (what a node for a model
+states). `spec-reviser.md`, `port-tests.md` and `adjudication-review.md`
+have no addendum; `targets/tla/ADOPTING.md`, section 3, says what differs
+for them (a missing witness is ported as a cfg). The coordinator fills in
+`<target-dir>`, the absolute path of this directory, in every brief of this
+target.
 
 **Full generation.** Step 2 is the model author and the property writer, in
 parallel and blind to each other, the property writer reading the model only

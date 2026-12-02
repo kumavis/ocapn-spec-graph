@@ -12,7 +12,8 @@ implementation is `gen/<unit>/*.ts`; import the unit by absolute path.
 Closed world: every value of the declared types includes any typed-array
 view, including ones with a non-zero offset.
 
-Resource promises: measure n versus 8n in CPU time with `process.cpuUsage`.
+Resource promises: measure n versus 8n in CPU time with `process.cpuUsage`;
+where `non-quadratic` covers the unit, a ratio of 24 or more violates `NQ-1`.
 
 Evidence for an A finding: a minimal standalone test file (`node:test`,
 importing the unit by absolute path) whose test name starts with the
