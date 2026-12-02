@@ -6,9 +6,25 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { run, runAsync, type RunResult } from '../specgraph.ts';
+import type { TargetFactory } from '../target-api.ts';
+import { makeTarget } from '../targets.ts';
 
 export const REPO = path.resolve(import.meta.dirname, '..', '..');
+
+/** The protocol's constraint library (traceability). */
+export const PROTOCOL_CONSTRAINTS = path.join(REPO, 'constraints');
+
+const requireHere = createRequire(import.meta.url);
+
+/** The constraint library a target module brings (made under the name a project gives it): its `constraintLibrary`, relative to the module. */
+export function constraintLibraryOf(modulePath: string, name: string): string {
+  const mod = requireHere(modulePath) as { default: TargetFactory }; // narrow: a target module's default export
+  const t = makeTarget(mod.default, name);
+  if ('errors' in t) throw new Error(`${modulePath}: ${t.errors.join('; ')}`);
+  return path.resolve(path.dirname(modulePath), t.constraintLibrary);
+}
 
 /** Run a command through the CLI's asynchronous entry (mutate, compare), with options for tests. */
 export function runIn(f: Fixture, args: string[], extra: Record<string, unknown> = {}): Promise<RunResult> {

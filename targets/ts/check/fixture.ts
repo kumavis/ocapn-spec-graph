@@ -3,7 +3,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { ALPHA5_MD, ALPHA_MD, BETA_MD, type Fixture, REPO, handle } from '../../../workflow/tools/check/fixture.ts';
+import { ALPHA5_MD, ALPHA_MD, BETA_MD, type Fixture, PROTOCOL_CONSTRAINTS, REPO, constraintLibraryOf, handle } from '../../../workflow/tools/check/fixture.ts';
 
 export * from '../../../workflow/tools/check/fixture.ts';
 
@@ -20,10 +20,10 @@ export function projectConfig(extra: Record<string, unknown> = {}): string {
 
 /**
  * The constraint library a fixture project receives: the protocol's (`<workflow>/constraints/`)
- * and the reference targets' (each target's own `constraints/`), all copied into the fixture's
+ * and the reference targets' (each target's `constraintLibrary`), all copied into the fixture's
  * `spec/constraints/`.
  */
-export const CONSTRAINT_LIBRARIES = [path.join(REPO, 'constraints'), ...Object.values(FIXTURE_TARGETS).map((m) => path.join(path.dirname(m), 'constraints'))];
+export const CONSTRAINT_LIBRARIES = [PROTOCOL_CONSTRAINTS, ...Object.entries(FIXTURE_TARGETS).map(([name, m]) => constraintLibraryOf(m, name))];
 
 export const GOOD_FILES: Record<string, string> = {
   'spec/nodes/alpha.md': ALPHA_MD,

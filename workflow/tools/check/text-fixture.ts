@@ -2,13 +2,11 @@
 // tests drive the tool through it, so they need no other target.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { ALPHA5_MD, ALPHA_MD, BETA_MD, type Fixture, REPO, emptyProject } from './fixture.ts';
+import { ALPHA5_MD, ALPHA_MD, BETA_MD, type Fixture, PROTOCOL_CONSTRAINTS, REPO, constraintLibraryOf, emptyProject } from './fixture.ts';
 
 /** The text target's module and its constraint library. */
 export const TEXT_TARGET = path.join(REPO, 'examples', 'text-target', 'target.ts');
-export const TEXT_CONSTRAINTS = path.join(REPO, 'examples', 'text-target', 'constraints');
-/** The protocol's constraint library (traceability). */
-export const PROTOCOL_CONSTRAINTS = path.join(REPO, 'constraints');
+export const TEXT_CONSTRAINTS = constraintLibraryOf(TEXT_TARGET, 'text');
 
 const SECTIONS = `## Vectors
 - see checks
