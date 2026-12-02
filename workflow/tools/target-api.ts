@@ -51,7 +51,7 @@ export interface Target {
   readonly nodeKeys?: Readonly<Record<string, NodeKey>>;
   /** Parse this target's keys from a node's frontmatter (every node's: a key on a node of another target is still read, then refused). */
   readNodeKeys?(fm: ReadonlyMap<string, string | string[]>, report: (message: string) => void): Map<string, unknown>;
-  /** Semantic checks of this target's keys on a node of this target, once the whole graph is read. */
+  /** Semantic checks of this target's keys, once the whole graph is read (asked for every node, as its keys are read on every node). */
   validateNode?(node: BehaviourNode, spec: Spec, report: (message: string) => void): void;
   /** The names a `## Contract` section declares, and its errors (whole messages); absent: the contract is prose. */
   contract?(section: { text: string; line: number }): { names: string[]; errors: string[] };
@@ -62,11 +62,10 @@ export interface Target {
    */
   dependencyError?(dependant: BehaviourNode, dependency: BehaviourNode): string | null;
   /**
-   * Notes `status` and `trace` print under a node. Asked of every target; `own` is true for the
-   * node's own target, whose notes extend the core's `target <name>` note of a node that is not
-   * of the default target.
+   * Notes `status` and `trace` print under a node, asked of every target. `target` (asked of the
+   * node's own target) extends the core's `target <name>` note of a node not of the default target.
    */
-  statusNotes?(node: BehaviourNode, spec: Spec, own: boolean): string[];
+  statusNotes?(node: BehaviourNode, spec: Spec): { target?: string; notes: string[] };
 
   // Traceability (both directions)
 

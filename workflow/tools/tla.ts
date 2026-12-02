@@ -30,6 +30,7 @@ import * as path from 'node:path';
 import { renderSpaceTime } from './spacetime.ts';
 import {
   type BatchJob,
+  type BehaviourNode,
   type BatchResult,
   type Citation,
   type ClassifiedFailure,
@@ -44,12 +45,101 @@ import {
   firstLine,
   isPlainObject,
   listFiles,
+  parseFlowMapping,
   relTo,
   runSupervisedBatch,
   unitDirOf,
   unitFiles,
 } from './specgraph.ts';
 import type { ChecksRun } from './targets.ts';
+
+// ---------------------------------------------------------------------------
+// Node keys: models, checked-only, diagram
+
+/** The number of capture groups of a regular expression source, or why it does not compile. */
+function regexGroups(src: string): number | string {
+  try {
+    return (new RegExp(`${src}|`).exec('')?.length ?? 1) - 1;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
+/** The frontmatter keys only a tla node takes. */
+export const TLA_NODE_KEYS = {
+  models: { kind: 'nodes', help: 'the code units whose behaviour this model abstracts (informational)' },
+  'checked-only': { kind: 'requirements', help: 'requirement IDs the model does not cite: guarantees its checks verify' },
+  diagram: { kind: 'mapping', help: '{ history, processes, flowFromLabel }: how space-time diagrams are drawn' },
+} as const;
+
+/** Read `models:`, `checked-only:` and `diagram:` from a node's frontmatter (any node's; on another target's they are then refused). */
+export function tlaReadNodeKeys(fm: ReadonlyMap<string, string | string[]>, report: (message: string) => void): Map<string, unknown> {
+  const listKey = (key: string): string[] => {
+    const v = fm.get(key);
+    if (v === undefined) return [];
+    if (typeof v === 'string') {
+      report(`'${key}' must be a list, e.g. [a, b]`);
+      return [];
+    }
+    if (new Set(v).size !== v.length) report(`'${key}' lists an entry twice`);
+    return v;
+  };
+  const models = listKey('models');
+  const checkedOnly = listKey('checked-only');
+  const diagram = { history: 'history', processes: [] as string[], flowFromLabel: null as string | null };
+  const diagramV = fm.get('diagram');
+  if (diagramV !== undefined) {
+    const r = typeof diagramV === 'string' ? parseFlowMapping(diagramV) : { error: 'must be a mapping, e.g. { history: hist }' };
+    if ('error' in r) report(`'diagram' ${r.error}`);
+    else {
+      for (const [k, v] of r.map) {
+        if (k === 'history' && typeof v === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) diagram.history = v;
+        else if (k === 'processes' && Array.isArray(v)) diagram.processes = v;
+        else if (k === 'flowFromLabel' && typeof v === 'string') {
+          const groups = regexGroups(v);
+          if (typeof groups === 'string') report(`'diagram' flowFromLabel is not a valid regular expression: ${groups}`);
+          else if (groups !== 1) report(`'diagram' flowFromLabel must have exactly one capture group, the flow (it has ${groups})`);
+          else diagram.flowFromLabel = v;
+        } else if (k === 'flowFromLabel') report(`'diagram' flowFromLabel must be a quoted regular expression (got ${JSON.stringify(v)})`);
+        else if (k === 'history') report(`'diagram' history must be a TLA+ variable name (got ${JSON.stringify(v)})`);
+        else if (k === 'processes') report("'diagram' processes must be a list, e.g. [a, b]");
+        else report(`'diagram' has unknown key '${k}' (expected history, processes, flowFromLabel)`);
+      }
+    }
+  }
+  return new Map<string, unknown>([['models', models], ['checked-only', checkedOnly], ['diagram', diagram]]);
+}
+
+/** `models` names code units, `checked-only` the node's own requirements (checked on every node, as `models` is read on every node). */
+export function tlaValidateNode(n: BehaviourNode, spec: Spec, report: (message: string) => void): void {
+  for (const m of n.models) {
+    const mn = spec.nodes.get(m);
+    if (!mn) report(`'models' names '${m}', which is not a behaviour node`);
+    else if (mn.target === 'tla') report(`'models' names '${m}', a tla unit: a model abstracts the behaviour of code units`);
+  }
+  const own = new Set(n.requirements.map((r) => r.id));
+  for (const x of n.checkedOnly) {
+    if (!own.has(x)) report(`'checked-only' names '${x}', which is not a requirement of this node`);
+  }
+}
+
+/** A model and code are linked through the spec, never by a dependency: in either direction. */
+export function tlaDependencyError(dependant: BehaviourNode, dependency: BehaviourNode): string | null {
+  if (dependant.target === 'tla') return `depends on '${dependency.id}', a ${dependency.target} unit: a tla unit may depend on tla units only (a model and code are linked through the spec)`;
+  if (dependency.target === 'tla') return `depends on '${dependency.id}', a tla unit: a ${dependant.target} unit may not depend on a model (they are linked through the spec)`;
+  return null;
+}
+
+/** The tla units whose `models` name `id`. */
+export function modelledBy(spec: Spec, id: string): string[] {
+  return [...spec.nodes.values()].filter((n) => n.models.includes(id)).map((n) => n.id).sort(cmp);
+}
+
+/** Status notes: what a model abstracts (on the target note of a tla node), and which models abstract a unit. */
+export function tlaStatusNotes(n: BehaviourNode, spec: Spec): { target?: string; notes: string[] } {
+  const by = modelledBy(spec, n.id);
+  return { ...(n.target === 'tla' && n.models.length > 0 ? { target: `models ${n.models.join(', ')}` } : {}), notes: by.length > 0 ? [`modelled by ${by.join(', ')} (target tla)`] : [] };
+}
 
 // ---------------------------------------------------------------------------
 // The pinned tools and the project's configuration

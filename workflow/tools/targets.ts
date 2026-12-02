@@ -13,8 +13,9 @@
 // (TLA+ models checked with TLC; in tla.ts). Nothing here is evaluated at load time beyond
 // literals, because specgraph.ts and tla.ts import this module and each other.
 
-import { type ClassifiedFailure, type Spec, type TestRun, analyzeTsUnit, classifiedFailures, runTests, tsFindings } from './specgraph.ts';
-import { MECHANISED_TLA, analyzeTlaUnit, runTlaChecks, tlaFindings } from './tla.ts';
+import { type ClassifiedFailure, type Spec, type TestRun, analyzeTsUnit, classifiedFailures, runTests, tsContract, tsFindings, tsReadNodeKeys } from './specgraph.ts';
+import { MECHANISED_TLA, TLA_NODE_KEYS, analyzeTlaUnit, runTlaChecks, tlaDependencyError, tlaFindings, tlaReadNodeKeys, tlaStatusNotes, tlaValidateNode } from './tla.ts';
+import type { BehaviourNode } from './specgraph.ts';
 import { type CitationForms, TARGET_API, type Target as TargetApi, type TargetFindings } from './target-api.ts';
 
 /** The target of a node that does not name one, and of a constraint without `targets:`. */
@@ -30,7 +31,9 @@ export interface ChecksRun {
  * A built-in target: the descriptive members of target-api.ts's Target, and the operations it
  * has not taken over yet.
  */
-export interface Target extends Pick<TargetApi, 'api' | 'name' | 'description' | 'runner' | 'runnerInRecords' | 'evidenceDirs' | 'constraintLibrary' | 'mechanised' | 'analyze' | 'citationForms' | 'findings'> {
+export interface Target extends Pick<TargetApi, 'api' | 'name' | 'description' | 'runner' | 'runnerInRecords' | 'evidenceDirs' | 'constraintLibrary' | 'mechanised' | 'analyze' | 'citationForms' | 'findings' | 'nodeKeys' | 'readNodeKeys' | 'validateNode' | 'contract' | 'dependencyError'> {
+  /** Notes under a node in status and trace: `target` extends the core's target note of the target's own nodes. */
+  statusNotes?(node: BehaviourNode, spec: Spec): { target?: string; notes: string[] };
   /** Run the unit's checks: the run record `check` reports. */
   run(spec: Spec, id: string): TestRun;
   /** Run the unit's checks alone and classify the failing ones as assertion failures or errored. */
@@ -71,6 +74,9 @@ const TS: Target = {
   evidenceDirs: [],
   constraintLibrary: '../constraints',
   mechanised: MECHANISED_TS,
+  // `randomness:` is read on every node and refused on none (a key of no target's nodeKeys).
+  readNodeKeys: (fm, report) => tsReadNodeKeys(fm, report),
+  contract: (section) => tsContract(section),
   analyze: (unit, opts) => analyzeTsUnit(unit.spec, unit.id, opts.scan),
   citationForms: TS_FORMS,
   findings: (units) => tsFindings(units),
@@ -94,6 +100,13 @@ const TLA: Target = {
   get mechanised() {
     return MECHANISED_TLA;
   },
+  get nodeKeys() {
+    return TLA_NODE_KEYS;
+  },
+  readNodeKeys: (fm, report) => tlaReadNodeKeys(fm, report),
+  validateNode: (node, spec, report) => tlaValidateNode(node, spec, report),
+  dependencyError: (dependant, dependency) => tlaDependencyError(dependant, dependency),
+  statusNotes: (node, spec) => tlaStatusNotes(node, spec),
   analyze: (unit) => analyzeTlaUnit(unit.spec, unit.id),
   // TLA-7 is the tla target's traceability; it does not mechanise TRACE-1..3, so the core uses these words nowhere yet.
   citationForms: {

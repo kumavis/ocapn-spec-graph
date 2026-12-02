@@ -145,7 +145,11 @@ export interface BehaviourNode extends DocBase {
   /** `## Contract` (= contractHash), `## Vectors`, and every other normative line that is not a requirement. */
   sectionHashes: SectionHashes;
   contractLine: number;
+  /** The names the contract declares (its target's `contract` hook); [] for a prose contract. */
   contractNames: string[];
+  /** Frontmatter keys the targets read (readNodeKeys), by key. */
+  keys: ReadonlyMap<string, unknown>;
+  /** Filled from `keys` (compatibility, until callers read `keys`): ts `randomness:`. */
   randomness: boolean;
   /** `world:` in frontmatter; closed (the default) or open. Informational only. */
   world: 'closed' | 'open';
@@ -696,6 +700,40 @@ export function contractNamesOf(code: string): { names: string[]; errors: string
   return { names: [...new Set(names)].sort(cmp), errors };
 }
 
+/**
+ * The node fields filled from target keys, kept while code and tests still read them by name:
+ * ts `randomness`, tla `models`, `checked-only` and `diagram`. TEMPORARY (stage 2 removes them).
+ */
+function compatKeys(keys: ReadonlyMap<string, unknown>): Pick<BehaviourNode, 'randomness' | 'models' | 'checkedOnly' | 'diagram'> {
+  const list = (k: string): string[] => {
+    const v = keys.get(k);
+    return Array.isArray(v) ? v.map(String) : [];
+  };
+  const d = keys.get('diagram');
+  const diagram = isPlainObject(d) && typeof d['history'] === 'string' && Array.isArray(d['processes']) && (typeof d['flowFromLabel'] === 'string' || d['flowFromLabel'] === null)
+    ? { history: d['history'], processes: d['processes'].map(String), flowFromLabel: d['flowFromLabel'] }
+    : { history: 'history', processes: [], flowFromLabel: null };
+  return { randomness: keys.get('randomness') === true, models: list('models'), checkedOnly: list('checked-only'), diagram };
+}
+
+/** The ts target's reading of a `## Contract` section: the names its ```ts blocks declare. */
+export function tsContract(section: { text: string; line: number }): { names: string[]; errors: string[] } {
+  const lines = splitLines(section.text);
+  const blocks = tsBlocks(lines, 0, lines.length);
+  const errors: string[] = [];
+  if (blocks.length === 0) errors.push('Contract has no ```ts block');
+  const r = contractNamesOf(blocks.map((b) => b.code).join('\n'));
+  for (const e of r.errors) errors.push(`Contract: ${e}`);
+  return { names: r.names, errors };
+}
+
+/** The ts target's node key: `randomness: true | false` (read on every node; never refused on another target's). */
+export function tsReadNodeKeys(fm: ReadonlyMap<string, string | string[]>, report: (message: string) => void): Map<string, unknown> {
+  const rnd = fm.get('randomness');
+  if (rnd !== undefined && rnd !== 'true' && rnd !== 'false') report("'randomness' must be true or false");
+  return new Map([['randomness', rnd === 'true']]);
+}
+
 /** Whether constraint `c` applies to unit `id`: in its scope, and the unit's target among its targets. */
 export function inScope(c: ConstraintNode, id: string, target: string): boolean {
   return (c.scope === 'all' || c.scope.includes(id)) && c.targets.includes(target);
@@ -750,15 +788,6 @@ export function parseFlowMapping(s: string): { map: Map<string, string | string[
   return { map };
 }
 
-/** The number of capture groups of a regular expression source, or why it does not compile. */
-function regexGroups(src: string): number | string {
-  try {
-    return (new RegExp(`${src}|`).exec('')?.length ?? 1) - 1;
-  } catch (e) {
-    return e instanceof Error ? e.message : String(e);
-  }
-}
-
 export function loadSpec(root: string): Spec {
   const errors: Issue[] = [];
   const warnings: Issue[] = [];
@@ -806,10 +835,6 @@ export function loadSpec(root: string): Spec {
     else if (typeof dep === 'string') errors.push({ file, line: 1, message: "'depends' must be a list, e.g. [a, b]" });
     else depends = dep;
     if (new Set(depends).size !== depends.length) errors.push({ file, line: 1, message: "'depends' lists an id twice" });
-    const rnd = fm.get('randomness');
-    if (rnd !== undefined && rnd !== 'true' && rnd !== 'false') {
-      errors.push({ file, line: 1, message: "'randomness' must be true or false" });
-    }
     const worldV = fm.get('world');
     if (worldV !== undefined && (typeof worldV !== 'string' || !WORLDS.includes(worldV))) {
       errors.push({ file, line: 1, message: `'world' must be closed or open (got ${JSON.stringify(worldV)})` });
@@ -821,51 +846,23 @@ export function loadSpec(root: string): Spec {
       if (t === undefined) errors.push({ file, line: 1, message: `'target' must be one of ${targetNames().join(' | ')} (got ${JSON.stringify(targetV)})` });
       else target = t;
     }
-    const listKey = (key: string): string[] => {
-      const v = fm.get(key);
-      if (v === undefined) return [];
-      if (typeof v === 'string') {
-        errors.push({ file, line: 1, message: `'${key}' must be a list, e.g. [a, b]` });
-        return [];
-      }
-      if (new Set(v).size !== v.length) errors.push({ file, line: 1, message: `'${key}' lists an entry twice` });
-      return v;
-    };
-    const models = listKey('models');
-    const checkedOnly = listKey('checked-only');
-    const diagram = { history: 'history', processes: [] as string[], flowFromLabel: null as string | null };
-    const diagramV = fm.get('diagram');
-    if (diagramV !== undefined) {
-      const r = typeof diagramV === 'string' ? parseFlowMapping(diagramV) : { error: 'must be a mapping, e.g. { history: hist }' };
-      if ('error' in r) errors.push({ file, line: 1, message: `'diagram' ${r.error}` });
-      else {
-        for (const [k, v] of r.map) {
-          if (k === 'history' && typeof v === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) diagram.history = v;
-          else if (k === 'processes' && Array.isArray(v)) diagram.processes = v;
-          else if (k === 'flowFromLabel' && typeof v === 'string') {
-            const groups = regexGroups(v);
-            if (typeof groups === 'string') errors.push({ file, line: 1, message: `'diagram' flowFromLabel is not a valid regular expression: ${groups}` });
-            else if (groups !== 1) errors.push({ file, line: 1, message: `'diagram' flowFromLabel must have exactly one capture group, the flow (it has ${groups})` });
-            else diagram.flowFromLabel = v;
-          } else if (k === 'flowFromLabel') errors.push({ file, line: 1, message: `'diagram' flowFromLabel must be a quoted regular expression (got ${JSON.stringify(v)})` });
-          else if (k === 'history') errors.push({ file, line: 1, message: `'diagram' history must be a TLA+ variable name (got ${JSON.stringify(v)})` });
-          else if (k === 'processes') errors.push({ file, line: 1, message: "'diagram' processes must be a list, e.g. [a, b]" });
-          else errors.push({ file, line: 1, message: `'diagram' has unknown key '${k}' (expected history, processes, flowFromLabel)` });
-        }
+    // The keys each target reads from a node's frontmatter (every node's: a key on a node of
+    // another target is still read, then refused).
+    const keys = new Map<string, unknown>();
+    for (const t of targets()) for (const [k, v] of t.readNodeKeys?.(fm, (message) => errors.push({ file, line: 1, message })) ?? []) keys.set(k, v);
+    const own = targetNamed(target);
+    for (const t of targets()) {
+      if (t === own) continue;
+      for (const k of Object.keys(t.nodeKeys ?? {})) {
+        if (fm.has(k) && own.nodeKeys?.[k] === undefined) errors.push({ file, line: 1, message: `'${k}' applies to a node with target: ${t.name} only` });
       }
     }
-    if (target !== 'tla') {
-      for (const k of ['models', 'checked-only', 'diagram']) {
-        if (fm.has(k)) errors.push({ file, line: 1, message: `'${k}' applies to a node with target: tla only` });
-      }
-    }
+    // The contract's names, when the target reads its contract (otherwise it is prose).
     const contract = sections.find((s) => s.name === 'Contract');
     let contractNames: string[] = [];
-    if (contract && target === 'ts') {
-      const blocks = tsBlocks(lines, contract.start, contract.end);
-      if (blocks.length === 0) errors.push({ file, line: contract.line, message: 'Contract has no ```ts block' });
-      const r = contractNamesOf(blocks.map((b) => b.code).join('\n'));
-      for (const e of r.errors) errors.push({ file, line: contract.line, message: `Contract: ${e}` });
+    if (contract && own.contract) {
+      const r = own.contract({ text: contract.text, line: contract.line });
+      for (const e of r.errors) errors.push({ file, line: contract.line, message: e });
       contractNames = r.names;
     }
     const reqSec = sections.find((s) => s.name === 'Requirements');
@@ -890,12 +887,10 @@ export function loadSpec(root: string): Spec {
       sectionHashes: parts.sections,
       contractLine: contract?.line ?? 1,
       contractNames,
-      randomness: rnd === 'true',
       world: worldV === 'open' ? 'open' : 'closed',
       target,
-      models,
-      checkedOnly,
-      diagram,
+      keys,
+      ...compatKeys(keys),
     };
     if (!d.dup) nodes.set(d.id, node);
   }
@@ -942,28 +937,24 @@ export function loadSpec(root: string): Spec {
     }
   }
 
-  // depends / scope references
+  // depends / scope references, and the targets' checks of their keys.
+  const spec0 = { root, nodes, constraints, requirements } as unknown as Spec; // narrow: validateNode reads nodes, constraints and requirements only
   for (const n of nodes.values()) {
     for (const d of n.depends) {
       const dn = nodes.get(d);
       if (!dn) {
         const what = constraints.has(d) ? 'a constraint, not a behaviour node' : 'unknown';
         errors.push({ file: n.file, line: 1, message: `depends on '${d}', which is ${what}` });
-      } else if (n.target === 'tla' && dn.target !== 'tla') {
-        errors.push({ file: n.file, line: 1, message: `depends on '${d}', a ${dn.target} unit: a tla unit may depend on tla units only (a model and code are linked through the spec)` });
-      } else if (n.target !== 'tla' && dn.target === 'tla') {
-        errors.push({ file: n.file, line: 1, message: `depends on '${d}', a tla unit: a ${n.target} unit may not depend on a model (they are linked through the spec)` });
+      } else if (dn.target !== n.target) {
+        // Across targets: the dependant's target decides, then the dependency's; neither says: refused.
+        const asked = [targetNamed(n.target), targetNamed(dn.target)].filter((t) => t.dependencyError !== undefined);
+        const why = asked.length === 0
+          ? `depends on '${d}', a ${dn.target} unit: a ${n.target} unit may depend on ${n.target} units only`
+          : asked.map((t) => t.dependencyError?.(n, dn) ?? null).find((x) => x !== null) ?? null;
+        if (why !== null) errors.push({ file: n.file, line: 1, message: why });
       }
     }
-    for (const m of n.models) {
-      const mn = nodes.get(m);
-      if (!mn) errors.push({ file: n.file, line: 1, message: `'models' names '${m}', which is not a behaviour node` });
-      else if (mn.target === 'tla') errors.push({ file: n.file, line: 1, message: `'models' names '${m}', a tla unit: a model abstracts the behaviour of code units` });
-    }
-    const own = new Set(n.requirements.map((r) => r.id));
-    for (const x of n.checkedOnly) {
-      if (!own.has(x)) errors.push({ file: n.file, line: 1, message: `'checked-only' names '${x}', which is not a requirement of this node` });
-    }
+    for (const t of targets()) t.validateNode?.(n, spec0, (message) => errors.push({ file: n.file, line: 1, message }));
   }
   for (const c of constraints.values()) {
     if (c.scope !== 'all') {
@@ -3534,14 +3525,18 @@ export function modelledBy(spec: Spec, id: string): string[] {
   return [...spec.nodes.values()].filter((n) => n.models.includes(id)).map((n) => n.id).sort(cmp);
 }
 
-/** Status notes about targets: a unit's target when it is not ts, what a model abstracts, and which models abstract a unit. */
+/**
+ * Status notes about targets: the unit's target when it is not the default one (with what its
+ * target adds), and every target's notes on it (which models abstract a unit, say).
+ */
 function targetNotes(spec: Spec, id: string): string[] {
   const n = spec.nodes.get(id);
   if (!n) return [];
   const out: string[] = [];
-  if (n.target !== DEFAULT_TARGET) out.push(`target ${n.target}${n.models.length > 0 ? `; models ${n.models.join(', ')}` : ''}`);
-  const by = modelledBy(spec, id);
-  if (by.length > 0) out.push(`modelled by ${by.join(', ')} (target tla)`);
+  const own = targetNamed(n.target);
+  const mine = own.statusNotes?.(n, spec);
+  if (n.target !== DEFAULT_TARGET) out.push(`target ${n.target}${mine?.target !== undefined ? `; ${mine.target}` : ''}`);
+  for (const t of targets()) out.push(...((t === own ? mine : t.statusNotes?.(n, spec))?.notes ?? []));
   return out;
 }
 
