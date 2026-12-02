@@ -7,7 +7,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { classifiedFailures, failingTests, loadSpec, redFirstVerdict, runSupervised, type RedFirst } from '../specgraph.ts';
+import { checkFileHashes, classifiedFailures, failingTests, filesHash, loadSpec, redFirstVerdict, runSupervised, type RedFirst } from '../specgraph.ts';
 import { ALPHA5_FILES, type Fixture, gitCommitAll, makeFixture, mutateChanged } from './fixture.ts';
 
 // ---------------------------------------------------------------------------
@@ -89,7 +89,7 @@ test('classification: assertion failures (also nested in subtests and suites) ve
 });
 
 test('verdict: errored checks come first, then unrelated failures, then captured or not', () => {
-  const base: RedFirst = { nodeHash: 'h', changed: ['A-1'], failing: [{ name: 'A-1: x', file: 'f', ids: ['A-1'] }], errored: [], acceptedErrored: null, captured: ['A-1'], unrelatedFailures: [] };
+  const base: RedFirst = { nodeHash: 'h', changed: ['A-1'], failing: [{ name: 'A-1: x', file: 'f', ids: ['A-1'] }], errored: [], acceptedErrored: null, captured: ['A-1'], unrelatedFailures: [], uncapturedReasons: {}, checkFiles: {}, checkHash: 'c' };
   const err = [{ name: 'A-1: y', file: 'f', ids: ['A-1'], error: 'boom' }];
   assert.equal(redFirstVerdict(base), 'captured');
   assert.equal(redFirstVerdict({ ...base, errored: err }), 'errored checks');
@@ -98,6 +98,10 @@ test('verdict: errored checks come first, then unrelated failures, then captured
   assert.equal(redFirstVerdict({ ...base, errored: err, acceptedErrored: 'why' }), 'captured');
   assert.equal(redFirstVerdict({ ...base, errored: err, acceptedErrored: 'why', unrelatedFailures: ['B-1: z'] }), 'unrelated failures');
   assert.equal(redFirstVerdict({ ...base, failing: [], captured: [] }), 'not captured');
+  // captured only when every changed ID is captured, or passed with a recorded reason
+  assert.equal(redFirstVerdict({ ...base, changed: ['A-1', 'A-2'] }), 'partly captured');
+  assert.equal(redFirstVerdict({ ...base, changed: ['A-1', 'A-2'], uncapturedReasons: { 'A-2': 'reworded only' } }), 'captured');
+  assert.equal(redFirstVerdict({ ...base, changed: ['A-1', 'A-2'], failing: [], captured: [] }), 'not captured');
 });
 
 // ---------------------------------------------------------------------------
@@ -161,6 +165,9 @@ test('redfirst: a test that throws from its own helper is errored, not a capture
       acceptedErrored: null,
       captured: [],
       unrelatedFailures: [],
+      uncapturedReasons: {},
+      checkFiles: checkFileHashes(f.root, 'alpha'),
+      checkHash: filesHash(f.root, 'alpha', 'check'),
     });
     // with a correct test capturing the change beside it: still errored checks, and the capture is recorded
     editMulTest(f);

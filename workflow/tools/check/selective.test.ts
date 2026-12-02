@@ -4,8 +4,39 @@ import test from 'node:test';
 import { DEFAULT_SELECTIVE, readLock } from '../specgraph.ts';
 import { type Fixture, gitCommitAll, makeFixture, mutateChanged } from './fixture.ts';
 
+/** beta promises 2x, computed with alpha's add: when add changes behind its contract, beta's code is what must change. */
+const BETA_2X = {
+  'spec/nodes/beta.md': `---
+id: beta
+kind: behaviour
+depends: [alpha]
+upstream: []
+---
+# Beta
+
+Doubles numbers using alpha.
+
+## Contract
+\`\`\`ts
+export function double(x: number): number;
+\`\`\`
+
+## Requirements
+- **BETA-DBL-1** \`double(x)\` returns \`2 * x\`, computed with alpha's \`add\`.
+
+## Vectors
+- see tests
+
+## Decisions
+None.
+
+## Open questions
+None.
+`,
+};
+
 async function withFixture(fn: (f: Fixture) => void | Promise<void>, files: Record<string, string> = {}): Promise<void> {
-  const f = makeFixture(files);
+  const f = makeFixture({ ...BETA_2X, ...files });
   try {
     await fn(f);
   } finally {
@@ -14,15 +45,31 @@ async function withFixture(fn: (f: Fixture) => void | Promise<void>, files: Reco
 }
 
 /**
- * Commit the locked generation, then change a constraint and run the mutation of the changed
- * lines: the steps a selective lock after a recheck needs. No implementation line changed, so
- * the changed set is empty, and it stays current while the code and checks do.
+ * The steps before a selective lock of beta with its node unchanged: the locked generations
+ * committed; alpha's add changed behind its unchanged contract (a node edit, its code and check
+ * regenerated, a full lock), so beta's check fails; the failing recheck of beta recorded; beta's
+ * code regenerated; the mutation of its changed lines.
  */
 async function readyForSelective(f: Fixture): Promise<void> {
   gitCommitAll(f, 'locked');
-  touchConstraint(f);
-  const r = await mutateChanged(f, 'alpha');
+  const k = Number(/plus (\d+)\./.exec(f.read('spec/nodes/alpha.md'))?.[1] ?? '0') + 1;
+  f.write('spec/nodes/alpha.md', f.read('spec/nodes/alpha.md').replace(/- \*\*ALPHA-ADD-1\*\* .*\n/, `- **ALPHA-ADD-1** \`add(a, b)\` returns the sum of a and b plus ${k}.\n`));
+  f.write('gen/alpha/add.ts', `// req: ALPHA-ADD-1, ALPHA-ADD-2\nexport function add(a: number, b: number): number {\n  return a + b + ${k};\n}\n`);
+  f.write('gen/alpha/check/add.test.ts', f.read('gen/alpha/check/add.test.ts').replace(/assert\.equal\(add\(2, 3\), \d+\);/, `assert.equal(add(2, 3), ${5 + k});`));
+  const l = f.run('lock', 'alpha');
+  assert.equal(l.code, 1, 'the lock is written; beta fails against it');
+  assert.match(l.stderr, /lock written, but the checks of 1 dependant of alpha fail against it: beta/);
+  assert.equal(f.run('recheck', 'beta').code, 1);
+  assert.ok(f.exists('gen/beta/recheck.json'));
+  f.write('gen/beta/index.ts', f.read('gen/beta/index.ts').replace(/return add\(x, x\).*;/, `return add(x, x) - ${k};`));
+  const r = await mutateChanged(f, 'beta');
   assert.equal(r.code, 0, r.stdout + r.stderr);
+}
+
+/** Lock alpha and beta (full locks). */
+function lockBoth(f: Fixture): void {
+  assert.equal(f.run('lock', 'alpha').code, 0);
+  assert.equal(f.run('lock', 'beta').code, 0);
 }
 
 const patchesOf = (f: Fixture, id: string): number => {
@@ -39,44 +86,44 @@ function setPatches(f: Fixture, id: string, n: number | undefined): void {
   f.write(`gen/${id}/lock.json`, JSON.stringify(lock, null, 2) + '\n');
 }
 
-/**
- * A constraint change: the unit goes to recheck, which is what a selective lock with an
- * unchanged node follows (a failing recheck, the files it named regenerated).
- */
-const touchConstraint = (f: Fixture): void => f.edit('spec/constraints/typescript.md', '# TypeScript', '# TypeScript\n\nA sentence added.');
+const betaStatus = (f: Fixture) => JSON.parse(f.run('status', '--json').stdout).nodes.find((n: { id: string }) => n.id === 'beta');
 
 test('selective: a full lock writes patches 0, --selective increments, a full lock resets', async () => {
   await withFixture(async (f) => {
-    let r = f.run('lock', 'alpha');
+    assert.equal(f.run('lock', 'alpha').code, 0);
+    let r = f.run('lock', 'beta');
     assert.equal(r.code, 0, r.stderr);
     assert.match(r.stdout, /; full lock\)/);
-    assert.deepEqual(JSON.parse(f.read('gen/alpha/lock.json')).generation, { patches: 0, changed: [] });
+    assert.deepEqual(JSON.parse(f.read('gen/beta/lock.json')).generation, { patches: 0, changed: [] });
     await readyForSelective(f);
-    r = f.run('lock', '--selective', 'alpha');
+    r = f.run('lock', '--selective', 'beta');
     assert.equal(r.code, 0, r.stderr);
-    assert.match(r.stdout, /^mutation of the changed lines \(against HEAD \([0-9a-f]{12}\)\): no implementation line changed, so no changed-line mutant\nlocked gen\/alpha\/ .*; selective patch 1 since the last full lock\)/);
-    assert.equal(patchesOf(f, 'alpha'), 1);
-    let s = JSON.parse(f.run('status', '--json').stdout);
-    assert.equal(s.nodes[0].patches, 1);
-    assert.equal(s.nodes[0].status, 'fresh');
-    assert.match(f.run('status').stdout, /alpha\s+fresh\s+1 selective patch since full lock/);
-    assert.equal(f.run('lock', 'alpha').code, 0);
-    assert.equal(patchesOf(f, 'alpha'), 0);
+    assert.match(r.stdout, /^mutation of the changed lines \(against HEAD \([0-9a-f]{12}\)\): .*killed\nlocked gen\/beta\/ .*; selective patch 1 since the last full lock\)\n {2}removed gen\/beta\/recheck\.json\n/);
+    assert.equal(patchesOf(f, 'beta'), 1);
+    let s = betaStatus(f);
+    assert.equal(s.patches, 1);
+    assert.equal(s.status, 'fresh');
+    assert.match(f.run('status').stdout, /beta\s+fresh\s+1 selective patch since full lock/);
+    assert.equal(f.run('lock', 'beta').code, 0);
+    assert.equal(patchesOf(f, 'beta'), 0);
     assert.doesNotMatch(f.run('status').stdout, /selective patch/);
-    s = JSON.parse(f.run('status', '--json').stdout);
-    assert.equal(s.nodes[0].patches, 0);
+    s = betaStatus(f);
+    assert.equal(s.patches, 0);
   });
 });
 
 test('selective: --selective refuses when nothing the unit was locked against changed', async () => {
   await withFixture((f) => {
-    assert.equal(f.run('lock', 'alpha').code, 0);
-    assert.equal(f.run('lock', 'beta').code, 0);
+    lockBoth(f);
     const before = f.read('gen/alpha/lock.json');
     let r = f.run('lock', '--selective', 'alpha');
     assert.equal(r.code, 1);
-    assert.match(r.stderr, /refusing to lock alpha --selective: nothing it was locked against changed \(it is fresh\): a selective lock follows a captured red-first run \(redfirst alpha\) after a node edit, or a failing recheck after a constraint change/);
+    assert.match(r.stderr, /refusing to lock alpha --selective: nothing it was locked against changed \(it is fresh\): a selective lock follows a captured red-first run \(redfirst alpha\) after a node edit, or a failing recheck \(recheck alpha\) after a constraint change/);
     assert.equal(f.read('gen/alpha/lock.json'), before);
+    // a hand edit does not change that (the unit is in drift)
+    f.edit('gen/alpha/add.ts', 'return a + b;', 'return b + a;');
+    assert.match(f.run('lock', '--selective', 'alpha').stderr, /nothing it was locked against changed \(it is drift\)/);
+    f.edit('gen/alpha/add.ts', 'return b + a;', 'return a + b;');
     // a dependant whose dependency's contract changed is rechecked, never patched
     f.edit('spec/nodes/alpha.md', '`add` never throws.', '`add` never throws, ever.');
     assert.equal(f.run('lock', 'alpha').code, 0);
@@ -88,54 +135,54 @@ test('selective: --selective refuses when nothing the unit was locked against ch
 
 test('selective: a lock.json without generation counts as 0', async () => {
   await withFixture(async (f) => {
-    assert.equal(f.run('lock', 'alpha').code, 0);
-    setPatches(f, 'alpha', undefined);
-    assert.equal(patchesOf(f, 'alpha'), 0);
-    assert.equal(JSON.parse(f.run('status', '--json').stdout).nodes[0].status, 'fresh');
+    lockBoth(f);
+    setPatches(f, 'beta', undefined);
+    assert.equal(patchesOf(f, 'beta'), 0);
+    assert.equal(betaStatus(f).status, 'fresh');
     await readyForSelective(f);
-    assert.equal(f.run('lock', '--selective', 'alpha').code, 0);
-    assert.equal(patchesOf(f, 'alpha'), 1);
+    assert.equal(f.run('lock', '--selective', 'beta').code, 0);
+    assert.equal(patchesOf(f, 'beta'), 1);
     // a malformed generation makes the lock unreadable
-    f.write('gen/alpha/lock.json', f.read('gen/alpha/lock.json').replace('"patches": 1', '"patches": -1'));
-    assert.equal(readLock(f.root, 'alpha'), 'invalid');
+    f.write('gen/beta/lock.json', f.read('gen/beta/lock.json').replace('"patches": 1', '"patches": -1'));
+    assert.equal(readLock(f.root, 'beta'), 'invalid');
   });
 });
 
 test('selective: --selective refuses without a previous lock, and above maxPatches; status warns at warnPatches', async () => {
   await withFixture(async (f) => {
     assert.deepEqual(DEFAULT_SELECTIVE, { warnPatches: 3, maxPatches: 5, warnChanged: 0.25, maxChanged: 0.4 });
-    let r = f.run('lock', '--selective', 'alpha');
-    assert.equal(r.code, 1);
-    assert.match(r.stderr, /refusing to lock alpha --selective: gen\/alpha\/ has no lock\.json; the first lock of a unit is a full lock/);
-    assert.equal(f.exists('gen/alpha/lock.json'), false);
     assert.equal(f.run('lock', 'alpha').code, 0);
+    let r = f.run('lock', '--selective', 'beta');
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /refusing to lock beta --selective: gen\/beta\/ has no lock\.json; the first lock of a unit is a full lock/);
+    assert.equal(f.exists('gen/beta/lock.json'), false);
+    assert.equal(f.run('lock', 'beta').code, 0);
 
-    setPatches(f, 'alpha', 2);
-    assert.doesNotMatch(f.run('status').stdout, /warning: gen\/alpha/);
+    setPatches(f, 'beta', 2);
+    assert.doesNotMatch(f.run('status').stdout, /warning: gen\/beta/);
     await readyForSelective(f);
-    r = f.run('lock', '--selective', 'alpha');
+    r = f.run('lock', '--selective', 'beta');
     assert.equal(r.code, 0);
-    assert.match(r.stdout, /warning: alpha has taken 3 selective patches since its last full lock \(warn at 3, refused above 5\)/);
+    assert.match(r.stdout, /warning: beta has taken 3 selective patches since its last full lock \(warn at 3, refused above 5\)/);
     const st = f.run('status');
-    assert.match(st.stdout, /alpha\s+fresh\s+3 selective patches since full lock/);
-    assert.match(st.stdout, /warning: gen\/alpha\/lock\.json: alpha has taken 3 selective patches since its last full lock \(warn at 3, refused above 5\); regenerate it fully/);
+    assert.match(st.stdout, /beta\s+fresh\s+3 selective patches since full lock/);
+    assert.match(st.stdout, /warning: gen\/beta\/lock\.json: beta has taken 3 selective patches since its last full lock \(warn at 3, refused above 5\); regenerate it fully/);
     assert.equal(st.code, 0, 'a warning, not an error');
     const j = JSON.parse(f.run('status', '--json').stdout);
-    assert.match(j.warnings.map((w: { message: string }) => w.message).join('\n'), /alpha has taken 3 selective patches/);
+    assert.match(j.warnings.map((w: { message: string }) => w.message).join('\n'), /beta has taken 3 selective patches/);
 
-    setPatches(f, 'alpha', 4);
-    touchConstraint(f);
-    assert.equal(f.run('lock', '--selective', 'alpha').code, 0, 'patch 5 is allowed');
-    touchConstraint(f);
-    const before = f.read('gen/alpha/lock.json');
-    r = f.run('lock', '--selective', 'alpha');
+    setPatches(f, 'beta', 4);
+    await readyForSelective(f);
+    assert.equal(f.run('lock', '--selective', 'beta').code, 0, 'patch 5 is allowed');
+    const before = f.read('gen/beta/lock.json');
+    r = f.run('lock', '--selective', 'beta');
     assert.equal(r.code, 1);
-    assert.match(r.stderr, /refusing to lock alpha --selective: it would be selective patch 6 since the last full lock \(maxPatches 5\); regenerate the unit fully and lock it with: lock alpha/);
-    assert.equal(f.read('gen/alpha/lock.json'), before);
+    assert.match(r.stderr, /refusing to lock beta --selective: it would be selective patch 6 since the last full lock \(maxPatches 5\); regenerate the unit fully and lock it with: lock beta/);
+    assert.equal(f.read('gen/beta/lock.json'), before);
     // the full lock is always allowed and resets
-    assert.equal(f.run('lock', 'alpha').code, 0);
-    assert.equal(patchesOf(f, 'alpha'), 0);
-    assert.equal(f.run('lock', '--frobnicate', 'alpha').code, 2);
+    assert.equal(f.run('lock', 'beta').code, 0);
+    assert.equal(patchesOf(f, 'beta'), 0);
+    assert.equal(f.run('lock', '--frobnicate', 'beta').code, 2);
   });
 });
 
@@ -145,11 +192,11 @@ test('selective: spec/config.json overrides the thresholds', async () => {
       const s = JSON.parse(f.run('status', '--json').stdout);
       assert.deepEqual(s.selective, { warnPatches: 1, maxPatches: 2, warnChanged: 0.25, maxChanged: 0.5 });
       assert.deepEqual(s.errors, []);
-      assert.equal(f.run('lock', 'alpha').code, 0);
+      lockBoth(f);
       await readyForSelective(f);
-      assert.match(f.run('lock', '--selective', 'alpha').stdout, /warning: alpha has taken 1 selective patch since its last full lock \(warn at 1, refused above 2\)/);
-      setPatches(f, 'alpha', 2);
-      assert.match(f.run('lock', '--selective', 'alpha').stderr, /selective patch 3 .*\(maxPatches 2\)/);
+      assert.match(f.run('lock', '--selective', 'beta').stdout, /warning: beta has taken 1 selective patch since its last full lock \(warn at 1, refused above 2\)/);
+      setPatches(f, 'beta', 2);
+      assert.match(f.run('lock', '--selective', 'beta').stderr, /selective patch 3 .*\(maxPatches 2\)/);
     },
     { 'spec/config.json': JSON.stringify({ selective: { warnPatches: 1, maxPatches: 2, maxChanged: 0.5 } }) },
   );

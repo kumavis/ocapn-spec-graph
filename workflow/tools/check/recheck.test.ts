@@ -33,7 +33,7 @@ test('recheck status: a changed, added or removed constraint makes a fresh unit 
     assert.deepEqual(s[0]?.constraintChanges, [{ id: 'typescript', change: 'changed' }]);
     const text = f.run('status').stdout;
     assert.match(text, /alpha\s+recheck\s+constraint typescript changed since lock/);
-    assert.match(text, /summary: 0 missing, 0 stale-body, 0 stale-dep, 2 recheck, 0 fresh/);
+    assert.match(text, /summary: 0 missing, 0 stale-body, 0 stale-dep, 2 recheck, 0 drift, 0 fresh/);
     assert.match(text, /to recheck \(a constraint changed, or a dependency changed behind an unchanged contract; run recheck, regenerate what fails\): alpha, beta/);
     assert.doesNotMatch(text, /to \(re\)generate/);
 
@@ -203,19 +203,56 @@ test('recheck: refuses hand edits, stale or missing units, unknown nodes and an 
   });
 });
 
-test('recheck status: lock and lock --selective clear it (a lock recomputes every hash)', async () => {
+test('recheck status: a lock clears it (a lock recomputes every hash); lock --selective needs a failing recheck', async () => {
   const f = makeFixture();
   try {
     assert.equal(f.run('lock', 'alpha').code, 0);
     assert.equal(f.run('lock', 'beta').code, 0);
     gitCommitAll(f, 'locked');
     loosen(f);
-    assert.equal((await mutateChanged(f, 'alpha')).code, 0);
-    assert.equal(f.run('lock', '--selective', 'alpha').code, 0);
+    assert.deepEqual(statuses(f).map((n) => n.status), ['recheck', 'recheck']);
+    // in recheck, but no recheck has failed: nothing to patch
+    let r = f.run('lock', '--selective', 'alpha');
+    assert.equal(r.code, 1);
+    assert.equal(r.stderr, 'refusing to lock alpha --selective: no failing recheck is recorded (gen/alpha/recheck.json): run recheck alpha first; a recheck that passes leaves nothing to patch\n');
     assert.equal(f.run('lock', 'beta').code, 0);
-    const s = statuses(f);
-    assert.deepEqual(s.map((n) => n.status), ['fresh', 'fresh']);
-    assert.equal(JSON.parse(f.read('gen/alpha/lock.json')).generation.patches, 1);
+    // a recheck that passes settles the unit and leaves no record
+    r = f.run('recheck', 'alpha');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.equal(f.exists('gen/alpha/recheck.json'), false);
+    assert.match(f.run('lock', '--selective', 'alpha').stderr, /nothing it was locked against changed \(it is fresh\)/);
+    assert.deepEqual(statuses(f).map((n) => n.status), ['fresh', 'fresh']);
+    assert.equal(JSON.parse(f.read('gen/alpha/lock.json')).generation.patches, 0);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('recheck status: a constraint change (one invisible byte) does not open a selective lock of hand-edited code', async () => {
+  const f = makeFixture();
+  try {
+    assert.equal(f.run('lock', 'alpha').code, 0);
+    gitCommitAll(f, 'locked');
+    f.edit('spec/constraints/no-deps.md', '# ', '# \u200b');
+    f.edit('gen/alpha/add.ts', 'return a + b;', 'return a === 7 ? 7 : a + b; // hand edit');
+    assert.equal(statuses(f)[0]?.status, 'recheck');
+    const m = await mutateChanged(f, 'alpha');
+    assert.ok(m.code === 0 || m.code === 1, m.stdout + m.stderr);
+    const before = f.read('gen/alpha/lock.json');
+    let r = f.run('lock', '--selective', 'alpha');
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no failing recheck is recorded \(gen\/alpha\/recheck\.json\): run recheck alpha first/);
+    // the recheck itself refuses the hand edit and records nothing
+    r = f.run('recheck', 'alpha');
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /refusing to recheck alpha: files differ from lock\.json \(code is never fixed by hand\): add\.ts \(modified\)/);
+    assert.equal(f.exists('gen/alpha/recheck.json'), false);
+    // a forged or outdated record does not pass either: it is bound to the checks
+    f.write('gen/alpha/recheck.json', JSON.stringify({ nodeHash: loadSpec(f.root).nodes.get('alpha')?.hash, checkHash: 'x', implHash: 'y', failing: [], findings: [], constraints: [], deps: [] }));
+    assert.match(f.run('lock', '--selective', 'alpha').stderr, /the check files changed since the failing recheck/);
+    f.write('gen/alpha/recheck.json', '{}');
+    assert.match(f.run('lock', '--selective', 'alpha').stderr, /gen\/alpha\/recheck\.json is unreadable; run recheck alpha again/);
+    assert.equal(f.read('gen/alpha/lock.json'), before);
   } finally {
     f.cleanup();
   }
@@ -253,7 +290,10 @@ test('recheck stale-dep: a failure prints what failed and leaves the lock; the u
     f.edit('spec/nodes/alpha.md', 'returns the sum of a and b.', 'returns the sum of a and b as a decimal string.');
     f.edit('gen/alpha/add.ts', 'export function add(a: number, b: number): number {\n  return a + b;', 'export function add(a: number, b: number): string {\n  return String(a + b);');
     f.edit('gen/alpha/check/add.test.ts', 'assert.equal(add(2, 3), 5);', "assert.equal(add(2, 3), '5');");
-    assert.equal(f.run('lock', 'alpha').code, 0);
+    // the lock is written; its dependant's check fails against it, and the lock says so
+    const l = f.run('lock', 'alpha');
+    assert.equal(l.code, 1);
+    assert.match(l.stderr, /^lock written, but the checks of 1 dependant of alpha fail against it: beta\./m);
     const before = f.read('gen/beta/lock.json');
     const r = f.run('recheck', 'beta');
     assert.equal(r.code, 1);

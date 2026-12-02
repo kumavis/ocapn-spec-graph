@@ -1300,6 +1300,7 @@ export async function mutateCommand(ctx: CommandContext, extra: Record<string, u
     out.push(`mutate ${unit} --changed: no implementation line differs from ${changed.ref} (${changed.commit.slice(0, 12)}): the changed set is empty${extras.length > 0 ? `; ${plural(extras.length, 'extra')} selected` : ''}`);
   } else if (changed !== null && changed.ids.length === 0) {
     out.push(`mutate ${unit} --changed: no mechanical mutant touches the lines that differ from ${changed.ref} (${changed.commit.slice(0, 12)}): the changed set is empty${extras.length > 0 ? `; ${plural(extras.length, 'extra')} selected` : ''}`);
+    out.push(`warning: implementation lines changed (${Object.keys(changed.lines).sort(cmp).join(', ')}) but no mutation operator touches them: nothing will test that the checks reject near-misses of the new code; write semantic mutants for them (--extra <file.json>)`);
   }
   if (runnable.length > 0) {
     out.push(`mutate ${unit}: ran ${plural(runnable.length, 'mutant')} with ${plural(jobs, 'job')} (baseline ${(baselineMs / 1000).toFixed(1)} s; timeout ${(timeoutMs / 1000).toFixed(0)} s)${confirmed > 0 ? `; ${confirmed} killed only by timing or memory checks re-run alone` : ''}${unrunnable.length > 0 ? `; ${unrunnable.length} invalid without running` : ''}`);

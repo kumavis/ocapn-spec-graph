@@ -338,12 +338,24 @@ test('lock (full form) warns when the unit replaces a committed generation and h
     let r = f.run('lock', 'alpha');
     assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.match(r.stderr, /^warning: gen\/alpha\/ replaces the generation committed at HEAD, and there is no compare\.json for the node and implementation as they stand \(compare alpha\)$/m);
+    // a comparison whose verdict is not clean does not silence it
     await runIn(f, ['compare', 'alpha'], { workDir: work });
+    assert.equal(compareJson(f).verdict, 'differences to rule on');
     r = f.run('lock', 'alpha');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.match(r.stderr, /^warning: gen\/alpha\/ replaces the generation committed at HEAD, and its compare\.json verdict is 'differences to rule on', not 'clean': each difference is ruled on as a hole before the lock$/m);
+    assert.doesNotMatch(r.stderr, /no compare\.json/);
+    // a clean one does (neg(0) put back to -0: only the changed requirement differs)
+    f.edit('gen/alpha/neg.ts', 'return 0 - x;', 'return -x;');
+    f.edit('gen/alpha/check/more.test.ts', 'assert.ok(Object.is(neg(0), 0));', 'assert.ok(Object.is(neg(0), -0));');
+    await runIn(f, ['compare', 'alpha'], { workDir: work });
+    assert.equal(compareJson(f).verdict, 'clean');
+    r = f.run('lock', '--regenerated', 'neg regenerated', 'alpha');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.doesNotMatch(r.stderr, /compare/);
     // another implementation than the one compared: the warning returns
     f.edit('gen/alpha/add.ts', 'return a + b;', 'return b + a;');
-    assert.match(f.run('lock', 'alpha').stderr, /no compare\.json for the node and implementation as they stand/);
+    assert.match(f.run('lock', '--regenerated', 'add regenerated', 'alpha').stderr, /no compare\.json for the node and implementation as they stand/);
     // a selective lock does not ask for a comparison
     assert.doesNotMatch(f.run('lock', '--selective', 'alpha').stderr, /replaces the generation/);
   });

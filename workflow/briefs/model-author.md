@@ -71,9 +71,10 @@ HARD RULES:
   them into the project. Check that every scenario the node says must be
   reachable is reachable, within the bounds the node names.
 - Verify with
-  `node <workflow>/tools/specgraph.ts --root <project-root> check <unit> --allow-unlocked-changes`:
-  the `TLA-n` rows about the model are yours; failures that concern only
-  `check/` are not.
+  `node <workflow>/tools/specgraph.ts --root <project-root> check <unit> --no-tests --allow-unlocked-changes`
+  (the constraint checks only: `--no-tests` runs none of the properties in
+  `check/`, whose names and results you must not see): the `TLA-n` rows about
+  the model are yours; failures that concern only `check/` are not.
 - Before you finish, make sure none of your processes (java included) is
   still running.
 

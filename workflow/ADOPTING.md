@@ -183,7 +183,8 @@ Survivors are classified with
 `npm run spec -- mutate <id> --classify <mutant>=equivalent --note "<why>"`
 (or `unpromised`, `gap`; README, "Mutation testing"). To see the lock work,
 append a line to a file in `gen/<id>/`: `npm run spec -- check` then fails
-with `HAND-EDIT`; restore it with `git checkout`. For a TLA+ unit
+with `HAND-EDIT` and `status` shows the unit `drift`; restore it with
+`git checkout`. For a TLA+ unit
 (`target: tla`), run `npm run spec -- fetch-tools` once and use
 `model-author.md`, `property-writer.md`, `adversary-model.md` (README,
 "Targets").
@@ -214,9 +215,11 @@ the coordinator brief:
   `npm run spec -- lock --selective <id>`. Done when `status` shows `fresh`
   with `1 selective patch since full lock`. Do not commit anything under
   `gen/<id>/` before `mutate --changed`: it diffs against `HEAD`.
-- **Clarification** (wording changed, behaviour not). Use
+- **Clarification** (wording changed, behaviour not). Run
+  `npm run spec -- redfirst <id>` (done when `verdict: not captured`), then
   `npm run spec -- lock --clarification <id>`. It refuses if any
-  implementation file changed.
+  implementation file changed, or without that red-first record for the node
+  and the check files as they stand.
 - **Blind reimplementation or full regeneration.** Remove the files the tier
   regenerates: the implementation files (coordinator brief, "Blind
   reimplementation", step 3), or all of `gen/<id>/` with
@@ -226,14 +229,24 @@ the coordinator brief:
   ruled on as a hole. Then run the adversarial review and `lock <id>`.
 
 After every lock, run `npm run spec -- recheck`. Done when the units that
-depend on this one are `fresh` again.
+depend on this one are `fresh` again. Every lock also runs the checks of the
+locked units that depend on it; when one fails it exits 1 and names it
+(the lock is written): handle that unit like one whose recheck failed.
+Code regenerated under an unchanged node (a code fault) is locked with
+`npm run spec -- lock --regenerated "<reason>" <id>`; a plain full lock
+refuses it.
 
 Easy to miss: any edit to `## Contract`, prose included, closes the
 selective path, so keep limits and numbers in requirements. The thresholds
 count requirements changed since the last full lock: in a four-requirement
 node one change warns (25%) and two close the selective path (above 40%);
-tune them in `spec/config.json`. Past the limit `redfirst` refuses even a
-clarification, but `lock --clarification` does not need it.
+tune them in `spec/config.json`. Past the limit `redfirst` still runs, as
+the evidence a clarification lock needs, and `lock --selective` refuses.
+`redfirst` reports `captured` only when every changed requirement is
+captured: give a changed ID that needs no failing test a reason with
+`--uncaptured <ID>="<reason>"`. Do not touch `check/` between `redfirst` and
+the lock, except to add `adv-` tests: the lock checks the check files
+against the ones `redfirst` ran.
 
 ## 6. An existing project
 
@@ -438,23 +451,24 @@ designed, with files handed over between them.
   (README, "Status", lists what is enforced and what is not).
 - The thresholds (`warnPatches` 3, `maxPatches` 5, `warnChanged` 25%,
   `maxChanged` 40%) are guesses, not measurements.
-- **`fresh` is not proof.** Gaps in the tool's gates, each reproduced in a
-  fixture project at this version; until they are closed, the coordinator
-  covers them by hand:
-  - A unit stays `fresh` when the code of a unit it depends on is regenerated
-    under an unchanged node, and `recheck` finds nothing to do. After every
-    lock, run `npm run spec -- check` with no unit named, so every unit is
-    checked.
-  - A test file that exits before its tests run counts as passing. Compare
-    the test count `check` prints with the count the check writer reported.
-  - A full `lock` accepts hand-edited code when the node is unchanged, and
-    `status` still shows `fresh`, with only a note that files differ from the
-    lock. Never run a full lock to clear a `HAND-EDIT` failure.
-  - `redfirst` evidence is not tied to the test files that produced it, and
-    its verdict is `captured` when only some of the changed requirements are.
-    Do not touch `check/` between `redfirst` and `lock --selective`, and read
-    the `not captured by any failing test` line.
-  - A symlink under `gen/<id>/` is not hashed or checked. Allow none.
+- **`fresh` is not proof.** Gaps in the tool's gates at this version; the
+  coordinator covers them by hand:
+  - When the code of a unit is regenerated under an unchanged node, its
+    dependants' hashes do not change, so they stay `fresh` and `recheck`
+    finds nothing to do. The lock now runs the checks of every locked unit
+    that depends on it, and exits 1 naming any that fails; but `status` does
+    not remember that failure. Read the end of every lock's output, and do
+    not commit while a dependant's check fails.
+  - A declared test whose name is a template literal is matched against
+    what the run reports by its text before the first substitution only: a
+    test in a loop that reports once stands for its siblings, and one whose
+    name starts with a substitution is not matched at all (the check warns
+    that the name cannot be traced). Compare the test count `check` prints
+    with the count the check writer reported, and start every test name with
+    its requirement ID as literal text.
+  - The reasons given with `--regenerated`, `--uncaptured` and
+    `--accept-errored` are recorded, not judged. Read them in the lock's
+    output and in `lock.json` and `redfirst.json`.
 - Cost as reported by one agent harness on one project of five units (a
   library implementing written specifications: four TypeScript units and one
   TLA+ model; not billed cost; coordinator excluded): 76 delegated runs,

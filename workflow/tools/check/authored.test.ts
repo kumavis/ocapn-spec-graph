@@ -351,9 +351,11 @@ test('check: HAND-EDIT fails a locked unit whose files changed, were added or re
     assert.equal(r.code, 0, r.stdout);
     assert.doesNotMatch(r.stdout, /HAND-EDIT/);
 
-    // units without a lock are unaffected; lock itself is never blocked by it
+    // units without a lock are unaffected; a full lock under the unchanged node refuses it
+    // unless the files were regenerated, and records why
     assert.equal(f.run('check', 'beta').code, 0);
-    const l = f.run('lock', 'alpha');
+    assert.match(f.run('lock', 'alpha').stderr, /the node is unchanged since the lock and files differ from it/);
+    const l = f.run('lock', '--regenerated', 'regenerated for the test', 'alpha');
     assert.equal(l.code, 0, l.stdout + l.stderr);
     assert.equal(f.run('check', 'alpha').code, 0);
 

@@ -283,7 +283,8 @@ test('lock --selective refuses without current changed-line mutation evidence: m
     // with the changed set, every survivor classified: then another edit of the checks, and of the code
     assert.equal((await mutateChanged(f, 'alpha')).code, 1);
     await runIn(f, ['mutate', 'alpha', ...survivors(f).flatMap((s) => ['--classify', `${s.id}=equivalent`])]);
-    f.edit('gen/alpha/check/more.test.ts', 'assert.equal(mul(5, 0), 0);', 'assert.equal(mul(5, 0), 0);\n  assert.equal(mul(7, 0), 0);');
+    // (an adv- test closing a gap is the one change of the checks the red-first record allows)
+    f.write('gen/alpha/check/adv-mul.test.ts', "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { mul } from '../index.ts';\n\ntest('ALPHA-MUL-2: times zero again', () => {\n  assert.equal(mul(7, 0), 0);\n});\n");
     assert.equal(lockSel(f).stderr, `${REFUSE}gen/alpha/mutation.json is stale: the checks changed since it was recorded (mutate alpha --changed)\n`);
     f.edit('gen/alpha/mul.ts', 'if (b === 0) return 0;', 'if (b === 0) return 0; // zero');
     assert.equal(lockSel(f).stderr, `${REFUSE}gen/alpha/mutation.json is stale: the implementation and checks changed since it was recorded (mutate alpha --changed)\n`);
@@ -380,10 +381,48 @@ test('lock --selective: all changed-line mutants killed is one line; other lock 
     assert.match(full.stderr, /^warning: no gen\/alpha\/mutation\.json: the checks have not been mutation-tested \(mutate alpha\)$/m);
     assert.doesNotMatch(full.stdout, /mutation of the changed lines/);
     f.edit('spec/nodes/alpha.md', 'returns the negation of x.', 'returns the negation of x (`-x`).');
+    assert.equal(f.run('redfirst', 'alpha').code, 0);
     const cl = f.run('lock', '--clarification', 'alpha');
     assert.equal(cl.code, 0, cl.stdout + cl.stderr);
     assert.equal(cl.stderr, 'warning: no gen/alpha/mutation.json: the checks have not been mutation-tested (mutate alpha)\n');
   } finally {
     f.cleanup();
   }
+});
+
+test('mutate --changed and lock --selective: a non-empty diff that no operator touches is said so and warned about', async () => {
+  const f = makeFixture(ALPHA5_FILES);
+  try {
+    assert.equal(f.run('lock', 'alpha').code, 0);
+    gitCommitAll(f, 'locked');
+    // an export line: never mutated
+    f.edit('gen/alpha/index.ts', "export { neg } from './neg.ts';", "export { neg } from './neg.ts'; // negation");
+    const r = await mutateChanged(f, 'alpha');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^mutate alpha --changed: no mechanical mutant touches the lines that differ from HEAD \([0-9a-f]{12}\): the changed set is empty\nwarning: implementation lines changed \(index\.ts\) but no mutation operator touches them: nothing will test that the checks reject near-misses of the new code; write semantic mutants for them \(--extra <file\.json>\)\n/);
+    assert.deepEqual(record(f).changed.lines, { 'index.ts': [[2, 2]] });
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('lock --selective: the gate says a non-empty diff had no mutant on it (warning), and refuses when every changed-line mutant is invalid', async () => {
+  await withPatched(async (f) => {
+    assert.equal((await mutateChanged(f, 'alpha')).code, 1);
+    const rec = record(f);
+    const saved = f.read('gen/alpha/lock.json');
+    // every changed-line mutant invalid: nothing tested the changed lines
+    f.write('gen/alpha/mutation.json', JSON.stringify({ ...rec, mutants: rec.mutants.map((m: { id: string }) => (rec.changed.ids.includes(m.id) ? { ...m, outcome: 'invalid', class: null } : m)) }, null, 2));
+    let r = lockSel(f);
+    assert.equal(r.code, 1);
+    assert.equal(r.stderr, `${REFUSE}every one of the ${rec.changed.ids.length} changed-line mutants is invalid (does not parse or load), so none tested that the checks reject near-misses of the new code; see why (mutate alpha --list, --show <mutant>); a change whose every mutant fails to load cannot be patched selectively: regenerate the unit fully\n`);
+    assert.equal(f.read('gen/alpha/lock.json'), saved);
+    // changed lines, but no mutant on them: the lock goes through, says so truly, and warns
+    f.write('gen/alpha/mutation.json', JSON.stringify({ ...rec, mutants: [], changed: { ...rec.changed, ids: [] } }, null, 2));
+    r = lockSel(f);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^mutation of the changed lines \(against HEAD \([0-9a-f]{12}\)\): 2 implementation lines changed \(mul\.ts\), but no mutation operator touches them, so no changed-line mutant\n/);
+    assert.doesNotMatch(r.stdout, /no implementation line changed/);
+    assert.match(r.stderr, /^warning: no mechanical mutant touches the 2 changed lines of mul\.ts: nothing tested that the checks reject near-misses of the new code; .*$/m);
+  });
 });

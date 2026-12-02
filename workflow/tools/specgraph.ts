@@ -285,6 +285,12 @@ export interface Lock {
    * every requirement ID they changed, added or removed (sorted; [] when absent).
    */
   generation: { patches: number; changed: string[] };
+  /**
+   * The reason given with `lock --regenerated`: the full lock replaced files that differed from
+   * the previous lock while the node was unchanged. null when the lock was not written so (and in
+   * a lock written before the field existed: unknown).
+   */
+  regenerated: string | null;
 }
 
 /** What a lock records of one dependency. On disk `{ contract, node }`; an old lock has the contract hash alone, as a string. */
@@ -311,8 +317,9 @@ export interface NodeChanges {
   fraction: number;
 }
 
-export type StatusKind = 'missing' | 'stale-body' | 'stale-dep' | 'recheck' | 'fresh';
-export const STATUS_KINDS: StatusKind[] = ['missing', 'stale-body', 'stale-dep', 'recheck', 'fresh'];
+/** `drift`: nothing the unit was locked against changed, but its files differ from the lock. */
+export type StatusKind = 'missing' | 'stale-body' | 'stale-dep' | 'recheck' | 'drift' | 'fresh';
+export const STATUS_KINDS: StatusKind[] = ['missing', 'stale-body', 'stale-dep', 'recheck', 'drift', 'fresh'];
 
 export interface UnitStatus {
   id: string;
@@ -379,6 +386,8 @@ export interface Citation {
   line: number;
   name: string;
   note: string;
+  /** A test name written as a template literal with substitutions: `name` is only its text before the first one. */
+  template?: boolean;
 }
 
 export interface FileAnalysis {
@@ -1421,7 +1430,7 @@ export function unitDirOf(root: string, id: string): string {
 export const EVIDENCE_FILES = ['mutation.json', 'compare.json'];
 
 /** Files of gen/<id>/ that are records written by the tool, not code: never hashed into a lock. */
-export const UNIT_RECORDS = ['lock.json', 'redfirst.json', ...EVIDENCE_FILES];
+export const UNIT_RECORDS = ['lock.json', 'redfirst.json', 'recheck.json', ...EVIDENCE_FILES];
 
 /** Directories of gen/<id>/ that hold evidence the tool writes (a TLA+ unit's counterexample traces and their diagrams). */
 export const EVIDENCE_DIRS = ['traces'];
@@ -1429,7 +1438,7 @@ export const EVIDENCE_DIRS = ['traces'];
 /** A unit-relative path that is a record or evidence written by the tool, not code: never hashed into a lock. */
 export const isUnitRecord = (rel: string): boolean => UNIT_RECORDS.includes(rel) || EVIDENCE_DIRS.some((d) => rel.startsWith(`${d}/`));
 
-/** Unit files (absolute) keyed by unit-relative posix path, the records (lock.json, redfirst.json, mutation.json, compare.json, traces/) excluded. */
+/** Unit files (absolute) keyed by unit-relative posix path, the records (lock.json, redfirst.json, recheck.json, mutation.json, compare.json, traces/) excluded. */
 export function unitFiles(root: string, id: string): Map<string, string> {
   const dir = unitDirOf(root, id);
   const out = new Map<string, string>();
@@ -1527,6 +1536,7 @@ export function evidenceWarnings(spec: Spec, id: string, full: boolean): string[
     const node = spec.nodes.get(id);
     const current = c !== null && c !== 'invalid' && c['nodeHash'] === node?.hash && c['implHash'] === filesHash(root, id, 'impl');
     if (!current) out.push(`gen/${id}/ replaces the generation committed at HEAD, and there is no compare.json for the node and implementation as they stand (compare ${id})`);
+    else if (c['verdict'] !== 'clean') out.push(`gen/${id}/ replaces the generation committed at HEAD, and its compare.json verdict is '${String(c['verdict'])}', not 'clean': each difference is ruled on as a hole before the lock`);
   }
   return out;
 }
@@ -1539,7 +1549,7 @@ export function evidenceWarnings(spec: Spec, id: string, full: boolean): string[
  * which of these fails; otherwise `lines` are printed before the lock is written: the classified
  * survivors of the changed set, or that every changed-line mutant was killed.
  */
-export function changedMutationGate(spec: Spec, id: string, prev: Lock): { refusal: string } | { lines: string[] } {
+export function changedMutationGate(spec: Spec, id: string, prev: Lock): { refusal: string } | { lines: string[]; warnings: string[] } {
   const { root } = spec;
   const again = `mutate ${id} --changed`;
   const m = readUnitRecord(root, id, 'mutation.json');
@@ -1549,7 +1559,7 @@ export function changedMutationGate(spec: Spec, id: string, prev: Lock): { refus
   if (stale.length > 0) return { refusal: `gen/${id}/mutation.json is stale: the ${stale.join(' and ')} changed since it was recorded (${again})` };
   const ch = m['changed'];
   const ids = isPlainObject(ch) && Array.isArray(ch['ids']) && ch['ids'].every((x) => typeof x === 'string') ? (ch['ids'] as string[]) : null;
-  if (!isPlainObject(ch) || ids === null || typeof ch['ref'] !== 'string' || typeof ch['commit'] !== 'string') {
+  if (!isPlainObject(ch) || ids === null || typeof ch['ref'] !== 'string' || typeof ch['commit'] !== 'string' || !isPlainObject(ch['lines'])) {
     return { refusal: `gen/${id}/mutation.json has no changed-line record: the mutants on the lines this patch changed have not been run (${again})` };
   }
   const ref = ch['ref'];
@@ -1580,18 +1590,28 @@ export function changedMutationGate(spec: Spec, id: string, prev: Lock): { refus
   }
   const invalid = inSet.filter((r) => r['outcome'] === 'invalid').length;
   const head = `mutation of the changed lines (against ${against})`;
-  if (ids.length === 0) return { lines: [`${head}: no implementation line changed, so no changed-line mutant`] };
+  if (ids.length === 0) {
+    const changedLines = Object.values(ch['lines']).reduce<number>((n, rs) => n + (Array.isArray(rs) ? rs.reduce<number>((k, r) => k + (Array.isArray(r) && typeof r[0] === 'number' && typeof r[1] === 'number' ? r[1] - r[0] + 1 : 0), 0) : 0), 0);
+    if (changedLines === 0) return { lines: [`${head}: no implementation line was added or modified (only deletions), so no changed-line mutant`], warnings: [] };
+    const files = Object.keys(ch['lines']).sort(cmp).join(', ');
+    return {
+      lines: [`${head}: ${plural(changedLines, 'implementation line')} changed (${files}), but no mutation operator touches them, so no changed-line mutant`],
+      warnings: [`no mechanical mutant touches the ${plural(changedLines, 'changed line')} of ${files}: nothing tested that the checks reject near-misses of the new code; semantic mutants (mutate ${id} --changed --extra <file.json>) and the narrow adversarial pass carry that`],
+    };
+  }
   const valid = ids.length - invalid;
   const inv = invalid > 0 ? `; ${invalid} invalid, not counted` : '';
-  if (valid === 0) return { lines: [`${head}: ${plural(invalid, 'changed-line mutant')}, every one invalid (does not parse or load), none to kill`] };
-  if (surv.length === 0) return { lines: [`${head}: ${valid === 1 ? 'the one changed-line mutant was killed' : `all ${valid} changed-line mutants were killed`}${inv}`] };
+  if (valid === 0) {
+    return { refusal: `every one of the ${plural(invalid, 'changed-line mutant')} is invalid (does not parse or load), so none tested that the checks reject near-misses of the new code; see why (mutate ${id} --list, --show <mutant>); a change whose every mutant fails to load cannot be patched selectively: regenerate the unit fully` };
+  }
+  if (surv.length === 0) return { lines: [`${head}: ${valid === 1 ? 'the one changed-line mutant was killed' : `all ${valid} changed-line mutants were killed`}${inv}`], warnings: [] };
   const one = (v: unknown): string => firstLine(String(v ?? '').replace(/\s+/g, ' ').trim(), 60);
   const lines = [`${head}: ${valid} mutants, ${valid - surv.length} killed; the ${plural(surv.length, 'survivor')}, as classified${inv}:`];
   for (const r of surv) {
     const note = typeof r['note'] === 'string' && r['note'] !== '' ? `  — ${r['note']}` : '';
     lines.push(`  ${String(r['id'])}  ${String(r['file'])}:${String(r['line'])}  ${one(r['original']) || '(nothing)'} → ${one(r['replacement']) || '(deleted)'}  ${String(r['class'])}${note}`);
   }
-  return { lines };
+  return { lines, warnings: [] };
 }
 
 /** The nearest node_modules directory at or above `root`, or null. */
@@ -1669,7 +1689,7 @@ export function readLock(root: string, id: string): Lock | null | 'invalid' {
   }
   if (typeof v !== 'object' || v === null) return 'invalid';
   const o: Record<string, unknown> = { ...v };
-  const { id: lid, nodeHash, requirements, sections, deps, constraints, files, generation } = o;
+  const { id: lid, nodeHash, requirements, sections, deps, constraints, files, generation, regenerated } = o;
   if (typeof lid !== 'string' || typeof nodeHash !== 'string') return 'invalid';
   if (!isPlainObject(deps) || !isStringRecord(constraints) || !isStringRecord(files)) return 'invalid';
   const depRecs: Record<string, LockDep> = {};
@@ -1701,7 +1721,8 @@ export function readLock(root: string, id: string): Lock | null | 'invalid' {
       changed = [...new Set(c.map(String))].sort(cmp);
     }
   }
-  return { id: lid, nodeHash, requirements: requirements ?? null, sections: sec, deps: depRecs, constraints, files, generation: { patches, changed } };
+  if (regenerated !== undefined && (typeof regenerated !== 'string' || regenerated.trim() === '')) return 'invalid';
+  return { id: lid, nodeHash, requirements: requirements ?? null, sections: sec, deps: depRecs, constraints, files, generation: { patches, changed }, regenerated: regenerated ?? null };
 }
 
 /** The changed, added and removed requirement IDs and the changed sections of a node since its lock. */
@@ -1833,9 +1854,16 @@ export function unitStatus(spec: Spec, node: BehaviourNode): UnitStatus {
   res.status = bodyChanged ? 'stale-body' : res.staleDeps.length > 0 ? 'stale-dep' : changes.length > 0 ? 'recheck' : 'fresh';
   if (res.status === 'recheck') res.reasons.push(...changes);
   else res.notes.push(...changes);
-  // Informational: hand edits since the lock.
+  // Files that differ from the lock: the status when nothing else changed (a hand edit, or code
+  // regenerated under the unchanged node and not locked yet), a note otherwise.
   const drift = lockDrift(root, node.id, lock);
-  if (drift.length > 0) res.notes.push(`files differ from lock: ${drift.map((d) => `${d.file} (${d.change})`).join(', ')}`);
+  if (drift.length > 0) {
+    const what = `files differ from lock: ${drift.map((d) => `${d.file} (${d.change})`).join(', ')}`;
+    if (res.status === 'fresh') {
+      res.status = 'drift';
+      res.reasons.push(what);
+    } else res.notes.push(what);
+  }
   return res;
 }
 
@@ -2011,6 +2039,7 @@ export function analyzeFile(abs: string, rel: string, inCheck: boolean, opts: { 
           if (kind === 'test' && hasSkipOption(n)) kind = 'skipped-test';
           const a0 = n.arguments[0];
           let name: string | null = null;
+          const template = a0 !== undefined && ts.isTemplateExpression(a0);
           if (a0 && ts.isStringLiteralLike(a0)) name = a0.text;
           else if (a0 && ts.isTemplateExpression(a0)) name = a0.head.text;
           const line = lineOf(n);
@@ -2019,7 +2048,7 @@ export function analyzeFile(abs: string, rel: string, inCheck: boolean, opts: { 
           } else {
             const m = TEST_NAME_IDS_RE.exec(name);
             const ids = m ? (m[1] ?? '').split(', ') : [];
-            fa.citations.push({ kind, ids, line, name, note: '' });
+            fa.citations.push({ kind, ids, line, name, note: '', ...(template ? { template: true } : {}) });
             if (ids.length === 0 && kind === 'test') {
               fa.warnings.push({ line, message: `test name does not start with a requirement ID: '${name}'` });
             }
@@ -2374,14 +2403,56 @@ export function runTests(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS):
   const r = runSupervised(root, ['--test', '--test-reporter=tap', ...files], timeoutMs);
   const output = r.output;
   const num = (k: string): number => Number(new RegExp(`^# ${k} (\\d+)$`, 'm').exec(output)?.[1] ?? '0');
-  const ok = r.status === 0;
+  // A test file that ends before its tests run (process.exit, an early return of the module)
+  // exits 0: the exit status alone would count it as passing. Every declared test must report.
+  const unreported = r.error === '' && r.status !== 124 ? unreportedTests(root, files, output) : [];
+  const ok = r.status === 0 && unreported.length === 0;
   const tests = num('tests');
   const pass = num('pass');
   const fail = num('fail') + num('cancelled');
+  const never = unreported.length > 0
+    ? `; ${plural(unreported.length, 'declared test')} never reported a result (the run ended before ${unreported.length === 1 ? 'it' : 'they'} ran): ${unreported.slice(0, 5).join(', ')}${unreported.length > 5 ? ', …' : ''}`
+    : '';
   const message = r.error !== ''
     ? `could not run tests: ${r.error}`
-    : r.status === 124 ? `timed out after ${Math.round(timeoutMs / 1000)} s (${pass}/${tests} passed before)` : `${pass}/${tests} passed, ${fail} failed`;
+    : r.status === 124 ? `timed out after ${Math.round(timeoutMs / 1000)} s (${pass}/${tests} passed before)` : `${pass}/${tests} passed, ${fail} failed${never}`;
   return { ok, files, tests, pass, fail, output, message };
+}
+
+/** The names of every test result line (top-level and nested) of node's TAP output, directives removed. */
+function reportedTestNames(output: string): string[] {
+  const out: string[] = [];
+  for (const line of output.split('\n')) {
+    const m = /^ *(?:not ok|ok) \d+ - (.*)$/.exec(line);
+    if (!m) continue;
+    let name = m[1] ?? '';
+    const directive = / # (SKIP|TODO)\b.*$/i.exec(name);
+    if (directive) name = name.slice(0, directive.index);
+    out.push(unescapeTap(name));
+  }
+  return out;
+}
+
+/**
+ * The tests declared in `files` (root-relative test files; read statically) that the TAP output
+ * never reports, as `file:line 'name'`. A name written as a template literal is matched by its
+ * text before the first substitution; one with no such text cannot be matched and is passed
+ * over (the static scan already warns that it cannot be traced). Skipped and todo tests are
+ * not required, nor are suites.
+ */
+export function unreportedTests(root: string, files: string[], output: string): string[] {
+  const reported = reportedTestNames(output);
+  const exact = new Set(reported);
+  const out: string[] = [];
+  for (const rel of files) {
+    const fa = analyzeFile(path.join(root, rel), rel, true, { detScan: false, randomness: true });
+    for (const c of fa.citations) {
+      if (c.kind !== 'test') continue;
+      const seen = c.template === true ? c.name === '' || reported.some((n) => n.startsWith(c.name)) : exact.has(c.name);
+      if (!seen) out.push(`${rel}:${c.line} '${c.name}${c.template === true ? '…' : ''}'`);
+    }
+  }
+  return out;
 }
 
 /** A failing top-level test of a TAP run: its name, file (root-relative) and the IDs it and its failing subtests cite. */
@@ -2526,8 +2597,35 @@ export function checkUnits(spec: Spec, ids: string[], runUnitTests = true, opts:
   for (const [t, tids] of byTarget) for (const u of targetNamed(t).check(spec, tids, runUnitTests, opts)) done.set(u.id, u);
   return ids.flatMap((id) => {
     const u = done.get(id);
-    return u ? [u] : [];
+    if (!u) return [];
+    // A symlink is neither hashed into a lock nor read by any check: none is allowed, in any target.
+    const links = unitSymlinks(spec.root, id);
+    if (links.length > 0) {
+      u.results.unshift({ id: 'SYMLINK', constraint: '-', status: 'fail', how: 'a unit holds no symlinks (they are neither hashed nor checked)', findings: links.map((l) => ({ file: l, line: 0, message: 'symlink' })) });
+      u.ok = false;
+    }
+    return [u];
   });
+}
+
+/** Symlinks at or under gen/<id>/ (root-relative posix paths, sorted): gen/<id> itself when it is one. */
+export function unitSymlinks(root: string, id: string): string[] {
+  const dir = unitDirOf(root, id);
+  const out: string[] = [];
+  try {
+    if (fs.lstatSync(dir).isSymbolicLink()) return [relTo(root, dir)];
+  } catch {
+    return [];
+  }
+  const walk = (d: string): void => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isSymbolicLink()) out.push(relTo(root, p));
+      else if (e.isDirectory()) walk(p);
+    }
+  };
+  walk(dir);
+  return out.sort(cmp);
 }
 
 /** The HAND-EDIT row of a check: a unit with a lock.json whose files differ from it (code is never fixed by hand). */
@@ -2946,6 +3044,41 @@ export function dependantsToRecheck(spec: Spec, id: string): string[] {
   ];
 }
 
+/** Every unit that depends on `id`, directly or transitively, in build order. */
+export function transitiveDependants(spec: Spec, id: string): string[] {
+  const hit = new Set<string>();
+  const walk = (u: string): void => {
+    for (const d of dependantsOf(spec, u)) {
+      if (!hit.has(d)) {
+        hit.add(d);
+        walk(d);
+      }
+    }
+  };
+  walk(id);
+  return spec.order.filter((u) => hit.has(u));
+}
+
+/**
+ * Run the checks of every unit that depends on `id` (transitively) and has a lock, after a lock
+ * of `id`: its code as now locked is what they run against. Files that differ from a dependant's
+ * own lock are not what is asked here (hand edits stay check's business). `lines` report them;
+ * `failed` names the dependants whose check failed.
+ */
+export function dependantChecks(spec: Spec, id: string): { lines: string[]; failed: string[] } {
+  const ids = transitiveDependants(spec, id).filter((d) => fs.existsSync(unitDirOf(spec.root, d)) && readLock(spec.root, d) !== null);
+  if (ids.length === 0) return { lines: [], failed: [] };
+  const results = checkUnits(spec, ids, true, { handEdits: false });
+  const failed = results.filter((u) => !u.ok).map((u) => u.id);
+  const w = Math.max(...ids.map((x) => x.length)) + 2;
+  const lines = [`checks of the locked units that depend on ${id} (${ids.length}):`];
+  for (const u of results) {
+    lines.push(`  ${pad(u.id, w)}${u.ok ? 'pass' : 'FAILED'}  (${u.tests.message})`);
+    if (!u.ok) lines.push(...failureLines(u).map((l) => `  ${l}`));
+  }
+  return { lines, failed };
+}
+
 /** What `plan` reports for a unit; also the gate of `redfirst` and `lock --selective`. */
 export function planUnit(spec: Spec, node: BehaviourNode): Plan {
   const st = unitStatus(spec, node);
@@ -3003,15 +3136,53 @@ export interface RedFirst {
   acceptedErrored: string | null;
   captured: string[];
   unrelatedFailures: string[];
+  /** Changed IDs no failing test captures, each with the reason given for it (`--uncaptured <ID>=<reason>`). */
+  uncapturedReasons: Record<string, string>;
+  /** The check files the run ran (unit-relative path → sha256), and their filesHash; null in a record written before they were. */
+  checkFiles: Record<string, string> | null;
+  checkHash: string | null;
 }
 
-export type RedFirstVerdict = 'captured' | 'not captured' | 'unrelated failures' | 'errored checks';
+export type RedFirstVerdict = 'captured' | 'partly captured' | 'not captured' | 'unrelated failures' | 'errored checks';
 
-/** Errored checks first (nothing else can be read while a check may be broken), then unrelated failures, then captured or not. */
+/** Changed IDs that no failing test captures and no reason explains. */
+export function unexplainedUncaptured(r: RedFirst): string[] {
+  return r.changed.filter((x) => !r.captured.includes(x) && r.uncapturedReasons[x] === undefined);
+}
+
+/**
+ * Errored checks first (nothing else can be read while a check may be broken), then unrelated
+ * failures; then captured when every changed ID is captured (or has a recorded reason), partly
+ * captured when some are and others are neither, not captured when none is.
+ */
 export function redFirstVerdict(r: RedFirst): RedFirstVerdict {
   if (r.errored.length > 0 && r.acceptedErrored === null) return 'errored checks';
   if (r.unrelatedFailures.length > 0) return 'unrelated failures';
-  return r.captured.length > 0 ? 'captured' : 'not captured';
+  if (r.captured.length === 0) return 'not captured';
+  return unexplainedUncaptured(r).length > 0 ? 'partly captured' : 'captured';
+}
+
+/** The unit's check files (unit-relative path → sha256 of the content), records excluded. */
+export function checkFileHashes(root: string, id: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [rel, abs] of [...unitFiles(root, id)].sort((a, b) => cmp(a[0], b[0]))) if (!isImplFile(rel)) out[rel] = sha256(fs.readFileSync(abs));
+  return out;
+}
+
+/**
+ * How the check files now differ from the ones a red-first run ran: recorded files modified or
+ * removed, and files added since. Added `adv-*` test files are the killing tests of mutation gaps
+ * (README, "Changing a requirement", step 6): allowed; anything else is listed.
+ */
+export function checkFilesSince(root: string, id: string, recorded: Record<string, string>): string[] {
+  const now = checkFileHashes(root, id);
+  const out: string[] = [];
+  for (const [rel, h] of Object.entries(recorded)) {
+    if (now[rel] === undefined) out.push(`${rel} (removed)`);
+    else if (now[rel] !== h) out.push(`${rel} (modified)`);
+  }
+  for (const rel of Object.keys(now)) if (recorded[rel] === undefined && !/^adv-[^/]*\.test\.ts$/.test(path.posix.basename(rel))) out.push(`${rel} (added)`);
+  return out.sort(cmp);
 }
 
 const redFirstPath = (root: string, id: string): string => path.join(unitDirOf(root, id), 'redfirst.json');
@@ -3028,8 +3199,11 @@ export function readRedFirst(root: string, id: string): RedFirst | null | 'inval
   }
   if (!isPlainObject(v)) return 'invalid';
   const strs = (x: unknown): x is string[] => Array.isArray(x) && x.every((e) => typeof e === 'string');
-  const { nodeHash, changed, failing, errored, acceptedErrored, captured, unrelatedFailures } = v;
+  const { nodeHash, changed, failing, errored, acceptedErrored, captured, unrelatedFailures, uncapturedReasons, checkFiles, checkHash } = v;
   if (typeof nodeHash !== 'string' || !strs(changed) || !strs(captured) || !strs(unrelatedFailures) || !Array.isArray(failing) || !Array.isArray(errored)) return 'invalid';
+  if (uncapturedReasons !== undefined && !isStringRecord(uncapturedReasons)) return 'invalid';
+  if (checkFiles !== undefined && !isStringRecord(checkFiles)) return 'invalid';
+  if (checkHash !== undefined && typeof checkHash !== 'string') return 'invalid';
   if (acceptedErrored !== null && (typeof acceptedErrored !== 'string' || acceptedErrored.trim() === '')) return 'invalid';
   const fs2: FailingTest[] = [];
   for (const f of failing) {
@@ -3041,7 +3215,41 @@ export function readRedFirst(root: string, id: string): RedFirst | null | 'inval
     if (!isPlainObject(f) || typeof f['name'] !== 'string' || typeof f['file'] !== 'string' || !strs(f['ids']) || typeof f['error'] !== 'string') return 'invalid';
     er.push({ name: f['name'], file: f['file'], ids: f['ids'], error: f['error'] });
   }
-  return { nodeHash, changed, failing: fs2, errored: er, acceptedErrored, captured, unrelatedFailures };
+  return { nodeHash, changed, failing: fs2, errored: er, acceptedErrored, captured, unrelatedFailures, uncapturedReasons: uncapturedReasons ?? {}, checkFiles: checkFiles ?? null, checkHash: checkHash ?? null };
+}
+
+/**
+ * gen/<id>/recheck.json: a failing `recheck` of the unit's locked files, the evidence a selective
+ * lock with the node unchanged requires. A passing recheck removes it; every lock removes it.
+ */
+export interface RecheckRecord {
+  nodeHash: string;
+  /** filesHash of the check files and of the implementation the recheck ran. */
+  checkHash: string;
+  implHash: string;
+  /** The failing tests, and the failing constraint checks as `<ID> <file>:<line> <message>`. */
+  failing: FailingTest[];
+  findings: string[];
+  /** What the unit was in recheck for: constraints changed, dependencies changed (contract or node). */
+  constraints: string[];
+  deps: string[];
+}
+
+const recheckPath = (root: string, id: string): string => path.join(unitDirOf(root, id), 'recheck.json');
+
+/** gen/<id>/recheck.json, or null when absent, or 'invalid'. */
+export function readRecheck(root: string, id: string): RecheckRecord | null | 'invalid' {
+  const v = readUnitRecord(root, id, 'recheck.json');
+  if (v === null || v === 'invalid') return v;
+  const strs = (x: unknown): x is string[] => Array.isArray(x) && x.every((e) => typeof e === 'string');
+  const { nodeHash, checkHash, implHash, failing, findings, constraints, deps } = v;
+  if (typeof nodeHash !== 'string' || typeof checkHash !== 'string' || typeof implHash !== 'string' || !Array.isArray(failing) || !strs(findings) || !strs(constraints) || !strs(deps)) return 'invalid';
+  const fl: FailingTest[] = [];
+  for (const f of failing) {
+    if (!isPlainObject(f) || typeof f['name'] !== 'string' || typeof f['file'] !== 'string' || !strs(f['ids'])) return 'invalid';
+    fl.push({ name: f['name'], file: f['file'], ids: f['ids'] });
+  }
+  return { nodeHash, checkHash, implHash, failing: fl, findings, constraints, deps };
 }
 
 /** Implementation files (outside check/) that differ from the lock. */
@@ -3184,24 +3392,30 @@ export interface RunResult {
 
 const USAGE = `usage: specgraph [--root <dir>] [--json] <command>
   status [--verbose]          unit staleness, graph validation, build order, authored records
-  check [id...] [--allow-unlocked-changes]
+  check [id...] [--allow-unlocked-changes] [--no-tests]
                               constraint checks + unit tests (default: all units in gen/);
-                              a locked unit whose files differ from lock.json fails (HAND-EDIT)
-  lock [--selective | --clarification] <id>
+                              a locked unit whose files differ from lock.json fails (HAND-EDIT);
+                              --no-tests: the constraint checks only, nothing in check/ is run
+  lock [--selective | --clarification | --regenerated "<reason>"] <id>
                               write gen/<id>/lock.json if check <id> passes and no blocking hole is open;
-                              a full lock resets the generation; --selective (after a captured redfirst
-                              and a complete mutate --changed) adds a patch; --clarification (no
-                              implementation file changed) keeps it
+                              a full lock resets the generation (with the node unchanged and files
+                              changed, only with --regenerated, whose reason it records); --selective
+                              (after a captured redfirst, or a failing recheck, and a complete mutate
+                              --changed) adds a patch; --clarification (no implementation file changed,
+                              a not-captured redfirst) keeps it; then runs the checks of the locked
+                              units that depend on <id>, exit 1 if one fails
   plan <id>                   for a stale-body unit: changed requirements, the checks and code citing them,
                               and whether the selective path is available
-  redfirst <id> [--accept-errored "<reason>"]
+  redfirst <id> [--accept-errored "<reason>"] [--uncaptured <REQ-ID>="<reason>" ...]
                               run the regenerated checks of a stale-body unit against its old code; write
                               gen/<id>/redfirst.json (errored checks / unrelated failures / captured /
-                              not captured); --accept-errored counts tests that threw before an assertion
-                              as failing, recording the reason
+                              partly captured / not captured); --accept-errored counts tests that threw
+                              before an assertion as failing, recording the reason; --uncaptured records
+                              why a changed requirement needs no failing test
   recheck [id...]             re-run checks + tests of locked units whose constraints or dependencies changed
                               (default: all in recheck and stale-dep, in build order, those whose recheck a
-                              dependency caused once it is fresh); if they pass, rewrite only those hashes
+                              dependency caused once it is fresh); if they pass, rewrite only those hashes;
+                              if they fail, write gen/<id>/recheck.json (the evidence for lock --selective)
   mutate <id> [--sample <n>] [--seed <s>] [--only <mutant,...>] [--rerun] [--jobs <n>] [--extra <file.json>]
                               mutation testing of the unit's checks: run mutants of its implementation against
                               its tests, accumulate the outcomes in gen/<id>/mutation.json, report the survivors
@@ -3229,14 +3443,14 @@ const USAGE = `usage: specgraph [--root <dir>] [--json] <command>
                               as SVG space-time diagrams, next to each trace or into <dir>`;
 
 /** Options that take a value (`--name <value>` or `--name=<value>`). */
-const VALUE_OPTIONS = ['--accept-errored', '--out'];
+const VALUE_OPTIONS = ['--accept-errored', '--out', '--uncaptured', '--regenerated'];
 
 /** Flags a command accepts (besides the global --root / --json). */
 const COMMAND_FLAGS: Record<string, string[]> = {
   status: ['--verbose'],
-  check: ['--allow-unlocked-changes'],
-  lock: ['--selective', '--clarification'],
-  redfirst: ['--accept-errored'],
+  check: ['--allow-unlocked-changes', '--no-tests'],
+  lock: ['--selective', '--clarification', '--regenerated'],
+  redfirst: ['--accept-errored', '--uncaptured'],
   holes: ['--owner', '--all'],
   diagram: ['--out'],
 };
@@ -3336,6 +3550,7 @@ function fmtPlan(p: Plan, t: SelectiveThresholds, out: string[]): void {
       'stale-body': '',
       'stale-dep': 'run recheck once its dependencies are fresh; regenerate it if its check fails',
       recheck: 'run recheck',
+      drift: 'the node is unchanged and files differ from the lock: code is never fixed by hand; restore the locked files, or, if they were regenerated, lock --regenerated "<reason>"',
       fresh: 'nothing to do',
     };
     out.push(`plan ${p.unit}: it is ${p.status}${p.reasons.length > 0 ? ` (${p.reasons.join('; ')})` : ''}, not stale-body: there is no requirement change to plan; ${what[p.status]}`);
@@ -3430,6 +3645,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   const pos: string[] = [];
   const flags = new Set<string>();
   const options = new Map<string, string>();
+  /** Every value of an option given more than once (`--uncaptured`). */
+  const multi = new Map<string, string[]>();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? '';
     if (a === '--root') {
@@ -3446,6 +3663,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       if (v === undefined) return { code: 2, stdout: '', stderr: `${name} needs a value\n${USAGE}\n` };
       flags.add(name);
       options.set(name, v);
+      multi.set(name, [...(multi.get(name) ?? []), v]);
     } else if (a.startsWith('--')) flags.add(a);
     else pos.push(a);
   }
@@ -3540,7 +3758,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const ids = args.length > 0 ? args : spec.units.filter((u) => spec.nodes.has(u));
     const bad = ids.filter((id) => !spec.nodes.has(id) || !fs.existsSync(unitDirOf(root, id)));
     const okIds = ids.filter((id) => !bad.includes(id));
-    const results = checkUnits(spec, okIds, true, { handEdits: !flags.has('--allow-unlocked-changes') });
+    // --no-tests: the constraint checks alone, nothing in check/ run (what a blind implementer runs).
+    const results = checkUnits(spec, okIds, !flags.has('--no-tests'), { handEdits: !flags.has('--allow-unlocked-changes') });
     const ok = spec.errors.length === 0 && bad.length === 0 && results.every((u) => u.ok);
     if (json) {
       out.push(JSON.stringify({ ok, graphErrors: spec.errors, unknown: bad, units: results }, null, 2));
@@ -3562,7 +3781,10 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const [id, ...rest] = args;
     const selective = flags.has('--selective');
     const clarification = flags.has('--clarification');
-    if (id === undefined || rest.length > 0 || (selective && clarification)) return { code: 2, stdout: '', stderr: 'usage: specgraph lock [--selective | --clarification] <id>\n' };
+    const regenReason = options.get('--regenerated');
+    if (id === undefined || rest.length > 0 || (selective && clarification) || (regenReason !== undefined && (selective || clarification || regenReason.trim() === ''))) {
+      return { code: 2, stdout: '', stderr: 'usage: specgraph lock [--selective | --clarification | --regenerated "<reason>"] <id>\n' };
+    }
     const form = selective ? ' --selective' : clarification ? ' --clarification' : '';
     const node = spec.nodes.get(id);
     if (!node) return { code: 1, stdout: '', stderr: `refusing to lock: no behaviour node '${id}'\n` };
@@ -3579,14 +3801,37 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       return done(1);
     }
     const refuse = (why: string): RunResult => ({ code: 1, stdout: '', stderr: `refusing to lock ${id}${form}: ${why}\n` });
+    const fmtDrift = (d: ReturnType<typeof lockDrift>): string => d.map((x) => `${x.file} (${x.change})`).join(', ');
     let generation: Lock['generation'] = { patches: 0, changed: [] };
+    /** The reason recorded in the lock: a full lock replacing files under the unchanged node. */
+    let regenerated: string | null = null;
+    /** Notes printed before the lock is written. */
+    const preNotes: string[] = [];
     /** Implementation files changed that cite none of the changed IDs (a selective lock warns about them). */
     let unrelated: string[] = [];
     let changes: NodeChanges | null = null;
     /** What a selective lock prints about the mutation of the changed lines, before the lock is written. */
     let mutationLines: string[] = [];
-    /** What a selective lock prints about errored red-first tests accepted with --accept-errored. */
-    let acceptedLines: string[] = [];
+    /** Warnings of the mutation gate (a non-empty diff with no mutant on it). */
+    let mutationWarnings: string[] = [];
+    /** What a selective lock prints about errored red-first tests accepted with --accept-errored, and changed IDs passed uncaptured with a reason. */
+    const acceptedLines: string[] = [];
+    if (!selective && !clarification) {
+      // A full lock with the node unchanged: files that differ from the previous lock are either
+      // a hand edit (refused) or code regenerated under the unchanged node, which is declared.
+      const prev = readLock(root, id);
+      if (prev !== null && prev !== 'invalid' && prev.nodeHash === node.hash) {
+        const drift = lockDrift(root, id, prev);
+        if (drift.length > 0) {
+          if (regenReason === undefined) {
+            return refuse(`the node is unchanged since the lock and files differ from it: ${fmtDrift(drift)}. Code is never fixed by hand; restore the locked files. If they were regenerated under the unchanged node (a code fault fixed by a new generation, tests added by an adversarial round), say so, and the reason is recorded in the lock: lock --regenerated "<reason>" ${id}`);
+          }
+          regenerated = regenReason.trim();
+          preNotes.push(`regenerated under the unchanged node: ${regenerated}`, `  files replaced since the previous lock: ${fmtDrift(drift)}`);
+        }
+      }
+      if (regenReason !== undefined && regenerated === null) preNotes.push('note: --regenerated not recorded: no previous lock, the node changed since it, or no file differs from it');
+    }
     if (selective || clarification) {
       const prev = readLock(root, id);
       if (prev === null) return refuse(`gen/${id}/ has no lock.json; the first lock of a unit is a full lock (lock ${id})`);
@@ -3595,12 +3840,33 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       const bodyChanged = prev.nodeHash !== node.hash;
       changes = nodeChanges(node, prev);
       const t = spec.selective;
+      /** The red-first record for the node as it stands, or the refusal. */
+      const currentRedFirst = (gap: string): RedFirst | RunResult => {
+        const rf = readRedFirst(root, id);
+        if (rf === null) return refuse(`no gen/${id}/redfirst.json: ${gap} (redfirst ${id})`);
+        if (rf === 'invalid') return refuse(`gen/${id}/redfirst.json is unreadable; run redfirst ${id} again`);
+        if (rf.nodeHash !== node.hash) return refuse(`gen/${id}/redfirst.json was recorded for another version of the node (it changed since); run redfirst ${id} again`);
+        if (rf.checkFiles === null) return refuse(`gen/${id}/redfirst.json does not record the check files it ran; run redfirst ${id} again`);
+        return rf;
+      };
       if (clarification) {
         if (!bodyChanged) return refuse(`it is ${st.status}, not stale-body: a clarification lock follows an edit of the node`);
         if (!changes.available) return refuse(`the lock predates per-requirement hashes, so what changed is unknown; regenerate the unit fully and lock it with: lock ${id}`);
         if (changes.sections.includes('contract')) return refuse(`the ## Contract section changed since the lock, which is never a clarification; regenerate the unit fully (lock ${id})`);
         const drift = implDrift(root, id, prev);
-        if (drift.length > 0) return refuse(`implementation files differ from lock.json, so this is not a clarification: ${drift.map((d) => `${d.file} (${d.change})`).join(', ')}; a code change takes redfirst and lock --selective, or a full lock`);
+        if (drift.length > 0) return refuse(`implementation files differ from lock.json, so this is not a clarification: ${fmtDrift(drift)}; a code change takes redfirst and lock --selective, or a full lock`);
+        // The evidence that behaviour did not change: the checks as they stand, run on the
+        // unchanged code, capture no changed requirement.
+        const rf = currentRedFirst('a clarification lock needs a red-first run of the checks as they stand that captures no changed requirement');
+        if (!('changed' in rf)) return rf;
+        if (rf.checkHash !== filesHash(root, id, 'check')) {
+          const since = checkFilesSince(root, id, rf.checkFiles ?? {});
+          return refuse(`the check files changed since the red-first run (${since.length > 0 ? since.join(', ') : 'adv- files added'}); run redfirst ${id} again`);
+        }
+        const v = redFirstVerdict(rf);
+        if (v !== 'not captured') {
+          return refuse(`the red-first run was '${v}', not 'not captured' (gen/${id}/redfirst.json)${v === 'captured' || v === 'partly captured' ? `: a failing test captures ${rf.captured.join(', ')}, so behaviour changed; treat the edit as a behaviour change (regenerate the code citing it, then lock --selective ${id})` : ''}`);
+        }
         generation = prev.generation;
       } else {
         generation = { patches: prev.generation.patches + 1, changed: prev.generation.changed };
@@ -3613,18 +3879,21 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
             return refuse(`the ## Contract section changed since the lock; regenerate the unit fully (lock ${id})${deps.length > 0 ? `, then recheck its dependants: ${deps.join(', ')}` : ''}`);
           }
           if (changes.fraction > t.maxChanged) return refuse(`${changedFraction(changes)}, above maxChanged (${pct(t.maxChanged)}); regenerate the unit fully and lock it with: lock ${id}`);
-          const rf = readRedFirst(root, id);
-          if (rf === null) return refuse(`no gen/${id}/redfirst.json: run the regenerated checks against the old code first (redfirst ${id})`);
-          if (rf === 'invalid') return refuse(`gen/${id}/redfirst.json is unreadable; run redfirst ${id} again`);
-          if (rf.nodeHash !== node.hash) return refuse(`gen/${id}/redfirst.json was recorded for another version of the node (it changed since); run redfirst ${id} again`);
+          const rf = currentRedFirst('run the regenerated checks against the old code first');
+          if (!('changed' in rf)) return rf;
           const v = redFirstVerdict(rf);
           if (v !== 'captured') return refuse(`the red-first run was '${v}', not 'captured' (gen/${id}/redfirst.json)`);
+          // The checks that pass now must be the checks that failed on the old code, plus any
+          // adv- tests that close mutation gaps found since.
+          const since = checkFilesSince(root, id, rf.checkFiles ?? {});
+          if (since.length > 0) return refuse(`the check files differ from the ones the red-first run ran: ${since.join(', ')}; after it only adv-*.test.ts files may be added. Put the checks back, or run redfirst ${id} again on the old code`);
           if (rf.acceptedErrored !== null) {
-            acceptedLines = [
+            acceptedLines.push(
               `red-first errored tests accepted as failing: ${rf.acceptedErrored}`,
               ...rf.errored.map((e) => `  ERROR  ${e.name}${e.file !== '' ? `  (${e.file})` : ''}: ${e.error}`),
-            ];
+            );
           }
+          for (const [x, why] of Object.entries(rf.uncapturedReasons)) acceptedLines.push(`changed but captured by no failing test, with a reason: ${x}: ${why}`);
           generation = { patches: generation.patches, changed: [...new Set([...prev.generation.changed, ...changes.ids])].sort(cmp) };
           const ids = new Set(changes.ids);
           const cites = new Map<string, boolean>();
@@ -3637,8 +3906,21 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
             .map((d) => `${d.file} (${d.change})`);
         } else if (st.status === 'stale-dep') {
           return refuse(`the node is unchanged and a dependency's contract changed: recheck ${id}; if its check fails, regenerate it fully`);
-        } else if (st.status !== 'recheck') {
-          return refuse(`nothing it was locked against changed (it is ${st.status}): a selective lock follows a captured red-first run (redfirst ${id}) after a node edit, or a failing recheck after a constraint change or a dependency's change behind an unchanged contract`);
+        } else {
+          // The node is unchanged: the evidence is a failing recheck of the locked files.
+          const rc = readRecheck(root, id);
+          if (rc === null) {
+            return refuse(st.status === 'recheck'
+              ? `no failing recheck is recorded (gen/${id}/recheck.json): run recheck ${id} first; a recheck that passes leaves nothing to patch`
+              : `nothing it was locked against changed (it is ${st.status}): a selective lock follows a captured red-first run (redfirst ${id}) after a node edit, or a failing recheck (recheck ${id}) after a constraint change or a dependency's change behind an unchanged contract`);
+          }
+          if (rc === 'invalid') return refuse(`gen/${id}/recheck.json is unreadable; run recheck ${id} again`);
+          if (rc.nodeHash !== node.hash) return refuse(`gen/${id}/recheck.json was recorded for another version of the node; run recheck ${id} again`);
+          if (rc.checkHash !== filesHash(root, id, 'check')) return refuse(`the check files changed since the failing recheck (gen/${id}/recheck.json): a patch must pass the checks that failed; put them back, or regenerate the unit fully`);
+        }
+        // A patch is a change of the code: with no implementation file changed there is nothing to patch.
+        if (implDrift(root, id, prev).length === 0) {
+          return refuse(`no implementation file differs from lock.json: a selective lock concludes a change of the code${bodyChanged ? `; an edit whose checks capture nothing is a clarification (redfirst ${id}, then lock --clarification ${id})` : ''}`);
         }
         // Mutation of the changed lines: red-first showed the new checks reject the old code; this
         // shows they reject near-misses of the new code. Refused, unlike the warnings below.
@@ -3647,6 +3929,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
           const gate = changedMutationGate(spec, id, prev);
           if ('refusal' in gate) return refuse(gate.refusal);
           mutationLines = gate.lines;
+          mutationWarnings = gate.warnings;
         } else mutationLines = [`mutation of the changed lines: ${target.unsupported('mutate') ?? ''}; this selective lock rests on the red-first evidence and the full check`];
       }
     }
@@ -3660,18 +3943,20 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const constraints = currentConstraintHashes(spec, id);
     const files: Record<string, string> = {};
     for (const [rel, abs] of [...unitFiles(root, id)].sort((a, b) => cmp(a[0], b[0]))) files[rel] = sha256(fs.readFileSync(abs));
-    const lock: Lock = { id, nodeHash: node.hash, requirements: node.requirementHashes, sections: node.sectionHashes, deps, constraints, files, generation };
-    out.push(...acceptedLines, ...mutationLines);
+    // `regenerated` is written only when given: a lock without it reads as null.
+    const lock = { id, nodeHash: node.hash, requirements: node.requirementHashes, sections: node.sectionHashes, deps, constraints, files, generation, ...(regenerated !== null ? { regenerated } : {}) };
+    out.push(...preNotes, ...acceptedLines, ...mutationLines);
+    for (const w of mutationWarnings) err.push(`warning: ${w}`);
     fs.writeFileSync(path.join(unitDirOf(root, id), 'lock.json'), JSON.stringify(lock, null, 2) + '\n');
-    // The red-first evidence belongs to the change this lock concludes.
-    const hadRedFirst = fs.existsSync(redFirstPath(root, id));
-    fs.rmSync(redFirstPath(root, id), { force: true });
+    // The red-first and recheck evidence belongs to the change this lock concludes.
+    const hadRecords = [redFirstPath(root, id), recheckPath(root, id)].filter((p) => fs.existsSync(p));
+    for (const p of hadRecords) fs.rmSync(p, { force: true });
     const kind = selective
       ? `selective patch ${generation.patches} since the last full lock`
-      : clarification ? `clarification; generation unchanged: ${plural(generation.patches, 'selective patch', 'selective patches')} since the last full lock` : 'full lock';
+      : clarification ? `clarification; generation unchanged: ${plural(generation.patches, 'selective patch', 'selective patches')} since the last full lock` : regenerated !== null ? 'full lock, regenerated under the unchanged node' : 'full lock';
     out.push(`locked gen/${id}/ (${Object.keys(files).length} files, ${res.tests.pass} tests passed; ${kind})`);
     if (selective && changes !== null && changes.ids.length > 0) out.push(`  requirements changed since the last full lock: ${generation.changed.join(', ')} (${generation.changed.length} of ${changes.total})`);
-    if (hadRedFirst) out.push(`  removed gen/${id}/redfirst.json`);
+    for (const p of hadRecords) out.push(`  removed gen/${id}/${path.basename(p)}`);
     if (unrelated.length > 0) out.push(`warning: implementation files changed that cite none of the changed requirements (${changes?.ids.join(', ') ?? ''}): ${unrelated.join(', ')}`);
     if (selective && generation.patches >= spec.selective.warnPatches) {
       out.push(`warning: ${id} has taken ${plural(generation.patches, 'selective patch', 'selective patches')} since its last full lock (warn at ${spec.selective.warnPatches}, refused above ${spec.selective.maxPatches}); regenerate it fully`);
@@ -3682,6 +3967,14 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     // Evidence of the mutation run and of the comparison with the previous generation: warned, never refused.
     if (targetOf(spec, id).unsupported('mutate') === null) for (const w of evidenceWarnings(spec, id, !selective && !clarification)) err.push(`warning: ${w}`);
     out.push(...dependantsToRecheck(spec, id));
+    // The dependants' checks run against the code just locked: a dependency's code can change
+    // under an unchanged node and contract (a regeneration), which no hash a dependant records shows.
+    const dep = dependantChecks(spec, id);
+    out.push(...dep.lines);
+    if (dep.failed.length > 0) {
+      err.push(`lock written, but the checks of ${plural(dep.failed.length, 'dependant')} of ${id} fail against it: ${dep.failed.join(', ')}. A dependant's code or node assumes behaviour ${id} no longer has, or ${id}'s new code is wrong: run check ${dep.failed.join(' ')}, then regenerate what fails, or revise the node it rests on`);
+      return done(1);
+    }
     return done(0);
   }
 
@@ -3712,6 +4005,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       depNodeChanges: string[];
       failures: string[];
       check: UnitCheck | null;
+      /** A failing recheck wrote gen/<id>/recheck.json. */
+      recorded: boolean;
     };
     const results: RecheckResult[] = [];
     /** Units the default run passed over: a dependency of theirs is not fresh. */
@@ -3728,7 +4023,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
           continue;
         }
       }
-      const r: RecheckResult = { id, ok: false, refused: '', changes: [], depChanges: [], depNodeChanges: [], failures: [], check: null };
+      const r: RecheckResult = { id, ok: false, refused: '', changes: [], depChanges: [], depNodeChanges: [], failures: [], check: null, recorded: false };
       results.push(r);
       const node = spec.nodes.get(id);
       if (!node || !st) {
@@ -3768,8 +4063,25 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       if (!res || !res.ok) {
         r.failures = res ? failureLines(res) : [];
         r.refused = 'check failed';
+        // The evidence a selective lock with the node unchanged needs: what failed, on the locked files.
+        if (res) {
+          const rec: RecheckRecord = {
+            nodeHash: node.hash,
+            checkHash: filesHash(root, id, 'check'),
+            implHash: filesHash(root, id, 'impl'),
+            failing: res.tests.report === undefined ? failingTests(root, res.tests.output) : [],
+            findings: res.results.filter((x) => x.status === 'fail').flatMap((x) => (x.findings.length > 0 ? x.findings.map((f) => `${x.id} ${f.file}${f.line > 0 ? `:${f.line}` : ''} ${f.message}`) : [`${x.id} ${x.how}`])),
+            constraints: st.constraintChanges.map((c) => `${c.id} ${c.change}`),
+            deps: [...st.staleDeps.map((d) => `${d} contract changed`), ...st.recheckDeps.map((d) => `${d} changed, contract unchanged`)],
+          };
+          if (!res.tests.ok && rec.failing.length === 0) rec.findings.push(`tests ${res.tests.message}`);
+          fs.writeFileSync(recheckPath(root, id), JSON.stringify(rec, null, 2) + '\n');
+          r.recorded = true;
+        }
         continue;
       }
+      // A recheck that passes leaves nothing to patch.
+      fs.rmSync(recheckPath(root, id), { force: true });
       // Rewrite only the dependency and constraint hashes; everything else in lock.json stays as written.
       const lockPath = path.join(unitDirOf(root, id), 'lock.json');
       const raw: unknown = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
@@ -3817,6 +4129,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
             : `recheck gen/${r.id}/  FAILED — regenerate the files below (code is never fixed by hand):`);
         out.push(...r.failures);
       }
+      if (r.recorded) out.push(`wrote gen/${r.id}/recheck.json (the failing checks: the evidence lock --selective ${r.id} needs once the code that fails is regenerated)`);
       err.push(`refusing to recheck ${r.id}: ${r.refused}; lock.json unchanged`);
     }
     for (const s of skipped) out.push(`not rechecked: ${s.id} (waits for ${s.deps.map((d) => `${d.id}, ${d.status}`).join('; ')}: lock or recheck ${s.deps.length === 1 ? 'it' : 'them'} first)`);
@@ -3845,7 +4158,15 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   if (cmd === 'redfirst') {
     const [id, ...rest] = args;
     const accept = options.get('--accept-errored');
-    if (id === undefined || rest.length > 0 || (accept !== undefined && accept.trim() === '')) return { code: 2, stdout: '', stderr: 'usage: specgraph redfirst <id> [--accept-errored "<reason>"]\n' };
+    const usage = 'usage: specgraph redfirst <id> [--accept-errored "<reason>"] [--uncaptured <REQ-ID>="<reason>" ...]\n';
+    if (id === undefined || rest.length > 0 || (accept !== undefined && accept.trim() === '')) return { code: 2, stdout: '', stderr: usage };
+    /** --uncaptured <ID>=<reason>: why a changed ID needs no failing test. */
+    const reasons: Record<string, string> = {};
+    for (const u of multi.get('--uncaptured') ?? []) {
+      const m = /^([^=\s]+)\s*=\s*(.*)$/s.exec(u);
+      if (!m || (m[2] ?? '').trim() === '') return { code: 2, stdout: '', stderr: `--uncaptured takes <REQ-ID>="<reason>", got '${u}'\n${usage}` };
+      reasons[m[1] ?? ''] = (m[2] ?? '').trim();
+    }
     const refuse = (why: string, extra: string[] = []): RunResult => {
       err.push(...extra, `refusing to run redfirst ${id}: ${why}`);
       return done(1);
@@ -3860,7 +4181,12 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     if (!p.changes.available) return refuse(`the lock predates per-requirement hashes, so what changed is unknown; regenerate the unit fully (lock ${id})`);
     const drift = implDrift(root, id, lock);
     if (drift.length > 0) return refuse(`implementation files differ from lock.json: ${drift.map((d) => `${d.file} (${d.change})`).join(', ')}; the red-first run is of the new checks against the OLD code, before any code is regenerated`);
-    if (p.verdict !== 'selective') return refuse(`full regeneration required: ${p.fullReasons.join('; ')}`);
+    // A contract change is never a clarification and never a patch. A path closed by the
+    // thresholds still runs: its record is the evidence lock --clarification needs.
+    if (p.changes.sections.includes('contract')) return refuse(`full regeneration required: ${p.fullReasons.join('; ')}`);
+    const notChanged = Object.keys(reasons).filter((x) => !p.changes?.ids.includes(x));
+    if (notChanged.length > 0) return refuse(`--uncaptured names ${notChanged.join(', ')}, not ${notChanged.length === 1 ? 'a changed requirement' : 'changed requirements'} (changed: ${p.changes.ids.join(', ') || 'none'})`);
+    const checkFiles = checkFileHashes(root, id);
     const { tests, failures: all } = targetOf(spec, id).runChecks(spec, id);
     if (tests.message.startsWith('could not run tests') || tests.message.startsWith('timed out') || tests.message.startsWith('no check/')) {
       return refuse(`the tests did not run: ${tests.message}`);
@@ -3871,18 +4197,23 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     // Only assertion failures capture a change, unless the errored tests were accepted as failing.
     const failing: FailingTest[] = all.filter((f) => f.assertion || acceptedErrored !== null).map(({ name, file, ids }) => ({ name, file, ids }));
     const changed = new Set(p.changes.ids);
+    const captured = p.changes.ids.filter((x) => failing.some((f) => f.ids.includes(x)));
     const rf: RedFirst = {
       nodeHash: node.hash,
       changed: p.changes.ids,
       failing,
       errored,
       acceptedErrored,
-      captured: p.changes.ids.filter((x) => failing.some((f) => f.ids.includes(x))),
+      captured,
       unrelatedFailures: failing.filter((f) => !f.ids.some((x) => changed.has(x))).map((f) => f.name),
+      // A reason is recorded only for an ID the run did not capture.
+      uncapturedReasons: Object.fromEntries(Object.entries(reasons).filter(([x]) => !captured.includes(x)).sort((a, b) => cmp(a[0], b[0]))),
+      checkFiles,
+      checkHash: filesHash(root, id, 'check'),
     };
     fs.writeFileSync(redFirstPath(root, id), JSON.stringify(rf, null, 2) + '\n');
     const verdict = redFirstVerdict(rf);
-    const code = verdict === 'unrelated failures' || verdict === 'errored checks' ? 1 : 0;
+    const code = verdict === 'unrelated failures' || verdict === 'errored checks' || verdict === 'partly captured' ? 1 : 0;
     if (json) {
       out.push(JSON.stringify({ ...rf, verdict, tests: { tests: tests.tests, pass: tests.pass, fail: tests.fail } }, null, 2));
       return done(code);
@@ -3896,6 +4227,10 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     }
     if (accept !== undefined && acceptedErrored === null) out.push('note: no test errored, so --accept-errored had no effect');
     if (acceptedErrored !== null) out.push(`accepted: ${acceptedErrored}`);
+    const ignored = Object.keys(reasons).filter((x) => captured.includes(x));
+    if (ignored.length > 0) out.push(`note: ${ignored.join(', ')} ${ignored.length === 1 ? 'is' : 'are'} captured, so --uncaptured for ${ignored.length === 1 ? 'it' : 'them'} was not recorded`);
+    for (const [x, why] of Object.entries(rf.uncapturedReasons)) out.push(`uncaptured, with a reason: ${x}: ${why}`);
+    if (p.verdict !== 'selective') out.push(`note: the selective path is closed (${p.fullReasons.join('; ')}): this run is evidence for lock --clarification only`);
     out.push(`wrote gen/${id}/redfirst.json`);
     if (verdict === 'errored checks') {
       out.push(`verdict: errored checks — ${plural(errored.length, 'test')} failed without reaching an assertion: the check itself may be broken; fix or explain before proceeding`);
@@ -3903,8 +4238,12 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     } else if (verdict === 'captured') {
       out.push(`verdict: captured — ${rf.captured.join(', ')} ${rf.captured.length === 1 ? 'is' : 'are'} captured by failing tests`);
       const uncaptured = rf.changed.filter((x) => !rf.captured.includes(x));
-      if (uncaptured.length > 0) out.push(`  not captured by any failing test: ${uncaptured.join(', ')}`);
+      if (uncaptured.length > 0) out.push(`  not captured by any failing test, with a recorded reason: ${uncaptured.join(', ')}`);
       out.push(`next: regenerate the code citing ${rf.captured.join(', ')} (briefs/selective-code.md, given the failing test names above), then: lock --selective ${id}`);
+    } else if (verdict === 'partly captured') {
+      const missing = unexplainedUncaptured(rf);
+      out.push(`verdict: partly captured — ${rf.captured.join(', ')} ${rf.captured.length === 1 ? 'is' : 'are'} captured by failing tests; not captured by any failing test: ${missing.join(', ')}`);
+      out.push(`next: get a test that tells old from new written for ${missing.join(', ')} and run redfirst ${id} again; or, where a changed requirement needs none (reworded only), say why: redfirst ${id} --uncaptured ${missing[0] ?? '<ID>'}="<reason>"`);
     } else if (verdict === 'not captured') {
       out.push('verdict: not captured — no test fails on the old code');
       out.push(`next: if the edit is a clarification, lock --clarification ${id}; if behaviour changed, the checks do not capture it: write a test that tells old from new, or regenerate the unit fully`);

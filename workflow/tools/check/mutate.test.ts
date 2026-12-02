@@ -622,11 +622,11 @@ test('lock warns, never refuses, when mutation.json is missing, stale, or has un
     await runIn(f, ['mutate', 'alpha', '--classify', 'S01=equivalent', '--note', 'add is commutative']);
     assert.equal(f.run('lock', 'alpha').stderr, '');
     f.edit('gen/alpha/check/add.test.ts', 'assert.equal(add(2, 3), 5);', 'assert.equal(add(2, 3), 5);\n  assert.equal(add(0, 0), 0);');
-    r = f.run('lock', 'alpha');
+    r = f.run('lock', '--regenerated', 'a test added', 'alpha');
     assert.equal(r.code, 0);
     assert.equal(r.stderr, 'warning: gen/alpha/mutation.json is stale: the checks changed since it was recorded (mutate alpha)\n');
     f.edit('gen/alpha/add.ts', 'return a + b;', 'return b + a;');
-    assert.equal(f.run('lock', 'alpha').stderr, 'warning: gen/alpha/mutation.json is stale: the implementation and checks changed since it was recorded (mutate alpha)\n');
+    assert.equal(f.run('lock', '--regenerated', 'add regenerated', 'alpha').stderr, 'warning: gen/alpha/mutation.json is stale: the implementation and checks changed since it was recorded (mutate alpha)\n');
     assert.equal(f.run('lock', '--clarification', 'alpha').code, 1, 'other refusals are unchanged');
   } finally {
     f.cleanup();

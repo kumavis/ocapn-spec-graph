@@ -174,6 +174,7 @@ const statusLabel: Record<string, string> = {
   'stale-body': 'stale: spec changed',
   'stale-dep': 'stale: dependency contract changed',
   recheck: 'constraints changed: recheck',
+  drift: 'files differ from lock',
 };
 
 const parts: string[] = [];

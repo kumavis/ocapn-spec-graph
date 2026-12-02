@@ -81,10 +81,13 @@ HARD RULES:
   parse) is yours to fix if the name is not in the Contract; if it is, report
   that the model lacks it.
 - Sanity-check your properties' power in `<scratch-dir>` (never in the
-  project): copy the unit there, and for at least 5 deliberate faults (a
+  project) without opening the model: write there a small stand-in model of
+  your own, from the node alone, with the names the Contract gives; check
+  that your properties hold of it, then, for at least 5 deliberate faults (a
   guard weakened, a conjunct dropped, an update to the wrong variable), each
-  in a copy of the model, confirm a property fails; report the table. Run TLC
-  there with a timeout, in its own process group, and leave nothing running.
+  in a copy of your stand-in, confirm a property fails; report the table. Run
+  TLC there with a timeout, in its own process group, and leave nothing
+  running.
 
 Final report: modules and cfgs; for each cfg its bound and properties with
 the IDs they cite; coverage (every `checked-only` ID, every named reachable

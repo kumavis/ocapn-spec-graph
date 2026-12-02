@@ -59,9 +59,10 @@ Write `gen/<unit>/index.ts` (exports exactly the contract names) plus internal
   measured in CPU time with `process.cpuUsage`, n versus 8n).
 - Verify with `npx tsc --noEmit -p <project-root>` (only errors in your unit's
   non-check files are yours) and
-  `node <workflow>/tools/specgraph.ts --root <project-root> check <unit> --allow-unlocked-changes`
-  (failures that concern only `check/` files are not yours; do not modify the
-  tool).
+  `node <workflow>/tools/specgraph.ts --root <project-root> check <unit> --no-tests --allow-unlocked-changes`
+  (the constraint checks only: `--no-tests` runs nothing in `check/`, whose
+  tests and their names you must not see; failures that concern only
+  `check/` files are not yours; do not modify the tool).
 - Any process you start that could hang runs with a timeout; before you
   finish, make sure none of your processes is still running.
 
