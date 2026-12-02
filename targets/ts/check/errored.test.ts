@@ -2,13 +2,14 @@
 // wrong answer) from an ERRORED test (the check threw before any assertion, timed out, or did
 // not load): only assertion failures capture a change; errored tests give 'errored checks'
 // until fixed or accepted with --accept-errored.
+import './host.ts';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkFileHashes, filesHash, loadSpec, redFirstVerdict, runSupervised, type RedFirst } from '../specgraph.ts';
-import { classifiedFailures, failingTests } from '../ts/tap.ts';
+import { checkFileHashes, filesHash, loadSpec, redFirstVerdict, runSupervised, type RedFirst } from '../../../workflow/tools/specgraph.ts';
+import { classifiedFailures, failingTests } from '../tap.ts';
 import { ALPHA5_FILES, type Fixture, gitCommitAll, makeFixture, mutateChanged } from './fixture.ts';
 
 // ---------------------------------------------------------------------------

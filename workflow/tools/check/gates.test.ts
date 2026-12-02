@@ -1,17 +1,23 @@
-// Gates that must hold for `fresh` to mean what it says: a test file that ends before its tests
-// run, a full lock over hand-edited code (drift), symlinks under a unit, constraint checks
-// without the tests (check --no-tests), and the dependants' checks after every lock.
+// Gates that must hold for `fresh` to mean what it says, on the text target: a full lock over
+// hand-edited code (drift), symlinks under a unit, constraint checks without the checks (check
+// --no-tests), and the dependants' checks after every lock. (A check file that ends before its
+// checks run is the ts target's: targets/ts/check/gates.test.ts.)
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import test from 'node:test';
 import { readLock } from '../specgraph.ts';
-import { unreportedTests } from '../ts/tap.ts';
-import { type Fixture, makeFixture } from './fixture.ts';
+import type { Fixture } from './fixture.ts';
+import { makeTextFixture as makeFixture } from './text-fixture.ts';
+
+/** beta's check reads alpha's text: beta restates alpha's add, and the two must agree. */
+const BETA_USES_ALPHA = {
+  'gen/beta/main.txt': 'uses add of alpha\nadd returns a + b\n\nreq: BETA-DBL-1\ndouble returns add(x, x)\n',
+  'gen/beta/check/double.checks': 'BETA-DBL-1, TXT-1: agrees add returns\n',
+};
 
 function withFixture(fn: (f: Fixture) => void, files: Record<string, string> = {}): void {
-  const f = makeFixture(files);
+  const f = makeFixture({ ...BETA_USES_ALPHA, ...files });
   try {
     fn(f);
   } finally {
@@ -21,97 +27,26 @@ function withFixture(fn: (f: Fixture) => void, files: Record<string, string> = {
 
 const statusOf = (f: Fixture, id: string) => JSON.parse(f.run('status', '--json').stdout).nodes.find((n: { id: string }) => n.id === id);
 
-/** alpha's checks: the module ends before its tests are registered. */
-const EXITS_EARLY = `import test from 'node:test';
-import assert from 'node:assert/strict';
-import { add } from '../index.ts';
-process.exit(0);
-test('ALPHA-ADD-1: adds', () => { assert.equal(add(2, 3), 6); });
-test('ALPHA-ADD-2: commutes', () => { assert.fail('never'); });
-test('NQ-1: constant time', () => { assert.fail('never'); });
-`;
-
-test('tests: a test file that exits before its tests run fails the check, and the unit cannot be locked', () => {
-  withFixture((f) => {
-    f.write('gen/alpha/check/add.test.ts', EXITS_EARLY);
-    const j = JSON.parse(f.run('check', '--json', 'alpha').stdout);
-    assert.equal(j.ok, false);
-    assert.equal(j.units[0].tests.ok, false);
-    assert.match(j.units[0].tests.message, /3 declared tests never reported a result \(the run ended before they ran\): gen\/alpha\/check\/add\.test\.ts:5 'ALPHA-ADD-1: adds', gen\/alpha\/check\/add\.test\.ts:6 'ALPHA-ADD-2: commutes', gen\/alpha\/check\/add\.test\.ts:7 'NQ-1: constant time'/);
-    const r = f.run('lock', 'alpha');
-    assert.equal(r.code, 1);
-    assert.match(r.stderr, /refusing to lock alpha: check failed/);
-    assert.equal(f.exists('gen/alpha/lock.json'), false);
-    // one test cut short is enough
-    f.write('gen/alpha/check/add.test.ts', `import test from 'node:test';
-import assert from 'node:assert/strict';
-import { add } from '../index.ts';
-test('ALPHA-ADD-1: adds', () => { assert.equal(add(2, 3), 5); });
-test('ALPHA-ADD-2: commutes', () => { assert.equal(add(1, 2), add(2, 1)); process.exit(0); });
-test('NQ-1: constant time', () => { assert.ok(true); });
-`);
-    const k = JSON.parse(f.run('check', '--json', 'alpha').stdout);
-    assert.equal(k.ok, false);
-    assert.match(k.units[0].tests.message, /never reported a result .*'NQ-1: constant time'/);
-  });
-});
-
-test('tests: declared names are matched as reported — template literals by their text before the first substitution, skipped tests not required', () => {
-  withFixture((f) => {
-    f.write('gen/alpha/check/add.test.ts', `import test from 'node:test';
-import assert from 'node:assert/strict';
-import { add } from '../index.ts';
-
-for (const [a, b] of [[1, 2], [3, 4]] as const) {
-  test(\`ALPHA-ADD-1: adds \${a} and \${b}\`, () => {
-    assert.equal(add(a, b), a + b);
-  });
-}
-const rows: [number, number][] = [[2, 5]];
-for (const r of rows) test(\`\${'ALPHA-ADD-2'}: commutes on \${r[0]}\`, () => assert.equal(add(r[0], r[1]), add(r[1], r[0])));
-test('ALPHA-ADD-2: a # and a \\\\ in a name', () => {});
-test('ALPHA-ADD-2: skipped', { skip: true }, () => {});
-test.todo('ALPHA-ADD-2: later');
-test('NQ-1: constant time', async (t) => {
-  await t.test('NQ-1: subtest', () => {});
-});
-`);
-    const r = f.run('check', 'alpha');
-    assert.equal(r.code, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, /pass {3}tests {5}node --test {4}\d+\/\d+ passed, 0 failed\n/);
-  });
-  // the matching itself
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unreported-'));
-  try {
-    fs.writeFileSync(path.join(dir, 'a.test.ts'), "import test from 'node:test';\ntest('X-1: one', () => {});\ntest(`X-1: row ${1}`, () => {});\ntest(`${'X'}-2: any`, () => {});\n");
-    assert.deepEqual(unreportedTests(dir, ['a.test.ts'], 'ok 1 - X-1: one\nok 2 - X-1: row 1\n'), []);
-    assert.deepEqual(unreportedTests(dir, ['a.test.ts'], 'ok 1 - X-1: one\n'), ["a.test.ts:3 'X-1: row …'"]);
-    assert.deepEqual(unreportedTests(dir, ['a.test.ts'], ''), ["a.test.ts:2 'X-1: one'", "a.test.ts:3 'X-1: row …'"]);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 test('drift: a hand edit of a locked unit with the node unchanged shows drift, not fresh; a full lock refuses it', () => {
   withFixture((f) => {
     assert.equal(f.run('lock', 'alpha').code, 0);
     assert.equal(f.run('lock', 'beta').code, 0);
     const before = f.read('gen/alpha/lock.json');
-    f.edit('gen/alpha/add.ts', 'return a + b;', 'return a + b + 0; // hand edit');
+    f.edit('gen/alpha/add.txt', 'add returns a + b', 'add returns a + b (a hand edit)');
     const s = statusOf(f, 'alpha');
     assert.equal(s.status, 'drift');
-    assert.deepEqual(s.reasons, ['files differ from lock: add.ts (modified)']);
-    assert.match(f.run('status').stdout, /alpha\s+drift\s+files differ from lock: add\.ts \(modified\)/);
+    assert.deepEqual(s.reasons, ['files differ from lock: add.txt (modified)']);
+    assert.match(f.run('status').stdout, /alpha\s+drift\s+files differ from lock: add\.txt \(modified\)/);
     assert.match(f.run('status').stdout, /summary: 0 missing, 0 stale-body, 0 stale-dep, 0 recheck, 1 drift, 1 fresh/);
     // check files count too
-    f.edit('gen/alpha/add.ts', 'return a + b + 0; // hand edit', 'return a + b;');
+    f.edit('gen/alpha/add.txt', 'add returns a + b (a hand edit)', 'add returns a + b');
     assert.equal(statusOf(f, 'alpha').status, 'fresh');
-    f.edit('gen/alpha/check/add.test.ts', 'assert.equal(add(2, 3), 5);', 'assert.equal(add(2, 3), 5);\n  assert.equal(add(0, 0), 0);');
+    f.edit('gen/alpha/check/add.checks', 'ALPHA-ADD-1: contains a + b\n', 'ALPHA-ADD-1: contains a + b\nALPHA-ADD-1: contains add\n');
     assert.equal(statusOf(f, 'alpha').status, 'drift');
-    f.edit('gen/alpha/add.ts', 'return a + b;', 'return a + b + 0; // hand edit');
+    f.edit('gen/alpha/add.txt', 'add returns a + b', 'add returns a + b (a hand edit)');
     const r = f.run('lock', 'alpha');
     assert.equal(r.code, 1);
-    assert.match(r.stderr, /^refusing to lock alpha: the node is unchanged since the lock and files differ from it: add\.ts \(modified\), check\/add\.test\.ts \(modified\)\. Code is never fixed by hand; restore the locked files\. If they were regenerated under the unchanged node .*: lock --regenerated "<reason>" alpha\n$/);
+    assert.match(r.stderr, /^refusing to lock alpha: the node is unchanged since the lock and files differ from it: add\.txt \(modified\), check\/add\.checks \(modified\)\. Code is never fixed by hand; restore the locked files\. If they were regenerated under the unchanged node .*: lock --regenerated "<reason>" alpha\n$/);
     assert.equal(f.read('gen/alpha/lock.json'), before, 'the refused lock leaves the lock, and the patch counter, as they were');
     // a plan says what to do
     assert.match(f.run('plan', 'alpha').stdout, /it is drift \(files differ from lock: .*\), not stale-body: .*lock --regenerated "<reason>"/);
@@ -126,12 +61,12 @@ test('drift: lock --regenerated "<reason>" records the reason, resets the genera
     const lock = JSON.parse(f.read('gen/alpha/lock.json'));
     lock.generation = { patches: 2, changed: ['ALPHA-ADD-1'] };
     f.write('gen/alpha/lock.json', JSON.stringify(lock, null, 2) + '\n');
-    f.edit('gen/alpha/add.ts', 'return a + b;', 'return b + a;');
+    f.edit('gen/alpha/add.txt', 'add returns a + b', 'add returns a + b, always');
     assert.equal(f.run('lock', '--regenerated', '', 'alpha').code, 2, 'an empty reason is a usage error');
     assert.equal(f.run('lock', '--selective', '--regenerated', 'x', 'alpha').code, 2);
     const r = f.run('lock', '--regenerated', 'code-fault hole H-1: add was regenerated from the node', 'alpha');
     assert.equal(r.code, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, /^regenerated under the unchanged node: code-fault hole H-1: add was regenerated from the node\n {2}files replaced since the previous lock: add\.ts \(modified\)\nlocked gen\/alpha\/ \(4 files, 3 tests passed; full lock, regenerated under the unchanged node\)\n/);
+    assert.match(r.stdout, /^regenerated under the unchanged node: code-fault hole H-1: add was regenerated from the node\n {2}files replaced since the previous lock: add\.txt \(modified\)\nlocked gen\/alpha\/ \(4 files, 3 tests passed; full lock, regenerated under the unchanged node\)\n/);
     const l = readLock(f.root, 'alpha');
     assert.ok(l !== null && l !== 'invalid');
     assert.equal(l.regenerated, 'code-fault hole H-1: add was regenerated from the node');
@@ -152,25 +87,25 @@ test('drift: lock --regenerated "<reason>" records the reason, resets the genera
     assert.equal(JSON.parse(f.read('gen/alpha/lock.json')).regenerated, undefined);
     // the node changed: a full lock needs no declaration
     f.edit('spec/nodes/alpha.md', 'returns the sum of a and b.', 'returns the sum of a and b, exactly.');
-    f.edit('gen/alpha/add.ts', 'return b + a;', 'return a + b;');
+    f.edit('gen/alpha/add.txt', 'add returns a + b, always', 'add returns a + b');
     assert.equal(f.run('lock', 'alpha').code, 0);
   });
 });
 
 test('symlinks: a symlink under a unit fails the check, so the unit cannot be locked', () => {
   withFixture((f) => {
-    const outside = path.join(f.root, 'outside.ts');
-    fs.writeFileSync(outside, 'export function add(a: number, b: number): number {\n  return a + b;\n}\n');
-    f.write('gen/alpha/add.ts', "// req: ALPHA-ADD-1, ALPHA-ADD-2\nexport { add } from './impl.ts';\n");
-    fs.symlinkSync(outside, path.join(f.root, 'gen/alpha/impl.ts'));
+    const outside = path.join(f.root, 'outside.txt');
+    fs.writeFileSync(outside, 'add returns a + b\n');
+    f.write('gen/alpha/add.txt', 'req: ALPHA-ADD-1, ALPHA-ADD-2\nadd is in impl.txt\n');
+    fs.symlinkSync(outside, path.join(f.root, 'gen/alpha/impl.txt'));
     let r = f.run('check', 'alpha');
     assert.equal(r.code, 1);
-    assert.match(r.stdout, /FAIL {3}SYMLINK {3}- {14}a unit holds no symlinks \(they are neither hashed nor checked\)\n {11}gen\/alpha\/impl\.ts {2}symlink\n/);
+    assert.match(r.stdout, /FAIL {3}SYMLINK {3}- {14}a unit holds no symlinks \(they are neither hashed nor checked\)\n {11}gen\/alpha\/impl\.txt {2}symlink\n/);
     assert.match(f.run('lock', 'alpha').stderr, /refusing to lock alpha: check failed/);
     assert.equal(f.exists('gen/alpha/lock.json'), false);
     // a symlinked directory, in check/ too
-    fs.rmSync(path.join(f.root, 'gen/alpha/impl.ts'));
-    f.write('gen/alpha/add.ts', "// req: ALPHA-ADD-1, ALPHA-ADD-2\nexport function add(a: number, b: number): number {\n  return a + b;\n}\n");
+    fs.rmSync(path.join(f.root, 'gen/alpha/impl.txt'));
+    f.write('gen/alpha/add.txt', 'req: ALPHA-ADD-1, ALPHA-ADD-2\nadd returns a + b\n');
     fs.mkdirSync(path.join(f.root, 'elsewhere'));
     fs.symlinkSync(path.join(f.root, 'elsewhere'), path.join(f.root, 'gen/alpha/check/more'), 'dir');
     r = f.run('check', 'alpha', '--no-tests');
@@ -183,19 +118,19 @@ test('symlinks: a symlink under a unit fails the check, so the unit cannot be lo
 
 test('check --no-tests: the constraint checks only; nothing in check/ runs and no test name is printed', () => {
   withFixture((f) => {
-    f.edit('gen/alpha/check/add.test.ts', 'assert.equal(add(2, 3), 5);', 'assert.equal(add(2, 3), 6);');
+    f.edit('gen/alpha/check/add.checks', 'ALPHA-ADD-1: contains a + b', 'ALPHA-ADD-1: contains a - b');
     const full = f.run('check', 'alpha');
     assert.equal(full.code, 1);
-    assert.match(full.stdout, /ALPHA-ADD-1: adds/);
+    assert.match(full.stdout, /ALPHA-ADD-1: contains a - b/);
     const r = f.run('check', 'alpha', '--no-tests');
     assert.equal(r.code, 0, r.stdout);
-    assert.doesNotMatch(r.stdout, /ALPHA-ADD-1: adds|not ok/);
-    assert.match(r.stdout, /pass {3}tests {5}node --test {4}skipped/);
+    assert.doesNotMatch(r.stdout, /ALPHA-ADD-1: contains a - b|assertion/);
+    assert.match(r.stdout, /pass {3}tests {5}text-checks {4}skipped/);
     // a constraint failure still fails it
-    f.edit('gen/alpha/add.ts', 'return a + b;', 'return (a + b) as number;');
+    f.edit('gen/alpha/add.txt', 'add returns a + b', `add returns a + b ${'and so on '.repeat(8)}`);
     const t = f.run('check', 'alpha', '--no-tests');
     assert.equal(t.code, 1);
-    assert.match(t.stdout, /FAIL {3}TS-3/);
+    assert.match(t.stdout, /FAIL {3}TXT-1/);
   });
 });
 
@@ -209,7 +144,7 @@ test('dependants: after a lock, the checks of every locked unit that depends on 
     assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /checks of the locked units that depend on alpha \(1\):\n {2}beta {2}pass {2}\(1\/1 passed, 0 failed\)\n$/);
     // alpha regenerated under its unchanged node: its own checks pass, beta's do not
-    f.edit('gen/alpha/add.ts', 'return a + b;', 'return a === 4 && b === 4 ? 9 : a + b;');
+    f.edit('gen/alpha/add.txt', 'add returns a + b', 'add returns a + b\nadd returns 9 for 4 and 4');
     r = f.run('lock', '--regenerated', 'code-fault hole H-2', 'alpha');
     assert.equal(r.code, 1);
     assert.match(r.stdout, /locked gen\/alpha\//, 'the lock is written');
@@ -261,21 +196,8 @@ None.
 ## Open questions
 None.
 `,
-      'gen/gamma/index.ts': `import { double } from '../beta/index.ts';
-
-// req: GAMMA-Q-1
-export function quad(x: number): number {
-  return double(double(x));
-}
-`,
-      'gen/gamma/check/quad.test.ts': `import test from 'node:test';
-import assert from 'node:assert/strict';
-import { quad } from '../index.ts';
-
-test('GAMMA-Q-1, NQ-1: quadruples', () => {
-  assert.equal(quad(2), 8);
-});
-`,
+      'gen/gamma/main.txt': 'uses double of beta\n\nreq: GAMMA-Q-1\nquad returns double(double(x))\n',
+      'gen/gamma/check/quad.checks': 'GAMMA-Q-1, TXT-1: contains double(double(x))\n',
     },
   );
 });

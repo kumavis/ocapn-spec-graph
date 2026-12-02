@@ -6,8 +6,8 @@ import { isBuiltin } from 'node:module';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { type Finding, cmp, isInside, relTo, unitDirOf, unitFiles } from '../specgraph.ts';
-import type { TargetFindings, UnitView } from '../target-api.ts';
+import type { Finding, TargetFindings, UnitView } from '../../workflow/tools/target-api.ts';
+import { cmp, isInside, relTo, unitDirOf, unitFiles } from './host.ts';
 import { analyzeTsUnit } from './analyze.ts';
 
 interface TypecheckResult {

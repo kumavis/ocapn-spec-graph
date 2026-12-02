@@ -2,13 +2,17 @@
 // export is the TargetFactory of tools/target-api.ts; the core knows nothing else of it.
 
 import * as path from 'node:path';
-import { TARGET_API, type Target, type TargetFactory, type TargetFindings } from '../target-api.ts';
+import type { Target, TargetFactory, TargetFindings } from '../../workflow/tools/target-api.ts';
+import { setHost } from './host.ts';
 import {
   MECHANISED_TLA,
   TLA_NODE_KEYS,
   analyzeTlaUnit,
+  checkedOnlyOf,
   diagramCommand,
   fetchToolsCommand,
+  modelledBy,
+  modelsOf,
   tlaChecksRun,
   tlaDependencyError,
   tlaFindings,
@@ -18,21 +22,26 @@ import {
   tlaValidateNode,
 } from './tla.ts';
 
-const factory: TargetFactory = (_host, name): Target => ({
-  api: TARGET_API,
+const factory: TargetFactory = (host, name): Target => {
+  setHost(host, name);
+  return {
+  api: 1,
   name,
   description: 'TLA+ models, checked with TLC',
   runner: 'tlc',
   runnerInRecords: true,
   evidenceDirs: ['traces'],
   // The target's constraint library, relative to this module.
-  constraintLibrary: '../../../targets/tla/constraints',
+  constraintLibrary: 'constraints',
   mechanised: MECHANISED_TLA,
   nodeKeys: TLA_NODE_KEYS,
   readNodeKeys: (fm, report) => tlaReadNodeKeys(fm, report),
   validateNode: (node, spec, report) => tlaValidateNode(node, spec, report),
   dependencyError: (dependant, dependency) => tlaDependencyError(dependant, dependency),
   statusNotes: (node, spec) => tlaStatusNotes(node, spec),
+  // status --json: on every node, what models it abstracts, which models abstract it, its checked-only IDs.
+  statusFields: (node, spec) => ({ models: modelsOf(node), modelledBy: modelledBy(spec, node.id), checkedOnly: checkedOnlyOf(node) }),
+  traceNotes: (node, id) => (checkedOnlyOf(node).includes(id) ? ["checked-only: a guarantee the model's checks verify; the model does not cite it"] : []),
   analyze: (unit) => analyzeTlaUnit(unit.spec, unit.id),
   // TLA-7 is the tla target's traceability; it does not mechanise TRACE-1..3, so the core uses these words nowhere yet.
   citationForms: {
@@ -73,6 +82,7 @@ const factory: TargetFactory = (_host, name): Target => ({
       },
     },
   },
-});
+  };
+};
 
 export default factory;

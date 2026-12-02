@@ -6,8 +6,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
-import { cmp, firstLine, isImplFile, runSupervisedAsync, sha256, unitFiles } from '../specgraph.ts';
-import type { MutantEdit as Mutant } from '../target-api.ts';
+import type { MutantEdit as Mutant } from '../../workflow/tools/target-api.ts';
+import { cmp, firstLine, isImplFile, runSupervisedAsync, sha256, unitFiles } from './host.ts';
 
 /** The mechanical operators, in the order reports list them. */
 export const OPERATORS = ['cmp', 'num', 'arith', 'cond', 'guard', 'str', 'call', 'swap'] as const;

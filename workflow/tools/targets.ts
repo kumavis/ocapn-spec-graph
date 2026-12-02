@@ -12,31 +12,23 @@
 //
 // Each module's default export is a TargetFactory; it is loaded synchronously (require of an ES
 // module), so loading a project stays synchronous. `defaultTarget` is the target of a node
-// without `target:` and of a constraint without `targets:`.
-//
-// TEMPORARY (until the targets move out of workflow/): a project whose config has no `targets`
-// gets the two built-in targets, `ts` (tools/ts/) and `tla` (tools/tla/), with `ts` the default,
-// as before targets were configurable.
+// without `target:` and of a constraint without `targets:`. A project whose config names no
+// targets has none: each of its nodes is then a graph error.
 
 import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { ID_SRC, type Issue, cmp, isPlainObject, listFiles, parseIdList, relTo, runSupervised, runSupervisedAsync, runSupervisedBatch, sha256, unitFiles } from './specgraph.ts';
 import { type Host, TARGET_API, type Target, type TargetFactory } from './target-api.ts';
-import tlaFactory from './tla/target.ts';
-import tsFactory from './ts/target.ts';
 
 export type { Target } from './target-api.ts';
-
-/** The default target of a project without `targets` in its config (the built-in fallback). */
-export const DEFAULT_TARGET = 'ts';
 
 /** The targets a project uses. */
 export interface ProjectTargets {
   list: readonly Target[];
-  /** The target of a node without `target:`; null when the config declares targets but no default. */
+  /** The target of a node without `target:`; null when the config names no default. */
   defaultTarget: string | null;
-  /** The config declares its targets (false: the built-in fallback). */
+  /** The config has a `targets` key. */
   declared: boolean;
   errors: Issue[];
 }
@@ -55,39 +47,27 @@ export function makeTarget(factory: TargetFactory, name: string): Target | { err
   return t;
 }
 
-let builtins: Target[] | null = null;
-
-/** The built-in targets (the fallback), in the order messages list them. */
-export function builtinTargets(): readonly Target[] {
-  if (builtins === null) {
-    const made: Target[] = [];
-    for (const [factory, name] of [[tsFactory, 'ts'], [tlaFactory, 'tla']] as const) {
-      const t = makeTarget(factory, name);
-      if ('errors' in t) throw new Error(`built-in target '${name}': ${t.errors.join('; ')}`);
-      made.push(t);
-    }
-    builtins = made;
-  }
-  return builtins;
-}
-
 const requireHere = createRequire(import.meta.url);
 
+/** spec/config.json of the project at `root`, parsed; undefined when absent or not JSON (loadSelective reports that). */
+function readConfig(root: string): unknown {
+  const abs = path.join(root, 'spec', 'config.json');
+  try {
+    return fs.existsSync(abs) ? JSON.parse(fs.readFileSync(abs, 'utf8')) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * The targets spec/config.json names, loaded; the built-in targets when it names none. Errors
- * (a module that is missing, fails to load, exports no factory, implements another API, or
- * claims a command or evidence directory another target has) are graph errors of spec/config.json.
- * JSON syntax errors are loadSelective's to report.
+ * The targets spec/config.json names, loaded; none when it names none. Errors (a module that is
+ * missing, fails to load, exports no factory, implements another API, or claims a command or
+ * evidence directory another target has) are graph errors of spec/config.json. JSON syntax
+ * errors are loadSelective's to report.
  */
 export function loadProjectTargets(root: string): ProjectTargets {
   const file = 'spec/config.json';
-  const abs = path.join(root, file);
-  let v: unknown;
-  try {
-    v = fs.existsSync(abs) ? JSON.parse(fs.readFileSync(abs, 'utf8')) : undefined;
-  } catch {
-    v = undefined;
-  }
+  const v = readConfig(root);
   const errors: Issue[] = [];
   const err = (message: string): void => {
     errors.push({ file, line: 0, message });
@@ -97,13 +77,10 @@ export function loadProjectTargets(root: string): ProjectTargets {
   if (dv !== undefined && (typeof dv !== 'string' || dv === '')) err(`'defaultTarget' must be a target name (got ${JSON.stringify(dv)})`);
   const named = typeof dv === 'string' && dv !== '' ? dv : null;
   const tv = cfg['targets'];
-  if (tv === undefined) {
-    const list = builtinTargets();
-    if (named !== null && !list.some((t) => t.name === named)) err(`'defaultTarget' names '${named}', which is not a target (expected ${list.map((t) => t.name).join(', ')})`);
-    return { list, defaultTarget: named ?? DEFAULT_TARGET, declared: false, errors };
-  }
   const list: Target[] = [];
-  if (!isPlainObject(tv)) err("'targets' must be an object: { \"<name>\": \"<module path, relative to the spec root>\" }");
+  if (tv === undefined) {
+    // No targets: each node is a graph error (loadSpec); a default names nothing either.
+  } else if (!isPlainObject(tv)) err("'targets' must be an object: { \"<name>\": \"<module path, relative to the spec root>\" }");
   else {
     for (const [name, p] of Object.entries(tv)) {
       const bad = (why: string): void => err(`target '${name}': ${why}`);
@@ -158,7 +135,27 @@ export function loadProjectTargets(root: string): ProjectTargets {
     }
   }
   if (named !== null && !list.some((t) => t.name === named)) err(`'defaultTarget' names '${named}', which is not a configured target (${list.map((t) => t.name).join(', ') || 'none'})`);
-  return { list, defaultTarget: named, declared: true, errors };
+  return { list, defaultTarget: named, declared: tv !== undefined, errors };
+}
+
+/** The evidence directories of a project's targets, by spec root and the text of its config (they are read for every unit file listing). */
+const evidenceCache = new Map<string, readonly string[]>();
+
+/** The evidence directories of the targets the project at `root` names (never hashed into a lock). */
+export function evidenceDirsOf(root: string): readonly string[] {
+  const abs = path.join(root, 'spec', 'config.json');
+  let text = '';
+  try {
+    text = fs.readFileSync(abs, 'utf8');
+  } catch {
+    text = '';
+  }
+  const key = `${path.resolve(root)}\0${text}`;
+  const hit = evidenceCache.get(key);
+  if (hit !== undefined) return hit;
+  const dirs = [...new Set(loadProjectTargets(root).list.flatMap((t) => t.evidenceDirs))];
+  evidenceCache.set(key, dirs);
+  return dirs;
 }
 
 /** The project's targets, as its loaded spec records them. */
@@ -168,16 +165,13 @@ interface HasTargets {
   nodes: ReadonlyMap<string, { target: string }>;
 }
 
-/** The evidence directories of the built-in targets (never hashed into a lock). */
-export const evidenceDirs = (): string[] => [...new Set(builtinTargets().flatMap((t) => t.evidenceDirs))];
-
-/** The project's target called `name`; the default (or first) target for a name no target has (the graph reports it). */
-export function targetNamed(spec: Omit<HasTargets, 'nodes'>, name: string): Target {
-  const all = spec.targetList.length > 0 ? spec.targetList : builtinTargets();
-  return all.find((t) => t.name === name) ?? all.find((t) => t.name === spec.defaultTarget) ?? (all[0] as Target);
+/** The project's target called `name`; the default (or first) target for a name no target has (the graph reports it); null when the project has no target. */
+export function targetNamed(spec: Omit<HasTargets, 'nodes'>, name: string): Target | null {
+  const all = spec.targetList;
+  return all.find((t) => t.name === name) ?? all.find((t) => t.name === spec.defaultTarget) ?? all[0] ?? null;
 }
 
-/** The target of unit `id`: its node's, or the default target for a unit without a node. */
-export function targetOf(spec: HasTargets, id: string): Target {
+/** The target of unit `id`: its node's, or the default target for a unit without a node; null when the project has no target. */
+export function targetOf(spec: HasTargets, id: string): Target | null {
   return targetNamed(spec, spec.nodes.get(id)?.target ?? spec.defaultTarget ?? '');
 }

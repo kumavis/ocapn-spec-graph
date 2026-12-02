@@ -1,10 +1,11 @@
 // A tla unit through the lock forms: full lock, hand edits, constraint changes and recheck,
 // stale-body, plan, redfirst (captured, not captured, errored), lock --selective and
 // lock --clarification. Needs Java; the jar is fetched once (tla-fixture.ts).
+import './host.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readLock } from '../specgraph.ts';
-import { type Fixture, settled } from './fixture.ts';
+import { readLock } from '../../../workflow/tools/specgraph.ts';
+import { type Fixture, settled } from '../../ts/check/fixture.ts';
 import { makeTlaFixture, needsTlc } from './tla-fixture.ts';
 
 async function withTla(fn: (f: Fixture) => void | Promise<void>): Promise<void> {

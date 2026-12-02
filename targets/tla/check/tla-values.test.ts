@@ -1,11 +1,12 @@
 // The tla target's readers, without TLC: values and states as TLC prints them, its -tool
 // messages, SANY's errors, cfg files and comment stripping.
+import './host.ts';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import test from 'node:test';
-import { compareTlaJson, interpretTlc, parseTlcState, parseTlcValue, readTlaCfg, readTlaModule, sanyError, stripTla, tlcTrace, tlcMessages } from '../tla/tla.ts';
+import { compareTlaJson, interpretTlc, parseTlcState, parseTlcValue, readTlaCfg, readTlaModule, sanyError, stripTla, tlcTrace, tlcMessages } from '../tla.ts';
 
 test('tla values: every kind TLC prints converts to JSON', () => {
   assert.equal(parseTlcValue('42'), 42);

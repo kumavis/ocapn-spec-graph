@@ -4,8 +4,8 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { type ClassifiedFailure, type FailingTest, type TestRun, TEST_TIMEOUT_MS, cmp, firstLine, listFiles, plural, relTo, runSupervised, unitFiles } from '../specgraph.ts';
-import type { CheckResult, ChecksRun } from '../target-api.ts';
+import type { CheckResult, ChecksRun, ClassifiedFailure, FailingTest, TestRun } from '../../workflow/tools/target-api.ts';
+import { TEST_TIMEOUT_MS, cmp, firstLine, listFiles, plural, relTo, runSupervised, unitFiles } from './host.ts';
 import { TEST_NAME_IDS_RE, analyzeFile } from './analyze.ts';
 
 export function runTests(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS): TestRun {

@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadSpec, readLock, type Lock } from '../specgraph.ts';
-import { type Fixture, gitCommitAll, makeFixture, mutateChanged } from './fixture.ts';
+import { type Fixture, gitCommitAll, mutateChanged } from './fixture.ts';
+import { makeTextFixture as makeFixture, textConfig } from './text-fixture.ts';
 
 const SECTIONS = `## Vectors
 - see tests
@@ -16,7 +17,10 @@ None.
 None.
 `;
 
-/** beta promises 2x (it computes it with alpha's add); gamma promises 4x with beta's double. */
+/**
+ * beta promises 2x (it computes it with alpha's add); gamma promises 4x with beta's double. Their
+ * checks read the text of the units they depend on: each needs alpha's `add returns a + b`.
+ */
 const CHAIN: Record<string, string> = {
   'spec/nodes/beta.md': `---
 id: beta
@@ -56,20 +60,14 @@ export function quad(x: number): number;
 - **GAMMA-QUAD-1** \`quad(x)\` returns \`4 * x\`, computed with beta's \`double\`.
 
 ${SECTIONS}`,
-  'gen/gamma/index.ts': `import { double } from '../beta/index.ts';
-
-// req: GAMMA-QUAD-1
-export function quad(x: number): number {
-  return double(double(x));
-}
+  'gen/beta/check/double.checks': `BETA-DBL-1, TXT-1: has add returns a + b
 `,
-  'gen/gamma/check/quad.test.ts': `import test from 'node:test';
-import assert from 'node:assert/strict';
-import { quad } from '../index.ts';
+  'gen/gamma/main.txt': `uses double of beta
 
-test('GAMMA-QUAD-1, NQ-1: quadruples', () => {
-  assert.equal(quad(2), 8);
-});
+req: GAMMA-QUAD-1
+quad returns double(double(x))
+`,
+  'gen/gamma/check/quad.checks': `GAMMA-QUAD-1, TXT-1: has add returns a + b
 `,
 };
 
@@ -104,8 +102,8 @@ const clarifyAlpha = (f: Fixture): void => f.edit('spec/nodes/alpha.md', 'return
 /** A behaviour change of alpha behind its unchanged contract, with its regenerated check and code. */
 function changeAlphaBehaviour(f: Fixture): void {
   f.edit('spec/nodes/alpha.md', 'returns the sum of a and b.', 'returns the sum of a and b, plus one.');
-  f.edit('gen/alpha/add.ts', 'return a + b;', 'return a + b + 1;');
-  f.edit('gen/alpha/check/add.test.ts', 'assert.equal(add(2, 3), 5);', 'assert.equal(add(2, 3), 6);');
+  f.edit('gen/alpha/add.txt', 'add returns a + b', 'add returns a + b + 1');
+  f.edit('gen/alpha/check/add.checks', 'ALPHA-ADD-1: contains a + b', 'ALPHA-ADD-1: has add returns a + b + 1');
 }
 /** A clarification lock: the red-first run that shows nothing captured, then the lock. */
 function clarify(f: Fixture, id: string) {
@@ -113,7 +111,7 @@ function clarify(f: Fixture, id: string) {
   assert.match(rf.stdout, /verdict: not captured/, rf.stdout + rf.stderr);
   return f.run('lock', '--clarification', id);
 }
-const loosen = (f: Fixture): void => f.edit('spec/constraints/typescript.md', '# TypeScript', '# TypeScript\n\nA sentence added.');
+const loosen = (f: Fixture): void => f.edit('spec/constraints/text.md', '# Text units', '# Text units\n\nA sentence added.');
 
 test('lock: deps records each dependency contract hash and node hash', async () => {
   await withChain((f) => {
@@ -141,7 +139,7 @@ test('status: a dependency changed behind its contract puts the dependant in rec
     assert.match(text, /to recheck \(a constraint changed, or a dependency changed behind an unchanged contract; run recheck, regenerate what fails\): beta/);
     // with a constraint change too: both reasons
     loosen(f);
-    assert.deepEqual(st(f, 'beta')?.reasons, ["dependency alpha changed without changing its contract: re-run this unit's checks", 'constraint typescript changed since lock']);
+    assert.deepEqual(st(f, 'beta')?.reasons, ["dependency alpha changed without changing its contract: re-run this unit's checks", 'constraint text changed since lock']);
     // a contract change of the dependency: stale-dep, and the node change is not reported apart
     f.edit('spec/nodes/alpha.md', '`add` never throws.', '`add` never throws, ever.');
     let b = st(f, 'beta');
@@ -223,17 +221,17 @@ test('recheck: a failure prints the failing tests and leaves the lock; regenerat
     assert.equal(r.code, 1);
     assert.match(r.stdout, /wrote gen\/beta\/recheck\.json/);
     const rc = JSON.parse(f.read('gen/beta/recheck.json'));
-    assert.deepEqual(rc.failing, [{ name: 'BETA-DBL-1, NQ-1: doubles', file: 'gen/beta/check/double.test.ts', ids: ['BETA-DBL-1', 'NQ-1'] }]);
+    assert.deepEqual(rc.failing, [{ name: 'BETA-DBL-1, TXT-1: has add returns a + b', file: 'gen/beta/check/double.checks', ids: ['BETA-DBL-1', 'TXT-1'] }]);
     assert.deepEqual(rc.deps, ['alpha changed, contract unchanged']);
     assert.match(r.stdout, /^recheck gen\/beta\/ {2}FAILED after alpha changed without changing its contract — revise beta's node if its text assumed the old behaviour, else regenerate the code below \(code is never fixed by hand\):\n/);
-    assert.match(r.stdout, /not ok \d+ - BETA-DBL-1, NQ-1: doubles/);
+    assert.match(r.stdout, /assertion gen\/beta\/check\/double\.checks: BETA-DBL-1, TXT-1: has add returns a \+ b/);
     assert.match(r.stderr, /refusing to recheck beta: check failed; lock\.json unchanged/);
     assert.equal(f.read('gen/beta/lock.json'), before);
     assert.equal(st(f, 'beta')?.status, 'recheck');
     // gamma's recheck is not caused by beta (beta's node did not change): it stays fresh
     assert.equal(st(f, 'gamma')?.status, 'fresh');
     // beta's node promised 2x and still does: its code is regenerated, the failing recheck its red-first evidence
-    f.edit('gen/beta/index.ts', 'return add(x, x);', 'return add(x, x) - 1;');
+    f.edit('gen/beta/main.txt', 'double returns add(x, x)\n', 'double returns add(x, x)\nadd returns a + b\n');
     assert.equal((await mutateChanged(f, 'beta')).code, 0);
     r = f.run('lock', '--selective', 'beta');
     assert.equal(r.code, 0, r.stdout + r.stderr);
@@ -291,7 +289,7 @@ test('lock: a dependency whose edit is not locked yet is recorded at its locked 
 test('stale-body and affected: plan, redfirst and the lock forms work, and the lock writes the current dependency hashes', async () => {
   await withChain(async (f) => {
     // beta has one requirement: changing it is the whole node, so let the selective path take it
-    f.write('spec/config.json', '{ "selective": { "warnChanged": 1, "maxChanged": 1 } }\n');
+    f.write('spec/config.json', textConfig(['text'], { selective: { warnChanged: 1, maxChanged: 1 } }));
     gitCommitAll(f, 'locked');
     clarifyAlpha(f);
     assert.equal(clarify(f, 'alpha').code, 0);
@@ -303,11 +301,11 @@ test('stale-body and affected: plan, redfirst and the lock forms work, and the l
     const plan = JSON.parse(f.run('plan', 'beta', '--json').stdout);
     assert.equal(plan.verdict, 'selective');
     assert.deepEqual(plan.changes.changed, ['BETA-DBL-1']);
-    f.edit('gen/beta/check/double.test.ts', 'assert.equal(double(4), 8);', 'assert.equal(double(4), 8);\n  assert.equal(double(1.25), 2);');
+    f.write('gen/beta/check/double.checks', `${f.read('gen/beta/check/double.checks')}BETA-DBL-1: contains Math.trunc\n`);
     let r = f.run('redfirst', 'beta');
     assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /verdict: captured — BETA-DBL-1 is captured/);
-    f.edit('gen/beta/index.ts', 'return add(x, x);', 'return Math.trunc(add(x, x));');
+    f.edit('gen/beta/main.txt', 'double returns add(x, x)', 'double returns Math.trunc(add(x, x))');
     const m = await mutateChanged(f, 'beta');
     assert.equal(m.code, 0, m.stdout + m.stderr);
     r = f.run('lock', '--selective', 'beta');
@@ -351,9 +349,9 @@ test('recheck: a chain of three settles in one run, in build order, with constra
     const r = f.run('recheck');
     assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.equal(r.stdout, [
-      'rechecked gen/alpha/ (typescript changed; 3 tests passed): constraint hashes in lock.json updated',
-      'rechecked gen/beta/ (alpha changed, contract unchanged, typescript changed; 1 tests passed): dependency and constraint hashes in lock.json updated',
-      'rechecked gen/gamma/ (beta changed, contract unchanged, typescript changed; 1 tests passed): dependency and constraint hashes in lock.json updated',
+      'rechecked gen/alpha/ (text changed; 3 tests passed): constraint hashes in lock.json updated',
+      'rechecked gen/beta/ (alpha changed, contract unchanged, text changed; 1 tests passed): dependency and constraint hashes in lock.json updated',
+      'rechecked gen/gamma/ (beta changed, contract unchanged, text changed; 1 tests passed): dependency and constraint hashes in lock.json updated',
       '',
     ].join('\n'));
     assert.deepEqual(statuses(f).map((x) => x.status), ['fresh', 'fresh', 'fresh']);

@@ -1,13 +1,14 @@
 // The tla target in the graph, without running TLC: frontmatter, mixed-target rules, constraint
 // targets, the TLA-n constraint checks, status and trace, refused commands, fetch-tools and
 // missing tools.
+import './host.ts';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import test from 'node:test';
-import { checkUnits, loadSpec, type ReqResult } from '../specgraph.ts';
-import { TLA_TOOLS } from '../tla/tla.ts';
-import { type Fixture, runIn } from './fixture.ts';
+import { checkUnits, loadSpec, type ReqResult } from '../../../workflow/tools/specgraph.ts';
+import { TLA_TOOLS, diagramOf_, tlaConfigOf } from '../tla.ts';
+import { type Fixture, projectConfig, runIn } from '../../ts/check/fixture.ts';
 import { CHAN_CFG, CHAN_MD, CHAN_MODEL, CHAN_PROPS, makeTlaFixture, tlaJar } from './tla-fixture.ts';
 
 async function withTla(fn: (f: Fixture) => void | Promise<void>, files: Record<string, string> = {}, opts: { noJar?: boolean } = {}): Promise<void> {
@@ -66,14 +67,14 @@ test('tla graph: target, models, checked-only and diagram are validated', async 
     assert.ok(e.includes("spec/nodes/chan.md: 'diagram' has unknown key 'colour' (expected history, processes, flowFromLabel)"));
     f.edit('spec/nodes/chan.md', ', colour: red', '');
     assert.deepEqual(errorsOf(f).filter((x) => /diagram/.test(x)), []);
-    assert.deepEqual(loadSpec(f.root).nodes.get('chan')?.diagram, { history: 'hist', processes: ['b', 'a'], flowFromLabel: null });
+    assert.deepEqual(loadSpec(f.root).nodes.get('chan')?.keys.get('diagram'), { history: 'hist', processes: ['b', 'a'], flowFromLabel: null });
     // flowFromLabel: a quoted regular expression with exactly one capture group (the flow)
     const flowFrom = (v: string): string[] => {
       f.edit('spec/nodes/chan.md', /diagram: \{.*\}/.exec(f.read('spec/nodes/chan.md'))?.[0] ?? '', `diagram: { history: hist, flowFromLabel: ${v} }`);
       return errorsOf(f).filter((x) => /diagram/.test(x));
     };
     assert.deepEqual(flowFrom('"^m[0-9]+ on ([a-z,]+)$"'), [], 'commas and brackets inside the quotes are the regex\'s');
-    assert.equal(loadSpec(f.root).nodes.get('chan')?.diagram.flowFromLabel, '^m[0-9]+ on ([a-z,]+)$');
+    assert.equal(diagramOf_(loadSpec(f.root).nodes.get('chan')).flowFromLabel, '^m[0-9]+ on ([a-z,]+)$');
     assert.deepEqual(flowFrom('"on (x"'), ["spec/nodes/chan.md: 'diagram' flowFromLabel is not a valid regular expression: Invalid regular expression: /on (x|/: Unterminated group"]);
     assert.deepEqual(flowFrom('"(a)-(b)"'), ["spec/nodes/chan.md: 'diagram' flowFromLabel must have exactly one capture group, the flow (it has 2)"]);
     assert.deepEqual(flowFrom('"(?:on) [a-z]+"'), ["spec/nodes/chan.md: 'diagram' flowFromLabel must have exactly one capture group, the flow (it has 0)"]);
@@ -114,20 +115,20 @@ test('tla graph: a constraint\'s targets decide which units it applies to (defau
 
 test('tla graph: spec/config.json "tla" keys are validated', async () => {
   await withTla((f) => {
-    f.write('spec/config.json', JSON.stringify({ tla: { jar: '', java: 'java', javaOptions: ['Xmx1g'], workers: 0, jobs: 2, timeoutSeconds: 1.5, colour: 1 } }));
+    f.write('spec/config.json', projectConfig({ tla: { jar: '', java: 'java', javaOptions: ['Xmx1g'], workers: 0, jobs: 2, timeoutSeconds: 1.5, colour: 1 } }));
     const e = errorsOf(f);
     assert.ok(e.includes('spec/config.json: tla.jar: must be a non-empty string (got "")'), e.join('\n'));
     assert.ok(e.includes('spec/config.json: tla.javaOptions: must be a list of JVM options, each starting with \'-\' (got ["Xmx1g"])'));
     assert.ok(e.includes('spec/config.json: tla.workers: must be an integer >= 1 (got 0)'));
     assert.ok(e.includes('spec/config.json: tla.timeoutSeconds: must be an integer >= 1 (got 1.5)'));
     assert.ok(e.includes('spec/config.json: tla.colour: unknown key (expected jar, java, javaOptions, workers, jobs, timeoutSeconds)'));
-    f.write('spec/config.json', JSON.stringify({ tla: { jar: 'tools/x.jar', javaOptions: ['-Xmx1g'], jobs: 2 }, selective: { maxPatches: 4 } }));
+    f.write('spec/config.json', projectConfig({ tla: { jar: 'tools/x.jar', javaOptions: ['-Xmx1g'], jobs: 2 }, selective: { maxPatches: 4 } }));
     const spec = loadSpec(f.root);
     assert.deepEqual(spec.errors, []);
-    assert.equal(spec.tla.jar, path.join(f.root, 'tools/x.jar'));
-    assert.deepEqual([spec.tla.javaOptions, spec.tla.jobs, spec.tla.workers, spec.selective.maxPatches], [['-Xmx1g'], 2, 1, 4]);
-    f.write('spec/config.json', JSON.stringify({ other: 1 }));
-    assert.ok(errorsOf(f).includes("spec/config.json: unknown key 'other' (expected selective, tla)"));
+    assert.equal(tlaConfigOf(spec).jar, path.join(f.root, 'tools/x.jar'));
+    assert.deepEqual([tlaConfigOf(spec).javaOptions, tlaConfigOf(spec).jobs, tlaConfigOf(spec).workers, spec.selective.maxPatches], [['-Xmx1g'], 2, 1, 4]);
+    f.write('spec/config.json', projectConfig({ other: 1 }));
+    assert.ok(errorsOf(f).includes("spec/config.json: unknown key 'other' (expected selective, targets, defaultTarget, tla)"));
   });
 });
 
@@ -287,12 +288,12 @@ test('tla tools: a missing jar or Java fails a tla unit\'s check naming fetch-to
     assert.equal(l.code, 1);
     assert.match(l.stderr, /refusing to lock chan: check failed/);
     assert.equal(f.run('lock', 'alpha').code, 0);
-    f.write('spec/config.json', JSON.stringify({ tla: { jar: 'nowhere/tla2tools.jar' } }));
+    f.write('spec/config.json', projectConfig({ tla: { jar: 'nowhere/tla2tools.jar' } }));
     assert.match(f.run('check', 'chan').stdout, /could not run tests: TLC is not installed: no nowhere\/tla2tools\.jar \(tla\.jar in spec\/config\.json\); run: specgraph --root <project> fetch-tools/);
   }, {}, { noJar: true });
   const jar = await tlaJar();
   await withTla((f) => {
-    f.write('spec/config.json', JSON.stringify({ tla: { java: '/nonexistent/bin/java' } }));
+    f.write('spec/config.json', projectConfig({ tla: { java: '/nonexistent/bin/java' } }));
     const r = f.run('check', 'chan', 'alpha');
     assert.match(r.stdout, /could not run tests: Java was not found \(tried '\/nonexistent\/bin\/java'\): TLC needs a Java runtime \(11 or later\); install one or set tla\.java in spec\/config\.json \(the TLA\+ tools themselves come from fetch-tools\)/);
     assert.match(r.stdout, /check gen\/alpha\/ {2}OK/);
@@ -300,7 +301,7 @@ test('tla tools: a missing jar or Java fails a tla unit\'s check naming fetch-to
       // a jar at the default path that is not the pinned one
       fs.rmSync(path.join(f.root, '.tools', TLA_TOOLS.file));
       f.write(`.tools/${TLA_TOOLS.file}`, 'not a jar');
-      f.write('spec/config.json', '{}');
+      f.write('spec/config.json', projectConfig());
       assert.match(f.run('check', 'chan').stdout, /could not run tests: \.tools\/tla2tools-v1\.7\.4\.jar is not the pinned tla2tools\.jar v1\.7\.4 \(its sha256 differs\); run fetch-tools again/);
     }
   });

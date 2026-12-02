@@ -1,10 +1,11 @@
 // Running a tla unit's checks with TLC: outcomes, expectations, errors, traces and their
 // diagrams, timeouts and process hygiene. Needs Java; the jar is fetched once (tla-fixture.ts).
+import './host.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadSpec } from '../specgraph.ts';
-import { runTlaChecks, type TlaCheckResult } from '../tla/tla.ts';
-import { type Fixture, processesIn, settled } from './fixture.ts';
+import { loadSpec } from '../../../workflow/tools/specgraph.ts';
+import { runTlaChecks, type TlaCheckResult } from '../tla.ts';
+import { type Fixture, processesIn, projectConfig, settled } from '../../ts/check/fixture.ts';
 import { CHAN_REORDER_CFG, TICK_FILES, makeTlaFixture, needsTlc } from './tla-fixture.ts';
 
 async function withTla(fn: (f: Fixture) => void | Promise<void>, files: Record<string, string> = {}): Promise<void> {
@@ -164,7 +165,7 @@ test('tla check: a TLC run that exceeds its time is killed with its process grou
     f.rm('gen/tick/check/TickProps.cfg');
     f.rm('gen/tick/check/TickProps.temporal.cfg');
     f.write('gen/tick/check/TickProps.grow.cfg', '\\* bound: none (Unbounded never stops)\nCONSTANT M = 3\nSPECIFICATION Unbounded\nINVARIANT NonNegative\n');
-    f.write('spec/config.json', JSON.stringify({ tla: { timeoutSeconds: 3 } }));
+    f.write('spec/config.json', projectConfig({ tla: { timeoutSeconds: 3 } }));
     const t0 = Date.now();
     const run = runTlaChecks(loadSpec(f.root), 'tick');
     assert.ok(Date.now() - t0 < 30 * 1000);

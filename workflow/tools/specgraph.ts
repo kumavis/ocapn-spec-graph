@@ -34,19 +34,16 @@
 //   impact <id...>      blast radius of a decision / upstream / hole / requirement / node id
 //   holes [--owner] [--all]
 //   upstream-hash <repo>:<path> <a>-<b>
-//   fetch-tools         download the pinned TLA+ tools into .tools/ (units with target: tla)
-//   diagram <id> [<trace.json>...] [--out <dir>]
-//                       space-time diagrams (SVG) of a tla unit's counterexample traces
+//   <command> ...       the commands the project's targets add
 //
-// Units have a target (node frontmatter `target:`), named by a string: ts (the default) or tla.
-// What differs between targets sits behind the interface of tools/target-api.ts; tools/targets.ts
-// registers the built-in ones, and tools/tla.ts is the tla target.
+// Units have a target (node frontmatter `target:`, else the project's `defaultTarget`), named by
+// a string. What differs between targets sits behind the interface of tools/target-api.ts; a
+// project names the modules of its targets in spec/config.json (tools/targets.ts loads them).
 //
 // spec/decisions, spec/upstream and spec/holes are validated but never hashed
 // into a lock: they are not normative for code.
 //
-// Zero runtime dependencies besides the `typescript` devDependency (compiler
-// API). Runs directly under Node 22 type stripping.
+// Zero runtime dependencies. Runs directly under Node 22 type stripping.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -54,8 +51,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CheckResult, TargetCommand, UnitView } from './target-api.ts';
-import { type ProjectTargets, type Target, builtinTargets, evidenceDirs, loadProjectTargets, targetNamed, targetOf } from './targets.ts';
-import type { TlaConfig } from './tla/tla.ts';
+import { type ProjectTargets, type Target, evidenceDirsOf, loadProjectTargets, targetNamed, targetOf } from './targets.ts';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -141,27 +137,15 @@ export interface BehaviourNode extends DocBase {
   contractNames: string[];
   /** Frontmatter keys the targets read (readNodeKeys), by key. */
   keys: ReadonlyMap<string, unknown>;
-  /** Filled from `keys` (compatibility, until callers read `keys`): ts `randomness:`. */
-  randomness: boolean;
   /** `world:` in frontmatter; closed (the default) or open. Informational only. */
   world: 'closed' | 'open';
-  /** `target:` in frontmatter: what the unit is written in and how it is checked (ts, the default, or tla). */
+  /** `target:` in frontmatter: what the unit is written in and how it is checked (the project's defaultTarget when absent). */
   target: string;
-  /** `models:` (target tla only): the ts units whose behaviour this model abstracts. Informational. */
-  models: string[];
-  /** `checked-only:` (target tla only): requirement IDs the model does not cite, because they are guarantees its checks verify. */
-  checkedOnly: string[];
-  /**
-   * `diagram:` (target tla only): the history variable space-time diagrams are drawn from, the
-   * lifeline order, and a regular expression whose one capture group takes the flow of a history
-   * record that carries none from its label (null: none).
-   */
-  diagram: { history: string; processes: string[]; flowFromLabel: string | null };
 }
 
 export interface ConstraintNode extends DocBase {
   scope: 'all' | string[];
-  /** `targets:` in frontmatter: the targets whose units the constraint applies to (default [ts]). */
+  /** `targets:` in frontmatter: the targets whose units the constraint applies to (default: the project's defaultTarget). */
   targets: string[];
 }
 
@@ -235,14 +219,12 @@ export interface Spec {
   sources: Map<string, UpstreamSource> | null;
   /** Thresholds, from spec/config.json over the defaults. */
   selective: SelectiveThresholds;
-  /** The targets the project uses (spec/config.json "targets"; the built-in ones when it names none). */
+  /** The targets the project uses (spec/config.json "targets"; none when it names none). */
   targetList: readonly Target[];
   /** The target of a node without `target:` (null: the config declares targets but no default). */
   defaultTarget: string | null;
   /** Each target's settings (its loadConfig of spec/config.json under its name), by target name. */
   targetConfig: Map<string, unknown>;
-  /** The tla target's settings (compatibility, until callers read targetConfig: tests read it). */
-  tla: TlaConfig;
   /** Behaviour-node requirement IDs that no decision or upstream record affects, per node. */
   uncovered: Map<string, string[]>;
   errors: Issue[];
@@ -346,11 +328,11 @@ export interface TestRun {
   fail: number;
   output: string;
   message: string;
-  /** What ran the checks, for the report ('node --test' when absent). */
+  /** What ran the checks, for the report (the target's runner when absent). */
   runner?: string;
-  /** Lines the report always prints under the tests row (a TLA+ unit: each cfg and property with its statistics). */
+  /** Lines the report always prints under the tests row (one per check, say). */
   report?: string[];
-  /** Per-check records for --json (a TLA+ unit: one per cfg and property). */
+  /** Per-check records for --json. */
   details?: Record<string, unknown>[];
 }
 
@@ -375,7 +357,7 @@ export interface Citation {
   note: string;
   /** A test name written as a template literal with substitutions: `name` is only its text before the first one. */
   template?: boolean;
-  /** false: shown by trace, but not counted for traceability (a ts `// req-none:` outside index.ts). */
+  /** false: shown by trace, but not counted for traceability (a none-citation where the target does not count one). */
   counts?: boolean;
 }
 
@@ -636,82 +618,40 @@ function nodePartHashes(lines: string[], sections: Section[], contractHash: stri
   return { requirements, sections: { contract: contractHash, vectors: sha256(normaliseText(vectors)), other: sha256(normaliseText(other)) } };
 }
 
-/**
- * The node fields filled from target keys, kept while code and tests still read them by name:
- * ts `randomness`, tla `models`, `checked-only` and `diagram`. TEMPORARY (stage 2 removes them).
- */
-function compatKeys(keys: ReadonlyMap<string, unknown>): Pick<BehaviourNode, 'randomness' | 'models' | 'checkedOnly' | 'diagram'> {
-  const list = (k: string): string[] => {
-    const v = keys.get(k);
-    return Array.isArray(v) ? v.map(String) : [];
-  };
-  const d = keys.get('diagram');
-  const diagram = isPlainObject(d) && typeof d['history'] === 'string' && Array.isArray(d['processes']) && (typeof d['flowFromLabel'] === 'string' || d['flowFromLabel'] === null)
-    ? { history: d['history'], processes: d['processes'].map(String), flowFromLabel: d['flowFromLabel'] }
-    : { history: 'history', processes: [], flowFromLabel: null };
-  return { randomness: keys.get('randomness') === true, models: list('models'), checkedOnly: list('checked-only'), diagram };
-}
-
 /** Whether constraint `c` applies to unit `id`: in its scope, and the unit's target among its targets. */
 export function inScope(c: ConstraintNode, id: string, target: string): boolean {
   return (c.scope === 'all' || c.scope.includes(id)) && c.targets.includes(target);
 }
 
-/** The target of unit `id` (its node's, or ts for a unit without a node). */
+/** The target of unit `id` (its node's, or the default target for a unit without a node). */
 export const unitTarget = (spec: Spec, id: string): string => spec.nodes.get(id)?.target ?? spec.defaultTarget ?? '';
 
-/**
- * A frontmatter flow mapping, `{ key: value, key: [a, b] }`: values are single words, quoted
- * strings (which may hold commas and brackets) or lists of words. Used for `diagram:`.
- */
-export function parseFlowMapping(s: string): { map: Map<string, string | string[]> } | { error: string } {
-  const t = s.trim();
-  if (!t.startsWith('{') || !t.endsWith('}')) return { error: 'must be a mapping, e.g. { history: hist }' };
-  const inner = t.slice(1, -1).trim();
-  const map = new Map<string, string | string[]>();
-  if (inner === '') return { map };
-  const parts: string[] = [];
-  let depth = 0;
-  let cur = '';
-  // Inside a quoted value (a regular expression, say) brackets and commas are text.
-  let quote = '';
-  for (const ch of inner) {
-    if (quote !== '') {
-      if (ch === quote) quote = '';
-      cur += ch;
-      continue;
-    }
-    if ((ch === '"' || ch === "'") && cur.trim().endsWith(':')) quote = ch;
-    if (ch === '[') depth++;
-    if (ch === ']') depth--;
-    if (ch === ',' && depth === 0) {
-      parts.push(cur);
-      cur = '';
-    } else cur += ch;
-  }
-  parts.push(cur);
-  for (const part of parts) {
-    const m = /^\s*([A-Za-z_][\w-]*)\s*:\s*(.*?)\s*$/.exec(part);
-    if (!m) return { error: `has a malformed entry '${part.trim()}' (expected key: value)` };
-    const key = m[1] ?? '';
-    const raw = m[2] ?? '';
-    if (map.has(key)) return { error: `names '${key}' twice` };
-    if (raw.startsWith('[')) {
-      if (!raw.endsWith(']')) return { error: `has an unterminated list for '${key}'` };
-      const items = raw.slice(1, -1).split(',').map(unquote).filter((x) => x !== '');
-      map.set(key, items);
-    } else if (raw === '') return { error: `has no value for '${key}'` };
-    else map.set(key, unquote(raw));
-  }
-  return { map };
+/** Commands that read or run units refuse a project with no target before they get here (requireTargets). */
+class NoTarget extends Error {}
+
+/** The target unit `id` is built for (the project has at least one target: see requireTargets). */
+export function ownTarget(spec: Spec, id: string): Target {
+  const t = targetOf(spec, id);
+  if (t === null) throw new NoTarget(NO_TARGETS);
+  return t;
 }
+
+/** The target called `name` (the project has at least one target: see requireTargets). */
+function targetCalled(spec: Spec, name: string): Target {
+  const t = targetNamed(spec, name);
+  if (t === null) throw new NoTarget(NO_TARGETS);
+  return t;
+}
+
+/** Why a command that reads or runs units refuses a project whose config names no target. */
+export const NO_TARGETS = 'no target is configured: spec/config.json names none in "targets" (each a name and the path of its module, relative to the spec root)';
 
 export function loadSpec(root: string): Spec {
   const errors: Issue[] = [];
   const project: ProjectTargets = loadProjectTargets(root);
   const tlist = project.list;
   const names = tlist.map((t) => t.name);
-  const named = (name: string): Target => targetNamed({ targetList: tlist, defaultTarget: project.defaultTarget }, name);
+  const named = (name: string): Target | null => targetNamed({ targetList: tlist, defaultTarget: project.defaultTarget }, name);
   const warnings: Issue[] = [];
   const nodes = new Map<string, BehaviourNode>();
   const constraints = new Map<string, ConstraintNode>();
@@ -763,7 +703,12 @@ export function loadSpec(root: string): Spec {
     }
     const targetV = fm.get('target');
     let target: string = project.defaultTarget ?? '';
-    if (targetV !== undefined) {
+    if (tlist.length === 0) {
+      // A project whose config names no targets: no unit can be built or checked.
+      const wanted = typeof targetV === 'string' ? targetV : project.defaultTarget;
+      errors.push({ file, line: 1, message: wanted !== null ? `no target named '${wanted}' is configured (spec/config.json "targets")` : 'no target is configured (spec/config.json "targets")' });
+      if (typeof targetV === 'string') target = targetV;
+    } else if (targetV !== undefined) {
       const t = names.find((x) => x === targetV);
       if (t === undefined) errors.push({ file, line: 1, message: `'target' must be one of ${names.join(' | ')} (got ${JSON.stringify(targetV)})` });
       else target = t;
@@ -776,13 +721,13 @@ export function loadSpec(root: string): Spec {
     for (const t of tlist) {
       if (t === own) continue;
       for (const k of Object.keys(t.nodeKeys ?? {})) {
-        if (fm.has(k) && own.nodeKeys?.[k] === undefined) errors.push({ file, line: 1, message: `'${k}' applies to a node with target: ${t.name} only` });
+        if (fm.has(k) && own?.nodeKeys?.[k] === undefined) errors.push({ file, line: 1, message: `'${k}' applies to a node with target: ${t.name} only` });
       }
     }
     // The contract's names, when the target reads its contract (otherwise it is prose).
     const contract = sections.find((s) => s.name === 'Contract');
     let contractNames: string[] = [];
-    if (contract && own.contract) {
+    if (contract && own?.contract) {
       const r = own.contract({ text: contract.text, line: contract.line });
       for (const e of r.errors) errors.push({ file, line: contract.line, message: e });
       contractNames = r.names;
@@ -812,7 +757,6 @@ export function loadSpec(root: string): Spec {
       world: worldV === 'open' ? 'open' : 'closed',
       target,
       keys,
-      ...compatKeys(keys),
     };
     if (!d.dup) nodes.set(d.id, node);
   }
@@ -827,15 +771,17 @@ export function loadSpec(root: string): Spec {
     } else scope = sc;
     const tv = d.fm.get('targets');
     let targets: string[] = project.defaultTarget !== null ? [project.defaultTarget] : [];
-    if (tv === undefined && project.defaultTarget === null) errors.push({ file: d.file, line: 1, message: `no 'targets', and spec/config.json names no "defaultTarget"` });
+    if (tv === undefined && project.defaultTarget === null && tlist.length > 0) errors.push({ file: d.file, line: 1, message: `no 'targets', and spec/config.json names no "defaultTarget"` });
     if (tv !== undefined) {
       if (typeof tv === 'string' || tv.length === 0) errors.push({ file: d.file, line: 1, message: `'targets' must be a non-empty list of ${names.join(', ')}, e.g. [${project.defaultTarget ?? names[0] ?? ''}]` });
       else {
         targets = [];
         for (const t of tv) {
           const known = names.find((x) => x === t);
-          if (known === undefined) errors.push({ file: d.file, line: 1, message: `'targets' names unknown target '${t}' (expected ${names.join(', ')})` });
-          else if (!targets.includes(known)) targets.push(known);
+          // With no target configured at all, the nodes carry the error.
+          if (known === undefined) {
+            if (tlist.length > 0) errors.push({ file: d.file, line: 1, message: `'targets' names unknown target '${t}' (expected ${names.join(', ')})` });
+          } else if (!targets.includes(known)) targets.push(known);
         }
       }
     }
@@ -870,7 +816,7 @@ export function loadSpec(root: string): Spec {
         errors.push({ file: n.file, line: 1, message: `depends on '${d}', which is ${what}` });
       } else if (dn.target !== n.target) {
         // Across targets: the dependant's target decides, then the dependency's; neither says: refused.
-        const asked = [named(n.target), named(dn.target)].filter((t) => t.dependencyError !== undefined);
+        const asked = [named(n.target), named(dn.target)].filter((t): t is Target => t !== null && t.dependencyError !== undefined);
         const why = asked.length === 0
           ? `depends on '${d}', a ${dn.target} unit: a ${n.target} unit may depend on ${n.target} units only`
           : asked.map((t) => t.dependencyError?.(n, dn) ?? null).find((x) => x !== null) ?? null;
@@ -1071,7 +1017,6 @@ export function loadSpec(root: string): Spec {
   const selective = loadSelective(root, errors, project);
   errors.push(...project.errors);
   const targetConfig = loadTargetConfigs(root, errors, tlist);
-  const tla = targetConfig.get('tla') as TlaConfig; // narrow: the tla target's loadConfig returns a TlaConfig
 
   for (const dec of decisions.values()) {
     for (const src of dec.sources) {
@@ -1188,7 +1133,7 @@ export function loadSpec(root: string): Spec {
     }
   }
 
-  return { root, nodes, constraints, requirements, decisions, upstream, holes, sources, selective, targetList: tlist, defaultTarget: project.defaultTarget, targetConfig, tla, uncovered, errors, warnings, notes, order, units };
+  return { root, nodes, constraints, requirements, decisions, upstream, holes, sources, selective, targetList: tlist, defaultTarget: project.defaultTarget, targetConfig, uncovered, errors, warnings, notes, order, units };
 }
 
 const SOURCE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -1257,9 +1202,9 @@ export function loadSelective(root: string, errors: Issue[], project: ProjectTar
     errors.push({ file, line: 0, message: 'must be an object: { "selective": { ... } }' });
     return out;
   }
-  // The keys of a project that declares its targets: also targets and defaultTarget; settings go under a target's name.
-  const keys = ['selective', ...(project.declared ? ['targets', 'defaultTarget'] : []), ...project.list.filter((t) => t.loadConfig !== undefined).map((t) => t.name)];
-  for (const k of Object.keys(v)) if (!keys.includes(k) && !(k === 'defaultTarget' && !project.declared)) errors.push({ file, line: 0, message: `unknown key '${k}' (expected ${keys.join(', ')})` });
+  // The keys: selective, targets, defaultTarget, and the name of each target with settings of its own.
+  const keys = ['selective', 'targets', 'defaultTarget', ...project.list.filter((t) => t.loadConfig !== undefined).map((t) => t.name)];
+  for (const k of Object.keys(v)) if (!keys.includes(k)) errors.push({ file, line: 0, message: `unknown key '${k}' (expected ${keys.join(', ')})` });
   const sel = v['selective'];
   if (sel === undefined) return out;
   if (!isPlainObject(sel)) {
@@ -1358,15 +1303,15 @@ export const EVIDENCE_FILES = ['mutation.json', 'compare.json'];
 export const UNIT_RECORDS = ['lock.json', 'redfirst.json', 'recheck.json', ...EVIDENCE_FILES];
 
 /** A unit-relative path that is a record or evidence written by the tool (a target's evidence directory), not code: never hashed into a lock. */
-export const isUnitRecord = (rel: string): boolean => UNIT_RECORDS.includes(rel) || evidenceDirs().some((d) => rel.startsWith(`${d}/`));
+export const isUnitRecord = (root: string, rel: string): boolean => UNIT_RECORDS.includes(rel) || evidenceDirsOf(root).some((d) => rel.startsWith(`${d}/`));
 
-/** Unit files (absolute) keyed by unit-relative posix path, the records (lock.json, redfirst.json, recheck.json, mutation.json, compare.json, the targets' evidence directories) excluded. */
+/** Unit files (absolute) keyed by unit-relative posix path, the records (lock.json, redfirst.json, recheck.json, mutation.json, compare.json, the project's targets' evidence directories) excluded. */
 export function unitFiles(root: string, id: string): Map<string, string> {
   const dir = unitDirOf(root, id);
   const out = new Map<string, string>();
   for (const abs of listFiles(dir)) {
     const rel = relTo(dir, abs);
-    if (!isUnitRecord(rel)) out.set(rel, abs);
+    if (!isUnitRecord(root, rel)) out.set(rel, abs);
   }
   return out;
 }
@@ -1419,7 +1364,7 @@ export function committedGenerationDiffers(root: string, id: string, ref = 'HEAD
     const m = /^\d+ blob ([0-9a-f]+)\t(.*)$/.exec(line);
     if (!m) continue;
     const f = (m[2] ?? '').slice(rel.length + 1);
-    if (isImplFile(f) && !isUnitRecord(f)) old.set(f, m[1] ?? '');
+    if (isImplFile(f) && !isUnitRecord(root, f)) old.set(f, m[1] ?? '');
   }
   if (old.size === 0) return false;
   const now = new Map<string, string>();
@@ -1554,8 +1499,8 @@ export function unitClosure(spec: Spec, id: string): string[] {
 /**
  * Copy what a unit's tests need into `dest` (a directory outside the project): gen/<u>/ of the
  * unit and of the units it depends on transitively (records excluded), and what the unit's
- * target lays out besides (its tree capability; ts: package.json, tsconfig.json, a link to
- * node_modules, never copied). `override`
+ * target lays out besides (its tree capability: configuration files, links to installed
+ * packages, never copied). `override`
  * replaces the unit's implementation files or its check files (unit-relative path → content)
  * wholesale: used to pair one generation's code with another generation's checks.
  */
@@ -1576,7 +1521,7 @@ export function copyUnitTree(spec: Spec, id: string, dest: string, override: { i
       fs.writeFileSync(p, data);
     }
   }
-  targetOf(spec, id).tree?.prepare(root, dest);
+  ownTarget(spec, id).tree?.prepare(root, dest);
 }
 
 function isStringRecord(v: unknown): v is Record<string, string> {
@@ -1774,10 +1719,10 @@ export function unitStatus(spec: Spec, node: BehaviourNode): UnitStatus {
 
 /** The citations (and, with detScan, the findings) of a unit's files, read the way its target reads them. */
 export function analyzeUnit(spec: Spec, id: string, detScan: boolean): FileAnalysis[] {
-  return targetOf(spec, id).analyze(unitView(spec, id), { scan: detScan });
+  return ownTarget(spec, id).analyze(unitView(spec, id), { scan: detScan });
 }
 
-/** A failing top-level test of a TAP run: its name, file (root-relative) and the IDs it and its failing subtests cite. */
+/** A failing check of a run: its name, file (root-relative) and the IDs it and its failing parts cite. */
 export interface FailingTest {
   name: string;
   file: string;
@@ -1785,10 +1730,9 @@ export interface FailingTest {
 }
 
 /**
- * A failing top-level test, classified: an ASSERTION failure (what failed is a node
- * `AssertionError`, code `ERR_ASSERTION`, itself or in every failing subtest) or ERRORED
- * (anything else: another thrown error, a timeout, a cancellation, a hook, a file that does not
- * load). `error` is the first line of the first non-assertion error, at most 200 characters
+ * A failing check, classified: an ASSERTION failure (the check reached its verdict and it was
+ * false) or ERRORED (anything else: a helper threw, a timeout, a cancellation, a file that does
+ * not load). `error` is the first line of what an errored check threw, at most 200 characters
  * ('' for an assertion failure).
  */
 export interface ClassifiedFailure extends FailingTest {
@@ -2090,7 +2034,7 @@ export function checkUnits(spec: Spec, ids: string[], runUnitTests = true, opts:
   }
   const done = new Map<string, UnitCheck>();
   for (const [t, tids] of byTarget) {
-    const target = targetNamed(spec, t);
+    const target = targetCalled(spec, t);
     const traced = TRACE_IDS.some((x) => target.mechanised[x] !== undefined);
     const views = tids.map((id) => unitView(spec, id));
     // The core reads the citations once and lends them to the target's findings.
@@ -2121,7 +2065,7 @@ export function checkUnits(spec: Spec, ids: string[], runUnitTests = true, opts:
         if (he !== null) results.push(he);
       }
       // Another target's evidence directory in this unit would be files outside every check.
-      const foreign = evidenceDirs().filter((d) => !target.evidenceDirs.includes(d) && fs.existsSync(path.join(v.dir, d)));
+      const foreign = [...new Set(spec.targetList.flatMap((x) => x.evidenceDirs))].filter((d) => !target.evidenceDirs.includes(d) && fs.existsSync(path.join(v.dir, d)));
       if (foreign.length > 0) {
         const owners = (d: string): string => spec.targetList.filter((x) => x.evidenceDirs.includes(d)).map((x) => x.name).join(' or ');
         results.push({ id: 'LAYOUT', constraint: '-', status: 'fail', how: 'evidence directories belong to other targets', findings: foreign.map((d) => ({ file: `gen/${id}/${d}/`, line: 0, message: `${d}/ is the evidence of a ${owners(d)} unit; a ${target.name} unit has none (its files would be outside every check)` })) });
@@ -2249,7 +2193,7 @@ function tracePath(spec: Spec, arg: string, cwd: string) {
     const inCheck = unit !== '' && isInside(abs, path.join(genDir, unit, 'check'));
     // A file of a unit whose target reads no single file is found in the unit's analysis; any
     // other file, by the first target that reads it on its own.
-    const own = unit !== '' && targetOf(spec, unit).traceFile === undefined ? analyzeUnit(spec, unit, false).find((x) => x.abs === abs) : undefined;
+    const own = unit !== '' && ownTarget(spec, unit).traceFile === undefined ? analyzeUnit(spec, unit, false).find((x) => x.abs === abs) : undefined;
     const alone = (): FileAnalysis | undefined => {
       for (const t of spec.targetList) {
         const r = t.traceFile?.(abs, rel, inCheck);
@@ -2564,17 +2508,17 @@ export function checkFileHashes(root: string, id: string): Record<string, string
 
 /**
  * How the check files now differ from the ones a red-first run ran: recorded files modified or
- * removed, and files added since. Added `adv-*` test files are the killing tests of mutation gaps
- * (README, "Changing a requirement", step 6): allowed; anything else is listed.
+ * removed, and files added since. Added files the unit's target allows (`addedChecks`: the killing
+ * tests of mutation gaps, README, "Changing a requirement", step 6) are not listed.
  */
-export function checkFilesSince(root: string, id: string, recorded: Record<string, string>): string[] {
+export function checkFilesSince(root: string, id: string, recorded: Record<string, string>, allows: (rel: string) => boolean = () => false): string[] {
   const now = checkFileHashes(root, id);
   const out: string[] = [];
   for (const [rel, h] of Object.entries(recorded)) {
     if (now[rel] === undefined) out.push(`${rel} (removed)`);
     else if (now[rel] !== h) out.push(`${rel} (modified)`);
   }
-  for (const rel of Object.keys(now)) if (recorded[rel] === undefined && !/^adv-[^/]*\.test\.ts$/.test(path.posix.basename(rel))) out.push(`${rel} (added)`);
+  for (const rel of Object.keys(now)) if (recorded[rel] === undefined && !allows(rel)) out.push(`${rel} (added)`);
   return out.sort(cmp);
 }
 
@@ -2714,7 +2658,7 @@ export function implAtCommit(root: string, id: string, commit: string): Map<stri
     const m = /^\d+ blob ([0-9a-f]+)\t(.*)$/.exec(line);
     if (!m) continue;
     const file = (m[2] ?? '').slice(rel.length + 1);
-    if (isImplFile(file) && !isUnitRecord(file)) entries.push({ file, blob: m[1] ?? '' });
+    if (isImplFile(file) && !isUnitRecord(root, file)) entries.push({ file, blob: m[1] ?? '' });
   }
   const blobs = gitBlobs(root, [...new Set(entries.map((e) => e.blob))]);
   if (typeof blobs === 'string') return blobs;
@@ -2821,7 +2765,7 @@ const CORE_USAGE = `usage: specgraph [--root <dir>] [--json] <command>
                               print a mutant as a diff | write the mutated tree to <dir> | list the mutants
   compare <id> [--ref <ref>] [--cases <n>] [--seed <s>]
                               compare the generation committed at <ref> (default HEAD) with the working tree:
-                              behaviour (check/compare.ts), old checks on new code, new checks on old code;
+                              behaviour (%CASES%), old checks on new code, new checks on old code;
                               write gen/<id>/compare.json
   trace <REQ-ID | path[:line]>
   impact <id...>              blast radius of a decision / upstream / hole / requirement / node id
@@ -2831,7 +2775,14 @@ const CORE_USAGE = `usage: specgraph [--root <dir>] [--json] <command>
   fetch-upstream [name...]    clone each source of spec/sources.json at its pinned commit into .upstream/<name>/`;
 
 /** The usage text: the core's commands, then the targets'. */
-const usage = (list: readonly Target[] = builtinTargets()): string => [CORE_USAGE, ...list.flatMap((t) => Object.values(t.commands ?? {}).map((c) => c.usage))].join('\n');
+const usage = (list: readonly Target[]): string => {
+  const cases = [...new Set(list.flatMap((t) => (t.comparison !== undefined ? [t.comparison.casesFile] : [])))];
+  const core = CORE_USAGE.replace('%CASES%', cases.length > 0 ? cases.join(', ') : "the target's comparison cases");
+  return [core, ...list.flatMap((t) => Object.values(t.commands ?? {}).map((c) => c.usage))].join('\n');
+};
+
+/** The usage text of the project at `root` (its targets' commands; the core's alone when it names none). */
+const usageAt = (root: string): string => usage(loadProjectTargets(root).list);
 
 /** The command `name` a target adds, and its target; null when none does. */
 function targetCommand(name: string, list: readonly Target[]): TargetCommand | null {
@@ -2886,11 +2837,6 @@ function unitWarnings(spec: Spec, statuses: UnitStatus[]): Issue[] {
   return out;
 }
 
-/** The tla units whose `models` name `id`. */
-export function modelledBy(spec: Spec, id: string): string[] {
-  return [...spec.nodes.values()].filter((n) => n.models.includes(id)).map((n) => n.id).sort(cmp);
-}
-
 /**
  * Status notes about targets: the unit's target when it is not the default one (with what its
  * target adds), and every target's notes on it (which models abstract a unit, say).
@@ -2900,7 +2846,7 @@ function targetNotes(spec: Spec, id: string): string[] {
   if (!n) return [];
   const out: string[] = [];
   const own = targetNamed(spec, n.target);
-  const mine = own.statusNotes?.(n, spec);
+  const mine = own?.statusNotes?.(n, spec);
   if (n.target !== spec.defaultTarget) out.push(`target ${n.target}${mine?.target !== undefined ? `; ${mine.target}` : ''}`);
   for (const t of spec.targetList) out.push(...((t === own ? mine : t.statusNotes?.(n, spec))?.notes ?? []));
   return out;
@@ -3014,23 +2960,26 @@ const isAsyncCommand = (cmd: string, list: readonly Target[]): boolean => cmd ==
 export async function runAsync(argv: string[], cwd: string = process.cwd(), opts: { progress?: (line: string) => void; extra?: Record<string, unknown> } = {}): Promise<RunResult> {
   let root = DEFAULT_ROOT;
   let json = false;
+  let help = false;
   const rest: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? '';
     if (a === '--root') {
       const v = argv[++i];
-      if (v === undefined) return { code: 2, stdout: '', stderr: `--root needs a directory\n${usage()}\n` };
+      if (v === undefined) return { code: 2, stdout: '', stderr: `--root needs a directory\n${usageAt(root)}\n` };
       root = path.resolve(cwd, v);
     } else if (a.startsWith('--root=')) root = path.resolve(cwd, a.slice(7));
     else if (a === '--json') json = true;
-    else if (a === '-h' || a === '--help') return { code: 0, stdout: usage() + '\n', stderr: '' };
+    else if (a === '-h' || a === '--help') help = true;
     else rest.push(a);
   }
+  if (help) return { code: 0, stdout: usageAt(root) + '\n', stderr: '' };
   const at = rest.findIndex((a) => !a.startsWith('--'));
   const cmd = at < 0 ? undefined : rest[at];
   const project = loadProjectTargets(root).list;
   if (cmd === undefined || !isAsyncCommand(cmd, project)) return run(argv, cwd);
   if (!fs.existsSync(path.join(root, 'spec'))) return { code: 2, stdout: '', stderr: `no spec/ directory under ${root}\n` };
+  if (project.length === 0) return refuseNoTargets(cmd, loadSpec(root));
   const ctx: CommandContext = { root, json, cwd, args: rest.filter((_, i) => i !== at), progress: opts.progress ?? (() => undefined) };
   const own = targetCommand(cmd, project);
   if (own !== null) return own.run(ctx, opts.extra ?? {}, () => loadSpec(root), new Map());
@@ -3046,11 +2995,20 @@ export async function runAsync(argv: string[], cwd: string = process.cwd(), opts
   return (await import('./compare.ts')).compareCommand(ctx, opts.extra ?? {});
 }
 
+/** Commands that read or run units: they need the project's targets. */
+const NEEDS_TARGETS = ['check', 'lock', 'plan', 'redfirst', 'recheck', 'trace', 'impact', 'mutate', 'compare'];
+
+/** The refusal of a command that needs targets, in a project whose config names none: the graph errors, then why. */
+function refuseNoTargets(cmd: string, spec: Spec): RunResult {
+  return { code: 1, stdout: '', stderr: [...spec.errors.map((e) => fmtIssue('error', e)), `${cmd}: ${NO_TARGETS}`].join('\n') + '\n' };
+}
+
 export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   const out: string[] = [];
   const err: string[] = [];
   let root = DEFAULT_ROOT;
   let json = false;
+  let help = false;
   const pos: string[] = [];
   const flags = new Set<string>();
   const options = new Map<string, string>();
@@ -3060,34 +3018,36 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const a = argv[i] ?? '';
     if (a === '--root') {
       const v = argv[++i];
-      if (v === undefined) return { code: 2, stdout: '', stderr: `--root needs a directory\n${usage()}\n` };
+      if (v === undefined) return { code: 2, stdout: '', stderr: `--root needs a directory\n${usageAt(root)}\n` };
       root = path.resolve(cwd, v);
     } else if (a.startsWith('--root=')) root = path.resolve(cwd, a.slice(7));
     else if (a === '--json') json = true;
-    else if (a === '-h' || a === '--help') return { code: 0, stdout: usage() + '\n', stderr: '' };
+    else if (a === '-h' || a === '--help') help = true;
     else if (VALUE_OPTIONS.includes(a.split('=')[0] ?? '')) {
       // An option with a value: `--name <value>` or `--name=<value>`.
       const [name = '', ...eq] = a.split('=');
       const v = eq.length > 0 ? eq.join('=') : argv[++i];
-      if (v === undefined) return { code: 2, stdout: '', stderr: `${name} needs a value\n${usage()}\n` };
+      if (v === undefined) return { code: 2, stdout: '', stderr: `${name} needs a value\n${usageAt(root)}\n` };
       flags.add(name);
       options.set(name, v);
       multi.set(name, [...(multi.get(name) ?? []), v]);
     } else if (a.startsWith('--')) flags.add(a);
     else pos.push(a);
   }
+  if (help) return { code: 0, stdout: usageAt(root) + '\n', stderr: '' };
   const [cmd, ...args] = pos;
   const project = loadProjectTargets(root).list;
   if (cmd !== undefined && isAsyncCommand(cmd, project)) return { code: 2, stdout: '', stderr: `'${cmd}' runs its processes in parallel: call runAsync (the CLI does)\n` };
   const badFlags = [...flags].filter((f) => !commandFlags(cmd ?? '', project).includes(f));
-  if (badFlags.length > 0) return { code: 2, stdout: '', stderr: `unknown option ${badFlags.join(', ')} for '${cmd ?? ''}'\n${usage()}\n` };
+  if (badFlags.length > 0) return { code: 2, stdout: '', stderr: `unknown option ${badFlags.join(', ')} for '${cmd ?? ''}'\n${usage(project)}\n` };
   const done = (code: number): RunResult => ({ code, stdout: out.length ? out.join('\n') + '\n' : '', stderr: err.length ? err.join('\n') + '\n' : '' });
-  if (cmd === undefined) return { code: 2, stdout: '', stderr: usage() + '\n' };
+  if (cmd === undefined) return { code: 2, stdout: '', stderr: usage(project) + '\n' };
   if (!fs.existsSync(path.join(root, 'spec'))) return { code: 2, stdout: '', stderr: `no spec/ directory under ${root}\n` };
   const spec = loadSpec(root);
+  if (spec.targetList.length === 0 && NEEDS_TARGETS.includes(cmd)) return refuseNoTargets(cmd, spec);
 
   if (cmd === 'status') {
-    if (args.length > 0) return { code: 2, stdout: '', stderr: usage() + '\n' };
+    if (args.length > 0) return { code: 2, stdout: '', stderr: usage(project) + '\n' };
     const ids = [...spec.nodes.keys()].sort(cmp);
     const statuses = ids.flatMap((id) => {
       const n = spec.nodes.get(id);
@@ -3098,7 +3058,9 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       out.push(JSON.stringify({
         nodes: statuses.map((s) => {
           const n = spec.nodes.get(s.id);
-          return { ...s, world: n?.world ?? 'closed', target: n?.target ?? spec.defaultTarget, models: n?.models ?? [], modelledBy: modelledBy(spec, s.id), checkedOnly: n?.checkedOnly ?? [], depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0, requirementIds: n?.requirements.map((r) => r.id) ?? [] };
+          // Each target may add fields of its own, after `target`.
+          const fields = n === undefined ? {} : Object.assign({}, ...spec.targetList.map((t) => t.statusFields?.(n, spec) ?? {}));
+          return { ...s, world: n?.world ?? 'closed', target: n?.target ?? spec.defaultTarget, ...fields, depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0, requirementIds: n?.requirements.map((r) => r.id) ?? [] };
         }),
         constraints: [...spec.constraints.values()].map((c) => ({ id: c.id, scope: c.scope, targets: c.targets, hash: c.hash, requirements: c.requirements.map((r) => r.id) })),
         order: spec.order,
@@ -3249,6 +3211,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       const st = unitStatus(spec, node);
       const bodyChanged = prev.nodeHash !== node.hash;
       changes = nodeChanges(node, prev);
+      /** Check files that may be added after the red-first run (the unit's target's killing tests). */
+      const added = ownTarget(spec, id).addedChecks ?? { allows: () => false, files: '', added: 'check files added' };
       const t = spec.selective;
       /** The red-first record for the node as it stands, or the refusal. */
       const currentRedFirst = (gap: string): RedFirst | RunResult => {
@@ -3270,8 +3234,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         const rf = currentRedFirst('a clarification lock needs a red-first run of the checks as they stand that captures no changed requirement');
         if (!('changed' in rf)) return rf;
         if (rf.checkHash !== filesHash(root, id, 'check')) {
-          const since = checkFilesSince(root, id, rf.checkFiles ?? {});
-          return refuse(`the check files changed since the red-first run (${since.length > 0 ? since.join(', ') : 'adv- files added'}); run redfirst ${id} again`);
+          const since = checkFilesSince(root, id, rf.checkFiles ?? {}, added.allows);
+          return refuse(`the check files changed since the red-first run (${since.length > 0 ? since.join(', ') : added.added}); run redfirst ${id} again`);
         }
         const v = redFirstVerdict(rf);
         if (v !== 'not captured') {
@@ -3294,9 +3258,9 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
           const v = redFirstVerdict(rf);
           if (v !== 'captured') return refuse(`the red-first run was '${v}', not 'captured' (gen/${id}/redfirst.json)`);
           // The checks that pass now must be the checks that failed on the old code, plus any
-          // adv- tests that close mutation gaps found since.
-          const since = checkFilesSince(root, id, rf.checkFiles ?? {});
-          if (since.length > 0) return refuse(`the check files differ from the ones the red-first run ran: ${since.join(', ')}; after it only adv-*.test.ts files may be added. Put the checks back, or run redfirst ${id} again on the old code`);
+          // tests that close mutation gaps found since (the target's addedChecks).
+          const since = checkFilesSince(root, id, rf.checkFiles ?? {}, added.allows);
+          if (since.length > 0) return refuse(`the check files differ from the ones the red-first run ran: ${since.join(', ')}; after it ${added.files !== '' ? `only ${added.files} may be added` : 'no check file may be added'}. Put the checks back, or run redfirst ${id} again on the old code`);
           if (rf.acceptedErrored !== null) {
             acceptedLines.push(
               `red-first errored tests accepted as failing: ${rf.acceptedErrored}`,
@@ -3334,7 +3298,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         }
         // Mutation of the changed lines: red-first showed the new checks reject the old code; this
         // shows they reject near-misses of the new code. Refused, unlike the warnings below.
-        const target = targetOf(spec, id);
+        const target = ownTarget(spec, id);
         if (target.tree !== undefined && target.mutation !== undefined) {
           const gate = changedMutationGate(spec, id, prev);
           if ('refusal' in gate) return refuse(gate.refusal);
@@ -3375,7 +3339,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       out.push(`warning: ${id}: ${changedFraction(changes)} (warn at ${pct(spec.selective.warnChanged)}, refused above ${pct(spec.selective.maxChanged)}); regenerate it fully`);
     }
     // Evidence of the mutation run and of the comparison with the previous generation: warned, never refused.
-    if (targetOf(spec, id).mutation !== undefined) for (const w of evidenceWarnings(spec, id, !selective && !clarification)) err.push(`warning: ${w}`);
+    if (ownTarget(spec, id).mutation !== undefined) for (const w of evidenceWarnings(spec, id, !selective && !clarification)) err.push(`warning: ${w}`);
     out.push(...dependantsToRecheck(spec, id));
     // The dependants' checks run against the code just locked: a dependency's code can change
     // under an unchanged node and contract (a regeneration), which no hash a dependant records shows.
@@ -3597,7 +3561,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const notChanged = Object.keys(reasons).filter((x) => !p.changes?.ids.includes(x));
     if (notChanged.length > 0) return refuse(`--uncaptured names ${notChanged.join(', ')}, not ${notChanged.length === 1 ? 'a changed requirement' : 'changed requirements'} (changed: ${p.changes.ids.join(', ') || 'none'})`);
     const checkFiles = checkFileHashes(root, id);
-    const run = targetOf(spec, id).runChecks(unitView(spec, id));
+    const run = ownTarget(spec, id).runChecks(unitView(spec, id));
     const tests = { ok: run.ok && run.results.every((x) => x.outcome === 'pass' || x.outcome === 'skipped'), message: run.message, tests: run.counts.tests, pass: run.counts.pass, fail: run.counts.fail };
     if (run.stopped !== null) return refuse(`the tests did not run: ${tests.message}`);
     const all = failuresOf(run.results);
@@ -3711,7 +3675,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         out.push(`${r.id}  (${r.ownerKind} ${r.owner}, ${r.file}:${r.line})`);
         out.push(`  ${r.text}`);
         if (r.ownerKind === 'behaviour') for (const n of targetNotes(spec, r.owner)) out.push(`  ${n}`);
-        if (spec.nodes.get(r.owner)?.checkedOnly.includes(r.id) === true) out.push('  checked-only: a guarantee the model\'s checks verify; the model does not cite it');
+        const owner = spec.nodes.get(r.owner);
+        if (owner !== undefined) for (const l of targetNamed(spec, owner.target)?.traceNotes?.(owner, r.id, spec) ?? []) out.push(`  ${l}`);
       } else {
         out.push(`${arg}: not a requirement ID in the spec`);
       }
@@ -3846,13 +3811,13 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     return done(0);
   }
 
-  return { code: 2, stdout: '', stderr: `unknown command '${cmd}'\n${usage()}\n` };
+  return { code: 2, stdout: '', stderr: `unknown command '${cmd}'\n${usage(project)}\n` };
 }
 
 const invokedPath = process.argv[1];
 if (invokedPath !== undefined && fs.existsSync(invokedPath) && fs.realpathSync(invokedPath) === fs.realpathSync(fileURLToPath(import.meta.url))) {
-  // Not a top-level await, and not before this module has finished evaluating: mutate.ts,
-  // compare.ts and the target modules spec/config.json names (loaded with require) import it.
+  // Not a top-level await, and not before this module has finished evaluating: mutate.ts and
+  // compare.ts import it.
   setImmediate(() => void runAsync(process.argv.slice(2), process.cwd(), { progress: (line) => process.stderr.write(`${line}\n`) }).then((r) => {
     process.stdout.write(r.stdout);
     process.stderr.write(r.stderr);

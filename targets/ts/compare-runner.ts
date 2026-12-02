@@ -4,7 +4,7 @@
 
 import * as fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { cmp } from '../specgraph.ts';
+import { cmp } from './host.ts';
 
 export const SELF = fileURLToPath(import.meta.url);
 

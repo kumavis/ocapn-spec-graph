@@ -28,29 +28,20 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { renderSpaceTime } from './spacetime.ts';
-import {
-  type BatchJob,
-  type BehaviourNode,
-  type BatchResult,
-  type Citation,
-  type ClassifiedFailure,
-  type CommandContext,
-  type FileAnalysis,
-  type Finding,
-    type RunResult,
-  type Spec,
-  type TestRun,
-  cmp,
-  firstLine,
-  isPlainObject,
-  listFiles,
-  parseFlowMapping,
-  relTo,
-  runSupervisedBatch,
-  unitDirOf,
-  unitFiles,
-} from '../specgraph.ts';
-import type { CheckResult, ChecksRun } from '../target-api.ts';
+import type { BatchJob, BatchResult, BehaviourNode, CheckResult, ChecksRun, Citation, ClassifiedFailure, CommandContext, FileAnalysis, Finding, RunResult, Spec, TestRun } from '../../workflow/tools/target-api.ts';
+import { cmp, firstLine, isPlainObject, listFiles, ownName, parseFlowMapping, relTo, runSupervisedBatch, unitDirOf, unitFiles } from './host.ts';
+
+/** A node's `models:` (read by tlaReadNodeKeys on every node). */
+export const modelsOf = (n: BehaviourNode): string[] => (n.keys.get('models') as string[] | undefined) ?? []; // narrow: tlaReadNodeKeys sets a string[]
+/** A node's `checked-only:`. */
+export const checkedOnlyOf = (n: BehaviourNode): string[] => (n.keys.get('checked-only') as string[] | undefined) ?? []; // narrow: tlaReadNodeKeys sets a string[]
+/** A node's `diagram:`, or the default. */
+export const diagramOf_ = (n: BehaviourNode | undefined): { history: string; processes: string[]; flowFromLabel: string | null } =>
+  (n?.keys.get('diagram') as { history: string; processes: string[]; flowFromLabel: string | null } | undefined) ?? { history: 'history', processes: [], flowFromLabel: null }; // narrow: tlaReadNodeKeys sets this shape
+/** Whether a node is of this target (by the name the project's config gives it). */
+const isModel = (n: { target: string }): boolean => n.target === ownName();
+/** The project's settings of this target (spec/config.json under its name), or the defaults. */
+export const tlaConfigOf = (spec: Spec): TlaConfig => (spec.targetConfig.get(ownName()) as TlaConfig | undefined) ?? DEFAULT_TLA_CONFIG; // narrow: tlaLoadConfig returns a TlaConfig
 
 /** A tla unit's run in its own shape (its tests read it): the record, and the failing checks classified. */
 export interface TlaRun {
@@ -117,33 +108,33 @@ export function tlaReadNodeKeys(fm: ReadonlyMap<string, string | string[]>, repo
 
 /** `models` names code units, `checked-only` the node's own requirements (checked on every node, as `models` is read on every node). */
 export function tlaValidateNode(n: BehaviourNode, spec: Spec, report: (message: string) => void): void {
-  for (const m of n.models) {
+  for (const m of modelsOf(n)) {
     const mn = spec.nodes.get(m);
     if (!mn) report(`'models' names '${m}', which is not a behaviour node`);
-    else if (mn.target === 'tla') report(`'models' names '${m}', a tla unit: a model abstracts the behaviour of code units`);
+    else if (isModel(mn)) report(`'models' names '${m}', a tla unit: a model abstracts the behaviour of code units`);
   }
   const own = new Set(n.requirements.map((r) => r.id));
-  for (const x of n.checkedOnly) {
+  for (const x of checkedOnlyOf(n)) {
     if (!own.has(x)) report(`'checked-only' names '${x}', which is not a requirement of this node`);
   }
 }
 
 /** A model and code are linked through the spec, never by a dependency: in either direction. */
 export function tlaDependencyError(dependant: BehaviourNode, dependency: BehaviourNode): string | null {
-  if (dependant.target === 'tla') return `depends on '${dependency.id}', a ${dependency.target} unit: a tla unit may depend on tla units only (a model and code are linked through the spec)`;
-  if (dependency.target === 'tla') return `depends on '${dependency.id}', a tla unit: a ${dependant.target} unit may not depend on a model (they are linked through the spec)`;
+  if (isModel(dependant)) return `depends on '${dependency.id}', a ${dependency.target} unit: a tla unit may depend on tla units only (a model and code are linked through the spec)`;
+  if (isModel(dependency)) return `depends on '${dependency.id}', a tla unit: a ${dependant.target} unit may not depend on a model (they are linked through the spec)`;
   return null;
 }
 
 /** The tla units whose `models` name `id`. */
 export function modelledBy(spec: Spec, id: string): string[] {
-  return [...spec.nodes.values()].filter((n) => n.models.includes(id)).map((n) => n.id).sort(cmp);
+  return [...spec.nodes.values()].filter((n) => modelsOf(n).includes(id)).map((n) => n.id).sort(cmp);
 }
 
 /** Status notes: what a model abstracts (on the target note of a tla node), and which models abstract a unit. */
 export function tlaStatusNotes(n: BehaviourNode, spec: Spec): { target?: string; notes: string[] } {
   const by = modelledBy(spec, n.id);
-  return { ...(n.target === 'tla' && n.models.length > 0 ? { target: `models ${n.models.join(', ')}` } : {}), notes: by.length > 0 ? [`modelled by ${by.join(', ')} (target tla)`] : [] };
+  return { ...(isModel(n) && modelsOf(n).length > 0 ? { target: `models ${modelsOf(n).join(', ')}` } : {}), notes: by.length > 0 ? [`modelled by ${by.join(', ')} (target tla)`] : [] };
 }
 
 // ---------------------------------------------------------------------------
@@ -232,7 +223,7 @@ export function javaVersion(java: string): string | null {
 
 /** The java and jar a tla unit's checks run with, or why they cannot run (naming fetch-tools). */
 export function resolveTools(spec: Spec): { java: string; jar: string; javaOptions: string[] } | { error: string } {
-  const c = spec.tla;
+  const c = tlaConfigOf(spec);
   const jar = c.jar ?? defaultJarPath(spec.root);
   const shown = relTo(spec.root, jar).startsWith('..') ? jar : relTo(spec.root, jar);
   if (!fs.existsSync(jar)) {
@@ -895,7 +886,7 @@ export function tlaFindings(spec: Spec, id: string, info: TlaUnitInfo = readTlaU
       else for (const x of c.ids) cited.add(x);
     }
   }
-  const checkedOnly = new Set(node?.checkedOnly ?? []);
+  const checkedOnly = new Set(node !== undefined ? checkedOnlyOf(node) : []);
   const verified = new Set<string>();
   for (const c of info.list) {
     for (const x of c.ids) {
@@ -1268,7 +1259,7 @@ export function runTlaChecks(spec: Spec, id: string): TlaRun {
   if (info.cfgs.length === 0) return notRun('no check/*.cfg files');
   const tools = resolveTools(spec);
   if ('error' in tools) return notRun(`could not run tests: ${tools.error}`);
-  const c = spec.tla;
+  const c = tlaConfigOf(spec);
   const timeoutMs = c.timeoutSeconds * 1000;
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'specgraph-tla-'));
   try {
@@ -1403,7 +1394,7 @@ export function runTlaChecks(spec: Spec, id: string): TlaRun {
       writeIfChanged(path.join(tracesDir, `${base}.json`), JSON.stringify(st.traceData, null, 2) + '\n');
       keep.add(`${base}.json`);
       st.result.trace = `traces/${base}.json`;
-      const svg = diagramOf(id, st.check.cfg.stem, st.check.property ?? 'deadlock', st.traceData, node?.diagram ?? { history: 'history', processes: [], flowFromLabel: null }, st.check.cfg.bound, st.check.expectViolation);
+      const svg = diagramOf(id, st.check.cfg.stem, st.check.property ?? 'deadlock', st.traceData, diagramOf_(node), st.check.cfg.bound, st.check.expectViolation);
       if (typeof svg === 'string') {
         writeIfChanged(path.join(tracesDir, `${base}.svg`), svg);
         keep.add(`${base}.svg`);
@@ -1509,7 +1500,7 @@ export function diagramCommand(spec: Spec, id: string, files: string[], outDir: 
   const out: string[] = [];
   const err: string[] = [];
   if (!node) return { code: 1, out, err: [`diagram: no behaviour node '${id}'`], json: { ok: false } };
-  if (node.target !== 'tla') return { code: 2, out, err: [`diagram: ${id} has target ${node.target}; diagrams are drawn from the traces of a tla unit`], json: { ok: false } };
+  if (!isModel(node)) return { code: 2, out, err: [`diagram: ${id} has target ${node.target}; diagrams are drawn from the traces of a tla unit`], json: { ok: false } };
   const tracesDir = path.join(unitDirOf(spec.root, id), 'traces');
   // A trace named relative to the working directory, or else to the project root.
   const resolve = (f: string): string => [path.resolve(cwd, f), path.resolve(spec.root, f)].find((p) => fs.existsSync(p)) ?? path.resolve(cwd, f);
@@ -1541,7 +1532,7 @@ export function diagramCommand(spec: Spec, id: string, files: string[], outDir: 
     const prop = dot > 0 ? base.slice(dot + 1) : '?';
     const cfg = cfgs.get(cfgName);
     const expected = cfg !== undefined && (prop === 'deadlock' ? cfg.expects.some((e) => e.kind === 'deadlock') : cfg.expects.some((e) => e.kind === 'violation' && e.name === prop));
-    const svg = diagramOf(id, cfgName, prop, states, node.diagram, cfg?.bound ?? null, expected);
+    const svg = diagramOf(id, cfgName, prop, states, diagramOf_(node), cfg?.bound ?? null, expected);
     if (typeof svg !== 'string') {
       err.push(`diagram: ${shown}: ${svg.error}`);
       continue;

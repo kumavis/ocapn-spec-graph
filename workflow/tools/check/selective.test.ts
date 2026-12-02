@@ -2,10 +2,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_SELECTIVE, readLock } from '../specgraph.ts';
-import { type Fixture, gitCommitAll, makeFixture, mutateChanged } from './fixture.ts';
+import { type Fixture, gitCommitAll, mutateChanged } from './fixture.ts';
+import { makeTextFixture as makeFixture, textConfig } from './text-fixture.ts';
 
-/** beta promises 2x, computed with alpha's add: when add changes behind its contract, beta's code is what must change. */
+/**
+ * beta promises 2x, computed with alpha's add: when add changes behind its contract, beta's code
+ * is what must change. beta's text restates alpha's add, and its check needs the two to agree.
+ */
 const BETA_2X = {
+  'gen/beta/main.txt': 'uses add of alpha\nadd returns a + b\n\nreq: BETA-DBL-1\ndouble returns add(x, x)\n',
+  'gen/beta/check/double.checks': 'BETA-DBL-1, TXT-1: agrees add returns\n',
   'spec/nodes/beta.md': `---
 id: beta
 kind: behaviour
@@ -54,14 +60,13 @@ async function readyForSelective(f: Fixture): Promise<void> {
   gitCommitAll(f, 'locked');
   const k = Number(/plus (\d+)\./.exec(f.read('spec/nodes/alpha.md'))?.[1] ?? '0') + 1;
   f.write('spec/nodes/alpha.md', f.read('spec/nodes/alpha.md').replace(/- \*\*ALPHA-ADD-1\*\* .*\n/, `- **ALPHA-ADD-1** \`add(a, b)\` returns the sum of a and b plus ${k}.\n`));
-  f.write('gen/alpha/add.ts', `// req: ALPHA-ADD-1, ALPHA-ADD-2\nexport function add(a: number, b: number): number {\n  return a + b + ${k};\n}\n`);
-  f.write('gen/alpha/check/add.test.ts', f.read('gen/alpha/check/add.test.ts').replace(/assert\.equal\(add\(2, 3\), \d+\);/, `assert.equal(add(2, 3), ${5 + k});`));
+  f.write('gen/alpha/add.txt', `req: ALPHA-ADD-1, ALPHA-ADD-2\nadd returns a + b + ${k}\n`);
   const l = f.run('lock', 'alpha');
   assert.equal(l.code, 1, 'the lock is written; beta fails against it');
   assert.match(l.stderr, /lock written, but the checks of 1 dependant of alpha fail against it: beta/);
   assert.equal(f.run('recheck', 'beta').code, 1);
   assert.ok(f.exists('gen/beta/recheck.json'));
-  f.write('gen/beta/index.ts', f.read('gen/beta/index.ts').replace(/return add\(x, x\).*;/, `return add(x, x) - ${k};`));
+  f.write('gen/beta/main.txt', f.read('gen/beta/main.txt').replace(/^add returns .*$/m, `add returns a + b + ${k}`));
   const r = await mutateChanged(f, 'beta');
   assert.equal(r.code, 0, r.stdout + r.stderr);
 }
@@ -121,9 +126,9 @@ test('selective: --selective refuses when nothing the unit was locked against ch
     assert.match(r.stderr, /refusing to lock alpha --selective: nothing it was locked against changed \(it is fresh\): a selective lock follows a captured red-first run \(redfirst alpha\) after a node edit, or a failing recheck \(recheck alpha\) after a constraint change/);
     assert.equal(f.read('gen/alpha/lock.json'), before);
     // a hand edit does not change that (the unit is in drift)
-    f.edit('gen/alpha/add.ts', 'return a + b;', 'return b + a;');
+    f.edit('gen/alpha/add.txt', 'add returns a + b', 'add returns a + b, always');
     assert.match(f.run('lock', '--selective', 'alpha').stderr, /nothing it was locked against changed \(it is drift\)/);
-    f.edit('gen/alpha/add.ts', 'return b + a;', 'return a + b;');
+    f.edit('gen/alpha/add.txt', 'add returns a + b, always', 'add returns a + b');
     // a dependant whose dependency's contract changed is rechecked, never patched
     f.edit('spec/nodes/alpha.md', '`add` never throws.', '`add` never throws, ever.');
     assert.equal(f.run('lock', 'alpha').code, 0);
@@ -198,7 +203,7 @@ test('selective: spec/config.json overrides the thresholds', async () => {
       setPatches(f, 'beta', 2);
       assert.match(f.run('lock', '--selective', 'beta').stderr, /selective patch 3 .*\(maxPatches 2\)/);
     },
-    { 'spec/config.json': JSON.stringify({ selective: { warnPatches: 1, maxPatches: 2, maxChanged: 0.5 } }) },
+    { 'spec/config.json': textConfig(['text'], { selective: { warnPatches: 1, maxPatches: 2, maxChanged: 0.5 } }) },
   );
 });
 

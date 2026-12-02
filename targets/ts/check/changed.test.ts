@@ -1,11 +1,12 @@
 // Mutation of the changed lines (mutate --changed) and the gate it gives lock --selective:
 // changed-line detection, the changed set and its record in mutation.json, the report, the
 // refusals of lock --selective and what it prints; and the selective path end to end.
+import './host.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { changedLines, changedMutants, mutantSpan, parseDiffLines, type Mutant } from '../mutate.ts';
-import { implSources, unitMutants } from '../ts/mutants.ts';
-import { readLock } from '../specgraph.ts';
+import { changedLines, changedMutants, mutantSpan, parseDiffLines, type Mutant } from '../../../workflow/tools/mutate.ts';
+import { implSources, unitMutants } from '../mutants.ts';
+import { readLock } from '../../../workflow/tools/specgraph.ts';
 import { ALPHA5_FILES, type Fixture, gitCommitAll, gitIn, makeFixture, mutateChanged, runIn, settled } from './fixture.ts';
 
 // ---------------------------------------------------------------------------

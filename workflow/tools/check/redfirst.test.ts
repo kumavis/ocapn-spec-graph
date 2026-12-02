@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkFileHashes, filesHash, loadSpec, readLock } from '../specgraph.ts';
-import { ALPHA5_FILES, type Fixture, gitCommitAll, makeFixture, mutateChanged, runIn } from './fixture.ts';
+import { type Fixture, gitCommitAll, mutateChanged, runIn } from './fixture.ts';
+import { TEXT_ALPHA5_FILES as ALPHA5_FILES, makeTextFixture as makeFixture } from './text-fixture.ts';
 
 function withLocked(fn: (f: Fixture) => void, files: Record<string, string> = {}): void {
   const f = makeFixture({ ...ALPHA5_FILES, ...files });
@@ -42,9 +43,9 @@ const statusOf = (f: Fixture, id = 'alpha') => JSON.parse(f.run('status', '--jso
 /** A behaviour change of ALPHA-MUL-1 in the node. */
 const editMulReq = (f: Fixture): void => f.edit('spec/nodes/alpha.md', 'returns the product of a and b.', 'returns the product of a and b, truncated toward zero (`Math.trunc`).');
 /** The regenerated ALPHA-MUL-1 check: tells old from new (fails on the old code). */
-const editMulTest = (f: Fixture): void => f.edit('gen/alpha/check/more.test.ts', 'assert.equal(mul(2, 3), 6);', 'assert.equal(mul(2, 3), 6);\n  assert.equal(mul(1.5, 3), 4);');
+const editMulTest = (f: Fixture): void => f.edit('gen/alpha/check/more.checks', 'ALPHA-MUL-1: contains a * b', 'ALPHA-MUL-1: contains Math.trunc(a * b)');
 /** The regenerated code citing ALPHA-MUL-1. */
-const editMulCode = (f: Fixture): void => f.edit('gen/alpha/mul.ts', 'return a * b;', 'return Math.trunc(a * b);');
+const editMulCode = (f: Fixture): void => f.edit('gen/alpha/mul.txt', 'mul returns a * b', 'mul returns Math.trunc(a * b)');
 
 function setGeneration(f: Fixture, g: { patches: number; changed: string[] }): void {
   const lock = JSON.parse(f.read('gen/alpha/lock.json'));
@@ -60,7 +61,7 @@ test('redfirst: captured — the exact redfirst.json, the verdict and the next s
     assert.equal(r.code, 0, r.stderr);
     assert.equal(r.stdout, [
       'redfirst alpha: 5/6 passed, 1 failed on the old code; changed: ALPHA-MUL-1',
-      '  FAIL  ALPHA-MUL-1: multiplies  (gen/alpha/check/more.test.ts)',
+      '  FAIL  ALPHA-MUL-1: contains Math.trunc(a * b)  (gen/alpha/check/more.checks)',
       'wrote gen/alpha/redfirst.json',
       'verdict: captured — ALPHA-MUL-1 is captured by failing tests',
       'next: regenerate the code citing ALPHA-MUL-1 (briefs/selective-code.md, given the failing test names above), then: lock --selective alpha',
@@ -69,7 +70,7 @@ test('redfirst: captured — the exact redfirst.json, the verdict and the next s
     assert.deepEqual(JSON.parse(f.read('gen/alpha/redfirst.json')), {
       nodeHash: nodeHash(f),
       changed: ['ALPHA-MUL-1'],
-      failing: [{ name: 'ALPHA-MUL-1: multiplies', file: 'gen/alpha/check/more.test.ts', ids: ['ALPHA-MUL-1'] }],
+      failing: [{ name: 'ALPHA-MUL-1: contains Math.trunc(a * b)', file: 'gen/alpha/check/more.checks', ids: ['ALPHA-MUL-1'] }],
       errored: [],
       acceptedErrored: null,
       captured: ['ALPHA-MUL-1'],
@@ -84,24 +85,23 @@ test('redfirst: captured — the exact redfirst.json, the verdict and the next s
   });
 });
 
-test('redfirst: partly captured — a changed ID no failing test captures is not passed without a recorded reason; subtests count for their parent', () => {
+test('redfirst: partly captured — a changed ID no failing test captures is not passed without a recorded reason', () => {
   withLocked((f) => {
     editMulReq(f);
     f.edit('spec/nodes/alpha.md', 'returns the negation of x.', 'returns the negation of x, written -x.');
-    // ALPHA-MUL-1's failure is in a subtest of a test that cites it in its own name
-    f.edit('gen/alpha/check/more.test.ts', "test('ALPHA-MUL-1: multiplies', () => {\n  assert.equal(mul(2, 3), 6);\n});", "test('ALPHA-MUL-1: multiplies', async (t) => {\n  await t.test('ALPHA-MUL-1: truncates', () => {\n    assert.equal(mul(1.5, 3), 4);\n  });\n});");
+    editMulTest(f);
     let r = f.run('redfirst', 'alpha');
     assert.equal(r.code, 1, r.stdout + r.stderr);
     assert.match(r.stdout, /verdict: partly captured — ALPHA-MUL-1 is captured by failing tests; not captured by any failing test: ALPHA-NEG-1\nnext: get a test that tells old from new written for ALPHA-NEG-1 and run redfirst alpha again; or, where a changed requirement needs none \(reworded only\), say why: redfirst alpha --uncaptured ALPHA-NEG-1="<reason>"\n$/);
     let rf = JSON.parse(f.read('gen/alpha/redfirst.json'));
     assert.deepEqual(rf.changed, ['ALPHA-MUL-1', 'ALPHA-NEG-1']);
-    assert.deepEqual(rf.failing, [{ name: 'ALPHA-MUL-1: multiplies', file: 'gen/alpha/check/more.test.ts', ids: ['ALPHA-MUL-1'] }]);
+    assert.deepEqual(rf.failing, [{ name: 'ALPHA-MUL-1: contains Math.trunc(a * b)', file: 'gen/alpha/check/more.checks', ids: ['ALPHA-MUL-1'] }]);
     assert.deepEqual(rf.captured, ['ALPHA-MUL-1']);
     assert.deepEqual(rf.uncapturedReasons, {});
     // the selective lock refuses it
-    f.edit('gen/alpha/mul.ts', 'return a * b;', 'return Math.trunc(a * b);');
+    editMulCode(f);
     assert.match(f.run('lock', '--selective', 'alpha').stderr, /the red-first run was 'partly captured', not 'captured'/);
-    f.edit('gen/alpha/mul.ts', 'return Math.trunc(a * b);', 'return a * b;');
+    f.edit('gen/alpha/mul.txt', 'mul returns Math.trunc(a * b)', 'mul returns a * b');
     // a reason for the uncaptured ID, recorded: captured
     assert.equal(f.run('redfirst', 'alpha', '--uncaptured', 'ALPHA-NOPE-1=x').code, 1);
     assert.match(f.run('redfirst', 'alpha', '--uncaptured', 'ALPHA-NOPE-1=x').stderr, /--uncaptured names ALPHA-NOPE-1, not a changed requirement \(changed: ALPHA-MUL-1, ALPHA-NEG-1\)/);
@@ -129,22 +129,22 @@ test('redfirst: unrelated failures — a failing test cites none of the changed 
   withLocked((f) => {
     editMulReq(f);
     editMulTest(f);
-    f.edit('gen/alpha/check/add.test.ts', 'assert.equal(add(2, 3), 5);', 'assert.equal(add(2, 3), 6);');
+    f.edit('gen/alpha/check/add.checks', 'ALPHA-ADD-1: contains a + b', 'ALPHA-ADD-1: contains a - b');
     const r = f.run('redfirst', 'alpha');
     assert.equal(r.code, 1);
-    assert.match(r.stdout, / {2}FAIL {2}ALPHA-ADD-1: adds {2}\(gen\/alpha\/check\/add\.test\.ts\) {2}— cites none of the changed IDs\n/);
+    assert.match(r.stdout, / {2}FAIL {2}ALPHA-ADD-1: contains a - b {2}\(gen\/alpha\/check\/add\.checks\) {2}— cites none of the changed IDs\n/);
     assert.match(r.stdout, /verdict: unrelated failures — 1 failing test cites none of the changed IDs\nnext: the regenerated checks broke something, or the old code was already wrong; do not proceed selectively until that is explained\n$/);
     assert.deepEqual(JSON.parse(f.read('gen/alpha/redfirst.json')), {
       nodeHash: nodeHash(f),
       changed: ['ALPHA-MUL-1'],
       failing: [
-        { name: 'ALPHA-ADD-1: adds', file: 'gen/alpha/check/add.test.ts', ids: ['ALPHA-ADD-1'] },
-        { name: 'ALPHA-MUL-1: multiplies', file: 'gen/alpha/check/more.test.ts', ids: ['ALPHA-MUL-1'] },
+        { name: 'ALPHA-ADD-1: contains a - b', file: 'gen/alpha/check/add.checks', ids: ['ALPHA-ADD-1'] },
+        { name: 'ALPHA-MUL-1: contains Math.trunc(a * b)', file: 'gen/alpha/check/more.checks', ids: ['ALPHA-MUL-1'] },
       ],
       errored: [],
       acceptedErrored: null,
       captured: ['ALPHA-MUL-1'],
-      unrelatedFailures: ['ALPHA-ADD-1: adds'],
+      unrelatedFailures: ['ALPHA-ADD-1: contains a - b'],
       uncapturedReasons: {},
       ...checks(f),
     });
@@ -169,12 +169,12 @@ test('redfirst: refusals', () => {
     editMulReq(f);
     editMulTest(f);
     editMulCode(f);
-    f.write('gen/alpha/extra.ts', 'export const x = 1;\n');
+    f.write('gen/alpha/extra.txt', 'x is 1\n');
     r = f.run('redfirst', 'alpha');
     assert.equal(r.code, 1);
-    assert.match(r.stderr, /refusing to run redfirst alpha: implementation files differ from lock\.json: extra\.ts \(added\), mul\.ts \(modified\); the red-first run is of the new checks against the OLD code, before any code is regenerated/);
-    f.rm('gen/alpha/extra.ts');
-    f.edit('gen/alpha/mul.ts', 'return Math.trunc(a * b);', 'return a * b;');
+    assert.match(r.stderr, /refusing to run redfirst alpha: implementation files differ from lock\.json: extra\.txt \(added\), mul\.txt \(modified\); the red-first run is of the new checks against the OLD code, before any code is regenerated/);
+    f.rm('gen/alpha/extra.txt');
+    f.edit('gen/alpha/mul.txt', 'mul returns Math.trunc(a * b)', 'mul returns a * b');
     // past the thresholds the selective path is closed, but redfirst still runs: its record is
     // the evidence a clarification lock needs
     setGeneration(f, { patches: 1, changed: ['ALPHA-ADD-1', 'ALPHA-ADD-2'] });
@@ -237,14 +237,14 @@ test('lock --selective: the whole path — plan, redfirst, code, mutate --change
     assert.equal(r.code, 1);
     assert.match(r.stderr, /refusing to lock alpha --selective: no gen\/alpha\/mutation\.json: the changed lines have not been mutation-tested \(mutate alpha --changed\)/);
     // a mutation run before the code changed is stale
-    f.edit('gen/alpha/mul.ts', 'return Math.trunc(a * b);', 'return a * b;');
+    f.edit('gen/alpha/mul.txt', 'mul returns Math.trunc(a * b)', 'mul returns a * b');
     assert.equal((await mutateChanged(f, 'alpha')).code, 0);
     editMulCode(f);
     // the code changed since the mutation run
     assert.match(f.run('lock', '--selective', 'alpha').stderr, /refusing to lock alpha --selective: gen\/alpha\/mutation\.json is stale: the implementation changed since it was recorded \(mutate alpha --changed\)/);
     const m = await mutateChanged(f, 'alpha');
     assert.equal(m.code, 0, m.stdout + m.stderr);
-    assert.match(m.stdout, /changed lines against HEAD \([0-9a-f]{12}\): mul\.ts 3\n/);
+    assert.match(m.stdout, /changed lines against HEAD \([0-9a-f]{12}\): mul\.txt 2\n/);
     r = f.run('lock', '--selective', 'alpha');
     assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /^mutation of the changed lines \(against HEAD \([0-9a-f]{12}\)\): (the one changed-line mutant was|all \d+ changed-line mutants were) killed\n/);
@@ -267,7 +267,7 @@ test('lock --selective: the whole path — plan, redfirst, code, mutate --change
     assert.notEqual(after.requirements?.['ALPHA-MUL-1'], before.requirements?.['ALPHA-MUL-1']);
     assert.equal(after.requirements?.['ALPHA-NEG-1'], before.requirements?.['ALPHA-NEG-1']);
     assert.deepEqual(after.sections, before.sections);
-    assert.notEqual(after.files['mul.ts'], before.files['mul.ts']);
+    assert.notEqual(after.files['mul.txt'], before.files['mul.txt']);
     assert.equal(statusOf(f).status, 'fresh');
     // the contract did not change, the behaviour did: beta is rechecked, not stale-dep
     assert.equal(statusOf(f, 'beta').status, 'recheck');
@@ -278,11 +278,11 @@ test('lock --selective: the whole path — plan, redfirst, code, mutate --change
     // committed, as the coordinator commits after each lock: its changed lines are taken against it.
     gitCommitAll(f, 'patch 1');
     f.edit('spec/nodes/alpha.md', 'returns the negation of x.', 'returns the negation of x, and `neg(0)` is 0, not -0.');
-    f.edit('gen/alpha/check/more.test.ts', 'assert.equal(neg(2), -2);', 'assert.equal(neg(2), -2);\n  assert.equal(neg(0), 0);');
+    f.edit('gen/alpha/check/more.checks', 'ALPHA-NEG-1: contains -x\n', 'ALPHA-NEG-1: contains -x\nALPHA-NEG-1: contains 0 - x\n');
     assert.equal(f.run('redfirst', 'alpha').code, 0);
-    f.edit('gen/alpha/neg.ts', 'return -x;', 'return 0 - x;');
+    f.edit('gen/alpha/neg.txt', 'neg returns -x', 'neg returns -x, written 0 - x');
     assert.equal((await mutateChanged(f, 'alpha')).code, 0);
-    assert.deepEqual(JSON.parse(f.read('gen/alpha/mutation.json')).changed.lines, { 'neg.ts': [[3, 3]] });
+    assert.deepEqual(JSON.parse(f.read('gen/alpha/mutation.json')).changed.lines, { 'neg.txt': [[2, 2]] });
     r = f.run('lock', '--selective', 'alpha');
     assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /requirements changed since the last full lock: ALPHA-MUL-1, ALPHA-NEG-1 \(2 of 5\)/);
@@ -299,20 +299,20 @@ test('lock --selective: warns about changed implementation files that cite none 
     editMulTest(f);
     assert.equal(f.run('redfirst', 'alpha').code, 0);
     editMulCode(f);
-    f.edit('gen/alpha/add.ts', 'return a + b;', 'return b + a;');
-    f.write('gen/alpha/util.ts', 'export const one = 1;\n');
-    f.rm('gen/alpha/types.ts');
-    // the new file is changed wholly; nothing uses it, so its two num mutants survive until classed
+    f.edit('gen/alpha/add.txt', 'add returns a + b', 'add returns a + b, always');
+    f.write('gen/alpha/util.txt', 'one is 1\n');
+    f.rm('gen/alpha/types.txt');
+    // the new file is changed wholly; no check reads it, so its one mutant survives until classed
     let m = await mutateChanged(f, 'alpha');
     assert.equal(m.code, 1, m.stdout + m.stderr);
     const surv: { id: string; file: string }[] = JSON.parse(f.read('gen/alpha/mutation.json')).mutants.filter((y: { outcome: string }) => y.outcome === 'survived');
-    assert.deepEqual(surv.map((x) => x.file), ['util.ts', 'util.ts']);
-    m = await runIn(f, ['mutate', 'alpha', ...surv.flatMap((x) => ['--classify', `${x.id}=equivalent`, '--note', 'nothing uses util.ts'])]);
+    assert.deepEqual(surv.map((x) => x.file), ['util.txt']);
+    m = await runIn(f, ['mutate', 'alpha', ...surv.flatMap((x) => ['--classify', `${x.id}=equivalent`, '--note', 'nothing uses util.txt'])]);
     assert.equal(m.code, 0, m.stdout + m.stderr);
     const r = f.run('lock', '--selective', 'alpha');
     assert.equal(r.code, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, /warning: implementation files changed that cite none of the changed requirements \(ALPHA-MUL-1\): add\.ts \(modified\), types\.ts \(removed\), util\.ts \(added\)/);
-    assert.doesNotMatch(r.stdout, /mul\.ts/);
+    assert.match(r.stdout, /warning: implementation files changed that cite none of the changed requirements \(ALPHA-MUL-1\): add\.txt \(modified\), types\.txt \(removed\), util\.txt \(added\)/);
+    assert.doesNotMatch(r.stdout, /mul\.txt/);
   });
 });
 
@@ -327,7 +327,7 @@ test('lock --selective: refusals on a node edit', () => {
     assert.equal(r.code, 1);
     assert.match(r.stderr, /refusing to lock alpha --selective: no gen\/alpha\/redfirst\.json: run the regenerated checks against the old code first \(redfirst alpha\)/);
     // evidence recorded for another version of the node
-    f.write('gen/alpha/redfirst.json', JSON.stringify({ nodeHash: 'f'.repeat(64), changed: ['ALPHA-MUL-1'], failing: [{ name: 'ALPHA-MUL-1: multiplies', file: 'gen/alpha/check/more.test.ts', ids: ['ALPHA-MUL-1'] }], errored: [], acceptedErrored: null, captured: ['ALPHA-MUL-1'], unrelatedFailures: [] }));
+    f.write('gen/alpha/redfirst.json', JSON.stringify({ nodeHash: 'f'.repeat(64), changed: ['ALPHA-MUL-1'], failing: [{ name: 'ALPHA-MUL-1: multiplies', file: 'gen/alpha/check/more.checks', ids: ['ALPHA-MUL-1'] }], errored: [], acceptedErrored: null, captured: ['ALPHA-MUL-1'], unrelatedFailures: [] }));
     assert.match(f.run('lock', '--selective', 'alpha').stderr, /redfirst\.json was recorded for another version of the node \(it changed since\); run redfirst alpha again/);
     // evidence whose verdict is not captured
     f.write('gen/alpha/redfirst.json', JSON.stringify({ nodeHash: nodeHash(f), changed: ['ALPHA-MUL-1'], failing: [], errored: [], acceptedErrored: null, captured: [], unrelatedFailures: [], ...checks(f) }));
@@ -335,11 +335,11 @@ test('lock --selective: refusals on a node edit', () => {
     f.write('gen/alpha/redfirst.json', JSON.stringify({ nodeHash: nodeHash(f), changed: ['ALPHA-MUL-1'], failing: [{ name: 'x', file: '', ids: [] }], errored: [], acceptedErrored: null, captured: ['ALPHA-MUL-1'], unrelatedFailures: ['x'], ...checks(f) }));
     assert.match(f.run('lock', '--selective', 'alpha').stderr, /the red-first run was 'unrelated failures', not 'captured'/);
     // a record without the check files it ran (written before they were recorded) is refused
-    f.write('gen/alpha/redfirst.json', JSON.stringify({ nodeHash: nodeHash(f), changed: ['ALPHA-MUL-1'], failing: [{ name: 'ALPHA-MUL-1: multiplies', file: 'gen/alpha/check/more.test.ts', ids: ['ALPHA-MUL-1'] }], errored: [], acceptedErrored: null, captured: ['ALPHA-MUL-1'], unrelatedFailures: [] }));
+    f.write('gen/alpha/redfirst.json', JSON.stringify({ nodeHash: nodeHash(f), changed: ['ALPHA-MUL-1'], failing: [{ name: 'ALPHA-MUL-1: multiplies', file: 'gen/alpha/check/more.checks', ids: ['ALPHA-MUL-1'] }], errored: [], acceptedErrored: null, captured: ['ALPHA-MUL-1'], unrelatedFailures: [] }));
     assert.match(f.run('lock', '--selective', 'alpha').stderr, /redfirst\.json does not record the check files it ran; run redfirst alpha again/);
     // errored checks: refused like any verdict but captured
-    const capturedRf = { nodeHash: nodeHash(f), changed: ['ALPHA-MUL-1'], failing: [{ name: 'ALPHA-MUL-1: multiplies', file: 'gen/alpha/check/more.test.ts', ids: ['ALPHA-MUL-1'] }], captured: ['ALPHA-MUL-1'], unrelatedFailures: [], ...checks(f) };
-    f.write('gen/alpha/redfirst.json', JSON.stringify({ ...capturedRf, errored: [{ name: 'ALPHA-MUL-1: helper', file: 'gen/alpha/check/more.test.ts', ids: ['ALPHA-MUL-1'], error: 'boom' }], acceptedErrored: null }));
+    const capturedRf = { nodeHash: nodeHash(f), changed: ['ALPHA-MUL-1'], failing: [{ name: 'ALPHA-MUL-1: multiplies', file: 'gen/alpha/check/more.checks', ids: ['ALPHA-MUL-1'] }], captured: ['ALPHA-MUL-1'], unrelatedFailures: [], ...checks(f) };
+    f.write('gen/alpha/redfirst.json', JSON.stringify({ ...capturedRf, errored: [{ name: 'ALPHA-MUL-1: helper', file: 'gen/alpha/check/more.checks', ids: ['ALPHA-MUL-1'], error: 'boom' }], acceptedErrored: null }));
     assert.match(f.run('lock', '--selective', 'alpha').stderr, /the red-first run was 'errored checks', not 'captured'/);
     // a redfirst.json written before errored tests were told apart is not evidence
     f.write('gen/alpha/redfirst.json', JSON.stringify(capturedRf));
@@ -374,7 +374,7 @@ test('lock --clarification: text changed, no code changed; the generation is kep
     f.edit('spec/nodes/alpha.md', 'returns the negation of x.', 'returns the negation of x (`-x`).');
     f.edit('spec/nodes/alpha.md', 'Arithmetic on numbers.', 'Arithmetic on finite numbers.');
     // a check may be regenerated (here renamed) in a clarification
-    f.edit('gen/alpha/check/more.test.ts', "'ALPHA-NEG-1: negates'", "'ALPHA-NEG-1: negates a number'");
+    f.edit('gen/alpha/check/more.checks', 'ALPHA-NEG-1: contains -x', 'ALPHA-NEG-1: contains neg returns -x');
     assert.equal(JSON.parse(f.run('plan', 'alpha', '--json').stdout).verdict, 'selective');
     // the red-first run of the checks as they stand: nothing captured
     assert.match(f.run('redfirst', 'alpha').stdout, /verdict: not captured/);
@@ -386,7 +386,7 @@ test('lock --clarification: text changed, no code changed; the generation is kep
     assert.notEqual(after.requirements?.['ALPHA-NEG-1'], before.requirements?.['ALPHA-NEG-1']);
     assert.notEqual(after.sections?.other, before.sections?.other);
     assert.equal(after.nodeHash, nodeHash(f));
-    assert.notEqual(after.files['check/more.test.ts'], before.files['check/more.test.ts']);
+    assert.notEqual(after.files['check/more.checks'], before.files['check/more.checks']);
     assert.equal(statusOf(f).status, 'fresh');
     // a whitespace-only edit is a clarification too
     f.edit('spec/nodes/alpha.md', 'Arithmetic on finite numbers.', 'Arithmetic on finite numbers.   ');
@@ -404,32 +404,32 @@ test('lock --clarification: refusals', () => {
     assert.match(r.stderr, /refusing to lock alpha --clarification: it is fresh, not stale-body: a clarification lock follows an edit of the node/);
     f.edit('spec/nodes/alpha.md', 'returns the negation of x.', 'returns the negation of x (`-x`).');
     // an implementation file changed
-    f.edit('gen/alpha/neg.ts', 'return -x;', 'return 0 - x;');
+    f.edit('gen/alpha/neg.txt', 'neg returns -x', 'neg returns -x, written 0 - x');
     r = f.run('lock', '--clarification', 'alpha');
-    assert.match(r.stderr, /refusing to lock alpha --clarification: implementation files differ from lock\.json, so this is not a clarification: neg\.ts \(modified\); a code change takes redfirst and lock --selective, or a full lock/);
-    f.edit('gen/alpha/neg.ts', 'return 0 - x;', 'return -x;');
+    assert.match(r.stderr, /refusing to lock alpha --clarification: implementation files differ from lock\.json, so this is not a clarification: neg\.txt \(modified\); a code change takes redfirst and lock --selective, or a full lock/);
+    f.edit('gen/alpha/neg.txt', 'neg returns -x, written 0 - x', 'neg returns -x');
     // no red-first run
     r = f.run('lock', '--clarification', 'alpha');
     assert.equal(r.stderr, 'refusing to lock alpha --clarification: no gen/alpha/redfirst.json: a clarification lock needs a red-first run of the checks as they stand that captures no changed requirement (redfirst alpha)\n');
     // a red-first run that captures the changed requirement: behaviour changed after all
-    f.edit('gen/alpha/check/more.test.ts', 'assert.equal(neg(2), -2);', 'assert.equal(neg(2), 2);');
+    f.edit('gen/alpha/check/more.checks', 'ALPHA-NEG-1: contains -x', 'ALPHA-NEG-1: lacks -x');
     assert.match(f.run('redfirst', 'alpha').stdout, /verdict: captured/);
     r = f.run('lock', '--clarification', 'alpha');
     assert.equal(r.code, 1);
     assert.equal(r.stderr, "refusing to lock alpha --clarification: the red-first run was 'captured', not 'not captured' (gen/alpha/redfirst.json): a failing test captures ALPHA-NEG-1, so behaviour changed; treat the edit as a behaviour change (regenerate the code citing it, then lock --selective alpha)\n");
     // the checks changed after a not-captured run
-    f.edit('gen/alpha/check/more.test.ts', 'assert.equal(neg(2), 2);', 'assert.equal(neg(2), -2);');
+    f.edit('gen/alpha/check/more.checks', 'ALPHA-NEG-1: lacks -x', 'ALPHA-NEG-1: contains -x');
     assert.match(f.run('redfirst', 'alpha').stdout, /verdict: not captured/);
-    f.edit('gen/alpha/check/more.test.ts', 'assert.equal(neg(2), -2);', 'assert.equal(neg(2), -2);\n  assert.equal(neg(-1), 1);');
-    assert.equal(f.run('lock', '--clarification', 'alpha').stderr, 'refusing to lock alpha --clarification: the check files changed since the red-first run (check/more.test.ts (modified)); run redfirst alpha again\n');
-    f.edit('gen/alpha/check/more.test.ts', 'assert.equal(neg(2), -2);\n  assert.equal(neg(-1), 1);', 'assert.equal(neg(2), -2);');
-    // the full check fails (a constraint check: the tests themselves pass)
-    f.edit('gen/alpha/check/more.test.ts', 'assert.equal(neg(2), -2);', 'assert.equal(neg(2) as number, -2);');
+    f.edit('gen/alpha/check/more.checks', 'ALPHA-NEG-1: contains -x\n', 'ALPHA-NEG-1: contains -x\nALPHA-NEG-1: contains neg\n');
+    assert.equal(f.run('lock', '--clarification', 'alpha').stderr, 'refusing to lock alpha --clarification: the check files changed since the red-first run (check/more.checks (modified)); run redfirst alpha again\n');
+    f.edit('gen/alpha/check/more.checks', 'ALPHA-NEG-1: contains -x\nALPHA-NEG-1: contains neg\n', 'ALPHA-NEG-1: contains -x\n');
+    // the full check fails (a constraint check: the checks themselves pass)
+    f.edit('gen/alpha/check/more.checks', 'ALPHA-NEG-1: contains -x\n', 'ALPHA-NEG-1, ALPHA-NOPE-9: contains -x\n');
     assert.match(f.run('redfirst', 'alpha').stdout, /verdict: not captured/);
     r = f.run('lock', '--clarification', 'alpha');
     assert.equal(r.code, 1);
     assert.match(r.stderr, /refusing to lock alpha --clarification: check failed/);
-    f.edit('gen/alpha/check/more.test.ts', 'assert.equal(neg(2) as number, -2);', 'assert.equal(neg(2), -2);');
+    f.edit('gen/alpha/check/more.checks', 'ALPHA-NEG-1, ALPHA-NOPE-9: contains -x\n', 'ALPHA-NEG-1: contains -x\n');
     // the contract changed
     f.edit('spec/nodes/alpha.md', 'never throw.', 'never throw or allocate.');
     assert.match(f.run('lock', '--clarification', 'alpha').stderr, /refusing to lock alpha --clarification: the ## Contract section changed since the lock, which is never a clarification; regenerate the unit fully \(lock alpha\)/);
@@ -453,22 +453,23 @@ test('lock --selective: the red-first evidence is bound to the checks that produ
   await withCommitted(async (f) => {
     // captured with the regenerated check; then the check is put back to assert the OLD behaviour
     f.edit('spec/nodes/alpha.md', '- **ALPHA-MUL-2** `mul(a, 0)` is 0 for every positive a.', '- **ALPHA-MUL-2** `mul(a, 0)` is -1 for every positive a.');
-    const orig = f.read('gen/alpha/check/more.test.ts');
-    f.edit('gen/alpha/check/more.test.ts', 'assert.equal(mul(5, 0), 0);', 'assert.equal(mul(5, 0), -1);');
+    const orig = f.read('gen/alpha/check/more.checks');
+    f.edit('gen/alpha/check/more.checks', 'ALPHA-MUL-2: contains a * b', 'ALPHA-MUL-2: contains mul(a, 0) is -1');
     assert.match(f.run('redfirst', 'alpha').stdout, /verdict: captured/);
-    f.write('gen/alpha/check/more.test.ts', orig);
-    assert.match(f.run('lock', '--selective', 'alpha').stderr, /the check files differ from the ones the red-first run ran: check\/more\.test\.ts \(modified\)/);
+    f.write('gen/alpha/check/more.checks', orig);
+    assert.match(f.run('lock', '--selective', 'alpha').stderr, /the check files differ from the ones the red-first run ran: check\/more\.checks \(modified\)/);
     // with a code change, the checks that pass are not the ones that failed red-first
-    f.edit('gen/alpha/neg.ts', 'return -x;', 'return 0 - x;');
+    f.edit('gen/alpha/neg.txt', 'neg returns -x', 'neg returns -x, written 0 - x');
     assert.equal((await mutateChanged(f, 'alpha')).code, 0);
     let r = f.run('lock', '--selective', 'alpha');
     assert.equal(r.code, 1);
-    assert.equal(r.stderr, 'refusing to lock alpha --selective: the check files differ from the ones the red-first run ran: check/more.test.ts (modified); after it only adv-*.test.ts files may be added. Put the checks back, or run redfirst alpha again on the old code\n');
-    // any other added check file is refused too
-    f.edit('gen/alpha/check/more.test.ts', 'assert.equal(mul(5, 0), 0);', 'assert.equal(mul(5, 0), -1);');
-    f.write('gen/alpha/check/extra.test.ts', "import test from 'node:test';\ntest('ALPHA-NEG-1: extra', () => {});\n");
+    // a target that names no killing-test files lets none be added
+    assert.equal(r.stderr, 'refusing to lock alpha --selective: the check files differ from the ones the red-first run ran: check/more.checks (modified); after it no check file may be added. Put the checks back, or run redfirst alpha again on the old code\n');
+    // any added check file is refused too
+    f.edit('gen/alpha/check/more.checks', 'ALPHA-MUL-2: contains a * b', 'ALPHA-MUL-2: contains mul(a, 0) is -1');
+    f.write('gen/alpha/check/extra.checks', 'ALPHA-NEG-1: contains -x\n');
     r = f.run('lock', '--selective', 'alpha');
-    assert.match(r.stderr, /the check files differ from the ones the red-first run ran: check\/extra\.test\.ts \(added\)/);
+    assert.match(r.stderr, /the check files differ from the ones the red-first run ran: check\/extra\.checks \(added\)/);
     assert.equal(statusOf(f).status, 'stale-body');
   });
 });
