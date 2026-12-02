@@ -27,12 +27,12 @@ import {
   isInside,
   isPlainObject,
   loadSpec,
+  ownTarget,
   plural,
   readLock,
   unitDirOf,
 } from './specgraph.ts';
 import type { MutantEdit, MutationCapability, TreeCapability } from './target-api.ts';
-import { targetOf } from './targets.ts';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -145,10 +145,10 @@ export function parseExtras(text: string): { extras: ExtraSpec[] } | { error: st
 }
 
 /** An extra mutant against the current sources; `problem` says why it cannot be applied. */
-export function resolveExtra(sources: Map<string, string>, unit: string, x: ExtraSpec): Mutant {
+export function resolveExtra(sources: Map<string, string>, unit: string, x: ExtraSpec, sourceFile = 'an implementation file'): Mutant {
   const m: Mutant = { id: x.id, file: x.file, line: 0, op: 'extra', start: 0, end: 0, original: x.find, replacement: x.replace, note: x.note, problem: '' };
   const text = sources.get(x.file);
-  if (text === undefined) return { ...m, problem: `'${x.file}' is not an implementation .ts file of gen/${unit}/` };
+  if (text === undefined) return { ...m, problem: `'${x.file}' is not ${sourceFile} of gen/${unit}/` };
   let count = 0;
   let at = -1;
   for (let i = text.indexOf(x.find); i >= 0; i = text.indexOf(x.find, i + 1)) {
@@ -314,7 +314,7 @@ export function parseDiffLines(diff: string): [number, number][] {
 }
 
 /**
- * The lines of the unit's implementation .ts files (`sources`) that differ from the same files
+ * The lines of the unit's implementation files (the mutation capability's `sources`) that differ from the same files
  * at `ref`: per file, the ranges of added or modified lines (`git diff -U0`); a file the commit
  * does not have counts wholly. Files without a changed line are left out.
  */
@@ -730,7 +730,7 @@ export async function mutateCommand(ctx: CommandContext, extra: Record<string, u
     return fail('the spec graph is invalid');
   }
 
-  const owner = targetOf(spec, unit);
+  const owner = ownTarget(spec, unit);
   if (owner.tree === undefined || owner.mutation === undefined) return { code: 2, stdout: '', stderr: `mutate ${unit}: mutate is not yet supported for target ${owner.name}\n` };
   const caps: Caps = { tree: owner.tree, mutation: owner.mutation };
   const sources = caps.mutation.sources(root, unit);
@@ -747,7 +747,7 @@ export async function mutateCommand(ctx: CommandContext, extra: Record<string, u
     if (!fs.existsSync(p)) return { code: 2, stdout: '', stderr: `mutate: --extra ${a.extra}: no such file\n` };
     const r = parseExtras(fs.readFileSync(p, 'utf8'));
     if ('error' in r) return { code: 2, stdout: '', stderr: `mutate: --extra ${a.extra}: ${r.error}\n` };
-    extras = r.extras.map((x) => resolveExtra(sources, unit, x));
+    extras = r.extras.map((x) => resolveExtra(sources, unit, x, caps.mutation.sourceFile));
     const clash = extras.filter((x) => mechanical.some((m) => m.id === x.id));
     if (clash.length > 0) return { code: 2, stdout: '', stderr: `mutate: --extra ${a.extra}: id ${clash.map((x) => x.id).join(', ')} is the id of a mechanical mutant\n` };
   }
@@ -755,7 +755,7 @@ export async function mutateCommand(ctx: CommandContext, extra: Record<string, u
   const recordedExtras = new Map<string, Mutant>();
   if (prev !== null && !stale) {
     for (const r of prev.mutants) {
-      if (r.op === 'extra' && !extras.some((x) => x.id === r.id)) recordedExtras.set(r.id, resolveExtra(sources, unit, { id: r.id, file: r.file, find: r.original, replace: r.replacement, note: r.note }));
+      if (r.op === 'extra' && !extras.some((x) => x.id === r.id)) recordedExtras.set(r.id, resolveExtra(sources, unit, { id: r.id, file: r.file, find: r.original, replace: r.replacement, note: r.note }, caps.mutation.sourceFile));
     }
   }
   const byId = new Map<string, Mutant>();

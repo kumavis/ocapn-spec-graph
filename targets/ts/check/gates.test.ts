@@ -1,14 +1,15 @@
 // Gates that must hold for `fresh` to mean what it says: a test file that ends before its tests
 // run, a full lock over hand-edited code (drift), symlinks under a unit, constraint checks
 // without the tests (check --no-tests), and the dependants' checks after every lock.
+import './host.ts';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import test from 'node:test';
-import { readLock } from '../specgraph.ts';
-import { unreportedTests } from '../ts/tap.ts';
-import { type Fixture, makeFixture } from './fixture.ts';
+import { readLock } from '../../../workflow/tools/specgraph.ts';
+import { unreportedTests } from '../tap.ts';
+import { type Fixture, makeFixture } from '../../../workflow/tools/check/fixture.ts';
 
 function withFixture(fn: (f: Fixture) => void, files: Record<string, string> = {}): void {
   const f = makeFixture(files);

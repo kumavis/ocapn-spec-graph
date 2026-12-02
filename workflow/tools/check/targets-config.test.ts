@@ -1,6 +1,6 @@
 // The targets a project names in spec/config.json ("targets", "defaultTarget"): loaded from
 // their modules, used for nodes and constraints, and refused when they cannot be; and the
-// temporary built-in targets of a project that names none.
+// errors of a project that names none.
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -10,7 +10,7 @@ import { type Fixture, REPO, makeFixture } from './fixture.ts';
 
 const errorsOf = (f: Fixture): string[] => loadSpec(f.root).errors.map((e) => `${e.file}: ${e.message}`);
 /** A module path relative to the fixture's spec root, as a project writes it. */
-const rel = (f: Fixture, p: string): string => path.relative(f.root, path.join(REPO, 'tools', p)).split(path.sep).join('/');
+const rel = (f: Fixture, p: string): string => path.relative(f.root, path.join(REPO, '..', 'targets', p)).split(path.sep).join('/');
 const config = (f: Fixture, v: unknown): void => f.write('spec/config.json', JSON.stringify(v));
 
 function withFixture(fn: (f: Fixture) => void): void {
@@ -80,7 +80,7 @@ test('targets config: two targets may not claim one command or evidence director
 test('targets config: the keys a config may hold, with and without "targets"', () => {
   withFixture((f) => {
     config(f, { other: 1 });
-    assert.ok(errorsOf(f).includes("spec/config.json: unknown key 'other' (expected selective, tla)"));
+    assert.ok(errorsOf(f).includes("spec/config.json: unknown key 'other' (expected selective, targets, defaultTarget)"));
     config(f, { targets: { ts: rel(f, 'ts/target.ts'), tla: rel(f, 'tla/target.ts') }, defaultTarget: 'ts', tla: { workers: 1 }, other: 1 });
     assert.deepEqual(errorsOf(f), ["spec/config.json: unknown key 'other' (expected selective, targets, defaultTarget, tla)"]);
   });

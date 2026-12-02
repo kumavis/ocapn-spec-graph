@@ -1,11 +1,12 @@
 // Generation comparison (compare): the canonical serialisation, then a fixture project that is
 // a git repository with an old generation committed and a new one in the working tree.
+import './host.ts';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import test from 'node:test';
-import { canonical, caseOutcome, thrownOutcome } from '../ts/compare-runner.ts';
-import { filesHash, loadSpec } from '../specgraph.ts';
-import { ALPHA5_FILES, type Fixture, gitCommitAll, gitIn, makeFixture, runIn, settled, workDir } from './fixture.ts';
+import { canonical, caseOutcome, thrownOutcome } from '../compare-runner.ts';
+import { filesHash, loadSpec } from '../../../workflow/tools/specgraph.ts';
+import { ALPHA5_FILES, type Fixture, gitCommitAll, gitIn, makeFixture, runIn, settled, workDir } from '../../../workflow/tools/check/fixture.ts';
 
 test('compare: canonical serialisation of every value kind', () => {
   assert.equal(canonical(1), 1);

@@ -1,11 +1,12 @@
 // Process hygiene: a unit's tests run in a process group of their own, and nothing they
 // start outlives the run, whether the tests finish or time out.
+import './host.ts';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import test from 'node:test';
-import { runSupervisedBatch } from '../specgraph.ts';
-import { runTests } from '../ts/tap.ts';
-import { type Fixture, makeFixture } from './fixture.ts';
+import { runSupervisedBatch } from '../../../workflow/tools/specgraph.ts';
+import { runTests } from '../tap.ts';
+import { type Fixture, makeFixture } from '../../../workflow/tools/check/fixture.ts';
 
 /** True while `pid` is a live process (a zombie counts as gone). */
 function alive(pid: number): boolean {

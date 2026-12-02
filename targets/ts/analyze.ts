@@ -4,10 +4,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
-import { type Citation, type FileAnalysis, type Spec, cmp, isInside, parseIdList, relTo, splitLines, unitDirOf, unitFiles } from '../specgraph.ts';
+import type { Citation, FileAnalysis, Spec } from '../../workflow/tools/target-api.ts';
+import { cmp, isInside, parseIdList, relTo, splitLines, unitDirOf, unitFiles } from './host.ts';
 
-// The requirement ID syntax (the core's ID_SRC; held here too, because this module may
-// evaluate before the core does: they import each other).
+// The requirement ID syntax (the core's ID_SRC, which the host lends as ID_SOURCE; held here
+// too, because module-level expressions use it before any factory has run).
 const ID_SRC = '[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+';
 /** The IDs a test name starts with: `ID, ID: what it checks`. */
 export const TEST_NAME_IDS_RE = new RegExp(`^(${ID_SRC}(?:, ${ID_SRC})*):`);
@@ -357,7 +358,7 @@ export function analyzeTsUnit(spec: Spec, id: string, detScan: boolean): FileAna
   for (const abs of unitFiles(spec.root, id).values()) {
     if (!abs.endsWith('.ts')) continue;
     const inCheck = isInside(abs, checkDir);
-    const fa = analyzeFile(abs, relTo(spec.root, abs), inCheck, { detScan: detScan && !inCheck, randomness: node?.randomness ?? false });
+    const fa = analyzeFile(abs, relTo(spec.root, abs), inCheck, { detScan: detScan && !inCheck, randomness: node?.keys.get('randomness') === true });
     // A none-citation counts only in index.ts (elsewhere it is a TRACE-2 finding).
     for (const c of fa.citations) if (c.kind === 'req-none' && abs !== path.join(dir, 'index.ts')) c.counts = false;
     out.push(fa);

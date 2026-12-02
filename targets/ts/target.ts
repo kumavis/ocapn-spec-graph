@@ -3,8 +3,8 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { runSupervisedAsync } from '../specgraph.ts';
-import { type CheckResult, type CitationForms, TARGET_API, type Target, type TargetFactory, type TreeCapability } from '../target-api.ts';
+import type { CheckResult, CitationForms, Target, TargetFactory, TreeCapability } from '../../workflow/tools/target-api.ts';
+import { runSupervisedAsync, setHost } from './host.ts';
 import { analyzeFile, analyzeTsUnit, tsContract, tsReadNodeKeys } from './analyze.ts';
 import { SELF as COMPARE_RUNNER } from './compare-runner.ts';
 import { OPERATORS, implSources, loadProblem, syntaxProblem, unitMutants } from './mutants.ts';
@@ -68,26 +68,35 @@ const runnerArgs = (treeRoot: string, unit: string, mode: string, seed: number, 
   out,
 ];
 
-const factory: TargetFactory = (_host, name): Target => ({
-  api: TARGET_API,
+const factory: TargetFactory = (host, name): Target => {
+  setHost(host);
+  return {
+  api: 1,
   name,
   description: 'TypeScript units, checked with node --test',
   runner: 'node --test',
   evidenceDirs: [],
   // The target's constraint library, relative to this module.
-  constraintLibrary: '../../../targets/ts/constraints',
+  constraintLibrary: 'constraints',
   mechanised: MECHANISED_TS,
   // `randomness:` is read on every node and refused on none (a key of no target's nodeKeys).
   readNodeKeys: (fm, report) => tsReadNodeKeys(fm, report),
   contract: (section) => tsContract(section),
   analyze: (unit, opts) => analyzeTsUnit(unit.spec, unit.id, opts.scan),
   citationForms: TS_FORMS,
+  // Tests added after a red-first run that close mutation gaps (README, "Changing a requirement").
+  addedChecks: {
+    allows: (rel) => /^adv-[^/]*\.test\.ts$/.test(path.posix.basename(rel)),
+    files: 'adv-*.test.ts files',
+    added: 'adv- files added',
+  },
   traceFile: (abs, rel, inCheck) => (abs.endsWith('.ts') ? analyzeFile(abs, rel, inCheck || abs.endsWith('.test.ts'), { detScan: false, randomness: false }) : null),
   findings: (units) => tsFindings(units),
   runChecks: (unit, opts) => tsRunChecks(unit.root, unit.id, opts?.timeoutMs),
   tree,
   mutation: {
     operators: OPERATORS,
+    sourceFile: 'an implementation .ts file',
     sources: (root, unit) => implSources(root, unit),
     mutants: (sources) => unitMutants(sources),
     problem: (file, text) => syntaxProblem(file, text),
@@ -98,6 +107,7 @@ const factory: TargetFactory = (_host, name): Target => ({
     cases: (treeRoot, unit, seed, count, out) => ({ args: runnerArgs(treeRoot, unit, 'cases', seed, count, out), out }),
     bench: (treeRoot, unit, seed, count, out) => ({ args: runnerArgs(treeRoot, unit, 'bench', seed, count, out), out }),
   },
-});
+  };
+};
 
 export default factory;

@@ -207,6 +207,7 @@ const factory: TargetFactory = (host, name): Target => ({
   },
   mutation: {
     operators: ['drop'],
+    sourceFile: 'an implementation .txt file',
     sources: (root, unit) => new Map([...host.unitFiles(root, unit)].filter(([rel]) => !rel.startsWith('check/') && rel.endsWith('.txt')).sort((a, b) => host.cmp(a[0], b[0])).map(([rel, abs]) => [rel, fs.readFileSync(abs, 'utf8')])),
     mutants: (sources) => mutantsOf(host, sources),
     problem: () => '',

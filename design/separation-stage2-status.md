@@ -31,4 +31,45 @@ a sorted list of lines: two runs of the same code already differ in its line ord
 
 | Step | Commit | Verification |
 |---|---|---|
-| 7 text target, guard tests | (this commit) | suite 353 (352 pass, 1 todo); typecheck clean; ocapn identical |
+| 7 text target, guard tests | 074f237 | suite 353 (352 pass, 1 todo); typecheck clean; ocapn identical |
+| 8 targets moved out, fallback removed | (next commit) | workflow 213 + targets/ts 92 + targets/tla 48 = 353, all pass; typecheck clean (root `npm run typecheck`: workflow, ocapn, targets/ts, targets/tla); ocapn identical; real checks: crypto 275, locators 977, messages 462, syrup 568 passing; ordering 196/196 TLC, the same 20 TLA-7 rows failing |
+
+## Step 8: what moved and what changed
+
+- `git mv workflow/tools/ts/* targets/ts/`, `git mv workflow/tools/tla/* targets/tla/`; the target
+  tests too: check, errored, mutate, changed, compare, gates, processes → `targets/ts/check/`;
+  tla-check, tla-diagram, tla-graph, tla-lifecycle, tla-values and tla-fixture.ts →
+  `targets/tla/check/`.
+- Each target has `host.ts`: the host its factory receives (`setHost`; the tla one also keeps the
+  name the config gives it), the host's services as functions (runSupervised*, unitFiles,
+  parseIdList), and small copies of pure helpers (cmp, relTo, isInside, splitLines, listFiles,
+  firstLine, plural, sha256, unitDirOf, isImplFile, isPlainObject, TEST_TIMEOUT_MS,
+  parseFlowMapping). Target modules import the core only with `import type` from
+  `../../workflow/tools/target-api.ts` (which now re-exports the core types they need), and
+  write `api: 1` instead of importing TARGET_API.
+- Each target has `package.json` (`test`, `typecheck`; ts: `typescript` as a dependency) and
+  `tsconfig.json`; ts has `tsconfig.template.json` (the project tsconfig its fixtures copy). The
+  root workspaces add `targets/ts` and `targets/tla`, so root `npm test` / `npm run typecheck`
+  cover them.
+- `constraintLibrary` is `constraints` in both targets (their own `constraints/`); the fixture
+  copies the protocol's library and each target's.
+- Core: `builtinTargets()`, `DEFAULT_TARGET` and the static imports of the targets are gone.
+  `evidenceDirsOf(root)` (cached by root and config text) replaces `evidenceDirs()`;
+  `isUnitRecord(root, rel)` takes the root. Usage and `--help` list the commands of the loaded
+  targets (of the project at `--root`); the compare line names the loaded targets' cases files.
+  The compat node fields (randomness, models, checkedOnly, diagram), `Spec.tla`, `modelledBy`,
+  `parseFlowMapping` and `compatKeys` are gone from the core; the tla target reads `node.keys`
+  and `spec.targetConfig.get(<its name>)`.
+- New target hooks (target-api.ts): `statusFields` (status --json fields after `target`; tla adds
+  models, modelledBy, checkedOnly, as before, so the JSON is byte-identical), `traceNotes` (the
+  tla "checked-only: …" line of trace), `addedChecks` (ts: `adv-*.test.ts` files may be added
+  after a red-first run; the messages keep their wording), `MutationCapability.sourceFile`
+  (ts: 'an implementation .ts file', in resolveExtra's refusal).
+- A project whose config has no `targets`: every node is a graph error `no target named '<x>' is
+  configured (spec/config.json "targets")` (x = its `target:` or the defaultTarget) or `no target
+  is configured (spec/config.json "targets")`; check, lock, plan, redfirst, recheck, trace,
+  impact, mutate and compare refuse (exit 1) with the graph errors and `<cmd>: no target is
+  configured: spec/config.json names none in "targets" (each a name and the path of its module,
+  relative to the spec root)`; status, holes, upstream-hash, fetch-upstream still run.
+- specgraph-svg.ts counts the lines of every unit file (records and evidence excluded) inside or
+  outside check/, not of `*.ts` files only.

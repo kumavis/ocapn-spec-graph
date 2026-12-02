@@ -5,12 +5,12 @@
 // is the working tree. Both run against the working tree's versions of the units they depend
 // on. Three cross-checks show whether the difference in behaviour is exactly the difference in
 // the spec: A runs the comparison cases of the new generation (the target's comparison
-// capability: a ts unit's check/compare.ts) against both and compares canonical outcomes; B runs
+// capability: its cases file) against both and compares canonical outcomes; B runs
 // the old checks on the new code; C runs the new checks on the old code.
 // The evidence goes to gen/<unit>/compare.json. Agents keep the judgment: every unexplained
 // difference and every B or C finding is ruled on as a hole.
 //
-// The cases run in a process of the target's (ts: tools/ts/compare-runner.ts), where the
+// The cases run in a process of the target's, where the
 // canonical serialisation of outcomes lives.
 
 import * as fs from 'node:fs';
@@ -22,6 +22,7 @@ import {
   type RunResult,
   TEST_TIMEOUT_MS,
   isUnitRecord,
+  ownTarget,
   cmp,
   copyUnitTree,
   filesHash,
@@ -37,7 +38,6 @@ import {
   runSupervisedAsync,
   unitDirOf,
 } from './specgraph.ts';
-import { targetOf } from './targets.ts';
 
 /** What the comparison runs write (see the target's comparison capability). */
 interface CaseResult {
@@ -91,7 +91,7 @@ function oldGeneration(root: string, unit: string, ref: string): OldGeneration |
         lock = null;
       }
     }
-    if (isUnitRecord(e.file)) continue;
+    if (isUnitRecord(root, e.file)) continue;
     (isImplFile(e.file) ? impl : check).set(e.file, data);
   }
   if (impl.size === 0) return 'none';
@@ -194,7 +194,7 @@ export async function compareCommand(ctx: CommandContext, extra: Record<string, 
     err.push(...spec.errors.map((e) => fmtIssue('error', e)));
     return fail('the spec graph is invalid');
   }
-  const target = targetOf(spec, unit);
+  const target = ownTarget(spec, unit);
   if (target.tree === undefined) return { code: 2, stdout: '', stderr: `compare ${unit}: compare is not yet supported for target ${target.name}\n` };
   const tree = target.tree;
   const old = oldGeneration(root, unit, ref);
@@ -259,7 +259,7 @@ export async function compareCommand(ctx: CommandContext, extra: Record<string, 
       const nc = list(rn);
       if (oc.length !== nc.length || oc.some((c, i) => c.name !== nc[i]?.name)) {
         const i = oc.findIndex((c, k) => c.name !== nc[k]?.name);
-        return fail(`check/compare.ts produced different cases for the two generations (${i < 0 ? `${oc.length} versus ${nc.length} cases` : `case ${i + 1}: '${oc[i]?.name ?? ''}' versus '${nc[i]?.name ?? ''}'`}): cases(seed, count) must depend on its arguments only`);
+        return fail(`${cmp_?.casesFile ?? ''} produced different cases for the two generations (${i < 0 ? `${oc.length} versus ${nc.length} cases` : `case ${i + 1}: '${oc[i]?.name ?? ''}' versus '${nc[i]?.name ?? ''}'`}): cases(seed, count) must depend on its arguments only`);
       }
       a.cases = nc.length;
       for (const [i, n] of nc.entries()) {

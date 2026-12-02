@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadSpec, readLock, type Lock } from '../specgraph.ts';
-import { type Fixture, gitCommitAll, makeFixture, mutateChanged } from './fixture.ts';
+import { type Fixture, gitCommitAll, makeFixture, mutateChanged, projectConfig } from './fixture.ts';
 
 const SECTIONS = `## Vectors
 - see tests
@@ -291,7 +291,7 @@ test('lock: a dependency whose edit is not locked yet is recorded at its locked 
 test('stale-body and affected: plan, redfirst and the lock forms work, and the lock writes the current dependency hashes', async () => {
   await withChain(async (f) => {
     // beta has one requirement: changing it is the whole node, so let the selective path take it
-    f.write('spec/config.json', '{ "selective": { "warnChanged": 1, "maxChanged": 1 } }\n');
+    f.write('spec/config.json', projectConfig({ selective: { warnChanged: 1, maxChanged: 1 } }));
     gitCommitAll(f, 'locked');
     clarifyAlpha(f);
     assert.equal(clarify(f, 'alpha').code, 0);

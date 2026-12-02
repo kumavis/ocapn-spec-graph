@@ -20,7 +20,20 @@ import type {
   runSupervisedBatch,
 } from './specgraph.ts';
 
-export type { BehaviourNode, Citation, FileAnalysis, Finding, Spec } from './specgraph.ts';
+export type {
+  BatchJob,
+  BatchResult,
+  BehaviourNode,
+  Citation,
+  ClassifiedFailure,
+  CommandContext,
+  FailingTest,
+  FileAnalysis,
+  Finding,
+  RunResult,
+  Spec,
+  TestRun,
+} from './specgraph.ts';
 
 /** The version of this interface; a target built for another is refused at load. */
 export const TARGET_API = 1;
@@ -34,11 +47,11 @@ export interface Target {
   readonly name: string;
   /** One line, for status and --help. */
   readonly description: string;
-  /** How checks run, for the report ('node --test', 'tlc'). */
+  /** How checks run, for the report (the runner's name). */
   readonly runner: string;
   /** Whether the run records (`tests` in check --json) name the runner; false for records that predate the field. */
   readonly runnerInRecords?: boolean;
-  /** Unit-relative directories the target writes evidence into, never hashed into a lock ('traces'). */
+  /** Unit-relative directories the target writes evidence into, never hashed into a lock. */
   readonly evidenceDirs: readonly string[];
   /** The directory (relative to the module) of the constraint files the target brings. */
   readonly constraintLibrary: string;
@@ -66,6 +79,24 @@ export interface Target {
    * node's own target) extends the core's `target <name>` note of a node not of the default target.
    */
   statusNotes?(node: BehaviourNode, spec: Spec): { target?: string; notes: string[] };
+  /**
+   * Fields `status --json` adds to every node, after `target`, asked of every target in the
+   * order the config names them (the node keys a target defines, and what follows from them).
+   */
+  statusFields?(node: BehaviourNode, spec: Spec): Record<string, unknown>;
+  /** Lines `trace <ID>` prints under a requirement of a node of this target (each indented by the core). */
+  traceNotes?(node: BehaviourNode, requirementId: string, spec: Spec): string[];
+  /**
+   * Check files that may be added after a red-first run, and still let the selective lock
+   * through: the killing tests of mutation gaps found since. Absent: none may be added.
+   */
+  readonly addedChecks?: {
+    allows(rel: string): boolean;
+    /** How a refusal names them ('<pattern> files'). */
+    files: string;
+    /** How a refusal says only such files were added. */
+    added: string;
+  };
 
   // Traceability (both directions)
 
@@ -93,7 +124,7 @@ export interface Target {
   readonly mutation?: MutationCapability;
   /** Cross-check A and the bench of `compare`. */
   readonly comparison?: ComparisonCapability;
-  /** Commands the target adds (`fetch-tools`, `diagram`). */
+  /** Commands the target adds. */
   readonly commands?: Readonly<Record<string, TargetCommand>>;
 }
 
@@ -187,7 +218,7 @@ export interface TreeRun {
 }
 
 export interface TreeCapability {
-  /** Lay out what the unit's checks need besides gen/ in a copy of the project at `dest` (ts: package.json, tsconfig.json, a node_modules link). */
+  /** Lay out what the unit's checks need besides gen/ in a copy of the project at `dest` (configuration files, links to installed packages). */
   prepare(projectRoot: string, dest: string): void;
   /** The unit's check files in a tree laid out like the project (tree-relative), or why there are none. */
   checks(treeRoot: string, unit: string): { files: string[] } | { error: string };
@@ -217,6 +248,8 @@ export interface MutationCapability {
   readonly operators: readonly string[];
   /** The implementation files mutants are made of (unit-relative path → content). */
   sources(root: string, unit: string): Map<string, string>;
+  /** How a refusal names one of those files, with its article ('an implementation file'). */
+  readonly sourceFile: string;
   /** Every mechanical mutant of those files, with stable ids, never on a citation. */
   mutants(sources: Map<string, string>): MutantEdit[];
   /** '' when a mutated file is well-formed, else why it is not (the mutant is invalid). */
@@ -233,7 +266,7 @@ export interface Job {
 }
 
 export interface ComparisonCapability {
-  /** The unit-relative file holding the comparison cases ('check/compare.ts'). */
+  /** The unit-relative file holding the comparison cases. */
   readonly casesFile: string;
   /** Writes `{ cases: [{ name, ids, out }] }` or `{ error }` to `out`. */
   cases(treeRoot: string, unit: string, seed: number, count: number, out: string): Job;

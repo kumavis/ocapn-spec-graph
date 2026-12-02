@@ -1,12 +1,13 @@
 // A tla unit for the fixture projects: `chan`, a toy model of a channel between two processes.
 // The sender a sends messages 1..N to b; with Reorder = FALSE b receives them in order, with
 // Reorder = TRUE it may take any message in flight, so FIFO order can be broken.
+import './host.ts';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { runAsync } from '../specgraph.ts';
-import { TLA_TOOLS, javaVersion } from '../tla/tla.ts';
-import { type Fixture, makeFixture } from './fixture.ts';
+import { runAsync } from '../../../workflow/tools/specgraph.ts';
+import { TLA_TOOLS, javaVersion } from '../tla.ts';
+import { type Fixture, makeFixture, projectConfig } from '../../../workflow/tools/check/fixture.ts';
 
 export const CHAN_MD = `---
 id: chan
@@ -241,6 +242,8 @@ export async function tlaJar(): Promise<string | null> {
     return cached;
   }
   fs.mkdirSync(path.join(CACHE, 'spec'), { recursive: true });
+  // A project that names the tla target (fetch-tools is its command).
+  fs.writeFileSync(path.join(CACHE, 'spec', 'config.json'), projectConfig());
   const r = await runAsync(['--root', CACHE, 'fetch-tools'], CACHE);
   const jar = path.join(CACHE, '.tools', TLA_TOOLS.file);
   if (r.code !== 0 || !fs.existsSync(jar)) {

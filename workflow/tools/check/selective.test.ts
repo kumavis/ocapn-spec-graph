@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_SELECTIVE, readLock } from '../specgraph.ts';
-import { type Fixture, gitCommitAll, makeFixture, mutateChanged } from './fixture.ts';
+import { type Fixture, gitCommitAll, makeFixture, mutateChanged, projectConfig } from './fixture.ts';
 
 /** beta promises 2x, computed with alpha's add: when add changes behind its contract, beta's code is what must change. */
 const BETA_2X = {
@@ -198,7 +198,7 @@ test('selective: spec/config.json overrides the thresholds', async () => {
       setPatches(f, 'beta', 2);
       assert.match(f.run('lock', '--selective', 'beta').stderr, /selective patch 3 .*\(maxPatches 2\)/);
     },
-    { 'spec/config.json': JSON.stringify({ selective: { warnPatches: 1, maxPatches: 2, maxChanged: 0.5 } }) },
+    { 'spec/config.json': projectConfig({ selective: { warnPatches: 1, maxPatches: 2, maxChanged: 0.5 } }) },
   );
 });
 

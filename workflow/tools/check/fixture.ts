@@ -7,12 +7,23 @@ import { run, runAsync, type RunResult } from '../specgraph.ts';
 
 export const REPO = path.resolve(import.meta.dirname, '..', '..');
 
+/** The reference targets, a sibling of the workflow directory (absent in a published copy of the workflow alone). */
+export const REFERENCE_TARGETS = path.join(REPO, '..', 'targets');
+
+/** The modules of the reference targets a fixture project of this file names in its spec/config.json. */
+export const FIXTURE_TARGETS: Record<string, string> = { ts: path.join(REFERENCE_TARGETS, 'ts', 'target.ts'), tla: path.join(REFERENCE_TARGETS, 'tla', 'target.ts') };
+
+/** The spec/config.json of a fixture project of this file: the reference targets, ts the default, and `extra`. */
+export function projectConfig(extra: Record<string, unknown> = {}): string {
+  return JSON.stringify({ targets: FIXTURE_TARGETS, defaultTarget: 'ts', ...extra }, null, 2) + '\n';
+}
+
 /**
  * The constraint library a fixture project receives: the protocol's (`<workflow>/constraints/`)
- * and the reference targets' (`<workflow>/../targets/<name>/constraints/`), all copied into the
- * fixture's `spec/constraints/`.
+ * and the reference targets' (each target's own `constraints/`), all copied into the fixture's
+ * `spec/constraints/`.
  */
-export const CONSTRAINT_LIBRARIES = [path.join(REPO, 'constraints'), ...['ts', 'tla'].map((t) => path.join(REPO, '..', 'targets', t, 'constraints'))];
+export const CONSTRAINT_LIBRARIES = [path.join(REPO, 'constraints'), ...Object.values(FIXTURE_TARGETS).map((m) => path.join(path.dirname(m), 'constraints'))];
 
 /** Run a command through the CLI's asynchronous entry (mutate, compare), with options for tests. */
 export function runIn(f: Fixture, args: string[], extra: Record<string, unknown> = {}): Promise<RunResult> {
@@ -199,12 +210,17 @@ export function emptyProject(): Fixture {
   return handle(root);
 }
 
-/** Create a fixture project. `files` overrides/extends GOOD_FILES unless `bare` is set. */
+/**
+ * Create a fixture project of the reference targets: spec/config.json naming them (projectConfig),
+ * their constraint libraries and the protocol's, the ts target's tsconfig and package.json, a link
+ * to the installed packages; `files` overrides/extends GOOD_FILES unless `bare` is set.
+ */
 export function makeFixture(files: Record<string, string> = {}, opts: { bare?: boolean } = {}): Fixture {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'specgraph-'));
   for (const lib of CONSTRAINT_LIBRARIES) if (fs.existsSync(lib)) fs.cpSync(lib, path.join(root, 'spec', 'constraints'), { recursive: true });
   fs.mkdirSync(path.join(root, 'spec', 'nodes'), { recursive: true });
-  fs.copyFileSync(path.join(REPO, 'tsconfig.json'), path.join(root, 'tsconfig.json'));
+  fs.writeFileSync(path.join(root, 'spec', 'config.json'), projectConfig());
+  fs.copyFileSync(path.join(REFERENCE_TARGETS, 'ts', 'tsconfig.template.json'), path.join(root, 'tsconfig.json'));
   fs.writeFileSync(path.join(root, 'package.json'), '{ "private": true, "type": "module" }\n');
   // With npm workspaces the dependencies are hoisted to the workspace root.
   const nm = [path.join(REPO, 'node_modules'), path.join(REPO, '..', 'node_modules')].find((d) => fs.existsSync(path.join(d, 'typescript')));

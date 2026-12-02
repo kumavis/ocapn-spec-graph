@@ -1,16 +1,17 @@
 // Mutation testing (mutate): the operators, ids, extras and sampling as functions; then runs
 // against small fixture projects: outcomes, the confirmation pass, mutation.json and its
 // staleness, classifying, --show, --materialize, the report, and the lock warnings.
+import './host.ts';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import test from 'node:test';
-import { applyMutant, parseExtras, resolveExtra, sampleMutants, unifiedDiff, type Mutant } from '../mutate.ts';
-import { OPERATORS, generateMutants, implSources, unitMutants } from '../ts/mutants.ts';
-import { readLock } from '../specgraph.ts';
-import { type Fixture, makeFixture, runIn, settled, workDir } from './fixture.ts';
+import { applyMutant, parseExtras, resolveExtra, sampleMutants, unifiedDiff, type Mutant } from '../../../workflow/tools/mutate.ts';
+import { OPERATORS, generateMutants, implSources, unitMutants } from '../mutants.ts';
+import { readLock } from '../../../workflow/tools/specgraph.ts';
+import { type Fixture, makeFixture, runIn, settled, workDir } from '../../../workflow/tools/check/fixture.ts';
 
 const pick = (ms: Mutant[], op: string): string[] => ms.filter((m) => m.op === op).map((m) => `${m.line}: ${m.original} → ${m.replacement}`);
 
@@ -185,7 +186,7 @@ test('mutate --extra: entries are validated; a find that does not occur exactly 
   assert.equal(applyMutant(src.get('a.ts') ?? '', ok), 'export const f = (a: number, b: number) =>\n  a - b;\n');
   assert.equal(resolveExtra(src, 'alpha', { id: 'S2', file: 'b.ts', find: 'x', replace: 'y', note: '' }).problem, "'find' occurs 2 times in b.ts (it must occur exactly once)");
   assert.equal(resolveExtra(src, 'alpha', { id: 'S3', file: 'b.ts', find: 'zz', replace: 'y', note: '' }).problem, "'find' occurs 0 times in b.ts (it must occur exactly once)");
-  assert.equal(resolveExtra(src, 'alpha', { id: 'S4', file: 'check/t.test.ts', find: 'x', replace: 'y', note: '' }).problem, "'check/t.test.ts' is not an implementation .ts file of gen/alpha/");
+  assert.equal(resolveExtra(src, 'alpha', { id: 'S4', file: 'check/t.test.ts', find: 'x', replace: 'y', note: '' }, 'an implementation .ts file').problem, "'check/t.test.ts' is not an implementation .ts file of gen/alpha/");
 });
 
 test('mutate --sample: seeded, deterministic, stratified over file × operator, and a prefix of larger samples', () => {

@@ -3,9 +3,10 @@
 // Left column: authored decisions (with bundled edges to the units they affect)
 // and the upstream record count; under each unit box: its open holes.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isImplFile, unitFiles } from './specgraph.ts';
 
 interface NodeInfo {
   id: string;
@@ -61,19 +62,11 @@ const decisions = status.decisions ?? [];
 const upstream = status.upstream ?? [];
 const holes = status.holes ?? [];
 
-const countLines = (dir: string, wantCheck: boolean): number => {
-  if (!existsSync(dir)) return 0;
+/** Lines of a unit's implementation files (outside check/) or of its check files; records and evidence are not counted. */
+const countLines = (id: string, wantCheck: boolean): number => {
+  if (!existsSync(join(root, 'gen', id))) return 0;
   let n = 0;
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const p = join(dir, e.name);
-    if (e.isDirectory()) {
-      if (e.name === 'check') n += wantCheck ? countLines(p, true) : 0;
-      else n += countLines(p, wantCheck);
-    } else if (e.name.endsWith('.ts')) {
-      const inCheck = dir.split('/').includes('check');
-      if (inCheck === wantCheck) n += readFileSync(p, 'utf8').split('\n').length - 1;
-    }
-  }
+  for (const [rel, abs] of unitFiles(root, id)) if (isImplFile(rel) !== wantCheck) n += readFileSync(abs, 'utf8').split('\n').length - 1;
   return n;
 };
 const specLines = (id: string): number =>
@@ -248,8 +241,8 @@ for (const n of status.nodes) {
   const p = pos.get(n.id);
   if (!p) continue;
   const cls = n.status === 'fresh' ? 'fresh' : n.status === 'missing' ? 'missing' : 'stale';
-  const impl = countLines(join(root, 'gen', n.id), false);
-  const checks = countLines(join(root, 'gen', n.id), true);
+  const impl = countLines(n.id, false);
+  const checks = countLines(n.id, true);
   parts.push(`<g>
 <rect class="box" x="${p.x}" y="${p.y}" width="${BOX_W}" height="${BOX_H}" rx="8"/>
 <rect class="${cls}" x="${p.x}" y="${p.y}" width="6" height="${BOX_H}" rx="3"/>

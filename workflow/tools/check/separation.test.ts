@@ -31,29 +31,6 @@ const NAMED_WORDS = new Set(['ts', 'tla', 'tlc', 'sany', 'tsc', 'tsconfig', 'jav
 /** Text in a string literal that names a target or its tools. */
 const NAMED_TEXT: RegExp[] = [/^ts$/, /^tla$/, /\btla\b/i, /\bTLC\b/, /\bSANY\b/, /\btsc\b/, /tsconfig/, /\.test\.ts\b/, /\bindex\.ts\b/, /--test\b/, /AssertionError/, /ERR_ASSERTION/, /\bjava\b/i, / \.ts\b/, /\bcheck\/\w+\.ts\b/];
 
-/**
- * TEMPORARY (stage 2, step 7): what the core still names and imports until the reference
- * targets move out of it (step 8), as `<file>: <what>` (line numbers left out). Step 8 empties it.
- */
-const UNTIL_THE_MOVE = new Set<string>([
-  "specgraph.ts: type import of './tla/tla.ts'",
-  "targets.ts: import of './tla/target.ts'",
-  "targets.ts: import of './ts/target.ts'",
-  'specgraph-svg.ts: string ".ts"',
-  'specgraph.ts: identifier tla',
-  'specgraph.ts: identifier TlaConfig',
-  'specgraph.ts: string "tla"',
-  'specgraph.ts: regex "/^adv-[^/]*.test.ts$/"',
-  'specgraph.ts: string "; after it only adv-*.test.ts files may be added. Put the..."',
-  'mutate.ts: string "\' is not an implementation .ts file of gen/"',
-  'compare.ts: string "check/compare.ts produced different cases for the two gen..."',
-  'specgraph.ts: string "usage: specgraph [--root <dir>] [--json] <command>\\n  stat..."',
-  'targets.ts: string "ts"',
-  'targets.ts: identifier tsFactory',
-  'targets.ts: identifier tlaFactory',
-  'targets.ts: string "tla"',
-]);
-const notYet = (finding: string): boolean => !UNTIL_THE_MOVE.has(finding.replace(/:\d+: /, ': '));
 /** Where `node_modules` may appear: where the core refuses it (the loader) or skips it (the site's walk). */
 const NODE_MODULES_OK = new Set(['targets.ts', 'site.ts']);
 /** Where a `.ts` file may be singled out: the site, which describes the tool's own modules (the tool runs on Node's type stripping). */
@@ -119,16 +96,15 @@ test('separation: the core imports only node: built-ins and core modules at run 
       findings.push(`${path.basename(file)}:${i.line}: ${i.typeOnly ? 'type ' : ''}import of '${i.spec}'`);
     }
   }
-  assert.deepEqual(findings.filter(notYet), []);
+  assert.deepEqual(findings, []);
 });
 
 test('separation: no string literal or identifier of the core names a target or its tools', () => {
   const findings = coreFiles().flatMap(namings);
-  assert.deepEqual(findings.filter(notYet), []);
+  assert.deepEqual(findings, []);
 });
 
-// TEMPORARY (step 7): todo until the built-in targets, which import typescript, leave the core (step 8).
-test('separation: the core runs without the typescript package', { todo: 'the built-in targets are still imported by the core' }, () => {
+test('separation: the core runs without the typescript package', () => {
   const f = makeTextFixture();
   try {
     const hook = path.join(f.root, 'no-typescript.mjs');
