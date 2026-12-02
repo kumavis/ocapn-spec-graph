@@ -1,6 +1,6 @@
-// The workflow refers to no particular project: no file under workflow/ may
-// name the project it was first used for, or carry an absolute path from the
-// machine it was written on.
+// The workflow refers to no particular project: no file under workflow/, nor under the
+// reference targets published beside it (targets/, when that directory exists), may name the
+// project it was first used for, or carry an absolute path from the machine it was written on.
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -18,6 +18,20 @@ const PROJECT_RE = new RegExp(PROJECT_TERMS.join('|'), 'i');
 const ABSOLUTE_RE = /\/(home|tmp)\//;
 
 const SELF = path.resolve(import.meta.filename);
+/** The reference targets, a sibling of the workflow directory; absent in a published copy of the workflow alone. */
+const TARGETS = path.join(REPO, '..', 'targets');
+
+/** The directories scanned, each with the prefix its findings are reported under. */
+function roots(): { dir: string; prefix: string }[] {
+  const out = [{ dir: REPO, prefix: '' }];
+  if (fs.existsSync(TARGETS) && fs.statSync(TARGETS).isDirectory()) out.push({ dir: TARGETS, prefix: '../targets/' });
+  return out;
+}
+
+/** Every scanned file, with the path it is reported under (relative to the workflow directory). */
+function scanned(): { file: string; rel: string }[] {
+  return roots().flatMap(({ dir, prefix }) => files(dir).map((file) => ({ file, rel: prefix + path.relative(dir, file) })));
+}
 
 function files(dir: string): string[] {
   const out: string[] = [];
@@ -30,12 +44,12 @@ function files(dir: string): string[] {
   return out;
 }
 
-test('workflow files name no project and carry no absolute paths', () => {
-  const all = files(REPO);
+test('workflow and target files name no project and carry no absolute paths', () => {
+  const all = scanned();
   assert.ok(all.length > 10, `expected to scan the workflow directory, found ${all.length} files`);
+  if (fs.existsSync(TARGETS)) assert.ok(all.some(({ rel }) => rel.startsWith('../targets/')), 'expected to scan the targets directory');
   const findings: string[] = [];
-  for (const f of all) {
-    const rel = path.relative(REPO, f);
+  for (const { file: f, rel } of all) {
     if (PROJECT_RE.test(rel)) findings.push(`${rel}: file name matches a project term`);
     const lines = fs.readFileSync(f, 'utf8').split('\n');
     lines.forEach((l, i) => {
@@ -62,7 +76,7 @@ function siblingIdentifiers(): Map<string, string> {
   const parent = path.dirname(REPO);
   for (const d of fs.readdirSync(parent, { withFileTypes: true })) {
     const dir = path.join(parent, d.name);
-    if (!d.isDirectory() || d.name.startsWith('.') || d.name === 'node_modules' || dir === REPO) continue;
+    if (!d.isDirectory() || d.name.startsWith('.') || d.name === 'node_modules' || dir === REPO || dir === path.resolve(TARGETS)) continue;
     const spec = path.join(dir, 'spec');
     if (!fs.existsSync(path.join(spec, 'nodes'))) continue;
     const where = path.relative(parent, spec);
@@ -90,7 +104,7 @@ function siblingIdentifiers(): Map<string, string> {
   return terms;
 }
 
-test('workflow files use no identifier of a project beside it', (t) => {
+test('workflow and target files use no identifier of a project beside it', (t) => {
   const terms = siblingIdentifiers();
   if (terms.size === 0) {
     t.skip('no spec graph beside the workflow');
@@ -101,8 +115,7 @@ test('workflow files use no identifier of a project beside it', (t) => {
   const re = new RegExp(`(?<![A-Za-z0-9_-])(${alternatives})(?![A-Za-z0-9_-])`, 'gi');
   const byLower = new Map([...terms].map(([k, v]) => [k.toLowerCase(), v]));
   const findings: string[] = [];
-  for (const f of files(REPO)) {
-    const rel = path.relative(REPO, f);
+  for (const { file: f, rel } of scanned()) {
     fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
       for (const m of l.matchAll(re)) findings.push(`${rel}:${i + 1}: '${m[1] ?? ''}' (from ${byLower.get((m[1] ?? '').toLowerCase()) ?? '?'})`);
     });

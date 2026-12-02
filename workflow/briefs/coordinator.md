@@ -3,7 +3,10 @@
 > **Used by** the session the owner works with (a person or an agent). It is
 > not spawned; it spawns the other roles from the briefs in this directory.
 > **Fill in** `<workflow>` and `<project-root>`; each time it spawns an agent,
-> it fills that brief's placeholders and gives the agent a fresh
+> it fills that brief's placeholders, `<target-addendum>` with the unit's
+> target's addendum for that brief (or "none"), `<target-dir>` (the absolute
+> path of that target's directory) wherever a target's brief or addendum
+> uses it, and gives the agent a fresh
 > `<scratch-dir>` of its own, outside the project.
 > **May read** everything, including the agents' reports and the files they
 > hand over. It writes the spec's authored records and holes, has gap-closing
@@ -14,6 +17,14 @@ Read `<workflow>/README.md` completely before starting, and every brief you
 are about to use. Read `<workflow>/WRITING-SPECS.md` too: you write every
 decision and hole by it, and review every node an agent hands you against its
 checklist.
+
+Every unit is built for a target, and each target the project uses supplies
+briefs (`README.md` in this directory, "Target briefs"): an addendum to a
+general brief, which you paste into that brief's `<target-addendum>`, or a
+replacement, which you spawn instead of the general brief. Read the briefs
+of every target the project uses, its coordinator addendum first: it says
+which steps below differ for that target's units. The steps below name the
+general briefs; for a unit whose target replaces one, spawn the replacement.
 
 ## Full generation of a unit
 
@@ -31,10 +42,11 @@ This is also the third tier of a change (full regeneration, below).
    yourself. Adjudicate every disagreement from the spec: a code fault →
    regenerate the code; a misread → the check writer's test is wrong; an
    ambiguity → fix the node (spec reviser) and regenerate what it touched.
-   Record each ruling as a hole. If the unit had a committed generation, run
-   `compare <unit>` now, before committing anything under `gen/<unit>/`
-   (the old generation is what `HEAD` holds; if you committed already, name
-   the old generation's commit with `--ref`), and rule on what it reports
+   Record each ruling as a hole. If the unit had a committed generation and
+   its target supports comparison, run `compare <unit>` now, before
+   committing anything under `gen/<unit>/` (the old generation is what
+   `HEAD` holds; if you committed already, name the old generation's commit
+   with `--ref`), and rule on what it reports
    ("Comparisons", below). Commit, `compare.json` included.
 3. **Adversarial review.** Spawn `adversary-code.md` and `adversary-checks.md`
    in parallel, fresh agents. Tell the check adversary how many parallel jobs
@@ -46,7 +58,9 @@ This is also the third tier of a change (full regeneration, below).
    `adv-` files) — for a `gap` survivor, the killing test the check
    adversary wrote; regenerate code for code faults (implementer, or
    `selective-code.md` where the selective path applies); fix spec defects in
-   the node. Re-run `mutate <unit>` yourself once the `adv-` tests are in:
+   the node. Once the unit has a lock, code regenerated or tests added under
+   its unchanged node are locked with `lock --regenerated "<reason>" <unit>`
+   (the reason names the hole); a plain full lock refuses them. Re-run `mutate <unit>` yourself once the `adv-` tests are in:
    the check hash changed, so the outcomes are run again, and a gap whose
    test kills it is no longer a survivor. Commit.
 5. **Repeat 3–4** with fresh reviewers until a round finds nothing.
@@ -60,21 +74,10 @@ This is also the third tier of a change (full regeneration, below).
    skipped; go back to it rather than committing the lock (a full lock only
    warns; `lock --selective` refuses on its changed lines). Commit.
 
-**A tla unit** (`target: tla`) takes the same steps with its own roles:
-in step 2, `model-author.md` and `property-writer.md` in parallel, blind to
-each other (the property writer reads the model only as far as the node's
-Contract fixes it), and no `compare`; adjudicate a violated property or a
-witness TLC does not find from the node, with the trace the tool saved in
-`traces/` (and its diagram) as evidence. In steps 3–5, `adversary-model.md`
-in place of the code and check adversaries; its findings (vacuous
-properties, missing witnesses, bounds too small, guards stronger than the
-rules) become holes, and a missing witness becomes a cfg in `check/`
-(`port-tests.md`, for a cfg instead of a test file). Commit `traces/` with
-the unit: it is the evidence. `fetch-tools` once per checkout, before the
-first check of a tla unit. `mutate` and `compare` do not support tla units
-yet, so `lock` does not warn about their evidence, and a selective lock of a
-tla unit has no mutation gate: aim the narrow adversarial pass at the
-changed requirements with particular care.
+**Targets that differ.** A target may lack mutation or comparison (its
+README says), or replace roles (its briefs say which). Its units take the same steps with its own roles and evidence; its coordinator
+addendum says what changes, such as which steps have no `compare` or no
+mutation gate, and how a finding becomes a check.
 
 Units are generated in the build order `status` prints. When a unit's
 `## Contract` changed, the unit itself takes a full generation; once it is
@@ -89,7 +92,12 @@ leave the contract alone but change the node, so the dependants' tests are
 run again against the new behaviour. Run it before committing the lock, and
 commit the rewritten dependency hashes with it. A dependant whose recheck
 fails after a change behind an unchanged contract is handled as in "A
-dependency changed behind its contract", below.
+dependency changed behind its contract", below. Every lock then runs the
+checks of every locked unit that depends on it, transitively, and exits 1
+naming any that fails (the lock is written): code regenerated under an
+unchanged node changes no hash a dependant records, so this is the only
+place such a failure shows. Run `recheck <dependant>` on it, which records
+the failure, and handle it the same way.
 
 ## Changing a requirement
 
@@ -128,20 +136,26 @@ decides.
 5. **Red first.** Run `redfirst <unit>` yourself, before any code is
    regenerated, and follow its verdict (the table in the method):
    - **errored checks**: a test failed without reaching an assertion (it
-     threw from its own helper, timed out, or its file did not load), so it
+     failed in its own helper, timed out, or its file did not load), so it
      may show only that the check is broken. Read the error each errored test
      prints. If the check is broken, send it back to the check writer
      (`selective-checks.md`, with the error lines) and rerun `redfirst`. If
-     the check is correct and the old code makes it throw (it returns
+     the check is correct and the old code makes it error (it returns
      something the test rejects before its assertion), rerun with
      `redfirst <unit> --accept-errored "<reason>"`, the reason saying which
-     old behaviour makes it throw and why the test is right to; the reason is
+     old behaviour makes it error and why the test is right to; the reason is
      recorded in `redfirst.json` and printed by the lock, as a ruling the
      adjudication review reads. Never accept an error you have not explained;
    - **captured**: go to step 6;
+   - **partly captured**: some changed IDs are captured and others are not.
+     Have a distinguishing test written for the others (`selective-checks.md`
+     again) and rerun `redfirst`; for an ID whose edit changed no behaviour
+     (it was reworded), rerun with `redfirst <unit> --uncaptured <ID>="<reason>"`,
+     the reason a ruling like an accepted error;
    - **not captured**: for a declared clarification, go to step 8 and lock
-     with `lock --clarification <unit>`; for a behaviour change, the checks do
-     not capture it: have a distinguishing test written (`selective-checks.md`
+     with `lock --clarification <unit>` (this record is its evidence; it runs
+     even past the thresholds); for a behaviour change, the checks do not
+     capture it: have a distinguishing test written (`selective-checks.md`
      again) and rerun `redfirst`, or take a blind reimplementation;
    - **unrelated failures**: stop; find out whether the regenerated checks
      broke something (back to the check writer) or the old code was already
@@ -173,20 +187,25 @@ decides.
    captured change) or `lock --clarification <unit>` (after a clarification).
    Any test ported in this step makes `mutation.json` stale: run
    `mutate <unit> --changed` again before the lock, which refuses otherwise.
+   Port tests only as new `adv-` check files: the lock refuses any other
+   change of the check files since `redfirst` ran.
    `lock --selective` prints the classified survivors of the changed set
    before it writes the lock; read them once more as the rulings they are.
    If it warns that implementation files changed which cite none of the
    changed IDs, find out why before you commit. Commit.
 
-`lock --selective` refuses without a captured `redfirst.json` for the node as
-it now stands (errored checks are refused like any other verdict), when the
+`lock --selective` refuses without a captured `redfirst.json` for the node and
+the check files as they now stand (errored checks and partly captured are
+refused like any other verdict), when no implementation file changed, when the
 contract changed, when the cumulative changed
 fraction is above `maxChanged` (0.40), or beyond `maxPatches` (5), and
 without a complete mutation of the changed lines (`mutation.json` missing or
 stale, no `changed` set, one taken against a commit that does not hold the
-locked generation, a mutant of the set without an outcome, or a survivor of
-it unclassified or classed `gap`; the refusal names the command to run);
-`lock --clarification` refuses when any implementation file changed. When
+locked generation, a mutant of the set without an outcome, every mutant of
+it invalid, or a survivor of it unclassified or classed `gap`; the refusal
+names the command to run); `lock --clarification` refuses when any
+implementation file changed, or without a not-captured `redfirst.json` for
+the node and the check files as they now stand. When
 either refuses for a threshold, take a blind reimplementation; for the
 contract, a full regeneration. A full lock resets the patch counter and the
 changed set; use it only after a blind reimplementation or a full
@@ -203,8 +222,8 @@ requirements stand; the comparison with the old generation is the evidence.
    `gen/<unit>/` may be committed until `compare` has run, since the old
    generation is what `HEAD` holds (otherwise name it with `--ref`).
 2. **Checks.** Spawn `selective-checks.md` with the changed IDs and the
-   "checks to regenerate", as in a selective patch; it also brings the cases
-   of `check/compare.ts` for those IDs into line. No `redfirst`: cross-check
+   "checks to regenerate", as in a selective patch; it also brings the
+   comparison cases for those IDs into line. No `redfirst`: cross-check
    C of the comparison is the red-first evidence.
 3. **Code.** Remove the unit's implementation files (everything in
    `gen/<unit>/` outside `check/`, except the records `lock.json`,
@@ -237,8 +256,9 @@ lock's constraint hashes change. For a unit that fails, spawn
 `recheck` printed, run the unit's check yourself, then
 `mutate <unit> --changed` with its survivors classified as in step 7 of a
 selective patch, then `lock --selective <unit>` (with the node unchanged,
-the failing recheck is the red-first evidence; the unit must still be in
-`recheck`). Commit.
+the failing recheck is the red-first evidence: it wrote
+`gen/<unit>/recheck.json`, and the check files must be the ones it ran). A
+unit whose recheck passes has nothing to patch. Commit.
 
 ## A dependency changed behind its contract
 
@@ -259,8 +279,9 @@ failing tests and leaves the lock. Read them against the dependant's node:
   `selective-code.md` with the failing test names and the files they point
   to, run the unit's check, `mutate <unit> --changed`, and
   `lock --selective <unit>` (with the node unchanged, the failing recheck is
-  the red-first evidence; the unit must still be in `recheck`), or regenerate
-  the unit fully.
+  the red-first evidence: its `gen/<unit>/recheck.json`, for the check files
+  as they stand), or regenerate the unit fully (`lock --regenerated
+  "<reason>" <unit>`, the node being unchanged).
 
 Either way the dependant's lock lists its own dependants if its node changed;
 run `recheck` again until it reports nothing. Commit.

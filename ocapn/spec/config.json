@@ -1,0 +1,7 @@
+{
+  "targets": {
+    "ts": "../targets/ts/target.ts",
+    "tla": "../targets/tla/target.ts"
+  },
+  "defaultTarget": "ts"
+}

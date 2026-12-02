@@ -34,42 +34,32 @@
 //   impact <id...>      blast radius of a decision / upstream / hole / requirement / node id
 //   holes [--owner] [--all]
 //   upstream-hash <repo>:<path> <a>-<b>
-//   fetch-tools         download the pinned TLA+ tools into .tools/ (units with target: tla)
-//   diagram <id> [<trace.json>...] [--out <dir>]
-//                       space-time diagrams (SVG) of a tla unit's counterexample traces
+//   <command> ...       the commands the project's targets add
 //
-// Units have a target (node frontmatter `target:`): ts (the default) or tla. What differs
-// between targets sits behind the interface of tools/targets.ts; tools/tla.ts is the tla target.
+// Units have a target (node frontmatter `target:`, else the project's `defaultTarget`), named by
+// a string. What differs between targets sits behind the interface of tools/target-api.ts; a
+// project names the modules of its targets in spec/config.json (tools/targets.ts loads them).
 //
 // spec/decisions, spec/upstream and spec/holes are validated but never hashed
 // into a lock: they are not normative for code.
 //
-// Zero runtime dependencies besides the `typescript` devDependency (compiler
-// API). Runs directly under Node 22 type stripping.
+// Zero runtime dependencies. Runs directly under Node 22 type stripping.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
-import { isBuiltin } from 'node:module';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
-import { DEFAULT_TARGET, TARGET_NAMES, type TargetName, targetNamed, targetOf } from './targets.ts';
-import { type TlaConfig, diagramCommand, loadTlaConfig } from './tla.ts';
+import type { CheckResult, TargetCommand, UnitView } from './target-api.ts';
+import { type ProjectTargets, type Target, evidenceDirsOf, loadProjectTargets, targetNamed, targetOf } from './targets.ts';
 
 // ---------------------------------------------------------------------------
 // Constants
 
-const ID_SRC = '[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+';
+export const ID_SRC = '[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+';
 const ID_RE = new RegExp(`^${ID_SRC}$`);
 const ID_LIST_RE = new RegExp(`^(${ID_SRC}(?:\\s*,\\s*${ID_SRC})*)(.*)$`);
-const TEST_NAME_IDS_RE = new RegExp(`^(${ID_SRC}(?:, ${ID_SRC})*):`);
 const REQUIRED_SECTIONS = ['Contract', 'Requirements', 'Vectors', 'Decisions', 'Open questions'];
-const RANDOM_RE =
-  /^(randomBytes|randomUUID|randomInt|randomFill|randomFillSync|getRandomValues|webcrypto|pseudoRandomBytes|generateKey\w*|generatePrime\w*)$/;
-const GLOBAL_OBJECTS = /^(globalThis|global|self|window)\./;
-const NARROW_RE = /\/\/\s*narrow:/;
-const TS_DIRECTIVE_RE = /(\/\/|\/\*).*@ts-(ignore|expect-error|nocheck)\b/;
 const DEFAULT_ROOT = process.cwd();
 const DECISION_STATUSES = ['decided', 'convention', 'needs-owner', 'open'];
 const HOLE_FOUND_BY = ['spec-author', 'tool-builder', 'implementer', 'checker', 'adversary-code', 'adversary-checks', 'differential'];
@@ -92,23 +82,6 @@ export interface SelectiveThresholds {
   maxChanged: number;
 }
 export const DEFAULT_SELECTIVE: SelectiveThresholds = { warnPatches: 3, maxPatches: 5, warnChanged: 0.25, maxChanged: 0.4 };
-
-/** Requirement IDs this tool checks mechanically, and how. Others are reported as `manual`. */
-const MECHANISED: Record<string, string> = {
-  'BOUND-1': 'import specifiers',
-  'BOUND-2': 'index.ts exports vs contract declarations',
-  'BOUND-3': 'check/ imports of the unit',
-  'NODEPS-1': 'import specifiers',
-  'TS-1': 'tsc (compiler API) over the unit',
-  'TS-2': 'tsconfig erasableSyntaxOnly + .ts relative import extensions',
-  'TS-3': 'AST scan for any / as / <T> casts',
-  'DET-1': 'AST scan for Math.random, Date, performance, process.hrtime (ordering leakage not mechanised)',
-  'DET-2': 'AST scan for node:crypto random functions',
-  'NQ-1': 'presence of an NQ-1 test',
-  'TRACE-1': 'test names',
-  'TRACE-2': '// req: and // req-none: comments',
-  'TRACE-3': 'cited IDs exist',
-};
 
 // ---------------------------------------------------------------------------
 // Types
@@ -160,28 +133,20 @@ export interface BehaviourNode extends DocBase {
   /** `## Contract` (= contractHash), `## Vectors`, and every other normative line that is not a requirement. */
   sectionHashes: SectionHashes;
   contractLine: number;
+  /** The names the contract declares (its target's `contract` hook); [] for a prose contract. */
   contractNames: string[];
-  randomness: boolean;
+  /** Frontmatter keys the targets read (readNodeKeys), by key. */
+  keys: ReadonlyMap<string, unknown>;
   /** `world:` in frontmatter; closed (the default) or open. Informational only. */
   world: 'closed' | 'open';
-  /** `target:` in frontmatter: what the unit is written in and how it is checked (ts, the default, or tla). */
-  target: TargetName;
-  /** `models:` (target tla only): the ts units whose behaviour this model abstracts. Informational. */
-  models: string[];
-  /** `checked-only:` (target tla only): requirement IDs the model does not cite, because they are guarantees its checks verify. */
-  checkedOnly: string[];
-  /**
-   * `diagram:` (target tla only): the history variable space-time diagrams are drawn from, the
-   * lifeline order, and a regular expression whose one capture group takes the flow of a history
-   * record that carries none from its label (null: none).
-   */
-  diagram: { history: string; processes: string[]; flowFromLabel: string | null };
+  /** `target:` in frontmatter: what the unit is written in and how it is checked (the project's defaultTarget when absent). */
+  target: string;
 }
 
 export interface ConstraintNode extends DocBase {
   scope: 'all' | string[];
-  /** `targets:` in frontmatter: the targets whose units the constraint applies to (default [ts]). */
-  targets: TargetName[];
+  /** `targets:` in frontmatter: the targets whose units the constraint applies to (default: the project's defaultTarget). */
+  targets: string[];
 }
 
 /** An authored decision (spec/decisions/<id>.md). Not normative for code: never hashed into a lock. */
@@ -254,8 +219,12 @@ export interface Spec {
   sources: Map<string, UpstreamSource> | null;
   /** Thresholds, from spec/config.json over the defaults. */
   selective: SelectiveThresholds;
-  /** How TLA+ units are checked: spec/config.json "tla" over the defaults. */
-  tla: TlaConfig;
+  /** The targets the project uses (spec/config.json "targets"; none when it names none). */
+  targetList: readonly Target[];
+  /** The target of a node without `target:` (null: the config declares targets but no default). */
+  defaultTarget: string | null;
+  /** Each target's settings (its loadConfig of spec/config.json under its name), by target name. */
+  targetConfig: Map<string, unknown>;
   /** Behaviour-node requirement IDs that no decision or upstream record affects, per node. */
   uncovered: Map<string, string[]>;
   errors: Issue[];
@@ -285,6 +254,12 @@ export interface Lock {
    * every requirement ID they changed, added or removed (sorted; [] when absent).
    */
   generation: { patches: number; changed: string[] };
+  /**
+   * The reason given with `lock --regenerated`: the full lock replaced files that differed from
+   * the previous lock while the node was unchanged. null when the lock was not written so (and in
+   * a lock written before the field existed: unknown).
+   */
+  regenerated: string | null;
 }
 
 /** What a lock records of one dependency. On disk `{ contract, node }`; an old lock has the contract hash alone, as a string. */
@@ -311,8 +286,9 @@ export interface NodeChanges {
   fraction: number;
 }
 
-export type StatusKind = 'missing' | 'stale-body' | 'stale-dep' | 'recheck' | 'fresh';
-export const STATUS_KINDS: StatusKind[] = ['missing', 'stale-body', 'stale-dep', 'recheck', 'fresh'];
+/** `drift`: nothing the unit was locked against changed, but its files differ from the lock. */
+export type StatusKind = 'missing' | 'stale-body' | 'stale-dep' | 'recheck' | 'drift' | 'fresh';
+export const STATUS_KINDS: StatusKind[] = ['missing', 'stale-body', 'stale-dep', 'recheck', 'drift', 'fresh'];
 
 export interface UnitStatus {
   id: string;
@@ -352,11 +328,11 @@ export interface TestRun {
   fail: number;
   output: string;
   message: string;
-  /** What ran the checks, for the report ('node --test' when absent). */
+  /** What ran the checks, for the report (the target's runner when absent). */
   runner?: string;
-  /** Lines the report always prints under the tests row (a TLA+ unit: each cfg and property with its statistics). */
+  /** Lines the report always prints under the tests row (one per check, say). */
   report?: string[];
-  /** Per-check records for --json (a TLA+ unit: one per cfg and property). */
+  /** Per-check records for --json. */
   details?: Record<string, unknown>[];
 }
 
@@ -379,6 +355,10 @@ export interface Citation {
   line: number;
   name: string;
   note: string;
+  /** A test name written as a template literal with substitutions: `name` is only its text before the first one. */
+  template?: boolean;
+  /** false: shown by trace, but not counted for traceability (a none-citation where the target does not count one). */
+  counts?: boolean;
 }
 
 export interface FileAnalysis {
@@ -403,7 +383,7 @@ export const relTo = (root: string, abs: string): string => toPosix(path.relativ
 
 export const isInside = (target: string, dir: string): boolean => target === dir || target.startsWith(dir + path.sep);
 
-const splitLines = (text: string): string[] => text.split(/\r?\n/);
+export const splitLines = (text: string): string[] => text.split(/\r?\n/);
 
 export function listFiles(dir: string): string[] {
   const out: string[] = [];
@@ -434,7 +414,7 @@ export function pad(s: string, n: number): string {
   return s.length >= n ? s : s + ' '.repeat(n - s.length);
 }
 
-function parseIdList(s: string): { ids: string[]; rest: string } {
+export function parseIdList(s: string): { ids: string[]; rest: string } {
   const m = ID_LIST_RE.exec(s.trim());
   if (!m) return { ids: [], rest: s.trim() };
   return { ids: (m[1] ?? '').split(/\s*,\s*/), rest: (m[2] ?? '').trim() };
@@ -516,20 +496,6 @@ function parseSections(lines: string[], start: number): Section[] {
     }
   }
   close(lines.length);
-  return out;
-}
-
-function tsBlocks(lines: string[], start: number, end: number): { code: string; line: number }[] {
-  const out: { code: string; line: number }[] = [];
-  for (let i = start; i < end; i++) {
-    if (/^\s*```\s*(ts|typescript)\b/.test(lines[i] ?? '')) {
-      const body: string[] = [];
-      let j = i + 1;
-      while (j < end && !/^\s*```\s*$/.test(lines[j] ?? '')) body.push(lines[j++] ?? '');
-      out.push({ code: body.join('\n'), line: i + 2 });
-      i = j;
-    }
-  }
   return out;
 }
 
@@ -652,119 +618,40 @@ function nodePartHashes(lines: string[], sections: Section[], contractHash: stri
   return { requirements, sections: { contract: contractHash, vectors: sha256(normaliseText(vectors)), other: sha256(normaliseText(other)) } };
 }
 
-function collectBindingNames(name: ts.BindingName, out: string[]): void {
-  if (ts.isIdentifier(name)) out.push(name.text);
-  else for (const el of name.elements) if (!ts.isOmittedExpression(el)) collectBindingNames(el.name, out);
-}
-
-/** Names declared at top level of the contract's ```ts blocks. */
-export function contractNamesOf(code: string): { names: string[]; errors: string[] } {
-  const errors: string[] = [];
-  const diags = ts.transpileModule(code, {
-    reportDiagnostics: true,
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-  }).diagnostics ?? [];
-  for (const d of diags) {
-    if (d.category === ts.DiagnosticCategory.Error) errors.push(ts.flattenDiagnosticMessageText(d.messageText, '\n'));
-  }
-  const sf = ts.createSourceFile('contract.ts', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const names: string[] = [];
-  for (const st of sf.statements) {
-    const mods = ts.canHaveModifiers(st) ? (ts.getModifiers(st) ?? []) : [];
-    const isDefault = mods.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
-    if (ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) {
-      if (isDefault) names.push('default');
-      else if (st.name) names.push(st.name.text);
-    } else if (ts.isInterfaceDeclaration(st) || ts.isTypeAliasDeclaration(st) || ts.isEnumDeclaration(st)) {
-      names.push(isDefault ? 'default' : st.name.text);
-    } else if (ts.isModuleDeclaration(st)) {
-      if (ts.isIdentifier(st.name)) names.push(st.name.text);
-    } else if (ts.isVariableStatement(st)) {
-      for (const d of st.declarationList.declarations) collectBindingNames(d.name, names);
-    } else if (ts.isExportDeclaration(st)) {
-      if (st.exportClause && ts.isNamedExports(st.exportClause)) {
-        for (const el of st.exportClause.elements) names.push(el.name.text);
-      } else if (st.exportClause && ts.isNamespaceExport(st.exportClause)) {
-        names.push(st.exportClause.name.text);
-      } else {
-        errors.push('`export *` cannot be used in a contract (names must be listed)');
-      }
-    } else if (ts.isExportAssignment(st)) {
-      names.push('default');
-    } else if (ts.isImportDeclaration(st)) {
-      // imports of dependency types are not part of the exported surface
-    } else {
-      errors.push(`unsupported statement in contract: ${st.getText(sf).split('\n')[0] ?? ''}`);
-    }
-  }
-  return { names: [...new Set(names)].sort(cmp), errors };
-}
-
 /** Whether constraint `c` applies to unit `id`: in its scope, and the unit's target among its targets. */
-export function inScope(c: ConstraintNode, id: string, target: TargetName): boolean {
+export function inScope(c: ConstraintNode, id: string, target: string): boolean {
   return (c.scope === 'all' || c.scope.includes(id)) && c.targets.includes(target);
 }
 
-/** The target of unit `id` (its node's, or ts for a unit without a node). */
-export const unitTarget = (spec: Spec, id: string): TargetName => spec.nodes.get(id)?.target ?? DEFAULT_TARGET;
+/** The target of unit `id` (its node's, or the default target for a unit without a node). */
+export const unitTarget = (spec: Spec, id: string): string => spec.nodes.get(id)?.target ?? spec.defaultTarget ?? '';
 
-/**
- * A frontmatter flow mapping, `{ key: value, key: [a, b] }`: values are single words, quoted
- * strings (which may hold commas and brackets) or lists of words. Used for `diagram:`.
- */
-export function parseFlowMapping(s: string): { map: Map<string, string | string[]> } | { error: string } {
-  const t = s.trim();
-  if (!t.startsWith('{') || !t.endsWith('}')) return { error: 'must be a mapping, e.g. { history: hist }' };
-  const inner = t.slice(1, -1).trim();
-  const map = new Map<string, string | string[]>();
-  if (inner === '') return { map };
-  const parts: string[] = [];
-  let depth = 0;
-  let cur = '';
-  // Inside a quoted value (a regular expression, say) brackets and commas are text.
-  let quote = '';
-  for (const ch of inner) {
-    if (quote !== '') {
-      if (ch === quote) quote = '';
-      cur += ch;
-      continue;
-    }
-    if ((ch === '"' || ch === "'") && cur.trim().endsWith(':')) quote = ch;
-    if (ch === '[') depth++;
-    if (ch === ']') depth--;
-    if (ch === ',' && depth === 0) {
-      parts.push(cur);
-      cur = '';
-    } else cur += ch;
-  }
-  parts.push(cur);
-  for (const part of parts) {
-    const m = /^\s*([A-Za-z_][\w-]*)\s*:\s*(.*?)\s*$/.exec(part);
-    if (!m) return { error: `has a malformed entry '${part.trim()}' (expected key: value)` };
-    const key = m[1] ?? '';
-    const raw = m[2] ?? '';
-    if (map.has(key)) return { error: `names '${key}' twice` };
-    if (raw.startsWith('[')) {
-      if (!raw.endsWith(']')) return { error: `has an unterminated list for '${key}'` };
-      const items = raw.slice(1, -1).split(',').map(unquote).filter((x) => x !== '');
-      map.set(key, items);
-    } else if (raw === '') return { error: `has no value for '${key}'` };
-    else map.set(key, unquote(raw));
-  }
-  return { map };
+/** Commands that read or run units refuse a project with no target before they get here (requireTargets). */
+class NoTarget extends Error {}
+
+/** The target unit `id` is built for (the project has at least one target: see requireTargets). */
+export function ownTarget(spec: Spec, id: string): Target {
+  const t = targetOf(spec, id);
+  if (t === null) throw new NoTarget(NO_TARGETS);
+  return t;
 }
 
-/** The number of capture groups of a regular expression source, or why it does not compile. */
-function regexGroups(src: string): number | string {
-  try {
-    return (new RegExp(`${src}|`).exec('')?.length ?? 1) - 1;
-  } catch (e) {
-    return e instanceof Error ? e.message : String(e);
-  }
+/** The target called `name` (the project has at least one target: see requireTargets). */
+function targetCalled(spec: Spec, name: string): Target {
+  const t = targetNamed(spec, name);
+  if (t === null) throw new NoTarget(NO_TARGETS);
+  return t;
 }
+
+/** Why a command that reads or runs units refuses a project whose config names no target. */
+export const NO_TARGETS = 'no target is configured: spec/config.json names none in "targets" (each a name and the path of its module, relative to the spec root)';
 
 export function loadSpec(root: string): Spec {
   const errors: Issue[] = [];
+  const project: ProjectTargets = loadProjectTargets(root);
+  const tlist = project.list;
+  const names = tlist.map((t) => t.name);
+  const named = (name: string): Target | null => targetNamed({ targetList: tlist, defaultTarget: project.defaultTarget }, name);
   const warnings: Issue[] = [];
   const nodes = new Map<string, BehaviourNode>();
   const constraints = new Map<string, ConstraintNode>();
@@ -810,66 +697,39 @@ export function loadSpec(root: string): Spec {
     else if (typeof dep === 'string') errors.push({ file, line: 1, message: "'depends' must be a list, e.g. [a, b]" });
     else depends = dep;
     if (new Set(depends).size !== depends.length) errors.push({ file, line: 1, message: "'depends' lists an id twice" });
-    const rnd = fm.get('randomness');
-    if (rnd !== undefined && rnd !== 'true' && rnd !== 'false') {
-      errors.push({ file, line: 1, message: "'randomness' must be true or false" });
-    }
     const worldV = fm.get('world');
     if (worldV !== undefined && (typeof worldV !== 'string' || !WORLDS.includes(worldV))) {
       errors.push({ file, line: 1, message: `'world' must be closed or open (got ${JSON.stringify(worldV)})` });
     }
     const targetV = fm.get('target');
-    let target: TargetName = DEFAULT_TARGET;
-    if (targetV !== undefined) {
-      const t = TARGET_NAMES.find((x) => x === targetV);
-      if (t === undefined) errors.push({ file, line: 1, message: `'target' must be one of ${TARGET_NAMES.join(' | ')} (got ${JSON.stringify(targetV)})` });
+    let target: string = project.defaultTarget ?? '';
+    if (tlist.length === 0) {
+      // A project whose config names no targets: no unit can be built or checked.
+      const wanted = typeof targetV === 'string' ? targetV : project.defaultTarget;
+      errors.push({ file, line: 1, message: wanted !== null ? `no target named '${wanted}' is configured (spec/config.json "targets")` : 'no target is configured (spec/config.json "targets")' });
+      if (typeof targetV === 'string') target = targetV;
+    } else if (targetV !== undefined) {
+      const t = names.find((x) => x === targetV);
+      if (t === undefined) errors.push({ file, line: 1, message: `'target' must be one of ${names.join(' | ')} (got ${JSON.stringify(targetV)})` });
       else target = t;
-    }
-    const listKey = (key: string): string[] => {
-      const v = fm.get(key);
-      if (v === undefined) return [];
-      if (typeof v === 'string') {
-        errors.push({ file, line: 1, message: `'${key}' must be a list, e.g. [a, b]` });
-        return [];
-      }
-      if (new Set(v).size !== v.length) errors.push({ file, line: 1, message: `'${key}' lists an entry twice` });
-      return v;
-    };
-    const models = listKey('models');
-    const checkedOnly = listKey('checked-only');
-    const diagram = { history: 'history', processes: [] as string[], flowFromLabel: null as string | null };
-    const diagramV = fm.get('diagram');
-    if (diagramV !== undefined) {
-      const r = typeof diagramV === 'string' ? parseFlowMapping(diagramV) : { error: 'must be a mapping, e.g. { history: hist }' };
-      if ('error' in r) errors.push({ file, line: 1, message: `'diagram' ${r.error}` });
-      else {
-        for (const [k, v] of r.map) {
-          if (k === 'history' && typeof v === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) diagram.history = v;
-          else if (k === 'processes' && Array.isArray(v)) diagram.processes = v;
-          else if (k === 'flowFromLabel' && typeof v === 'string') {
-            const groups = regexGroups(v);
-            if (typeof groups === 'string') errors.push({ file, line: 1, message: `'diagram' flowFromLabel is not a valid regular expression: ${groups}` });
-            else if (groups !== 1) errors.push({ file, line: 1, message: `'diagram' flowFromLabel must have exactly one capture group, the flow (it has ${groups})` });
-            else diagram.flowFromLabel = v;
-          } else if (k === 'flowFromLabel') errors.push({ file, line: 1, message: `'diagram' flowFromLabel must be a quoted regular expression (got ${JSON.stringify(v)})` });
-          else if (k === 'history') errors.push({ file, line: 1, message: `'diagram' history must be a TLA+ variable name (got ${JSON.stringify(v)})` });
-          else if (k === 'processes') errors.push({ file, line: 1, message: "'diagram' processes must be a list, e.g. [a, b]" });
-          else errors.push({ file, line: 1, message: `'diagram' has unknown key '${k}' (expected history, processes, flowFromLabel)` });
-        }
+    } else if (project.defaultTarget === null) errors.push({ file, line: 1, message: `no 'target', and spec/config.json names no "defaultTarget"` });
+    // The keys each target reads from a node's frontmatter (every node's: a key on a node of
+    // another target is still read, then refused).
+    const keys = new Map<string, unknown>();
+    for (const t of tlist) for (const [k, v] of t.readNodeKeys?.(fm, (message) => errors.push({ file, line: 1, message })) ?? []) keys.set(k, v);
+    const own = named(target);
+    for (const t of tlist) {
+      if (t === own) continue;
+      for (const k of Object.keys(t.nodeKeys ?? {})) {
+        if (fm.has(k) && own?.nodeKeys?.[k] === undefined) errors.push({ file, line: 1, message: `'${k}' applies to a node with target: ${t.name} only` });
       }
     }
-    if (target !== 'tla') {
-      for (const k of ['models', 'checked-only', 'diagram']) {
-        if (fm.has(k)) errors.push({ file, line: 1, message: `'${k}' applies to a node with target: tla only` });
-      }
-    }
+    // The contract's names, when the target reads its contract (otherwise it is prose).
     const contract = sections.find((s) => s.name === 'Contract');
     let contractNames: string[] = [];
-    if (contract && target === 'ts') {
-      const blocks = tsBlocks(lines, contract.start, contract.end);
-      if (blocks.length === 0) errors.push({ file, line: contract.line, message: 'Contract has no ```ts block' });
-      const r = contractNamesOf(blocks.map((b) => b.code).join('\n'));
-      for (const e of r.errors) errors.push({ file, line: contract.line, message: `Contract: ${e}` });
+    if (contract && own?.contract) {
+      const r = own.contract({ text: contract.text, line: contract.line });
+      for (const e of r.errors) errors.push({ file, line: contract.line, message: e });
       contractNames = r.names;
     }
     const reqSec = sections.find((s) => s.name === 'Requirements');
@@ -894,12 +754,9 @@ export function loadSpec(root: string): Spec {
       sectionHashes: parts.sections,
       contractLine: contract?.line ?? 1,
       contractNames,
-      randomness: rnd === 'true',
       world: worldV === 'open' ? 'open' : 'closed',
       target,
-      models,
-      checkedOnly,
-      diagram,
+      keys,
     };
     if (!d.dup) nodes.set(d.id, node);
   }
@@ -913,15 +770,18 @@ export function loadSpec(root: string): Spec {
       if (sc !== 'all') errors.push({ file: d.file, line: 1, message: "'scope' must be 'all' or a list of node ids" });
     } else scope = sc;
     const tv = d.fm.get('targets');
-    let targets: TargetName[] = [DEFAULT_TARGET];
+    let targets: string[] = project.defaultTarget !== null ? [project.defaultTarget] : [];
+    if (tv === undefined && project.defaultTarget === null && tlist.length > 0) errors.push({ file: d.file, line: 1, message: `no 'targets', and spec/config.json names no "defaultTarget"` });
     if (tv !== undefined) {
-      if (typeof tv === 'string' || tv.length === 0) errors.push({ file: d.file, line: 1, message: `'targets' must be a non-empty list of ${TARGET_NAMES.join(', ')}, e.g. [ts]` });
+      if (typeof tv === 'string' || tv.length === 0) errors.push({ file: d.file, line: 1, message: `'targets' must be a non-empty list of ${names.join(', ')}, e.g. [${project.defaultTarget ?? names[0] ?? ''}]` });
       else {
         targets = [];
         for (const t of tv) {
-          const known = TARGET_NAMES.find((x) => x === t);
-          if (known === undefined) errors.push({ file: d.file, line: 1, message: `'targets' names unknown target '${t}' (expected ${TARGET_NAMES.join(', ')})` });
-          else if (!targets.includes(known)) targets.push(known);
+          const known = names.find((x) => x === t);
+          // With no target configured at all, the nodes carry the error.
+          if (known === undefined) {
+            if (tlist.length > 0) errors.push({ file: d.file, line: 1, message: `'targets' names unknown target '${t}' (expected ${names.join(', ')})` });
+          } else if (!targets.includes(known)) targets.push(known);
         }
       }
     }
@@ -946,28 +806,24 @@ export function loadSpec(root: string): Spec {
     }
   }
 
-  // depends / scope references
+  // depends / scope references, and the targets' checks of their keys.
+  const spec0 = { root, nodes, constraints, requirements, targetList: tlist, defaultTarget: project.defaultTarget } as unknown as Spec; // narrow: validateNode reads nodes, constraints and requirements only
   for (const n of nodes.values()) {
     for (const d of n.depends) {
       const dn = nodes.get(d);
       if (!dn) {
         const what = constraints.has(d) ? 'a constraint, not a behaviour node' : 'unknown';
         errors.push({ file: n.file, line: 1, message: `depends on '${d}', which is ${what}` });
-      } else if (n.target === 'tla' && dn.target !== 'tla') {
-        errors.push({ file: n.file, line: 1, message: `depends on '${d}', a ${dn.target} unit: a tla unit may depend on tla units only (a model and code are linked through the spec)` });
-      } else if (n.target !== 'tla' && dn.target === 'tla') {
-        errors.push({ file: n.file, line: 1, message: `depends on '${d}', a tla unit: a ${n.target} unit may not depend on a model (they are linked through the spec)` });
+      } else if (dn.target !== n.target) {
+        // Across targets: the dependant's target decides, then the dependency's; neither says: refused.
+        const asked = [named(n.target), named(dn.target)].filter((t): t is Target => t !== null && t.dependencyError !== undefined);
+        const why = asked.length === 0
+          ? `depends on '${d}', a ${dn.target} unit: a ${n.target} unit may depend on ${n.target} units only`
+          : asked.map((t) => t.dependencyError?.(n, dn) ?? null).find((x) => x !== null) ?? null;
+        if (why !== null) errors.push({ file: n.file, line: 1, message: why });
       }
     }
-    for (const m of n.models) {
-      const mn = nodes.get(m);
-      if (!mn) errors.push({ file: n.file, line: 1, message: `'models' names '${m}', which is not a behaviour node` });
-      else if (mn.target === 'tla') errors.push({ file: n.file, line: 1, message: `'models' names '${m}', a tla unit: a model abstracts the behaviour of code units` });
-    }
-    const own = new Set(n.requirements.map((r) => r.id));
-    for (const x of n.checkedOnly) {
-      if (!own.has(x)) errors.push({ file: n.file, line: 1, message: `'checked-only' names '${x}', which is not a requirement of this node` });
-    }
+    for (const t of tlist) t.validateNode?.(n, spec0, (message) => errors.push({ file: n.file, line: 1, message }));
   }
   for (const c of constraints.values()) {
     if (c.scope !== 'all') {
@@ -1157,8 +1013,10 @@ export function loadSpec(root: string): Spec {
       if (!sources.has(repo)) errors.push({ file: u.file, line: 1, message: `'source' names repository '${repo}', which is not listed in spec/sources.json` });
     }
   }
-  const selective = loadSelective(root, errors);
-  const tla = loadTlaConfig(root, errors);
+  // The project's targets: errors of loading them, after the config's own (loadSelective).
+  const selective = loadSelective(root, errors, project);
+  errors.push(...project.errors);
+  const targetConfig = loadTargetConfigs(root, errors, tlist);
 
   for (const dec of decisions.values()) {
     for (const src of dec.sources) {
@@ -1275,7 +1133,7 @@ export function loadSpec(root: string): Spec {
     }
   }
 
-  return { root, nodes, constraints, requirements, decisions, upstream, holes, sources, selective, tla, uncovered, errors, warnings, notes, order, units };
+  return { root, nodes, constraints, requirements, decisions, upstream, holes, sources, selective, targetList: tlist, defaultTarget: project.defaultTarget, targetConfig, uncovered, errors, warnings, notes, order, units };
 }
 
 const SOURCE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -1334,7 +1192,7 @@ export function loadSources(root: string, errors: Issue[]): Map<string, Upstream
 }
 
 /** Thresholds from spec/config.json (`{ "selective": { ... } }`) over the defaults. */
-export function loadSelective(root: string, errors: Issue[]): SelectiveThresholds {
+export function loadSelective(root: string, errors: Issue[], project: ProjectTargets = loadProjectTargets(root)): SelectiveThresholds {
   const file = 'spec/config.json';
   const r = readJsonFile(root, file, errors);
   const out: SelectiveThresholds = { ...DEFAULT_SELECTIVE };
@@ -1344,7 +1202,9 @@ export function loadSelective(root: string, errors: Issue[]): SelectiveThreshold
     errors.push({ file, line: 0, message: 'must be an object: { "selective": { ... } }' });
     return out;
   }
-  for (const k of Object.keys(v)) if (k !== 'selective' && k !== 'tla') errors.push({ file, line: 0, message: `unknown key '${k}' (expected selective, tla)` });
+  // The keys: selective, targets, defaultTarget, and the name of each target with settings of its own.
+  const keys = ['selective', 'targets', 'defaultTarget', ...project.list.filter((t) => t.loadConfig !== undefined).map((t) => t.name)];
+  for (const k of Object.keys(v)) if (!keys.includes(k)) errors.push({ file, line: 0, message: `unknown key '${k}' (expected ${keys.join(', ')})` });
   const sel = v['selective'];
   if (sel === undefined) return out;
   if (!isPlainObject(sel)) {
@@ -1365,6 +1225,25 @@ export function loadSelective(root: string, errors: Issue[]): SelectiveThreshold
   }
   if (out.warnPatches > out.maxPatches) errors.push({ file, line: 0, message: `selective.warnPatches (${out.warnPatches}) is above selective.maxPatches (${out.maxPatches})` });
   if (out.warnChanged > out.maxChanged) errors.push({ file, line: 0, message: `selective.warnChanged (${out.warnChanged}) is above selective.maxChanged (${out.maxChanged})` });
+  return out;
+}
+
+/** Each target's settings: its loadConfig of spec/config.json under its name (JSON errors are loadSelective's to report). */
+function loadTargetConfigs(root: string, errors: Issue[], tlist: readonly Target[]): Map<string, unknown> {
+  const file = 'spec/config.json';
+  let v: unknown;
+  try {
+    v = fs.existsSync(path.join(root, file)) ? JSON.parse(fs.readFileSync(path.join(root, file), 'utf8')) : undefined;
+  } catch {
+    v = undefined;
+  }
+  const out = new Map<string, unknown>();
+  for (const t of tlist) {
+    if (t.loadConfig === undefined) continue;
+    const r = t.loadConfig(isPlainObject(v) ? v[t.name] : undefined, root);
+    for (const message of r.errors) errors.push({ file, line: 0, message });
+    out.set(t.name, r.config);
+  }
   return out;
 }
 
@@ -1421,21 +1300,18 @@ export function unitDirOf(root: string, id: string): string {
 export const EVIDENCE_FILES = ['mutation.json', 'compare.json'];
 
 /** Files of gen/<id>/ that are records written by the tool, not code: never hashed into a lock. */
-export const UNIT_RECORDS = ['lock.json', 'redfirst.json', ...EVIDENCE_FILES];
+export const UNIT_RECORDS = ['lock.json', 'redfirst.json', 'recheck.json', ...EVIDENCE_FILES];
 
-/** Directories of gen/<id>/ that hold evidence the tool writes (a TLA+ unit's counterexample traces and their diagrams). */
-export const EVIDENCE_DIRS = ['traces'];
+/** A unit-relative path that is a record or evidence written by the tool (a target's evidence directory), not code: never hashed into a lock. */
+export const isUnitRecord = (root: string, rel: string): boolean => UNIT_RECORDS.includes(rel) || evidenceDirsOf(root).some((d) => rel.startsWith(`${d}/`));
 
-/** A unit-relative path that is a record or evidence written by the tool, not code: never hashed into a lock. */
-export const isUnitRecord = (rel: string): boolean => UNIT_RECORDS.includes(rel) || EVIDENCE_DIRS.some((d) => rel.startsWith(`${d}/`));
-
-/** Unit files (absolute) keyed by unit-relative posix path, the records (lock.json, redfirst.json, mutation.json, compare.json, traces/) excluded. */
+/** Unit files (absolute) keyed by unit-relative posix path, the records (lock.json, redfirst.json, recheck.json, mutation.json, compare.json, the project's targets' evidence directories) excluded. */
 export function unitFiles(root: string, id: string): Map<string, string> {
   const dir = unitDirOf(root, id);
   const out = new Map<string, string>();
   for (const abs of listFiles(dir)) {
     const rel = relTo(dir, abs);
-    if (!isUnitRecord(rel)) out.set(rel, abs);
+    if (!isUnitRecord(root, rel)) out.set(rel, abs);
   }
   return out;
 }
@@ -1488,7 +1364,7 @@ export function committedGenerationDiffers(root: string, id: string, ref = 'HEAD
     const m = /^\d+ blob ([0-9a-f]+)\t(.*)$/.exec(line);
     if (!m) continue;
     const f = (m[2] ?? '').slice(rel.length + 1);
-    if (isImplFile(f) && !isUnitRecord(f)) old.set(f, m[1] ?? '');
+    if (isImplFile(f) && !isUnitRecord(root, f)) old.set(f, m[1] ?? '');
   }
   if (old.size === 0) return false;
   const now = new Map<string, string>();
@@ -1527,6 +1403,7 @@ export function evidenceWarnings(spec: Spec, id: string, full: boolean): string[
     const node = spec.nodes.get(id);
     const current = c !== null && c !== 'invalid' && c['nodeHash'] === node?.hash && c['implHash'] === filesHash(root, id, 'impl');
     if (!current) out.push(`gen/${id}/ replaces the generation committed at HEAD, and there is no compare.json for the node and implementation as they stand (compare ${id})`);
+    else if (c['verdict'] !== 'clean') out.push(`gen/${id}/ replaces the generation committed at HEAD, and its compare.json verdict is '${String(c['verdict'])}', not 'clean': each difference is ruled on as a hole before the lock`);
   }
   return out;
 }
@@ -1539,7 +1416,7 @@ export function evidenceWarnings(spec: Spec, id: string, full: boolean): string[
  * which of these fails; otherwise `lines` are printed before the lock is written: the classified
  * survivors of the changed set, or that every changed-line mutant was killed.
  */
-export function changedMutationGate(spec: Spec, id: string, prev: Lock): { refusal: string } | { lines: string[] } {
+export function changedMutationGate(spec: Spec, id: string, prev: Lock): { refusal: string } | { lines: string[]; warnings: string[] } {
   const { root } = spec;
   const again = `mutate ${id} --changed`;
   const m = readUnitRecord(root, id, 'mutation.json');
@@ -1549,7 +1426,7 @@ export function changedMutationGate(spec: Spec, id: string, prev: Lock): { refus
   if (stale.length > 0) return { refusal: `gen/${id}/mutation.json is stale: the ${stale.join(' and ')} changed since it was recorded (${again})` };
   const ch = m['changed'];
   const ids = isPlainObject(ch) && Array.isArray(ch['ids']) && ch['ids'].every((x) => typeof x === 'string') ? (ch['ids'] as string[]) : null;
-  if (!isPlainObject(ch) || ids === null || typeof ch['ref'] !== 'string' || typeof ch['commit'] !== 'string') {
+  if (!isPlainObject(ch) || ids === null || typeof ch['ref'] !== 'string' || typeof ch['commit'] !== 'string' || !isPlainObject(ch['lines'])) {
     return { refusal: `gen/${id}/mutation.json has no changed-line record: the mutants on the lines this patch changed have not been run (${again})` };
   }
   const ref = ch['ref'];
@@ -1580,27 +1457,28 @@ export function changedMutationGate(spec: Spec, id: string, prev: Lock): { refus
   }
   const invalid = inSet.filter((r) => r['outcome'] === 'invalid').length;
   const head = `mutation of the changed lines (against ${against})`;
-  if (ids.length === 0) return { lines: [`${head}: no implementation line changed, so no changed-line mutant`] };
+  if (ids.length === 0) {
+    const changedLines = Object.values(ch['lines']).reduce<number>((n, rs) => n + (Array.isArray(rs) ? rs.reduce<number>((k, r) => k + (Array.isArray(r) && typeof r[0] === 'number' && typeof r[1] === 'number' ? r[1] - r[0] + 1 : 0), 0) : 0), 0);
+    if (changedLines === 0) return { lines: [`${head}: no implementation line was added or modified (only deletions), so no changed-line mutant`], warnings: [] };
+    const files = Object.keys(ch['lines']).sort(cmp).join(', ');
+    return {
+      lines: [`${head}: ${plural(changedLines, 'implementation line')} changed (${files}), but no mutation operator touches them, so no changed-line mutant`],
+      warnings: [`no mechanical mutant touches the ${plural(changedLines, 'changed line')} of ${files}: nothing tested that the checks reject near-misses of the new code; semantic mutants (mutate ${id} --changed --extra <file.json>) and the narrow adversarial pass carry that`],
+    };
+  }
   const valid = ids.length - invalid;
   const inv = invalid > 0 ? `; ${invalid} invalid, not counted` : '';
-  if (valid === 0) return { lines: [`${head}: ${plural(invalid, 'changed-line mutant')}, every one invalid (does not parse or load), none to kill`] };
-  if (surv.length === 0) return { lines: [`${head}: ${valid === 1 ? 'the one changed-line mutant was killed' : `all ${valid} changed-line mutants were killed`}${inv}`] };
+  if (valid === 0) {
+    return { refusal: `every one of the ${plural(invalid, 'changed-line mutant')} is invalid (does not parse or load), so none tested that the checks reject near-misses of the new code; see why (mutate ${id} --list, --show <mutant>); a change whose every mutant fails to load cannot be patched selectively: regenerate the unit fully` };
+  }
+  if (surv.length === 0) return { lines: [`${head}: ${valid === 1 ? 'the one changed-line mutant was killed' : `all ${valid} changed-line mutants were killed`}${inv}`], warnings: [] };
   const one = (v: unknown): string => firstLine(String(v ?? '').replace(/\s+/g, ' ').trim(), 60);
   const lines = [`${head}: ${valid} mutants, ${valid - surv.length} killed; the ${plural(surv.length, 'survivor')}, as classified${inv}:`];
   for (const r of surv) {
     const note = typeof r['note'] === 'string' && r['note'] !== '' ? `  — ${r['note']}` : '';
     lines.push(`  ${String(r['id'])}  ${String(r['file'])}:${String(r['line'])}  ${one(r['original']) || '(nothing)'} → ${one(r['replacement']) || '(deleted)'}  ${String(r['class'])}${note}`);
   }
-  return { lines };
-}
-
-/** The nearest node_modules directory at or above `root`, or null. */
-export function findNodeModules(root: string): string | null {
-  for (let d = path.resolve(root); ; d = path.dirname(d)) {
-    const nm = path.join(d, 'node_modules');
-    if (fs.existsSync(nm) && fs.statSync(nm).isDirectory()) return nm;
-    if (path.dirname(d) === d) return null;
-  }
+  return { lines, warnings: [] };
 }
 
 /** The unit and the units it depends on, transitively (build order of the project). */
@@ -1620,8 +1498,9 @@ export function unitClosure(spec: Spec, id: string): string[] {
 
 /**
  * Copy what a unit's tests need into `dest` (a directory outside the project): gen/<u>/ of the
- * unit and of the units it depends on transitively (records excluded), the project's
- * package.json and tsconfig.json, and a link to node_modules (never copied). `override`
+ * unit and of the units it depends on transitively (records excluded), and what the unit's
+ * target lays out besides (its tree capability: configuration files, links to installed
+ * packages, never copied). `override`
  * replaces the unit's implementation files or its check files (unit-relative path → content)
  * wholesale: used to pair one generation's code with another generation's checks.
  */
@@ -1642,16 +1521,7 @@ export function copyUnitTree(spec: Spec, id: string, dest: string, override: { i
       fs.writeFileSync(p, data);
     }
   }
-  for (const f of ['package.json', 'tsconfig.json']) if (fs.existsSync(path.join(root, f))) fs.copyFileSync(path.join(root, f), path.join(dest, f));
-  const nm = findNodeModules(root);
-  if (nm !== null && !fs.existsSync(path.join(dest, 'node_modules'))) fs.symlinkSync(nm, path.join(dest, 'node_modules'), 'dir');
-}
-
-/** The unit's test files (check/**\/*.test.ts) as paths relative to a tree laid out like the project. */
-export function testFilesOf(treeRoot: string, id: string): string[] {
-  return listFiles(path.join(treeRoot, 'gen', id, 'check'))
-    .filter((f) => f.endsWith('.test.ts'))
-    .map((f) => relTo(treeRoot, f));
+  ownTarget(spec, id).tree?.prepare(root, dest);
 }
 
 function isStringRecord(v: unknown): v is Record<string, string> {
@@ -1669,7 +1539,7 @@ export function readLock(root: string, id: string): Lock | null | 'invalid' {
   }
   if (typeof v !== 'object' || v === null) return 'invalid';
   const o: Record<string, unknown> = { ...v };
-  const { id: lid, nodeHash, requirements, sections, deps, constraints, files, generation } = o;
+  const { id: lid, nodeHash, requirements, sections, deps, constraints, files, generation, regenerated } = o;
   if (typeof lid !== 'string' || typeof nodeHash !== 'string') return 'invalid';
   if (!isPlainObject(deps) || !isStringRecord(constraints) || !isStringRecord(files)) return 'invalid';
   const depRecs: Record<string, LockDep> = {};
@@ -1701,7 +1571,8 @@ export function readLock(root: string, id: string): Lock | null | 'invalid' {
       changed = [...new Set(c.map(String))].sort(cmp);
     }
   }
-  return { id: lid, nodeHash, requirements: requirements ?? null, sections: sec, deps: depRecs, constraints, files, generation: { patches, changed } };
+  if (regenerated !== undefined && (typeof regenerated !== 'string' || regenerated.trim() === '')) return 'invalid';
+  return { id: lid, nodeHash, requirements: requirements ?? null, sections: sec, deps: depRecs, constraints, files, generation: { patches, changed }, regenerated: regenerated ?? null };
 }
 
 /** The changed, added and removed requirement IDs and the changed sections of a node since its lock. */
@@ -1833,339 +1704,44 @@ export function unitStatus(spec: Spec, node: BehaviourNode): UnitStatus {
   res.status = bodyChanged ? 'stale-body' : res.staleDeps.length > 0 ? 'stale-dep' : changes.length > 0 ? 'recheck' : 'fresh';
   if (res.status === 'recheck') res.reasons.push(...changes);
   else res.notes.push(...changes);
-  // Informational: hand edits since the lock.
+  // Files that differ from the lock: the status when nothing else changed (a hand edit, or code
+  // regenerated under the unchanged node and not locked yet), a note otherwise.
   const drift = lockDrift(root, node.id, lock);
-  if (drift.length > 0) res.notes.push(`files differ from lock: ${drift.map((d) => `${d.file} (${d.change})`).join(', ')}`);
+  if (drift.length > 0) {
+    const what = `files differ from lock: ${drift.map((d) => `${d.file} (${d.change})`).join(', ')}`;
+    if (res.status === 'fresh') {
+      res.status = 'drift';
+      res.reasons.push(what);
+    } else res.notes.push(what);
+  }
   return res;
-}
-
-// ---------------------------------------------------------------------------
-// Source analysis
-
-function dottedName(n: ts.Expression): string | null {
-  if (ts.isIdentifier(n)) return n.text;
-  if (ts.isPropertyAccessExpression(n)) {
-    const l = dottedName(n.expression);
-    return l === null ? null : `${l}.${n.name.text}`;
-  }
-  if (ts.isElementAccessExpression(n) && ts.isStringLiteralLike(n.argumentExpression)) {
-    const l = dottedName(n.expression);
-    return l === null ? null : `${l}.${n.argumentExpression.text}`;
-  }
-  if (ts.isParenthesizedExpression(n)) return dottedName(n.expression);
-  return null;
-}
-
-function leftmostIdentifier(n: ts.Expression): string | null {
-  let cur: ts.Expression = n;
-  while (ts.isPropertyAccessExpression(cur) || ts.isElementAccessExpression(cur) || ts.isParenthesizedExpression(cur)) {
-    cur = cur.expression;
-  }
-  return ts.isIdentifier(cur) ? cur.text : null;
-}
-
-/** Identifier used as a property/member name rather than a reference. */
-function isNamePosition(id: ts.Identifier): boolean {
-  const p = id.parent;
-  if (ts.isPropertyAccessExpression(p)) return p.name === id;
-  if (ts.isQualifiedName(p)) return p.right === id;
-  if (
-    ts.isPropertyAssignment(p) ||
-    ts.isPropertyDeclaration(p) ||
-    ts.isPropertySignature(p) ||
-    ts.isMethodDeclaration(p) ||
-    ts.isMethodSignature(p) ||
-    ts.isGetAccessorDeclaration(p) ||
-    ts.isSetAccessorDeclaration(p) ||
-    ts.isEnumMember(p)
-  ) {
-    return p.name === id;
-  }
-  return false;
-}
-
-/** Identifier is only in a type position (cannot produce a runtime effect). */
-function isTypeOnly(id: ts.Node): boolean {
-  let cur: ts.Node = id;
-  while (cur.parent && !ts.isStatement(cur.parent)) {
-    const p: ts.Node = cur.parent;
-    if (ts.isExpressionWithTypeArguments(p) && ts.isHeritageClause(p.parent) && p.parent.token === ts.SyntaxKind.ExtendsKeyword) {
-      const owner = p.parent.parent;
-      if (ts.isClassDeclaration(owner) || ts.isClassExpression(owner)) return false;
-    }
-    if (ts.isTypeNode(p)) return true;
-    cur = p;
-  }
-  return ts.isTypeAliasDeclaration(cur.parent ?? cur) || ts.isInterfaceDeclaration(cur.parent ?? cur);
-}
-
-function testCallKind(call: ts.CallExpression): Citation['kind'] | null {
-  const c = call.expression;
-  if (ts.isIdentifier(c)) {
-    if (c.text === 'test' || c.text === 'it') return 'test';
-    if (c.text === 'describe' || c.text === 'suite') return 'suite';
-    return null;
-  }
-  if (ts.isPropertyAccessExpression(c)) {
-    const name = c.name.text;
-    const obj = c.expression;
-    if (ts.isIdentifier(obj) && ['test', 'it', 'describe', 'suite'].includes(obj.text)) {
-      const isSuite = obj.text === 'describe' || obj.text === 'suite';
-      if (name === 'skip' || name === 'todo') return isSuite ? 'suite' : 'skipped-test';
-      if (name === 'only') return isSuite ? 'suite' : 'test';
-      return null;
-    }
-    if ((name === 'test' || name === 'it') && call.arguments.length >= 2) return 'test';
-    if ((name === 'describe' || name === 'suite') && call.arguments.length >= 2) return 'suite';
-  }
-  return null;
-}
-
-function hasSkipOption(call: ts.CallExpression): boolean {
-  for (const a of call.arguments) {
-    if (!ts.isObjectLiteralExpression(a)) continue;
-    for (const p of a.properties) {
-      if (!ts.isPropertyAssignment(p) && !ts.isShorthandPropertyAssignment(p)) continue;
-      const n = p.name && ts.isIdentifier(p.name) ? p.name.text : '';
-      if (n !== 'skip' && n !== 'todo') continue;
-      if (ts.isPropertyAssignment(p) && p.initializer.kind === ts.SyntaxKind.FalseKeyword) continue;
-      return true;
-    }
-  }
-  return false;
-}
-
-export function analyzeFile(abs: string, rel: string, inCheck: boolean, opts: { detScan: boolean; randomness: boolean }): FileAnalysis {
-  const text = fs.readFileSync(abs, 'utf8');
-  const lines = splitLines(text);
-  const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const isTest = inCheck && abs.endsWith('.test.ts');
-  const fa: FileAnalysis = { abs, rel, inCheck, isTest, imports: [], findings: [], citations: [], warnings: [] };
-  const lineOf = (n: ts.Node): number => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
-  const seen = new Set<string>();
-  const find = (req: string, line: number, message: string): void => {
-    const k = `${req}\0${line}\0${message}`;
-    if (seen.has(k)) return;
-    seen.add(k);
-    fa.findings.push({ req, line, message });
-  };
-  const hasNarrow = (line: number): boolean => NARROW_RE.test(lines[line - 1] ?? '');
-  const cryptoLocals = new Set<string>(['crypto']);
-  const checkRandom = opts.detScan && !opts.randomness;
-  const isCryptoModule = (s: string): boolean => s === 'node:crypto' || s === 'crypto';
-
-  // Pre-pass: crypto imports.
-  for (const st of sf.statements) {
-    if (ts.isImportDeclaration(st) && ts.isStringLiteral(st.moduleSpecifier) && isCryptoModule(st.moduleSpecifier.text)) {
-      const cl = st.importClause;
-      if (cl?.name) cryptoLocals.add(cl.name.text);
-      const nb = cl?.namedBindings;
-      if (nb && ts.isNamespaceImport(nb)) cryptoLocals.add(nb.name.text);
-      if (nb && ts.isNamedImports(nb) && checkRandom) {
-        for (const el of nb.elements) {
-          const imported = (el.propertyName ?? el.name).text;
-          if (RANDOM_RE.test(imported)) {
-            find('DET-2', lineOf(el), `imports ${imported} from node:crypto, but the node does not declare randomness: true`);
-          }
-        }
-      }
-    }
-    if (ts.isExportDeclaration(st) && st.moduleSpecifier && ts.isStringLiteral(st.moduleSpecifier) && isCryptoModule(st.moduleSpecifier.text) && checkRandom) {
-      const ec = st.exportClause;
-      if (!ec) find('DET-2', lineOf(st), 're-exports all of node:crypto (includes random functions)');
-      else if (ts.isNamedExports(ec)) {
-        for (const el of ec.elements) {
-          const n = (el.propertyName ?? el.name).text;
-          if (RANDOM_RE.test(n)) find('DET-2', lineOf(el), `re-exports ${n} from node:crypto`);
-        }
-      }
-    }
-  }
-
-  const moduleText = (e: ts.Node | undefined): string | null =>
-    e !== undefined && ts.isStringLiteralLike(e) ? e.text : null;
-
-  const visit = (n: ts.Node): void => {
-    // Imports
-    if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier) {
-      fa.imports.push({ spec: moduleText(n.moduleSpecifier), line: lineOf(n) });
-    } else if (ts.isImportEqualsDeclaration(n) && ts.isExternalModuleReference(n.moduleReference)) {
-      fa.imports.push({ spec: moduleText(n.moduleReference.expression), line: lineOf(n) });
-    } else if (ts.isImportTypeNode(n)) {
-      const a = n.argument;
-      fa.imports.push({ spec: ts.isLiteralTypeNode(a) ? moduleText(a.literal) : null, line: lineOf(n) });
-    } else if (ts.isCallExpression(n)) {
-      const isImport = n.expression.kind === ts.SyntaxKind.ImportKeyword;
-      const isRequire = ts.isIdentifier(n.expression) && n.expression.text === 'require' && n.arguments.length === 1;
-      if (isImport || isRequire) {
-        const spec = moduleText(n.arguments[0]);
-        fa.imports.push({ spec, line: lineOf(n) });
-        if (checkRandom && spec !== null && isCryptoModule(spec)) {
-          find('DET-2', lineOf(n), 'dynamic import of node:crypto (random use cannot be ruled out)');
-        }
-      }
-      // Test names
-      if (isTest) {
-        let kind = testCallKind(n);
-        if (kind !== null) {
-          if (kind === 'test' && hasSkipOption(n)) kind = 'skipped-test';
-          const a0 = n.arguments[0];
-          let name: string | null = null;
-          if (a0 && ts.isStringLiteralLike(a0)) name = a0.text;
-          else if (a0 && ts.isTemplateExpression(a0)) name = a0.head.text;
-          const line = lineOf(n);
-          if (name === null) {
-            if (kind === 'test') fa.warnings.push({ line, message: 'test name is not a string literal; it cannot be traced' });
-          } else {
-            const m = TEST_NAME_IDS_RE.exec(name);
-            const ids = m ? (m[1] ?? '').split(', ') : [];
-            fa.citations.push({ kind, ids, line, name, note: '' });
-            if (ids.length === 0 && kind === 'test') {
-              fa.warnings.push({ line, message: `test name does not start with a requirement ID: '${name}'` });
-            }
-          }
-        }
-      }
-    }
-    // TS-3
-    if (n.kind === ts.SyntaxKind.AnyKeyword) find('TS-3', lineOf(n), '`any` type');
-    if (ts.isAsExpression(n) || ts.isTypeAssertionExpression(n)) {
-      const t = n.type;
-      const isConst = ts.isTypeReferenceNode(t) && ts.isIdentifier(t.typeName) && t.typeName.text === 'const';
-      if (!isConst) {
-        const tl = lineOf(t);
-        const el = lineOf(n);
-        if (!(hasNarrow(tl) || hasNarrow(tl - 1) || hasNarrow(el) || hasNarrow(el - 1))) {
-          find('TS-3', tl, `cast \`${ts.isAsExpression(n) ? 'as ' : '<'}${t.getText(sf)}${ts.isAsExpression(n) ? '' : '>'}\` without a // narrow: comment`);
-        }
-      }
-    }
-    // DET-1
-    if (opts.detScan) {
-      if (ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)) {
-        const d = dottedName(n);
-        if (d !== null) {
-          const norm = d.replace(GLOBAL_OBJECTS, '');
-          if (norm === 'Math.random' || norm === 'process.hrtime') find('DET-1', lineOf(n), `references ${norm}`);
-          else if (norm !== d && (norm === 'Date' || norm === 'performance')) find('DET-1', lineOf(n), `references ${norm}`);
-        }
-      }
-      if (ts.isIdentifier(n) && (n.text === 'Date' || n.text === 'performance') && !isNamePosition(n) && !isTypeOnly(n)) {
-        find('DET-1', lineOf(n), `references ${n.text}`);
-      }
-    }
-    // DET-2
-    if (checkRandom && ts.isPropertyAccessExpression(n) && RANDOM_RE.test(n.name.text)) {
-      const left = leftmostIdentifier(n.expression);
-      if (left !== null && cryptoLocals.has(left)) {
-        find('DET-2', lineOf(n), `calls crypto ${n.name.text}, but the node does not declare randomness: true`);
-      }
-    }
-    ts.forEachChild(n, visit);
-  };
-  visit(sf);
-
-  // Comments: req, req-none, ts directives.
-  lines.forEach((l, i) => {
-    const line = i + 1;
-    if (TS_DIRECTIVE_RE.test(l)) find('TS-1', line, 'type-check suppression directive (@ts-ignore/@ts-expect-error/@ts-nocheck)');
-    const none = /\/\/\s*req-none:\s*(.*)$/.exec(l);
-    if (none) {
-      const { ids, rest } = parseIdList(none[1] ?? '');
-      const reason = rest.replace(/^[\s—–:-]+/, '').trim();
-      if (ids.length === 0) find('TRACE-3', line, `malformed // req-none: comment: ${l.trim()}`);
-      else if (reason === '') find('TRACE-2', line, `// req-none: ${ids.join(', ')} has no reason (expected '— <why>')`);
-      if (ids.length > 0) fa.citations.push({ kind: 'req-none', ids, line, name: '', note: reason });
-      return;
-    }
-    const req = /\/\/\s*req:\s*(.*)$/.exec(l);
-    if (req) {
-      const { ids } = parseIdList(req[1] ?? '');
-      if (ids.length === 0) find('TRACE-3', line, `malformed // req: comment: ${l.trim()}`);
-      else fa.citations.push({ kind: 'req', ids, line, name: '', note: '' });
-    }
-  });
-  fa.citations.sort((a, b) => a.line - b.line);
-  return fa;
 }
 
 /** The citations (and, with detScan, the findings) of a unit's files, read the way its target reads them. */
 export function analyzeUnit(spec: Spec, id: string, detScan: boolean): FileAnalysis[] {
-  return targetOf(spec, id).analyze(spec, id, detScan);
+  return ownTarget(spec, id).analyze(unitView(spec, id), { scan: detScan });
 }
 
-/** analyzeUnit for a ts unit: every .ts file of gen/<id>/. */
-export function analyzeTsUnit(spec: Spec, id: string, detScan: boolean): FileAnalysis[] {
-  const node = spec.nodes.get(id);
-  const dir = unitDirOf(spec.root, id);
-  const checkDir = path.join(dir, 'check');
-  const out: FileAnalysis[] = [];
-  for (const abs of unitFiles(spec.root, id).values()) {
-    if (!abs.endsWith('.ts')) continue;
-    const inCheck = isInside(abs, checkDir);
-    out.push(analyzeFile(abs, relTo(spec.root, abs), inCheck, { detScan: detScan && !inCheck, randomness: node?.randomness ?? false }));
-  }
-  return out;
+/** A failing check of a run: its name, file (root-relative) and the IDs it and its failing parts cite. */
+export interface FailingTest {
+  name: string;
+  file: string;
+  ids: string[];
 }
 
-// ---------------------------------------------------------------------------
-// Typecheck
-
-interface TypecheckResult {
-  program: ts.Program;
-  diags: { file: string | null; line: number; code: number; message: string }[];
-  configProblems: { req: string; message: string }[];
+/**
+ * A failing check, classified: an ASSERTION failure (the check reached its verdict and it was
+ * false) or ERRORED (anything else: a helper threw, a timeout, a cancellation, a file that does
+ * not load). `error` is the first line of what an errored check threw, at most 200 characters
+ * ('' for an assertion failure).
+ */
+export interface ClassifiedFailure extends FailingTest {
+  assertion: boolean;
+  error: string;
 }
 
-function typecheck(root: string, files: string[]): TypecheckResult {
-  const configProblems: { req: string; message: string }[] = [];
-  const configPath = path.join(root, 'tsconfig.json');
-  let options: ts.CompilerOptions = {
-    strict: true,
-    noUncheckedIndexedAccess: true,
-    exactOptionalPropertyTypes: true,
-    erasableSyntaxOnly: true,
-    verbatimModuleSyntax: true,
-    allowImportingTsExtensions: true,
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    target: ts.ScriptTarget.ES2023,
-    types: ['node'],
-    skipLibCheck: true,
-  };
-  if (!fs.existsSync(configPath)) {
-    configProblems.push({ req: 'TS-1', message: 'no tsconfig.json at the repository root' });
-  } else {
-    const cfg = ts.readConfigFile(configPath, (p) => ts.sys.readFile(p));
-    if (cfg.error) {
-      configProblems.push({ req: 'TS-1', message: `tsconfig.json: ${ts.flattenDiagnosticMessageText(cfg.error.messageText, '\n')}` });
-    } else {
-      const parsed = ts.parseJsonConfigFileContent(cfg.config, ts.sys, root, undefined, configPath);
-      for (const e of parsed.errors) {
-        if (e.code === 18003) continue; // "No inputs were found" — we supply root files ourselves
-        configProblems.push({ req: 'TS-1', message: `tsconfig.json: ${ts.flattenDiagnosticMessageText(e.messageText, '\n')}` });
-      }
-      options = parsed.options;
-    }
-  }
-  for (const k of ['strict', 'noUncheckedIndexedAccess', 'exactOptionalPropertyTypes'] as const) {
-    if (options[k] !== true) configProblems.push({ req: 'TS-1', message: `tsconfig.json does not enable ${k}` });
-  }
-  if (options.erasableSyntaxOnly !== true) configProblems.push({ req: 'TS-2', message: 'tsconfig.json does not enable erasableSyntaxOnly' });
-  const program = ts.createProgram({ rootNames: files, options: { ...options, noEmit: true } });
-  const diags: TypecheckResult['diags'] = [];
-  for (const d of ts.getPreEmitDiagnostics(program)) {
-    if (d.category !== ts.DiagnosticCategory.Error) continue;
-    const message = ts.flattenDiagnosticMessageText(d.messageText, '\n');
-    if (d.file) {
-      const line = d.start === undefined ? 1 : d.file.getLineAndCharacterOfPosition(d.start).line + 1;
-      diags.push({ file: path.resolve(d.file.fileName), line, code: d.code, message: `TS${d.code}: ${message}` });
-    } else {
-      diags.push({ file: null, line: 0, code: d.code, message: `TS${d.code}: ${message}` });
-    }
-  }
-  return { program, diags, configProblems };
-}
+/** The first line of a message, at most `n` characters. */
+const messageLine = (s: string, n = 200): string => firstLine((s.split('\n')[0] ?? '').trim(), n);
 
 // ---------------------------------------------------------------------------
 // Check
@@ -2366,168 +1942,179 @@ export function runSupervisedBatch(jobs: BatchJob[], concurrency: number): Batch
   return jobs.map(() => ({ status: null, timedOut: false, output: '', error: why, ms: 0 }));
 }
 
-export function runTests(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS): TestRun {
-  const files = [...unitFiles(root, id).entries()]
-    .filter(([rel]) => rel.startsWith('check/') && rel.endsWith('.test.ts'))
-    .map(([, abs]) => relTo(root, abs));
-  if (files.length === 0) return { ok: false, files, tests: 0, pass: 0, fail: 0, output: '', message: 'no check/*.test.ts files' };
-  const r = runSupervised(root, ['--test', '--test-reporter=tap', ...files], timeoutMs);
-  const output = r.output;
-  const num = (k: string): number => Number(new RegExp(`^# ${k} (\\d+)$`, 'm').exec(output)?.[1] ?? '0');
-  const ok = r.status === 0;
-  const tests = num('tests');
-  const pass = num('pass');
-  const fail = num('fail') + num('cancelled');
-  const message = r.error !== ''
-    ? `could not run tests: ${r.error}`
-    : r.status === 124 ? `timed out after ${Math.round(timeoutMs / 1000)} s (${pass}/${tests} passed before)` : `${pass}/${tests} passed, ${fail} failed`;
-  return { ok, files, tests, pass, fail, output, message };
+/** What the core keeps of a run beside its record (never printed in --json): the per-check results, the runner's failing lines, the runner's name. */
+interface RunInfo {
+  results: CheckResult[];
+  failed: string[];
+  runner: string;
+}
+const runInfo = new WeakMap<TestRun, RunInfo>();
+
+/** The run record of a unit's checks, derived from the target's results: ok when the runner exited normally and every check passed or was skipped. */
+function runUnit(target: Target, spec: Spec, id: string): TestRun {
+  const r = target.runChecks(unitView(spec, id));
+  const ok = r.ok && r.results.every((x) => x.outcome === 'pass' || x.outcome === 'skipped');
+  const run: TestRun = {
+    ok,
+    files: r.files,
+    tests: r.counts.tests,
+    pass: r.counts.pass,
+    fail: r.counts.fail,
+    output: r.output,
+    message: r.message,
+    ...(target.runnerInRecords === true ? { runner: target.runner } : {}),
+    ...(r.report !== undefined ? { report: r.report } : {}),
+    ...(r.details !== undefined ? { details: r.details } : {}),
+  };
+  runInfo.set(run, { results: r.results, failed: r.failed, runner: target.runner });
+  return run;
 }
 
-/** A failing top-level test of a TAP run: its name, file (root-relative) and the IDs it and its failing subtests cite. */
-export interface FailingTest {
-  name: string;
-  file: string;
-  ids: string[];
+/** The failing checks of a run (assertion failures and errored ones; not those that never ran), classified, sorted by file and name. */
+function failuresOf(results: readonly CheckResult[]): ClassifiedFailure[] {
+  return results
+    .filter((x) => x.outcome === 'assertion' || x.outcome === 'errored')
+    .map((x) => ({ name: x.name, file: x.file, ids: x.ids, assertion: x.outcome === 'assertion', error: x.error }))
+    .sort((a, b) => cmp(a.file, b.file) || cmp(a.name, b.name));
 }
 
-const unescapeTap = (s: string): string => s.replace(/\\(.)/g, (_, c: string) => (c === 'n' ? '\n' : c));
+/** How a unit is shown to its target. */
+export function unitView(spec: Spec, id: string): UnitView {
+  return { id, root: spec.root, dir: unitDirOf(spec.root, id), node: spec.nodes.get(id) ?? null, spec };
+}
+
+/** A run record with no checks run: `message` says why. A target whose records name their runner gets it named. */
+function emptyRun(target: Target, ok: boolean, message: string): TestRun {
+  const run: TestRun = { ok, files: [], tests: 0, pass: 0, fail: 0, output: '', message, ...(target.runnerInRecords === true ? { runner: target.runner } : {}) };
+  runInfo.set(run, { results: [], failed: [], runner: target.runner });
+  return run;
+}
+
+const TRACE_IDS = ['TRACE-1', 'TRACE-2', 'TRACE-3'];
 
 /**
- * A failing top-level test, classified: an ASSERTION failure (what failed is a node
- * `AssertionError`, code `ERR_ASSERTION`, itself or in every failing subtest) or ERRORED
- * (anything else: another thrown error, a timeout, a cancellation, a hook, a file that does not
- * load). `error` is the first line of the first non-assertion error, at most 200 characters
- * ('' for an assertion failure).
+ * TRACE-1..3 of a unit, from its target's citations: every node requirement is cited by a
+ * check (TRACE-1) and by the implementation or a none-citation (TRACE-2); every cited ID exists
+ * (TRACE-3). The words are the target's (`citationForms`).
  */
-export interface ClassifiedFailure extends FailingTest {
-  assertion: boolean;
-  error: string;
-}
-
-/** The YAML diagnostics block node's TAP reporter writes after a result line at `indent`. */
-function tapDiagnostics(lines: string[], at: number, indent: number): { failureType: string; code: string; error: string; location: string } {
-  const res = { failureType: '', code: '', error: '', location: '' };
-  const key = new RegExp(`^ {${indent + 2}}([A-Za-z_]+):(?: (.*))?$`);
-  if ((lines[at + 1] ?? '') !== `${' '.repeat(indent + 2)}---`) return res;
-  const seen = new Set<string>();
-  for (let j = at + 2; j < lines.length; j++) {
-    const l = lines[j] ?? '';
-    if (l === `${' '.repeat(indent + 2)}...`) break;
-    const m = key.exec(l);
-    if (!m) continue;
-    const k = m[1] ?? '';
-    // The first occurrence of a key is the test's own; later ones belong to nested values.
-    if (seen.has(k)) continue;
-    seen.add(k);
-    let v = (m[2] ?? '').trim();
-    if (/^[|>][-+]?$/.test(v)) {
-      // A block scalar: its lines are indented further; the first is what we want.
-      v = '';
-      for (let i = j + 1; i < lines.length; i++) {
-        const b = lines[i] ?? '';
-        if (b.trim() === '') continue;
-        if ((/^ */.exec(b)?.[0].length ?? 0) <= indent + 2) break;
-        v = b.trim();
-        break;
+function traceFindings(spec: Spec, target: Target, id: string, node: BehaviourNode, analyses: FileAnalysis[], add: (req: string, file: string, line: number, message: string) => void): void {
+  const forms = target.citationForms;
+  const fill = (tpl: string, rid: string): string => tpl.replaceAll('{unit}', id).replaceAll('{id}', rid);
+  const implIds = new Set<string>();
+  const checkIds = new Set<string>();
+  for (const fa of analyses) {
+    for (const c of fa.citations) {
+      for (const cid of c.ids) {
+        if (!spec.requirements.has(cid)) add('TRACE-3', fa.rel, c.line, `${forms.cites[c.kind]} cites ${cid}, which does not exist in the spec`);
+        if (c.kind === 'req' && !fa.inCheck) implIds.add(cid);
+        if (c.kind === 'req-none' && c.counts !== false) implIds.add(cid);
+        if (c.kind === 'test') checkIds.add(cid);
       }
-    } else if (v.startsWith("'") && v.endsWith("'") && v.length >= 2) v = v.slice(1, -1).replace(/''/g, "'");
-    else if (v.startsWith('"') && v.endsWith('"') && v.length >= 2) {
-      try {
-        v = String(JSON.parse(v));
-      } catch {
-        v = v.slice(1, -1);
-      }
-    } else if (v === '~') v = '';
-    if (k === 'failureType') res.failureType = v;
-    else if (k === 'code') res.code = v;
-    else if (k === 'error') res.error = v;
-    else if (k === 'location') res.location = v;
-  }
-  return res;
-}
-
-/** The first line of a message, at most `n` characters. */
-const messageLine = (s: string, n = 200): string => firstLine((s.split('\n')[0] ?? '').trim(), n);
-
-/** The failing top-level tests of node's TAP output, each classified as an assertion failure or errored, sorted by file and name. */
-export function classifiedFailures(root: string, output: string): ClassifiedFailure[] {
-  const lines = output.split('\n');
-  const out: ClassifiedFailure[] = [];
-  let pending = new Set<string>();
-  /** Failing nested tests (not the suites or tests that failed only through them) since the last top-level result. */
-  let nested: { assertion: boolean; error: string }[] = [];
-  /** `# ...` lines since the last top-level result: where a file that does not load leaves its error. */
-  let comments: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? '';
-    if (/^# /.test(line)) comments.push(line.slice(2));
-    const m = /^( *)(not ok|ok) \d+ - (.*)$/.exec(line);
-    if (!m) continue;
-    const indent = (m[1] ?? '').length;
-    let name = m[3] ?? '';
-    const directive = / # (SKIP|TODO)\b.*$/i.exec(name);
-    if (directive) name = name.slice(0, directive.index);
-    name = unescapeTap(name);
-    const failed = m[2] === 'not ok' && !(directive && /todo/i.test(directive[1] ?? ''));
-    const ids = TEST_NAME_IDS_RE.exec(name)?.[1]?.split(', ') ?? [];
-    const diag = failed ? tapDiagnostics(lines, i, indent) : null;
-    if (indent > 0) {
-      if (failed && diag) {
-        for (const x of ids) pending.add(x);
-        if (diag.failureType !== 'subtestsFailed') nested.push({ assertion: diag.code === 'ERR_ASSERTION', error: diag.code === 'ERR_ASSERTION' ? '' : messageLine(diag.error || diag.failureType) });
-      }
-      continue;
     }
-    if (failed && diag) {
-      const abs = diag.location.replace(/:\d+:\d+$/, '');
-      const file = abs === '' ? '' : path.isAbsolute(abs) ? relTo(root, abs) : abs;
-      let assertion: boolean;
-      let error = '';
-      if (diag.failureType === 'subtestsFailed') {
-        const bad = nested.find((x) => !x.assertion);
-        assertion = nested.length > 0 && bad === undefined;
-        if (!assertion) error = bad?.error ?? messageLine(diag.error);
-      } else {
-        const bad = nested.find((x) => !x.assertion);
-        assertion = diag.code === 'ERR_ASSERTION' && bad === undefined;
-        if (!assertion) {
-          error = diag.code === 'ERR_ASSERTION' ? (bad?.error ?? '') : messageLine(diag.error || diag.failureType);
-          // A file that does not load: node reports 'test failed'; the error it printed is in the comments before.
-          const thrown = comments.find((c) => /^[A-Za-z]*Error\b/.test(c));
-          if (diag.code !== 'ERR_ASSERTION' && nested.length === 0 && thrown !== undefined && /^test failed$/.test(diag.error)) error = messageLine(thrown);
-        }
-      }
-      out.push({ name, file, ids: [...new Set([...ids, ...pending])].sort(cmp), assertion, error });
-    }
-    pending = new Set();
-    nested = [];
-    comments = [];
   }
-  return out.sort((a, b) => cmp(a.file, b.file) || cmp(a.name, b.name));
-}
-
-/** The failing top-level tests of node's TAP output, sorted by file and name. */
-export function failingTests(root: string, output: string): FailingTest[] {
-  return classifiedFailures(root, output).map(({ name, file, ids }) => ({ name, file, ids }));
+  for (const r of node.requirements) {
+    if (!checkIds.has(r.id)) add('TRACE-1', r.file, r.line, fill(forms.missingCheck, r.id));
+    if (!implIds.has(r.id)) add('TRACE-2', r.file, r.line, fill(forms.missingImpl, r.id));
+  }
 }
 
 /**
- * `handEdits`: a unit with a lock.json whose files differ from it fails with a
- * HAND-EDIT row (code is never fixed by hand). Off for `lock` and while regenerating.
+ * The constraint checks of the units and, unless runUnitTests is false, their checks. Per unit:
+ * HAND-EDIT (`handEdits`: a unit with a lock.json whose files differ from it fails; off for
+ * `lock` and while regenerating), LAYOUT (an evidence directory of another target), one row
+ * per requirement of each constraint in scope (mechanised by the unit's target: pass or fail on
+ * its findings and, for TRACE-1..3, the core's; otherwise manual), the run, and SYMLINK.
  */
 export function checkUnits(spec: Spec, ids: string[], runUnitTests = true, opts: { handEdits?: boolean } = {}): UnitCheck[] {
-  const byTarget = new Map<TargetName, string[]>();
+  const { root } = spec;
+  const byTarget = new Map<string, string[]>();
   for (const id of ids) {
     const t = unitTarget(spec, id);
     byTarget.set(t, [...(byTarget.get(t) ?? []), id]);
   }
   const done = new Map<string, UnitCheck>();
-  for (const [t, tids] of byTarget) for (const u of targetNamed(t).check(spec, tids, runUnitTests, opts)) done.set(u.id, u);
+  for (const [t, tids] of byTarget) {
+    const target = targetCalled(spec, t);
+    const traced = TRACE_IDS.some((x) => target.mechanised[x] !== undefined);
+    const views = tids.map((id) => unitView(spec, id));
+    // The core reads the citations once and lends them to the target's findings.
+    if (traced) for (const v of views) if (v.node !== null) v.analyses = target.analyze(v, { scan: true });
+    const found = target.findings(views, { implOnly: false });
+    for (const v of views) {
+      const { id, node } = v;
+      if (node === null) {
+        done.set(id, {
+          id,
+          ok: false,
+          results: [{ id: 'graph', constraint: '-', status: 'fail', how: '', findings: [{ file: `gen/${id}`, line: 0, message: `no spec/nodes/${id}.md` }] }],
+          tests: emptyRun(target, false, 'not run'),
+          warnings: [],
+        });
+        continue;
+      }
+      const tf = found.get(id);
+      const findings = new Map<string, Finding[]>();
+      for (const [req, list] of tf?.byRequirement ?? []) findings.set(req, [...list]);
+      const add = (req: string, file: string, line: number, message: string): void => {
+        findings.set(req, [...(findings.get(req) ?? []), { file, line, message }]);
+      };
+      if (traced) traceFindings(spec, target, id, node, v.analyses ?? [], add);
+      const results: ReqResult[] = [];
+      if (opts.handEdits === true) {
+        const he = handEditResult(root, id);
+        if (he !== null) results.push(he);
+      }
+      // Another target's evidence directory in this unit would be files outside every check.
+      const foreign = [...new Set(spec.targetList.flatMap((x) => x.evidenceDirs))].filter((d) => !target.evidenceDirs.includes(d) && fs.existsSync(path.join(v.dir, d)));
+      if (foreign.length > 0) {
+        const owners = (d: string): string => spec.targetList.filter((x) => x.evidenceDirs.includes(d)).map((x) => x.name).join(' or ');
+        results.push({ id: 'LAYOUT', constraint: '-', status: 'fail', how: 'evidence directories belong to other targets', findings: foreign.map((d) => ({ file: `gen/${id}/${d}/`, line: 0, message: `${d}/ is the evidence of a ${owners(d)} unit; a ${target.name} unit has none (its files would be outside every check)` })) });
+      }
+      for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
+        if (!inScope(c, id, target.name)) continue;
+        for (const r of c.requirements) {
+          const how = target.mechanised[r.id];
+          const f = (findings.get(r.id) ?? []).sort((a, b) => cmp(a.file, b.file) || a.line - b.line);
+          results.push(how === undefined
+            ? { id: r.id, constraint: c.id, status: 'manual', how: 'not mechanised', findings: [] }
+            : { id: r.id, constraint: c.id, status: f.length > 0 ? 'fail' : 'pass', how, findings: f });
+        }
+      }
+      const tests = runUnitTests ? runUnit(target, spec, id) : emptyRun(target, true, 'skipped');
+      done.set(id, { id, ok: results.every((r) => r.status !== 'fail') && tests.ok, results, tests, warnings: tf?.warnings ?? [] });
+    }
+  }
   return ids.flatMap((id) => {
     const u = done.get(id);
-    return u ? [u] : [];
+    if (!u) return [];
+    // A symlink is neither hashed into a lock nor read by any check: none is allowed, in any target.
+    const links = unitSymlinks(spec.root, id);
+    if (links.length > 0) {
+      u.results.unshift({ id: 'SYMLINK', constraint: '-', status: 'fail', how: 'a unit holds no symlinks (they are neither hashed nor checked)', findings: links.map((l) => ({ file: l, line: 0, message: 'symlink' })) });
+      u.ok = false;
+    }
+    return [u];
   });
+}
+
+/** Symlinks at or under gen/<id>/ (root-relative posix paths, sorted): gen/<id> itself when it is one. */
+export function unitSymlinks(root: string, id: string): string[] {
+  const dir = unitDirOf(root, id);
+  const out: string[] = [];
+  try {
+    if (fs.lstatSync(dir).isSymbolicLink()) return [relTo(root, dir)];
+  } catch {
+    return [];
+  }
+  const walk = (d: string): void => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isSymbolicLink()) out.push(relTo(root, p));
+      else if (e.isDirectory()) walk(p);
+    }
+  };
+  walk(dir);
+  return out.sort(cmp);
 }
 
 /** The HAND-EDIT row of a check: a unit with a lock.json whose files differ from it (code is never fixed by hand). */
@@ -2544,167 +2131,6 @@ export function handEditResult(root: string, id: string): ReqResult | null {
     how: 'files differ from lock.json (code is never fixed by hand; --allow-unlocked-changes while regenerating)',
     findings: drift.map((d) => ({ file: `gen/${id}/${d.file}`, line: 0, message: d.change })),
   };
-}
-
-/** checkUnits for ts units: typecheck, the mechanical constraint checks, node --test. */
-export function checkTsUnits(spec: Spec, ids: string[], runUnitTests = true, opts: { handEdits?: boolean } = {}): UnitCheck[] {
-  const { root } = spec;
-  const genDir = path.join(root, 'gen');
-  const tsFiles: string[] = [];
-  for (const id of ids) for (const abs of unitFiles(root, id).values()) if (abs.endsWith('.ts')) tsFiles.push(abs);
-  const tc = typecheck(root, tsFiles);
-  const checker = tc.program.getTypeChecker();
-  const out: UnitCheck[] = [];
-
-  for (const id of ids) {
-    const node = spec.nodes.get(id);
-    const dir = unitDirOf(root, id);
-    const checkDir = path.join(dir, 'check');
-    const indexAbs = path.join(dir, 'index.ts');
-    const findings = new Map<string, Finding[]>();
-    const warnings: Finding[] = [];
-    const add = (req: string, file: string, line: number, message: string): void => {
-      const arr = findings.get(req) ?? [];
-      arr.push({ file, line, message });
-      findings.set(req, arr);
-    };
-    if (!node) {
-      out.push({
-        id,
-        ok: false,
-        results: [{ id: 'graph', constraint: '-', status: 'fail', how: '', findings: [{ file: `gen/${id}`, line: 0, message: `no spec/nodes/${id}.md` }] }],
-        tests: { ok: false, files: [], tests: 0, pass: 0, fail: 0, output: '', message: 'not run' },
-        warnings,
-      });
-      continue;
-    }
-    const files = unitFiles(root, id);
-    const analyses = analyzeUnit(spec, id, true);
-
-    // Non-TS sources escape the typecheck.
-    for (const [rel] of files) {
-      if (/\.(m?js|cjs|mts|cts|tsx|jsx)$/.test(rel)) add('TS-1', `gen/${id}/${rel}`, 0, 'non-.ts source file is not type-checked');
-    }
-
-    // TS-1 / TS-2 from the compiler.
-    for (const p of tc.configProblems) add(p.req, 'tsconfig.json', 0, p.message);
-    for (const d of tc.diags) {
-      if (d.file === null) add('TS-1', '(global)', 0, d.message);
-      else if (isInside(d.file, dir)) add(d.code === 1294 ? 'TS-2' : 'TS-1', relTo(root, d.file), d.line, d.message);
-    }
-
-    // Per-file findings and imports.
-    for (const fa of analyses) {
-      for (const f of fa.findings) add(f.req, fa.rel, f.line, f.message);
-      for (const w of fa.warnings) warnings.push({ file: fa.rel, line: w.line, message: w.message });
-      for (const imp of fa.imports) {
-        if (imp.spec === null) {
-          add('BOUND-1', fa.rel, imp.line, 'non-literal module specifier cannot be verified');
-          continue;
-        }
-        const s = imp.spec;
-        if (s.startsWith('node:')) {
-          if (!isBuiltin(s)) add('NODEPS-1', fa.rel, imp.line, `'${s}' is not a Node built-in`);
-          continue;
-        }
-        if (s.startsWith('.') || s.startsWith('/') || s.startsWith('file:')) {
-          if (!s.endsWith('.ts') && !s.endsWith('.json')) add('TS-2', fa.rel, imp.line, `relative import '${s}' must carry the .ts extension`);
-          const target = s.startsWith('file:') ? fileURLToPath(s) : path.resolve(path.dirname(fa.abs), s);
-          if (isInside(target, dir)) {
-            if (fa.inCheck && !isInside(target, checkDir) && target !== indexAbs) {
-              add('BOUND-3', fa.rel, imp.line, `imports '${s}'; checks may import the unit only through gen/${id}/index.ts`);
-            }
-            continue;
-          }
-          const fromGen = path.relative(genDir, target);
-          if (!fromGen.startsWith('..') && !path.isAbsolute(fromGen) && fromGen !== '') {
-            const parts = fromGen.split(path.sep);
-            const dep = parts[0] ?? '';
-            if (!node.depends.includes(dep)) add('BOUND-1', fa.rel, imp.line, `imports gen/${dep}, which is not in depends`);
-            else if (parts.length !== 2 || parts[1] !== 'index.ts') {
-              add('BOUND-1', fa.rel, imp.line, `imports '${s}'; dependency ${dep} may be used only through gen/${dep}/index.ts`);
-            }
-            continue;
-          }
-          add('BOUND-1', fa.rel, imp.line, `imports '${s}', which is outside gen/`);
-          continue;
-        }
-        add('NODEPS-1', fa.rel, imp.line, isBuiltin(s) ? `built-in '${s}' must be imported as 'node:${s}'` : `imports npm package '${s}'`);
-        add('BOUND-1', fa.rel, imp.line, `'${s}' is not a unit file, a dependency's index.ts, or a node: built-in`);
-      }
-    }
-
-    // BOUND-2: exports of index.ts vs contract names.
-    const indexRel = `gen/${id}/index.ts`;
-    const sf = tc.program.getSourceFile(indexAbs);
-    if (!sf) add('BOUND-2', indexRel, 0, 'index.ts does not exist');
-    else {
-      const msym = checker.getSymbolAtLocation(sf);
-      const exported = new Map<string, ts.Symbol>();
-      for (const s of msym ? checker.getExportsOfModule(msym) : []) exported.set(s.name, s);
-      const want = new Set(node.contractNames);
-      for (const n of node.contractNames) {
-        if (!exported.has(n)) add('BOUND-2', node.file, node.contractLine, `contract name '${n}' is not exported from index.ts`);
-      }
-      for (const [n, s] of [...exported].sort((a, b) => cmp(a[0], b[0]))) {
-        if (want.has(n)) continue;
-        const decl = s.declarations?.[0];
-        const dsf = decl?.getSourceFile();
-        const where = decl && dsf ? { file: relTo(root, path.resolve(dsf.fileName)), line: dsf.getLineAndCharacterOfPosition(decl.getStart(dsf)).line + 1 } : { file: indexRel, line: 1 };
-        add('BOUND-2', where.file, where.line, `index.ts exports '${n}', which is not in the contract`);
-      }
-    }
-
-    // Traceability.
-    const implIds = new Set<string>();
-    const testIds = new Set<string>();
-    for (const fa of analyses) {
-      for (const c of fa.citations) {
-        for (const cid of c.ids) {
-          if (!spec.requirements.has(cid)) {
-            const what = c.kind === 'req' || c.kind === 'req-none' ? `// ${c.kind}:` : 'test name';
-            add('TRACE-3', fa.rel, c.line, `${what} cites ${cid}, which does not exist in the spec`);
-          }
-          if (c.kind === 'req' && !fa.inCheck) implIds.add(cid);
-          if (c.kind === 'req-none') {
-            if (fa.abs === indexAbs) implIds.add(cid);
-            else add('TRACE-2', fa.rel, c.line, `// req-none: must be in index.ts`);
-          }
-          if (c.kind === 'test') testIds.add(cid);
-        }
-      }
-    }
-    for (const r of node.requirements) {
-      if (!testIds.has(r.id)) add('TRACE-1', r.file, r.line, `no test in gen/${id}/check/ whose name starts with ${r.id}`);
-      if (!implIds.has(r.id)) add('TRACE-2', r.file, r.line, `no // req: ${r.id} in gen/${id}/ (outside check/) and no // req-none: in index.ts`);
-    }
-    if (!testIds.has('NQ-1')) add('NQ-1', `gen/${id}/check`, 0, 'no test whose name starts with NQ-1 (scaling test)');
-
-    // Assemble per constraint requirement.
-    const results: ReqResult[] = [];
-    if (opts.handEdits === true) {
-      const he = handEditResult(root, id);
-      if (he !== null) results.push(he);
-    }
-    // traces/ is a TLA+ unit's evidence; in a ts unit it would be files outside every check.
-    const evidence = EVIDENCE_DIRS.filter((d) => fs.existsSync(path.join(dir, d)));
-    if (evidence.length > 0) {
-      results.push({ id: 'LAYOUT', constraint: '-', status: 'fail', how: 'evidence directories belong to other targets', findings: evidence.map((d) => ({ file: `gen/${id}/${d}/`, line: 0, message: `${d}/ is the evidence of a tla unit; a ts unit has none (its files would be outside every check)` })) });
-    }
-    for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
-      if (!inScope(c, id, 'ts')) continue;
-      for (const r of c.requirements) {
-        const how = MECHANISED[r.id];
-        const f = (findings.get(r.id) ?? []).sort((a, b) => cmp(a.file, b.file) || a.line - b.line);
-        results.push(how === undefined
-          ? { id: r.id, constraint: c.id, status: 'manual', how: 'not mechanised', findings: [] }
-          : { id: r.id, constraint: c.id, status: f.length > 0 ? 'fail' : 'pass', how, findings: f });
-      }
-    }
-    const tests = runUnitTests ? runTests(root, id) : { ok: true, files: [], tests: 0, pass: 0, fail: 0, output: '', message: 'skipped' };
-    out.push({ id, ok: results.every((r) => r.status !== 'fail') && tests.ok, results, tests, warnings });
-  }
-  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -2765,8 +2191,17 @@ function tracePath(spec: Spec, arg: string, cwd: string) {
     const genDir = path.join(spec.root, 'gen');
     const unit = isInside(abs, genDir) ? (path.relative(genDir, abs).split(path.sep)[0] ?? '') : '';
     const inCheck = unit !== '' && isInside(abs, path.join(genDir, unit, 'check'));
-    const own = unit !== '' && unitTarget(spec, unit) !== 'ts' ? analyzeUnit(spec, unit, false).find((x) => x.abs === abs) : undefined;
-    const fa = own ?? (abs.endsWith('.ts') ? analyzeFile(abs, rel, inCheck || abs.endsWith('.test.ts'), { detScan: false, randomness: false }) : { citations: [] as Citation[] });
+    // A file of a unit whose target reads no single file is found in the unit's analysis; any
+    // other file, by the first target that reads it on its own.
+    const own = unit !== '' && ownTarget(spec, unit).traceFile === undefined ? analyzeUnit(spec, unit, false).find((x) => x.abs === abs) : undefined;
+    const alone = (): FileAnalysis | undefined => {
+      for (const t of spec.targetList) {
+        const r = t.traceFile?.(abs, rel, inCheck);
+        if (r) return r;
+      }
+      return undefined;
+    };
+    const fa = own ?? alone() ?? { citations: [] as Citation[] };
     let cs = fa.citations;
     if (line !== null) {
       const before = cs.filter((c) => c.line <= line);
@@ -2946,6 +2381,41 @@ export function dependantsToRecheck(spec: Spec, id: string): string[] {
   ];
 }
 
+/** Every unit that depends on `id`, directly or transitively, in build order. */
+export function transitiveDependants(spec: Spec, id: string): string[] {
+  const hit = new Set<string>();
+  const walk = (u: string): void => {
+    for (const d of dependantsOf(spec, u)) {
+      if (!hit.has(d)) {
+        hit.add(d);
+        walk(d);
+      }
+    }
+  };
+  walk(id);
+  return spec.order.filter((u) => hit.has(u));
+}
+
+/**
+ * Run the checks of every unit that depends on `id` (transitively) and has a lock, after a lock
+ * of `id`: its code as now locked is what they run against. Files that differ from a dependant's
+ * own lock are not what is asked here (hand edits stay check's business). `lines` report them;
+ * `failed` names the dependants whose check failed.
+ */
+export function dependantChecks(spec: Spec, id: string): { lines: string[]; failed: string[] } {
+  const ids = transitiveDependants(spec, id).filter((d) => fs.existsSync(unitDirOf(spec.root, d)) && readLock(spec.root, d) !== null);
+  if (ids.length === 0) return { lines: [], failed: [] };
+  const results = checkUnits(spec, ids, true, { handEdits: false });
+  const failed = results.filter((u) => !u.ok).map((u) => u.id);
+  const w = Math.max(...ids.map((x) => x.length)) + 2;
+  const lines = [`checks of the locked units that depend on ${id} (${ids.length}):`];
+  for (const u of results) {
+    lines.push(`  ${pad(u.id, w)}${u.ok ? 'pass' : 'FAILED'}  (${u.tests.message})`);
+    if (!u.ok) lines.push(...failureLines(u).map((l) => `  ${l}`));
+  }
+  return { lines, failed };
+}
+
 /** What `plan` reports for a unit; also the gate of `redfirst` and `lock --selective`. */
 export function planUnit(spec: Spec, node: BehaviourNode): Plan {
   const st = unitStatus(spec, node);
@@ -3003,15 +2473,53 @@ export interface RedFirst {
   acceptedErrored: string | null;
   captured: string[];
   unrelatedFailures: string[];
+  /** Changed IDs no failing test captures, each with the reason given for it (`--uncaptured <ID>=<reason>`). */
+  uncapturedReasons: Record<string, string>;
+  /** The check files the run ran (unit-relative path → sha256), and their filesHash; null in a record written before they were. */
+  checkFiles: Record<string, string> | null;
+  checkHash: string | null;
 }
 
-export type RedFirstVerdict = 'captured' | 'not captured' | 'unrelated failures' | 'errored checks';
+export type RedFirstVerdict = 'captured' | 'partly captured' | 'not captured' | 'unrelated failures' | 'errored checks';
 
-/** Errored checks first (nothing else can be read while a check may be broken), then unrelated failures, then captured or not. */
+/** Changed IDs that no failing test captures and no reason explains. */
+export function unexplainedUncaptured(r: RedFirst): string[] {
+  return r.changed.filter((x) => !r.captured.includes(x) && r.uncapturedReasons[x] === undefined);
+}
+
+/**
+ * Errored checks first (nothing else can be read while a check may be broken), then unrelated
+ * failures; then captured when every changed ID is captured (or has a recorded reason), partly
+ * captured when some are and others are neither, not captured when none is.
+ */
 export function redFirstVerdict(r: RedFirst): RedFirstVerdict {
   if (r.errored.length > 0 && r.acceptedErrored === null) return 'errored checks';
   if (r.unrelatedFailures.length > 0) return 'unrelated failures';
-  return r.captured.length > 0 ? 'captured' : 'not captured';
+  if (r.captured.length === 0) return 'not captured';
+  return unexplainedUncaptured(r).length > 0 ? 'partly captured' : 'captured';
+}
+
+/** The unit's check files (unit-relative path → sha256 of the content), records excluded. */
+export function checkFileHashes(root: string, id: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [rel, abs] of [...unitFiles(root, id)].sort((a, b) => cmp(a[0], b[0]))) if (!isImplFile(rel)) out[rel] = sha256(fs.readFileSync(abs));
+  return out;
+}
+
+/**
+ * How the check files now differ from the ones a red-first run ran: recorded files modified or
+ * removed, and files added since. Added files the unit's target allows (`addedChecks`: the killing
+ * tests of mutation gaps, README, "Changing a requirement", step 6) are not listed.
+ */
+export function checkFilesSince(root: string, id: string, recorded: Record<string, string>, allows: (rel: string) => boolean = () => false): string[] {
+  const now = checkFileHashes(root, id);
+  const out: string[] = [];
+  for (const [rel, h] of Object.entries(recorded)) {
+    if (now[rel] === undefined) out.push(`${rel} (removed)`);
+    else if (now[rel] !== h) out.push(`${rel} (modified)`);
+  }
+  for (const rel of Object.keys(now)) if (recorded[rel] === undefined && !allows(rel)) out.push(`${rel} (added)`);
+  return out.sort(cmp);
 }
 
 const redFirstPath = (root: string, id: string): string => path.join(unitDirOf(root, id), 'redfirst.json');
@@ -3028,8 +2536,11 @@ export function readRedFirst(root: string, id: string): RedFirst | null | 'inval
   }
   if (!isPlainObject(v)) return 'invalid';
   const strs = (x: unknown): x is string[] => Array.isArray(x) && x.every((e) => typeof e === 'string');
-  const { nodeHash, changed, failing, errored, acceptedErrored, captured, unrelatedFailures } = v;
+  const { nodeHash, changed, failing, errored, acceptedErrored, captured, unrelatedFailures, uncapturedReasons, checkFiles, checkHash } = v;
   if (typeof nodeHash !== 'string' || !strs(changed) || !strs(captured) || !strs(unrelatedFailures) || !Array.isArray(failing) || !Array.isArray(errored)) return 'invalid';
+  if (uncapturedReasons !== undefined && !isStringRecord(uncapturedReasons)) return 'invalid';
+  if (checkFiles !== undefined && !isStringRecord(checkFiles)) return 'invalid';
+  if (checkHash !== undefined && typeof checkHash !== 'string') return 'invalid';
   if (acceptedErrored !== null && (typeof acceptedErrored !== 'string' || acceptedErrored.trim() === '')) return 'invalid';
   const fs2: FailingTest[] = [];
   for (const f of failing) {
@@ -3041,7 +2552,41 @@ export function readRedFirst(root: string, id: string): RedFirst | null | 'inval
     if (!isPlainObject(f) || typeof f['name'] !== 'string' || typeof f['file'] !== 'string' || !strs(f['ids']) || typeof f['error'] !== 'string') return 'invalid';
     er.push({ name: f['name'], file: f['file'], ids: f['ids'], error: f['error'] });
   }
-  return { nodeHash, changed, failing: fs2, errored: er, acceptedErrored, captured, unrelatedFailures };
+  return { nodeHash, changed, failing: fs2, errored: er, acceptedErrored, captured, unrelatedFailures, uncapturedReasons: uncapturedReasons ?? {}, checkFiles: checkFiles ?? null, checkHash: checkHash ?? null };
+}
+
+/**
+ * gen/<id>/recheck.json: a failing `recheck` of the unit's locked files, the evidence a selective
+ * lock with the node unchanged requires. A passing recheck removes it; every lock removes it.
+ */
+export interface RecheckRecord {
+  nodeHash: string;
+  /** filesHash of the check files and of the implementation the recheck ran. */
+  checkHash: string;
+  implHash: string;
+  /** The failing tests, and the failing constraint checks as `<ID> <file>:<line> <message>`. */
+  failing: FailingTest[];
+  findings: string[];
+  /** What the unit was in recheck for: constraints changed, dependencies changed (contract or node). */
+  constraints: string[];
+  deps: string[];
+}
+
+const recheckPath = (root: string, id: string): string => path.join(unitDirOf(root, id), 'recheck.json');
+
+/** gen/<id>/recheck.json, or null when absent, or 'invalid'. */
+export function readRecheck(root: string, id: string): RecheckRecord | null | 'invalid' {
+  const v = readUnitRecord(root, id, 'recheck.json');
+  if (v === null || v === 'invalid') return v;
+  const strs = (x: unknown): x is string[] => Array.isArray(x) && x.every((e) => typeof e === 'string');
+  const { nodeHash, checkHash, implHash, failing, findings, constraints, deps } = v;
+  if (typeof nodeHash !== 'string' || typeof checkHash !== 'string' || typeof implHash !== 'string' || !Array.isArray(failing) || !strs(findings) || !strs(constraints) || !strs(deps)) return 'invalid';
+  const fl: FailingTest[] = [];
+  for (const f of failing) {
+    if (!isPlainObject(f) || typeof f['name'] !== 'string' || typeof f['file'] !== 'string' || !strs(f['ids'])) return 'invalid';
+    fl.push({ name: f['name'], file: f['file'], ids: f['ids'] });
+  }
+  return { nodeHash, checkHash, implHash, failing: fl, findings, constraints, deps };
 }
 
 /** Implementation files (outside check/) that differ from the lock. */
@@ -3113,7 +2658,7 @@ export function implAtCommit(root: string, id: string, commit: string): Map<stri
     const m = /^\d+ blob ([0-9a-f]+)\t(.*)$/.exec(line);
     if (!m) continue;
     const file = (m[2] ?? '').slice(rel.length + 1);
-    if (isImplFile(file) && !isUnitRecord(file)) entries.push({ file, blob: m[1] ?? '' });
+    if (isImplFile(file) && !isUnitRecord(root, file)) entries.push({ file, blob: m[1] ?? '' });
   }
   const blobs = gitBlobs(root, [...new Set(entries.map((e) => e.blob))]);
   if (typeof blobs === 'string') return blobs;
@@ -3182,26 +2727,32 @@ export interface RunResult {
   stderr: string;
 }
 
-const USAGE = `usage: specgraph [--root <dir>] [--json] <command>
+const CORE_USAGE = `usage: specgraph [--root <dir>] [--json] <command>
   status [--verbose]          unit staleness, graph validation, build order, authored records
-  check [id...] [--allow-unlocked-changes]
+  check [id...] [--allow-unlocked-changes] [--no-tests]
                               constraint checks + unit tests (default: all units in gen/);
-                              a locked unit whose files differ from lock.json fails (HAND-EDIT)
-  lock [--selective | --clarification] <id>
+                              a locked unit whose files differ from lock.json fails (HAND-EDIT);
+                              --no-tests: the constraint checks only, nothing in check/ is run
+  lock [--selective | --clarification | --regenerated "<reason>"] <id>
                               write gen/<id>/lock.json if check <id> passes and no blocking hole is open;
-                              a full lock resets the generation; --selective (after a captured redfirst
-                              and a complete mutate --changed) adds a patch; --clarification (no
-                              implementation file changed) keeps it
+                              a full lock resets the generation (with the node unchanged and files
+                              changed, only with --regenerated, whose reason it records); --selective
+                              (after a captured redfirst, or a failing recheck, and a complete mutate
+                              --changed) adds a patch; --clarification (no implementation file changed,
+                              a not-captured redfirst) keeps it; then runs the checks of the locked
+                              units that depend on <id>, exit 1 if one fails
   plan <id>                   for a stale-body unit: changed requirements, the checks and code citing them,
                               and whether the selective path is available
-  redfirst <id> [--accept-errored "<reason>"]
+  redfirst <id> [--accept-errored "<reason>"] [--uncaptured <REQ-ID>="<reason>" ...]
                               run the regenerated checks of a stale-body unit against its old code; write
                               gen/<id>/redfirst.json (errored checks / unrelated failures / captured /
-                              not captured); --accept-errored counts tests that threw before an assertion
-                              as failing, recording the reason
+                              partly captured / not captured); --accept-errored counts tests that threw
+                              before an assertion as failing, recording the reason; --uncaptured records
+                              why a changed requirement needs no failing test
   recheck [id...]             re-run checks + tests of locked units whose constraints or dependencies changed
                               (default: all in recheck and stale-dep, in build order, those whose recheck a
-                              dependency caused once it is fresh); if they pass, rewrite only those hashes
+                              dependency caused once it is fresh); if they pass, rewrite only those hashes;
+                              if they fail, write gen/<id>/recheck.json (the evidence for lock --selective)
   mutate <id> [--sample <n>] [--seed <s>] [--only <mutant,...>] [--rerun] [--jobs <n>] [--extra <file.json>]
                               mutation testing of the unit's checks: run mutants of its implementation against
                               its tests, accumulate the outcomes in gen/<id>/mutation.json, report the survivors
@@ -3214,32 +2765,48 @@ const USAGE = `usage: specgraph [--root <dir>] [--json] <command>
                               print a mutant as a diff | write the mutated tree to <dir> | list the mutants
   compare <id> [--ref <ref>] [--cases <n>] [--seed <s>]
                               compare the generation committed at <ref> (default HEAD) with the working tree:
-                              behaviour (check/compare.ts), old checks on new code, new checks on old code;
+                              behaviour (%CASES%), old checks on new code, new checks on old code;
                               write gen/<id>/compare.json
   trace <REQ-ID | path[:line]>
   impact <id...>              blast radius of a decision / upstream / hole / requirement / node id
   holes [--owner] [--all]     open holes by class (--all: resolved too; --owner: what needs the owner)
   upstream-hash <repo>:<path> <a>-<b>
                               sha256 of lines a..b of .upstream/<repo>/<path>, for spec/upstream/ records
-  fetch-upstream [name...]    clone each source of spec/sources.json at its pinned commit into .upstream/<name>/
-  fetch-tools                 download the pinned TLA+ tools (tla2tools.jar, checked by sha256) into .tools/,
-                              for units with target: tla
-  diagram <id> [<trace.json>...] [--out <dir>]
-                              render counterexample traces of a tla unit (default: all of gen/<id>/traces/)
-                              as SVG space-time diagrams, next to each trace or into <dir>`;
+  fetch-upstream [name...]    clone each source of spec/sources.json at its pinned commit into .upstream/<name>/`;
+
+/** The usage text: the core's commands, then the targets'. */
+const usage = (list: readonly Target[]): string => {
+  const cases = [...new Set(list.flatMap((t) => (t.comparison !== undefined ? [t.comparison.casesFile] : [])))];
+  const core = CORE_USAGE.replace('%CASES%', cases.length > 0 ? cases.join(', ') : "the target's comparison cases");
+  return [core, ...list.flatMap((t) => Object.values(t.commands ?? {}).map((c) => c.usage))].join('\n');
+};
+
+/** The usage text of the project at `root` (its targets' commands; the core's alone when it names none). */
+const usageAt = (root: string): string => usage(loadProjectTargets(root).list);
+
+/** The command `name` a target adds, and its target; null when none does. */
+function targetCommand(name: string, list: readonly Target[]): TargetCommand | null {
+  for (const t of list) {
+    const c = t.commands?.[name];
+    if (c !== undefined) return c;
+  }
+  return null;
+}
 
 /** Options that take a value (`--name <value>` or `--name=<value>`). */
-const VALUE_OPTIONS = ['--accept-errored', '--out'];
+const VALUE_OPTIONS = ['--accept-errored', '--out', '--uncaptured', '--regenerated'];
 
 /** Flags a command accepts (besides the global --root / --json). */
 const COMMAND_FLAGS: Record<string, string[]> = {
   status: ['--verbose'],
-  check: ['--allow-unlocked-changes'],
-  lock: ['--selective', '--clarification'],
-  redfirst: ['--accept-errored'],
+  check: ['--allow-unlocked-changes', '--no-tests'],
+  lock: ['--selective', '--clarification', '--regenerated'],
+  redfirst: ['--accept-errored', '--uncaptured'],
   holes: ['--owner', '--all'],
-  diagram: ['--out'],
 };
+
+/** The flags a command takes: the core's, or those of a target's command. */
+const commandFlags = (cmd: string, list: readonly Target[]): readonly string[] => COMMAND_FLAGS[cmd] ?? targetCommand(cmd, list)?.flags ?? [];
 
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
@@ -3270,19 +2837,18 @@ function unitWarnings(spec: Spec, statuses: UnitStatus[]): Issue[] {
   return out;
 }
 
-/** The tla units whose `models` name `id`. */
-export function modelledBy(spec: Spec, id: string): string[] {
-  return [...spec.nodes.values()].filter((n) => n.models.includes(id)).map((n) => n.id).sort(cmp);
-}
-
-/** Status notes about targets: a unit's target when it is not ts, what a model abstracts, and which models abstract a unit. */
+/**
+ * Status notes about targets: the unit's target when it is not the default one (with what its
+ * target adds), and every target's notes on it (which models abstract a unit, say).
+ */
 function targetNotes(spec: Spec, id: string): string[] {
   const n = spec.nodes.get(id);
   if (!n) return [];
   const out: string[] = [];
-  if (n.target !== DEFAULT_TARGET) out.push(`target ${n.target}${n.models.length > 0 ? `; models ${n.models.join(', ')}` : ''}`);
-  const by = modelledBy(spec, id);
-  if (by.length > 0) out.push(`modelled by ${by.join(', ')} (target tla)`);
+  const own = targetNamed(spec, n.target);
+  const mine = own?.statusNotes?.(n, spec);
+  if (n.target !== spec.defaultTarget) out.push(`target ${n.target}${mine?.target !== undefined ? `; ${mine.target}` : ''}`);
+  for (const t of spec.targetList) out.push(...((t === own ? mine : t.statusNotes?.(n, spec))?.notes ?? []));
   return out;
 }
 
@@ -3296,7 +2862,7 @@ function failureLines(u: UnitCheck): string[] {
   }
   if (!u.tests.ok) {
     out.push(`  ${pad('tests', 10)}${u.tests.message}`);
-    for (const l of u.tests.output.split('\n').filter((x) => /^\s*not ok /.test(x))) out.push(`            ${l.trim()}`);
+    for (const l of runInfo.get(u.tests)?.failed ?? []) out.push(`            ${l}`);
   }
   return out;
 }
@@ -3319,12 +2885,12 @@ function fmtUnitCheck(u: UnitCheck, out: string[]): void {
     out.push(`  ${pad(tag, 7)}${pad(r.id, 10)}${pad(r.constraint, 15)}${r.how}`);
     for (const f of r.findings) out.push(`           ${f.file}${f.line > 0 ? `:${f.line}` : ''}  ${f.message}`);
   }
-  out.push(`  ${pad(u.tests.ok ? 'pass' : 'FAIL', 7)}${pad('tests', 10)}${pad(u.tests.runner ?? 'node --test', 15)}${u.tests.message}`);
+  const info = runInfo.get(u.tests);
+  out.push(`  ${pad(u.tests.ok ? 'pass' : 'FAIL', 7)}${pad('tests', 10)}${pad(u.tests.runner ?? info?.runner ?? '', 15)}${u.tests.message}`);
   for (const l of u.tests.report ?? []) out.push(`         ${l}`);
   if (!u.tests.ok && u.tests.output !== '' && u.tests.report === undefined) {
-    const all = u.tests.output.trimEnd().split('\n');
-    for (const l of all.filter((x) => /^\s*not ok /.test(x))) out.push(`           ${l.trim()}`);
-    for (const l of all.slice(-40)) out.push(`           | ${l}`);
+    for (const l of info?.failed ?? []) out.push(`           ${l}`);
+    for (const l of u.tests.output.trimEnd().split('\n').slice(-40)) out.push(`           | ${l}`);
   }
   for (const w of u.warnings) out.push(`  warning: ${w.file}${w.line > 0 ? `:${w.line}` : ''}: ${w.message}`);
 }
@@ -3336,6 +2902,7 @@ function fmtPlan(p: Plan, t: SelectiveThresholds, out: string[]): void {
       'stale-body': '',
       'stale-dep': 'run recheck once its dependencies are fresh; regenerate it if its check fails',
       recheck: 'run recheck',
+      drift: 'the node is unchanged and files differ from the lock: code is never fixed by hand; restore the locked files, or, if they were regenerated, lock --regenerated "<reason>"',
       fresh: 'nothing to do',
     };
     out.push(`plan ${p.unit}: it is ${p.status}${p.reasons.length > 0 ? ` (${p.reasons.join('; ')})` : ''}, not stale-body: there is no requirement change to plan; ${what[p.status]}`);
@@ -3383,8 +2950,8 @@ export interface CommandContext {
   progress: (line: string) => void;
 }
 
-/** Commands that run their child processes in parallel or download, so only `runAsync` runs them. */
-const ASYNC_COMMANDS = ['mutate', 'compare', 'fetch-tools'];
+/** Commands that run their child processes in parallel or download, so only `runAsync` runs them: mutate, compare and the targets' asynchronous commands. */
+const isAsyncCommand = (cmd: string, list: readonly Target[]): boolean => cmd === 'mutate' || cmd === 'compare' || targetCommand(cmd, list)?.async === true;
 
 /**
  * The CLI: `mutate` and `compare` (own modules, asynchronous), every other command through
@@ -3393,33 +2960,47 @@ const ASYNC_COMMANDS = ['mutate', 'compare', 'fetch-tools'];
 export async function runAsync(argv: string[], cwd: string = process.cwd(), opts: { progress?: (line: string) => void; extra?: Record<string, unknown> } = {}): Promise<RunResult> {
   let root = DEFAULT_ROOT;
   let json = false;
+  let help = false;
   const rest: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? '';
     if (a === '--root') {
       const v = argv[++i];
-      if (v === undefined) return { code: 2, stdout: '', stderr: `--root needs a directory\n${USAGE}\n` };
+      if (v === undefined) return { code: 2, stdout: '', stderr: `--root needs a directory\n${usageAt(root)}\n` };
       root = path.resolve(cwd, v);
     } else if (a.startsWith('--root=')) root = path.resolve(cwd, a.slice(7));
     else if (a === '--json') json = true;
-    else if (a === '-h' || a === '--help') return { code: 0, stdout: USAGE + '\n', stderr: '' };
+    else if (a === '-h' || a === '--help') help = true;
     else rest.push(a);
   }
+  if (help) return { code: 0, stdout: usageAt(root) + '\n', stderr: '' };
   const at = rest.findIndex((a) => !a.startsWith('--'));
   const cmd = at < 0 ? undefined : rest[at];
-  if (cmd === undefined || !ASYNC_COMMANDS.includes(cmd)) return run(argv, cwd);
+  const project = loadProjectTargets(root).list;
+  if (cmd === undefined || !isAsyncCommand(cmd, project)) return run(argv, cwd);
   if (!fs.existsSync(path.join(root, 'spec'))) return { code: 2, stdout: '', stderr: `no spec/ directory under ${root}\n` };
+  if (project.length === 0) return refuseNoTargets(cmd, loadSpec(root));
   const ctx: CommandContext = { root, json, cwd, args: rest.filter((_, i) => i !== at), progress: opts.progress ?? (() => undefined) };
-  if (cmd === 'fetch-tools') return (await import('./tla.ts')).fetchToolsCommand(ctx, opts.extra ?? {});
-  // A command a unit's target does not support yet is refused before anything runs.
+  const own = targetCommand(cmd, project);
+  if (own !== null) return own.run(ctx, opts.extra ?? {}, () => loadSpec(root), new Map());
+  // A command a unit's target lacks the capability for is refused before anything runs.
   const unit = ctx.args[0];
   if (unit !== undefined && !unit.startsWith('--')) {
-    const node = loadSpec(root).nodes.get(unit);
-    const why = node ? targetNamed(node.target).unsupported(cmd === 'mutate' ? 'mutate' : 'compare') : null;
-    if (why !== null) return { code: 2, stdout: '', stderr: `${cmd} ${unit}: ${why}\n` };
+    const spec = loadSpec(root);
+    const node = spec.nodes.get(unit);
+    const t = node ? targetNamed(spec, node.target) : null;
+    if (t !== null && (t.tree === undefined || (cmd === 'mutate' && t.mutation === undefined))) return { code: 2, stdout: '', stderr: `${cmd} ${unit}: ${cmd} is not yet supported for target ${t.name}\n` };
   }
   if (cmd === 'mutate') return (await import('./mutate.ts')).mutateCommand(ctx, opts.extra ?? {});
   return (await import('./compare.ts')).compareCommand(ctx, opts.extra ?? {});
+}
+
+/** Commands that read or run units: they need the project's targets. */
+const NEEDS_TARGETS = ['check', 'lock', 'plan', 'redfirst', 'recheck', 'trace', 'impact', 'mutate', 'compare'];
+
+/** The refusal of a command that needs targets, in a project whose config names none: the graph errors, then why. */
+function refuseNoTargets(cmd: string, spec: Spec): RunResult {
+  return { code: 1, stdout: '', stderr: [...spec.errors.map((e) => fmtIssue('error', e)), `${cmd}: ${NO_TARGETS}`].join('\n') + '\n' };
 }
 
 export function run(argv: string[], cwd: string = process.cwd()): RunResult {
@@ -3427,39 +3008,46 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   const err: string[] = [];
   let root = DEFAULT_ROOT;
   let json = false;
+  let help = false;
   const pos: string[] = [];
   const flags = new Set<string>();
   const options = new Map<string, string>();
+  /** Every value of an option given more than once (`--uncaptured`). */
+  const multi = new Map<string, string[]>();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? '';
     if (a === '--root') {
       const v = argv[++i];
-      if (v === undefined) return { code: 2, stdout: '', stderr: `--root needs a directory\n${USAGE}\n` };
+      if (v === undefined) return { code: 2, stdout: '', stderr: `--root needs a directory\n${usageAt(root)}\n` };
       root = path.resolve(cwd, v);
     } else if (a.startsWith('--root=')) root = path.resolve(cwd, a.slice(7));
     else if (a === '--json') json = true;
-    else if (a === '-h' || a === '--help') return { code: 0, stdout: USAGE + '\n', stderr: '' };
+    else if (a === '-h' || a === '--help') help = true;
     else if (VALUE_OPTIONS.includes(a.split('=')[0] ?? '')) {
       // An option with a value: `--name <value>` or `--name=<value>`.
       const [name = '', ...eq] = a.split('=');
       const v = eq.length > 0 ? eq.join('=') : argv[++i];
-      if (v === undefined) return { code: 2, stdout: '', stderr: `${name} needs a value\n${USAGE}\n` };
+      if (v === undefined) return { code: 2, stdout: '', stderr: `${name} needs a value\n${usageAt(root)}\n` };
       flags.add(name);
       options.set(name, v);
+      multi.set(name, [...(multi.get(name) ?? []), v]);
     } else if (a.startsWith('--')) flags.add(a);
     else pos.push(a);
   }
+  if (help) return { code: 0, stdout: usageAt(root) + '\n', stderr: '' };
   const [cmd, ...args] = pos;
-  if (cmd !== undefined && ASYNC_COMMANDS.includes(cmd)) return { code: 2, stdout: '', stderr: `'${cmd}' runs its processes in parallel: call runAsync (the CLI does)\n` };
-  const badFlags = [...flags].filter((f) => !(COMMAND_FLAGS[cmd ?? ''] ?? []).includes(f));
-  if (badFlags.length > 0) return { code: 2, stdout: '', stderr: `unknown option ${badFlags.join(', ')} for '${cmd ?? ''}'\n${USAGE}\n` };
+  const project = loadProjectTargets(root).list;
+  if (cmd !== undefined && isAsyncCommand(cmd, project)) return { code: 2, stdout: '', stderr: `'${cmd}' runs its processes in parallel: call runAsync (the CLI does)\n` };
+  const badFlags = [...flags].filter((f) => !commandFlags(cmd ?? '', project).includes(f));
+  if (badFlags.length > 0) return { code: 2, stdout: '', stderr: `unknown option ${badFlags.join(', ')} for '${cmd ?? ''}'\n${usage(project)}\n` };
   const done = (code: number): RunResult => ({ code, stdout: out.length ? out.join('\n') + '\n' : '', stderr: err.length ? err.join('\n') + '\n' : '' });
-  if (cmd === undefined) return { code: 2, stdout: '', stderr: USAGE + '\n' };
+  if (cmd === undefined) return { code: 2, stdout: '', stderr: usage(project) + '\n' };
   if (!fs.existsSync(path.join(root, 'spec'))) return { code: 2, stdout: '', stderr: `no spec/ directory under ${root}\n` };
   const spec = loadSpec(root);
+  if (spec.targetList.length === 0 && NEEDS_TARGETS.includes(cmd)) return refuseNoTargets(cmd, spec);
 
   if (cmd === 'status') {
-    if (args.length > 0) return { code: 2, stdout: '', stderr: USAGE + '\n' };
+    if (args.length > 0) return { code: 2, stdout: '', stderr: usage(project) + '\n' };
     const ids = [...spec.nodes.keys()].sort(cmp);
     const statuses = ids.flatMap((id) => {
       const n = spec.nodes.get(id);
@@ -3470,7 +3058,9 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       out.push(JSON.stringify({
         nodes: statuses.map((s) => {
           const n = spec.nodes.get(s.id);
-          return { ...s, world: n?.world ?? 'closed', target: n?.target ?? DEFAULT_TARGET, models: n?.models ?? [], modelledBy: modelledBy(spec, s.id), checkedOnly: n?.checkedOnly ?? [], depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0, requirementIds: n?.requirements.map((r) => r.id) ?? [] };
+          // Each target may add fields of its own, after `target`.
+          const fields = n === undefined ? {} : Object.assign({}, ...spec.targetList.map((t) => t.statusFields?.(n, spec) ?? {}));
+          return { ...s, world: n?.world ?? 'closed', target: n?.target ?? spec.defaultTarget, ...fields, depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0, requirementIds: n?.requirements.map((r) => r.id) ?? [] };
         }),
         constraints: [...spec.constraints.values()].map((c) => ({ id: c.id, scope: c.scope, targets: c.targets, hash: c.hash, requirements: c.requirements.map((r) => r.id) })),
         order: spec.order,
@@ -3540,7 +3130,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const ids = args.length > 0 ? args : spec.units.filter((u) => spec.nodes.has(u));
     const bad = ids.filter((id) => !spec.nodes.has(id) || !fs.existsSync(unitDirOf(root, id)));
     const okIds = ids.filter((id) => !bad.includes(id));
-    const results = checkUnits(spec, okIds, true, { handEdits: !flags.has('--allow-unlocked-changes') });
+    // --no-tests: the constraint checks alone, nothing in check/ run (what a blind implementer runs).
+    const results = checkUnits(spec, okIds, !flags.has('--no-tests'), { handEdits: !flags.has('--allow-unlocked-changes') });
     const ok = spec.errors.length === 0 && bad.length === 0 && results.every((u) => u.ok);
     if (json) {
       out.push(JSON.stringify({ ok, graphErrors: spec.errors, unknown: bad, units: results }, null, 2));
@@ -3562,7 +3153,10 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const [id, ...rest] = args;
     const selective = flags.has('--selective');
     const clarification = flags.has('--clarification');
-    if (id === undefined || rest.length > 0 || (selective && clarification)) return { code: 2, stdout: '', stderr: 'usage: specgraph lock [--selective | --clarification] <id>\n' };
+    const regenReason = options.get('--regenerated');
+    if (id === undefined || rest.length > 0 || (selective && clarification) || (regenReason !== undefined && (selective || clarification || regenReason.trim() === ''))) {
+      return { code: 2, stdout: '', stderr: 'usage: specgraph lock [--selective | --clarification | --regenerated "<reason>"] <id>\n' };
+    }
     const form = selective ? ' --selective' : clarification ? ' --clarification' : '';
     const node = spec.nodes.get(id);
     if (!node) return { code: 1, stdout: '', stderr: `refusing to lock: no behaviour node '${id}'\n` };
@@ -3579,14 +3173,37 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       return done(1);
     }
     const refuse = (why: string): RunResult => ({ code: 1, stdout: '', stderr: `refusing to lock ${id}${form}: ${why}\n` });
+    const fmtDrift = (d: ReturnType<typeof lockDrift>): string => d.map((x) => `${x.file} (${x.change})`).join(', ');
     let generation: Lock['generation'] = { patches: 0, changed: [] };
+    /** The reason recorded in the lock: a full lock replacing files under the unchanged node. */
+    let regenerated: string | null = null;
+    /** Notes printed before the lock is written. */
+    const preNotes: string[] = [];
     /** Implementation files changed that cite none of the changed IDs (a selective lock warns about them). */
     let unrelated: string[] = [];
     let changes: NodeChanges | null = null;
     /** What a selective lock prints about the mutation of the changed lines, before the lock is written. */
     let mutationLines: string[] = [];
-    /** What a selective lock prints about errored red-first tests accepted with --accept-errored. */
-    let acceptedLines: string[] = [];
+    /** Warnings of the mutation gate (a non-empty diff with no mutant on it). */
+    let mutationWarnings: string[] = [];
+    /** What a selective lock prints about errored red-first tests accepted with --accept-errored, and changed IDs passed uncaptured with a reason. */
+    const acceptedLines: string[] = [];
+    if (!selective && !clarification) {
+      // A full lock with the node unchanged: files that differ from the previous lock are either
+      // a hand edit (refused) or code regenerated under the unchanged node, which is declared.
+      const prev = readLock(root, id);
+      if (prev !== null && prev !== 'invalid' && prev.nodeHash === node.hash) {
+        const drift = lockDrift(root, id, prev);
+        if (drift.length > 0) {
+          if (regenReason === undefined) {
+            return refuse(`the node is unchanged since the lock and files differ from it: ${fmtDrift(drift)}. Code is never fixed by hand; restore the locked files. If they were regenerated under the unchanged node (a code fault fixed by a new generation, tests added by an adversarial round), say so, and the reason is recorded in the lock: lock --regenerated "<reason>" ${id}`);
+          }
+          regenerated = regenReason.trim();
+          preNotes.push(`regenerated under the unchanged node: ${regenerated}`, `  files replaced since the previous lock: ${fmtDrift(drift)}`);
+        }
+      }
+      if (regenReason !== undefined && regenerated === null) preNotes.push('note: --regenerated not recorded: no previous lock, the node changed since it, or no file differs from it');
+    }
     if (selective || clarification) {
       const prev = readLock(root, id);
       if (prev === null) return refuse(`gen/${id}/ has no lock.json; the first lock of a unit is a full lock (lock ${id})`);
@@ -3594,13 +3211,36 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       const st = unitStatus(spec, node);
       const bodyChanged = prev.nodeHash !== node.hash;
       changes = nodeChanges(node, prev);
+      /** Check files that may be added after the red-first run (the unit's target's killing tests). */
+      const added = ownTarget(spec, id).addedChecks ?? { allows: () => false, files: '', added: 'check files added' };
       const t = spec.selective;
+      /** The red-first record for the node as it stands, or the refusal. */
+      const currentRedFirst = (gap: string): RedFirst | RunResult => {
+        const rf = readRedFirst(root, id);
+        if (rf === null) return refuse(`no gen/${id}/redfirst.json: ${gap} (redfirst ${id})`);
+        if (rf === 'invalid') return refuse(`gen/${id}/redfirst.json is unreadable; run redfirst ${id} again`);
+        if (rf.nodeHash !== node.hash) return refuse(`gen/${id}/redfirst.json was recorded for another version of the node (it changed since); run redfirst ${id} again`);
+        if (rf.checkFiles === null) return refuse(`gen/${id}/redfirst.json does not record the check files it ran; run redfirst ${id} again`);
+        return rf;
+      };
       if (clarification) {
         if (!bodyChanged) return refuse(`it is ${st.status}, not stale-body: a clarification lock follows an edit of the node`);
         if (!changes.available) return refuse(`the lock predates per-requirement hashes, so what changed is unknown; regenerate the unit fully and lock it with: lock ${id}`);
         if (changes.sections.includes('contract')) return refuse(`the ## Contract section changed since the lock, which is never a clarification; regenerate the unit fully (lock ${id})`);
         const drift = implDrift(root, id, prev);
-        if (drift.length > 0) return refuse(`implementation files differ from lock.json, so this is not a clarification: ${drift.map((d) => `${d.file} (${d.change})`).join(', ')}; a code change takes redfirst and lock --selective, or a full lock`);
+        if (drift.length > 0) return refuse(`implementation files differ from lock.json, so this is not a clarification: ${fmtDrift(drift)}; a code change takes redfirst and lock --selective, or a full lock`);
+        // The evidence that behaviour did not change: the checks as they stand, run on the
+        // unchanged code, capture no changed requirement.
+        const rf = currentRedFirst('a clarification lock needs a red-first run of the checks as they stand that captures no changed requirement');
+        if (!('changed' in rf)) return rf;
+        if (rf.checkHash !== filesHash(root, id, 'check')) {
+          const since = checkFilesSince(root, id, rf.checkFiles ?? {}, added.allows);
+          return refuse(`the check files changed since the red-first run (${since.length > 0 ? since.join(', ') : added.added}); run redfirst ${id} again`);
+        }
+        const v = redFirstVerdict(rf);
+        if (v !== 'not captured') {
+          return refuse(`the red-first run was '${v}', not 'not captured' (gen/${id}/redfirst.json)${v === 'captured' || v === 'partly captured' ? `: a failing test captures ${rf.captured.join(', ')}, so behaviour changed; treat the edit as a behaviour change (regenerate the code citing it, then lock --selective ${id})` : ''}`);
+        }
         generation = prev.generation;
       } else {
         generation = { patches: prev.generation.patches + 1, changed: prev.generation.changed };
@@ -3613,18 +3253,21 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
             return refuse(`the ## Contract section changed since the lock; regenerate the unit fully (lock ${id})${deps.length > 0 ? `, then recheck its dependants: ${deps.join(', ')}` : ''}`);
           }
           if (changes.fraction > t.maxChanged) return refuse(`${changedFraction(changes)}, above maxChanged (${pct(t.maxChanged)}); regenerate the unit fully and lock it with: lock ${id}`);
-          const rf = readRedFirst(root, id);
-          if (rf === null) return refuse(`no gen/${id}/redfirst.json: run the regenerated checks against the old code first (redfirst ${id})`);
-          if (rf === 'invalid') return refuse(`gen/${id}/redfirst.json is unreadable; run redfirst ${id} again`);
-          if (rf.nodeHash !== node.hash) return refuse(`gen/${id}/redfirst.json was recorded for another version of the node (it changed since); run redfirst ${id} again`);
+          const rf = currentRedFirst('run the regenerated checks against the old code first');
+          if (!('changed' in rf)) return rf;
           const v = redFirstVerdict(rf);
           if (v !== 'captured') return refuse(`the red-first run was '${v}', not 'captured' (gen/${id}/redfirst.json)`);
+          // The checks that pass now must be the checks that failed on the old code, plus any
+          // tests that close mutation gaps found since (the target's addedChecks).
+          const since = checkFilesSince(root, id, rf.checkFiles ?? {}, added.allows);
+          if (since.length > 0) return refuse(`the check files differ from the ones the red-first run ran: ${since.join(', ')}; after it ${added.files !== '' ? `only ${added.files} may be added` : 'no check file may be added'}. Put the checks back, or run redfirst ${id} again on the old code`);
           if (rf.acceptedErrored !== null) {
-            acceptedLines = [
+            acceptedLines.push(
               `red-first errored tests accepted as failing: ${rf.acceptedErrored}`,
               ...rf.errored.map((e) => `  ERROR  ${e.name}${e.file !== '' ? `  (${e.file})` : ''}: ${e.error}`),
-            ];
+            );
           }
+          for (const [x, why] of Object.entries(rf.uncapturedReasons)) acceptedLines.push(`changed but captured by no failing test, with a reason: ${x}: ${why}`);
           generation = { patches: generation.patches, changed: [...new Set([...prev.generation.changed, ...changes.ids])].sort(cmp) };
           const ids = new Set(changes.ids);
           const cites = new Map<string, boolean>();
@@ -3637,17 +3280,31 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
             .map((d) => `${d.file} (${d.change})`);
         } else if (st.status === 'stale-dep') {
           return refuse(`the node is unchanged and a dependency's contract changed: recheck ${id}; if its check fails, regenerate it fully`);
-        } else if (st.status !== 'recheck') {
-          return refuse(`nothing it was locked against changed (it is ${st.status}): a selective lock follows a captured red-first run (redfirst ${id}) after a node edit, or a failing recheck after a constraint change or a dependency's change behind an unchanged contract`);
+        } else {
+          // The node is unchanged: the evidence is a failing recheck of the locked files.
+          const rc = readRecheck(root, id);
+          if (rc === null) {
+            return refuse(st.status === 'recheck'
+              ? `no failing recheck is recorded (gen/${id}/recheck.json): run recheck ${id} first; a recheck that passes leaves nothing to patch`
+              : `nothing it was locked against changed (it is ${st.status}): a selective lock follows a captured red-first run (redfirst ${id}) after a node edit, or a failing recheck (recheck ${id}) after a constraint change or a dependency's change behind an unchanged contract`);
+          }
+          if (rc === 'invalid') return refuse(`gen/${id}/recheck.json is unreadable; run recheck ${id} again`);
+          if (rc.nodeHash !== node.hash) return refuse(`gen/${id}/recheck.json was recorded for another version of the node; run recheck ${id} again`);
+          if (rc.checkHash !== filesHash(root, id, 'check')) return refuse(`the check files changed since the failing recheck (gen/${id}/recheck.json): a patch must pass the checks that failed; put them back, or regenerate the unit fully`);
+        }
+        // A patch is a change of the code: with no implementation file changed there is nothing to patch.
+        if (implDrift(root, id, prev).length === 0) {
+          return refuse(`no implementation file differs from lock.json: a selective lock concludes a change of the code${bodyChanged ? `; an edit whose checks capture nothing is a clarification (redfirst ${id}, then lock --clarification ${id})` : ''}`);
         }
         // Mutation of the changed lines: red-first showed the new checks reject the old code; this
         // shows they reject near-misses of the new code. Refused, unlike the warnings below.
-        const target = targetOf(spec, id);
-        if (target.unsupported('mutate') === null) {
+        const target = ownTarget(spec, id);
+        if (target.tree !== undefined && target.mutation !== undefined) {
           const gate = changedMutationGate(spec, id, prev);
           if ('refusal' in gate) return refuse(gate.refusal);
           mutationLines = gate.lines;
-        } else mutationLines = [`mutation of the changed lines: ${target.unsupported('mutate') ?? ''}; this selective lock rests on the red-first evidence and the full check`];
+          mutationWarnings = gate.warnings;
+        } else mutationLines = [`mutation of the changed lines: mutate is not yet supported for target ${target.name}; this selective lock rests on the red-first evidence and the full check`];
       }
     }
     const [res] = checkUnits(spec, [id]);
@@ -3660,18 +3317,20 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const constraints = currentConstraintHashes(spec, id);
     const files: Record<string, string> = {};
     for (const [rel, abs] of [...unitFiles(root, id)].sort((a, b) => cmp(a[0], b[0]))) files[rel] = sha256(fs.readFileSync(abs));
-    const lock: Lock = { id, nodeHash: node.hash, requirements: node.requirementHashes, sections: node.sectionHashes, deps, constraints, files, generation };
-    out.push(...acceptedLines, ...mutationLines);
+    // `regenerated` is written only when given: a lock without it reads as null.
+    const lock = { id, nodeHash: node.hash, requirements: node.requirementHashes, sections: node.sectionHashes, deps, constraints, files, generation, ...(regenerated !== null ? { regenerated } : {}) };
+    out.push(...preNotes, ...acceptedLines, ...mutationLines);
+    for (const w of mutationWarnings) err.push(`warning: ${w}`);
     fs.writeFileSync(path.join(unitDirOf(root, id), 'lock.json'), JSON.stringify(lock, null, 2) + '\n');
-    // The red-first evidence belongs to the change this lock concludes.
-    const hadRedFirst = fs.existsSync(redFirstPath(root, id));
-    fs.rmSync(redFirstPath(root, id), { force: true });
+    // The red-first and recheck evidence belongs to the change this lock concludes.
+    const hadRecords = [redFirstPath(root, id), recheckPath(root, id)].filter((p) => fs.existsSync(p));
+    for (const p of hadRecords) fs.rmSync(p, { force: true });
     const kind = selective
       ? `selective patch ${generation.patches} since the last full lock`
-      : clarification ? `clarification; generation unchanged: ${plural(generation.patches, 'selective patch', 'selective patches')} since the last full lock` : 'full lock';
+      : clarification ? `clarification; generation unchanged: ${plural(generation.patches, 'selective patch', 'selective patches')} since the last full lock` : regenerated !== null ? 'full lock, regenerated under the unchanged node' : 'full lock';
     out.push(`locked gen/${id}/ (${Object.keys(files).length} files, ${res.tests.pass} tests passed; ${kind})`);
     if (selective && changes !== null && changes.ids.length > 0) out.push(`  requirements changed since the last full lock: ${generation.changed.join(', ')} (${generation.changed.length} of ${changes.total})`);
-    if (hadRedFirst) out.push(`  removed gen/${id}/redfirst.json`);
+    for (const p of hadRecords) out.push(`  removed gen/${id}/${path.basename(p)}`);
     if (unrelated.length > 0) out.push(`warning: implementation files changed that cite none of the changed requirements (${changes?.ids.join(', ') ?? ''}): ${unrelated.join(', ')}`);
     if (selective && generation.patches >= spec.selective.warnPatches) {
       out.push(`warning: ${id} has taken ${plural(generation.patches, 'selective patch', 'selective patches')} since its last full lock (warn at ${spec.selective.warnPatches}, refused above ${spec.selective.maxPatches}); regenerate it fully`);
@@ -3680,8 +3339,16 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       out.push(`warning: ${id}: ${changedFraction(changes)} (warn at ${pct(spec.selective.warnChanged)}, refused above ${pct(spec.selective.maxChanged)}); regenerate it fully`);
     }
     // Evidence of the mutation run and of the comparison with the previous generation: warned, never refused.
-    if (targetOf(spec, id).unsupported('mutate') === null) for (const w of evidenceWarnings(spec, id, !selective && !clarification)) err.push(`warning: ${w}`);
+    if (ownTarget(spec, id).mutation !== undefined) for (const w of evidenceWarnings(spec, id, !selective && !clarification)) err.push(`warning: ${w}`);
     out.push(...dependantsToRecheck(spec, id));
+    // The dependants' checks run against the code just locked: a dependency's code can change
+    // under an unchanged node and contract (a regeneration), which no hash a dependant records shows.
+    const dep = dependantChecks(spec, id);
+    out.push(...dep.lines);
+    if (dep.failed.length > 0) {
+      err.push(`lock written, but the checks of ${plural(dep.failed.length, 'dependant')} of ${id} fail against it: ${dep.failed.join(', ')}. A dependant's code or node assumes behaviour ${id} no longer has, or ${id}'s new code is wrong: run check ${dep.failed.join(' ')}, then regenerate what fails, or revise the node it rests on`);
+      return done(1);
+    }
     return done(0);
   }
 
@@ -3712,6 +3379,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       depNodeChanges: string[];
       failures: string[];
       check: UnitCheck | null;
+      /** A failing recheck wrote gen/<id>/recheck.json. */
+      recorded: boolean;
     };
     const results: RecheckResult[] = [];
     /** Units the default run passed over: a dependency of theirs is not fresh. */
@@ -3728,7 +3397,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
           continue;
         }
       }
-      const r: RecheckResult = { id, ok: false, refused: '', changes: [], depChanges: [], depNodeChanges: [], failures: [], check: null };
+      const r: RecheckResult = { id, ok: false, refused: '', changes: [], depChanges: [], depNodeChanges: [], failures: [], check: null, recorded: false };
       results.push(r);
       const node = spec.nodes.get(id);
       if (!node || !st) {
@@ -3768,8 +3437,25 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       if (!res || !res.ok) {
         r.failures = res ? failureLines(res) : [];
         r.refused = 'check failed';
+        // The evidence a selective lock with the node unchanged needs: what failed, on the locked files.
+        if (res) {
+          const rec: RecheckRecord = {
+            nodeHash: node.hash,
+            checkHash: filesHash(root, id, 'check'),
+            implHash: filesHash(root, id, 'impl'),
+            failing: res.tests.report === undefined ? failuresOf(runInfo.get(res.tests)?.results ?? []).map(({ name, file, ids }) => ({ name, file, ids })) : [],
+            findings: res.results.filter((x) => x.status === 'fail').flatMap((x) => (x.findings.length > 0 ? x.findings.map((f) => `${x.id} ${f.file}${f.line > 0 ? `:${f.line}` : ''} ${f.message}`) : [`${x.id} ${x.how}`])),
+            constraints: st.constraintChanges.map((c) => `${c.id} ${c.change}`),
+            deps: [...st.staleDeps.map((d) => `${d} contract changed`), ...st.recheckDeps.map((d) => `${d} changed, contract unchanged`)],
+          };
+          if (!res.tests.ok && rec.failing.length === 0) rec.findings.push(`tests ${res.tests.message}`);
+          fs.writeFileSync(recheckPath(root, id), JSON.stringify(rec, null, 2) + '\n');
+          r.recorded = true;
+        }
         continue;
       }
+      // A recheck that passes leaves nothing to patch.
+      fs.rmSync(recheckPath(root, id), { force: true });
       // Rewrite only the dependency and constraint hashes; everything else in lock.json stays as written.
       const lockPath = path.join(unitDirOf(root, id), 'lock.json');
       const raw: unknown = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
@@ -3817,6 +3503,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
             : `recheck gen/${r.id}/  FAILED — regenerate the files below (code is never fixed by hand):`);
         out.push(...r.failures);
       }
+      if (r.recorded) out.push(`wrote gen/${r.id}/recheck.json (the failing checks: the evidence lock --selective ${r.id} needs once the code that fails is regenerated)`);
       err.push(`refusing to recheck ${r.id}: ${r.refused}; lock.json unchanged`);
     }
     for (const s of skipped) out.push(`not rechecked: ${s.id} (waits for ${s.deps.map((d) => `${d.id}, ${d.status}`).join('; ')}: lock or recheck ${s.deps.length === 1 ? 'it' : 'them'} first)`);
@@ -3845,7 +3532,15 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   if (cmd === 'redfirst') {
     const [id, ...rest] = args;
     const accept = options.get('--accept-errored');
-    if (id === undefined || rest.length > 0 || (accept !== undefined && accept.trim() === '')) return { code: 2, stdout: '', stderr: 'usage: specgraph redfirst <id> [--accept-errored "<reason>"]\n' };
+    const usage = 'usage: specgraph redfirst <id> [--accept-errored "<reason>"] [--uncaptured <REQ-ID>="<reason>" ...]\n';
+    if (id === undefined || rest.length > 0 || (accept !== undefined && accept.trim() === '')) return { code: 2, stdout: '', stderr: usage };
+    /** --uncaptured <ID>=<reason>: why a changed ID needs no failing test. */
+    const reasons: Record<string, string> = {};
+    for (const u of multi.get('--uncaptured') ?? []) {
+      const m = /^([^=\s]+)\s*=\s*(.*)$/s.exec(u);
+      if (!m || (m[2] ?? '').trim() === '') return { code: 2, stdout: '', stderr: `--uncaptured takes <REQ-ID>="<reason>", got '${u}'\n${usage}` };
+      reasons[m[1] ?? ''] = (m[2] ?? '').trim();
+    }
     const refuse = (why: string, extra: string[] = []): RunResult => {
       err.push(...extra, `refusing to run redfirst ${id}: ${why}`);
       return done(1);
@@ -3860,29 +3555,39 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     if (!p.changes.available) return refuse(`the lock predates per-requirement hashes, so what changed is unknown; regenerate the unit fully (lock ${id})`);
     const drift = implDrift(root, id, lock);
     if (drift.length > 0) return refuse(`implementation files differ from lock.json: ${drift.map((d) => `${d.file} (${d.change})`).join(', ')}; the red-first run is of the new checks against the OLD code, before any code is regenerated`);
-    if (p.verdict !== 'selective') return refuse(`full regeneration required: ${p.fullReasons.join('; ')}`);
-    const { tests, failures: all } = targetOf(spec, id).runChecks(spec, id);
-    if (tests.message.startsWith('could not run tests') || tests.message.startsWith('timed out') || tests.message.startsWith('no check/')) {
-      return refuse(`the tests did not run: ${tests.message}`);
-    }
+    // A contract change is never a clarification and never a patch. A path closed by the
+    // thresholds still runs: its record is the evidence lock --clarification needs.
+    if (p.changes.sections.includes('contract')) return refuse(`full regeneration required: ${p.fullReasons.join('; ')}`);
+    const notChanged = Object.keys(reasons).filter((x) => !p.changes?.ids.includes(x));
+    if (notChanged.length > 0) return refuse(`--uncaptured names ${notChanged.join(', ')}, not ${notChanged.length === 1 ? 'a changed requirement' : 'changed requirements'} (changed: ${p.changes.ids.join(', ') || 'none'})`);
+    const checkFiles = checkFileHashes(root, id);
+    const run = ownTarget(spec, id).runChecks(unitView(spec, id));
+    const tests = { ok: run.ok && run.results.every((x) => x.outcome === 'pass' || x.outcome === 'skipped'), message: run.message, tests: run.counts.tests, pass: run.counts.pass, fail: run.counts.fail };
+    if (run.stopped !== null) return refuse(`the tests did not run: ${tests.message}`);
+    const all = failuresOf(run.results);
     if (!tests.ok && all.length === 0) all.push({ name: `(the test run failed without a failing test: ${tests.message})`, file: '', ids: [], assertion: false, error: messageLine(tests.message) });
     const errored: ErroredTest[] = all.filter((f) => !f.assertion).map(({ name, file, ids, error }) => ({ name, file, ids, error }));
     const acceptedErrored = accept !== undefined && errored.length > 0 ? accept.trim() : null;
     // Only assertion failures capture a change, unless the errored tests were accepted as failing.
     const failing: FailingTest[] = all.filter((f) => f.assertion || acceptedErrored !== null).map(({ name, file, ids }) => ({ name, file, ids }));
     const changed = new Set(p.changes.ids);
+    const captured = p.changes.ids.filter((x) => failing.some((f) => f.ids.includes(x)));
     const rf: RedFirst = {
       nodeHash: node.hash,
       changed: p.changes.ids,
       failing,
       errored,
       acceptedErrored,
-      captured: p.changes.ids.filter((x) => failing.some((f) => f.ids.includes(x))),
+      captured,
       unrelatedFailures: failing.filter((f) => !f.ids.some((x) => changed.has(x))).map((f) => f.name),
+      // A reason is recorded only for an ID the run did not capture.
+      uncapturedReasons: Object.fromEntries(Object.entries(reasons).filter(([x]) => !captured.includes(x)).sort((a, b) => cmp(a[0], b[0]))),
+      checkFiles,
+      checkHash: filesHash(root, id, 'check'),
     };
     fs.writeFileSync(redFirstPath(root, id), JSON.stringify(rf, null, 2) + '\n');
     const verdict = redFirstVerdict(rf);
-    const code = verdict === 'unrelated failures' || verdict === 'errored checks' ? 1 : 0;
+    const code = verdict === 'unrelated failures' || verdict === 'errored checks' || verdict === 'partly captured' ? 1 : 0;
     if (json) {
       out.push(JSON.stringify({ ...rf, verdict, tests: { tests: tests.tests, pass: tests.pass, fail: tests.fail } }, null, 2));
       return done(code);
@@ -3896,6 +3601,10 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     }
     if (accept !== undefined && acceptedErrored === null) out.push('note: no test errored, so --accept-errored had no effect');
     if (acceptedErrored !== null) out.push(`accepted: ${acceptedErrored}`);
+    const ignored = Object.keys(reasons).filter((x) => captured.includes(x));
+    if (ignored.length > 0) out.push(`note: ${ignored.join(', ')} ${ignored.length === 1 ? 'is' : 'are'} captured, so --uncaptured for ${ignored.length === 1 ? 'it' : 'them'} was not recorded`);
+    for (const [x, why] of Object.entries(rf.uncapturedReasons)) out.push(`uncaptured, with a reason: ${x}: ${why}`);
+    if (p.verdict !== 'selective') out.push(`note: the selective path is closed (${p.fullReasons.join('; ')}): this run is evidence for lock --clarification only`);
     out.push(`wrote gen/${id}/redfirst.json`);
     if (verdict === 'errored checks') {
       out.push(`verdict: errored checks — ${plural(errored.length, 'test')} failed without reaching an assertion: the check itself may be broken; fix or explain before proceeding`);
@@ -3903,8 +3612,12 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     } else if (verdict === 'captured') {
       out.push(`verdict: captured — ${rf.captured.join(', ')} ${rf.captured.length === 1 ? 'is' : 'are'} captured by failing tests`);
       const uncaptured = rf.changed.filter((x) => !rf.captured.includes(x));
-      if (uncaptured.length > 0) out.push(`  not captured by any failing test: ${uncaptured.join(', ')}`);
+      if (uncaptured.length > 0) out.push(`  not captured by any failing test, with a recorded reason: ${uncaptured.join(', ')}`);
       out.push(`next: regenerate the code citing ${rf.captured.join(', ')} (briefs/selective-code.md, given the failing test names above), then: lock --selective ${id}`);
+    } else if (verdict === 'partly captured') {
+      const missing = unexplainedUncaptured(rf);
+      out.push(`verdict: partly captured — ${rf.captured.join(', ')} ${rf.captured.length === 1 ? 'is' : 'are'} captured by failing tests; not captured by any failing test: ${missing.join(', ')}`);
+      out.push(`next: get a test that tells old from new written for ${missing.join(', ')} and run redfirst ${id} again; or, where a changed requirement needs none (reworded only), say why: redfirst ${id} --uncaptured ${missing[0] ?? '<ID>'}="<reason>"`);
     } else if (verdict === 'not captured') {
       out.push('verdict: not captured — no test fails on the old code');
       out.push(`next: if the edit is a clarification, lock --clarification ${id}; if behaviour changed, the checks do not capture it: write a test that tells old from new, or regenerate the unit fully`);
@@ -3962,7 +3675,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         out.push(`${r.id}  (${r.ownerKind} ${r.owner}, ${r.file}:${r.line})`);
         out.push(`  ${r.text}`);
         if (r.ownerKind === 'behaviour') for (const n of targetNotes(spec, r.owner)) out.push(`  ${n}`);
-        if (spec.nodes.get(r.owner)?.checkedOnly.includes(r.id) === true) out.push('  checked-only: a guarantee the model\'s checks verify; the model does not cite it');
+        const owner = spec.nodes.get(r.owner);
+        if (owner !== undefined) for (const l of targetNamed(spec, owner.target)?.traceNotes?.(owner, r.id, spec) ?? []) out.push(`  ${l}`);
       } else {
         out.push(`${arg}: not a requirement ID in the spec`);
       }
@@ -4078,18 +3792,10 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     return done(0);
   }
 
-  if (cmd === 'diagram') {
-    const [id, ...files] = args;
-    if (id === undefined) return { code: 2, stdout: '', stderr: 'usage: specgraph diagram <id> [<trace.json>...] [--out <dir>]\n' };
-    const outDir = options.get('--out');
-    const r = diagramCommand(spec, id, files, outDir === undefined ? null : path.resolve(cwd, outDir), cwd);
-    if (json) {
-      out.push(JSON.stringify(r.json, null, 2));
-      return done(r.code);
-    }
-    out.push(...r.out);
-    err.push(...r.err);
-    return done(r.code);
+  const own = targetCommand(cmd, spec.targetList);
+  if (own !== null) {
+    const r = own.run({ root, json, cwd, args, progress: () => undefined }, {}, () => spec, options);
+    return 'then' in r ? { code: 2, stdout: '', stderr: `'${cmd}' runs asynchronously: call runAsync (the CLI does)\n` } : r;
   }
 
   if (cmd === 'upstream-hash') {
@@ -4105,15 +3811,16 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     return done(0);
   }
 
-  return { code: 2, stdout: '', stderr: `unknown command '${cmd}'\n${USAGE}\n` };
+  return { code: 2, stdout: '', stderr: `unknown command '${cmd}'\n${usage(project)}\n` };
 }
 
 const invokedPath = process.argv[1];
 if (invokedPath !== undefined && fs.existsSync(invokedPath) && fs.realpathSync(invokedPath) === fs.realpathSync(fileURLToPath(import.meta.url))) {
-  // Not a top-level await: mutate.ts and compare.ts import this module, which must have finished evaluating.
-  void runAsync(process.argv.slice(2), process.cwd(), { progress: (line) => process.stderr.write(`${line}\n`) }).then((r) => {
+  // Not a top-level await, and not before this module has finished evaluating: mutate.ts and
+  // compare.ts import it.
+  setImmediate(() => void runAsync(process.argv.slice(2), process.cwd(), { progress: (line) => process.stderr.write(`${line}\n`) }).then((r) => {
     process.stdout.write(r.stdout);
     process.stderr.write(r.stderr);
     process.exitCode = r.code;
-  });
+  }));
 }

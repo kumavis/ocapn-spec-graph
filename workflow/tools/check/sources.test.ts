@@ -4,7 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as path from 'node:path';
 import test from 'node:test';
-import { type Fixture, makeFixture, upstreamMd } from './fixture.ts';
+import { type Fixture, upstreamMd } from './fixture.ts';
+import { makeTextFixture as makeFixture } from './text-fixture.ts';
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 const COMMIT_A = 'a'.repeat(40);

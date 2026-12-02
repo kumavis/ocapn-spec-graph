@@ -4,27 +4,27 @@
 // The OLD generation is the unit's files as committed at a git ref (default HEAD); the NEW one
 // is the working tree. Both run against the working tree's versions of the units they depend
 // on. Three cross-checks show whether the difference in behaviour is exactly the difference in
-// the spec: A runs the cases of the new check/compare.ts against both and compares canonical
-// outcomes; B runs the old checks on the new code; C runs the new checks on the old code.
+// the spec: A runs the comparison cases of the new generation (the target's comparison
+// capability: its cases file) against both and compares canonical outcomes; B runs
+// the old checks on the new code; C runs the new checks on the old code.
 // The evidence goes to gen/<unit>/compare.json. Agents keep the judgment: every unexplained
 // difference and every B or C finding is ruled on as a hole.
 //
-// This file is also the process that runs the cases (`node compare.ts --runner ...`), so the
-// canonical serialisation lives in one place.
+// The cases run in a process of the target's, where the
+// canonical serialisation of outcomes lives.
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   type CommandContext,
   type FailingTest,
   type RunResult,
   TEST_TIMEOUT_MS,
   isUnitRecord,
+  ownTarget,
   cmp,
   copyUnitTree,
-  failingTests,
   filesHash,
   firstLine,
   fmtIssue,
@@ -36,120 +36,10 @@ import {
   plural,
   relTo,
   runSupervisedAsync,
-  testFilesOf,
   unitDirOf,
 } from './specgraph.ts';
 
-const SELF = fileURLToPath(import.meta.url);
-
-// ---------------------------------------------------------------------------
-// Canonical serialisation of outcomes
-
-const get = (o: unknown, k: PropertyKey): unknown => (o !== null && (typeof o === 'object' || typeof o === 'function') ? Reflect.get(o, k) : undefined);
-
-function* iterate(x: unknown): Generator<unknown> {
-  const f = get(x, Symbol.iterator);
-  if (typeof f !== 'function') throw new TypeError('not iterable');
-  const it: unknown = Reflect.apply(f, x, []);
-  const next = get(it, 'next');
-  if (typeof next !== 'function') throw new TypeError('not an iterator');
-  for (;;) {
-    const r: unknown = Reflect.apply(next, it, []);
-    if (get(r, 'done') === true) return;
-    yield get(r, 'value');
-  }
-}
-
-function ctorName(v: unknown): string {
-  if (v === null) return 'null';
-  if (v === undefined) return 'undefined';
-  const n = get(get(Object(v), 'constructor'), 'name');
-  return typeof n === 'string' && n !== '' ? n : 'Object';
-}
-
-const hex = (bytes: Uint8Array): string => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('hex');
-
-/**
- * A JSON value that two outcomes share exactly when they are the same for the comparison:
- * primitives as themselves except `undefined`, `-0`, `NaN`, ±Infinity and bigints, which are
- * tagged; a symbol by its registry key (`Symbol.keyFor`) or else its description; typed
- * arrays, DataViews and ArrayBuffers by their bytes (and type); arrays element by element;
- * plain objects by sorted keys (a key starting with `$` gets one more `$`, so it never looks
- * like a tag); Maps and Sets by their entries in order; errors by constructor name and
- * `code`; anything else by a tagged description (constructor name and own enumerable fields).
- */
-export function canonical(v: unknown, seen: unknown[] = []): unknown {
-  switch (typeof v) {
-    case 'undefined':
-      return { $undefined: true };
-    case 'boolean':
-    case 'string':
-      return v;
-    case 'number':
-      if (Number.isNaN(v)) return { $number: 'NaN' };
-      if (Object.is(v, -0)) return { $number: '-0' };
-      if (!Number.isFinite(v)) return { $number: v > 0 ? 'Infinity' : '-Infinity' };
-      return v;
-    case 'bigint':
-      return { $bigint: v.toString() };
-    case 'symbol': {
-      const key = Symbol.keyFor(v);
-      return key !== undefined ? { $symbol: key, registered: true } : { $symbol: v.description ?? null, registered: false };
-    }
-    case 'function':
-      return { $function: v.name };
-    default:
-      break;
-  }
-  if (typeof v !== 'object' || v === null) return null;
-  const obj: object = v;
-  if (seen.includes(v)) return { $cycle: true };
-  const inner = [...seen, v];
-  try {
-    if (ArrayBuffer.isView(v)) return { $bytes: hex(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)), type: ctorName(v) };
-    if (v instanceof ArrayBuffer || v instanceof SharedArrayBuffer) return { $bytes: hex(new Uint8Array(v)), type: ctorName(v) };
-    if (Array.isArray(v)) return Array.from({ length: v.length }, (_, i) => canonical(get(v, i), inner));
-    const proto: unknown = Object.getPrototypeOf(v);
-    const fields = (): Record<string, unknown> => {
-      const o: Record<string, unknown> = {};
-      for (const k of Object.keys(obj).sort(cmp)) o[k.startsWith('$') ? `$${k}` : k] = canonical(get(obj, k), inner);
-      return o;
-    };
-    if (proto === Object.prototype || proto === null) return fields();
-    if (v instanceof Map) return { $map: [...v].map(([k, x]) => [canonical(k, inner), canonical(x, inner)]) };
-    if (v instanceof Set) return { $set: [...v].map((x) => canonical(x, inner)) };
-    if (v instanceof Error) return { $error: ctorName(v), code: 'code' in v ? canonical(get(v, 'code'), inner) : null };
-    return { $instance: ctorName(v), fields: fields() };
-  } catch (e) {
-    return { $unserialisable: e instanceof Error ? `${ctorName(e)}: ${e.message}` : String(e) };
-  }
-}
-
-/** The outcome of a case that threw: the thrown value's constructor name and its `code`. */
-export function thrownOutcome(e: unknown): { throws: string; code: unknown } {
-  let code: unknown = null;
-  try {
-    if (e !== null && typeof e === 'object' && 'code' in e) code = canonical(get(e, 'code'));
-  } catch {
-    code = { $unserialisable: true };
-  }
-  return { throws: ctorName(e), code };
-}
-
-/** Run one case: `{ returns: <canonical> }` or the thrown outcome; a returned promise is awaited. */
-export async function caseOutcome(run: () => unknown): Promise<unknown> {
-  try {
-    let r = run();
-    if (r instanceof Promise) r = await r;
-    return { returns: canonical(r) };
-  } catch (e) {
-    return thrownOutcome(e);
-  }
-}
-
-// ---------------------------------------------------------------------------
-// The runner process: node compare.ts --runner <cases|bench> <compare.ts> <index.ts> <seed> <count> <out.json>
-
+/** What the comparison runs write (see the target's comparison capability). */
 interface CaseResult {
   name: string;
   ids: string[];
@@ -161,64 +51,6 @@ interface BenchResult {
   sizes: number[];
   /** CPU time per size in microseconds, min of 5 runs after a warm-up; null where the run threw. */
   cpuUs: (number | null)[];
-}
-
-async function runner(argv: string[]): Promise<void> {
-  const [mode, cmpFile, indexFile, seedS, countS, outFile] = argv;
-  if (outFile === undefined || cmpFile === undefined || indexFile === undefined) throw new Error('usage: compare.ts --runner <cases|bench> <compare.ts> <index.ts> <seed> <count> <out.json>');
-  const write = (v: unknown): void => fs.writeFileSync(outFile, JSON.stringify(v));
-  try {
-    const mod: unknown = await import(pathToFileURL(cmpFile).href);
-    const unit: unknown = await import(pathToFileURL(indexFile).href);
-    if (mode === 'cases') {
-      const cases = get(mod, 'cases');
-      if (typeof cases !== 'function') throw new Error('check/compare.ts does not export cases(seed, count)');
-      const out: CaseResult[] = [];
-      for (const c of iterate(Reflect.apply(cases, mod, [Number(seedS), Number(countS)]))) {
-        const name = get(c, 'name');
-        const ids = get(c, 'ids');
-        const run = get(c, 'run');
-        if (typeof name !== 'string' || typeof run !== 'function') throw new Error(`case ${out.length + 1} has no name or no run(unit)`);
-        const idList = [...iterate(ids)].map(String);
-        out.push({ name, ids: idList, out: await caseOutcome(() => Reflect.apply(run, c, [unit])) });
-      }
-      write({ cases: out });
-    } else {
-      const bench = get(mod, 'bench');
-      if (typeof bench !== 'function') {
-        write({ bench: null });
-        return;
-      }
-      const out: BenchResult[] = [];
-      for (const b of iterate(Reflect.apply(bench, mod, []))) {
-        const name = String(get(b, 'name'));
-        const run = get(b, 'run');
-        const sizes = [...iterate(get(b, 'sizes'))].map(Number);
-        if (typeof run !== 'function') throw new Error(`bench '${name}' has no run(unit, n)`);
-        const cpuUs: (number | null)[] = [];
-        for (const n of sizes) {
-          try {
-            Reflect.apply(run, b, [unit, n]);
-            let min = Infinity;
-            for (let i = 0; i < 5; i++) {
-              const t0 = process.cpuUsage();
-              Reflect.apply(run, b, [unit, n]);
-              const d = process.cpuUsage(t0);
-              min = Math.min(min, d.user + d.system);
-            }
-            cpuUs.push(min);
-          } catch {
-            cpuUs.push(null);
-          }
-        }
-        out.push({ name, sizes, cpuUs });
-      }
-      write({ bench: out });
-    }
-  } catch (e) {
-    write({ error: e instanceof Error ? `${ctorName(e)}: ${e.message}` : String(e) });
-    process.exitCode = 3;
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -259,7 +91,7 @@ function oldGeneration(root: string, unit: string, ref: string): OldGeneration |
         lock = null;
       }
     }
-    if (isUnitRecord(e.file)) continue;
+    if (isUnitRecord(root, e.file)) continue;
     (isImplFile(e.file) ? impl : check).set(e.file, data);
   }
   if (impl.size === 0) return 'none';
@@ -362,6 +194,9 @@ export async function compareCommand(ctx: CommandContext, extra: Record<string, 
     err.push(...spec.errors.map((e) => fmtIssue('error', e)));
     return fail('the spec graph is invalid');
   }
+  const target = ownTarget(spec, unit);
+  if (target.tree === undefined) return { code: 2, stdout: '', stderr: `compare ${unit}: compare is not yet supported for target ${target.name}\n` };
+  const tree = target.tree;
   const old = oldGeneration(root, unit, ref);
   if (old === 'none') {
     const msg = `compare ${unit}: gen/${unit}/ has no implementation at ${ref}: this is the first generation, there is nothing to compare`;
@@ -389,12 +224,13 @@ export async function compareCommand(ctx: CommandContext, extra: Record<string, 
     copyUnitTree(spec, unit, wsNew);
     copyUnitTree(spec, unit, wsB, { check: old.check });
     copyUnitTree(spec, unit, wsC, { impl: old.impl });
-    const cmpRel = path.join('gen', unit, 'check', 'compare.ts');
-    const hasCompare = fs.existsSync(path.join(wsNew, cmpRel));
-    const runnerArgs = (ws: string, mode: string, outFile: string): string[] => [SELF, '--runner', mode, path.join(ws, cmpRel), path.join(ws, 'gen', unit, 'index.ts'), String(parsed.seed), String(parsed.cases), outFile];
-    const runRunner = async (ws: string, mode: string, label: string): Promise<{ value: Record<string, unknown> } | { error: string }> => {
+    const cmp_ = target.comparison;
+    const hasCompare = cmp_ !== undefined && fs.existsSync(path.join(wsNew, 'gen', unit, cmp_.casesFile));
+    const runRunner = async (ws: string, mode: 'cases' | 'bench', label: string): Promise<{ value: Record<string, unknown> } | { error: string }> => {
       const outFile = path.join(base, `${label}-${mode}.json`);
-      const r = await runSupervisedAsync(ws, runnerArgs(ws, mode, outFile), timeoutMs);
+      const job = mode === 'cases' ? cmp_?.cases(ws, unit, parsed.seed, parsed.cases, outFile) : cmp_?.bench?.(ws, unit, parsed.seed, parsed.cases, outFile);
+      if (job === undefined) return { value: { bench: null } };
+      const r = await runSupervisedAsync(ws, job.args, timeoutMs);
       if (r.status === 124) return { error: `the ${label} generation's run timed out after ${Math.round(timeoutMs / 1000)} s (its process group was killed)` };
       let v: unknown = null;
       try {
@@ -409,7 +245,8 @@ export async function compareCommand(ctx: CommandContext, extra: Record<string, 
 
     // A — behaviour.
     const a: CompareRecord['a'] = { skipped: '', cases: 0, same: 0, explainedTotal: 0, unexplainedTotal: 0, explained: [], unexplained: [] };
-    if (!hasCompare) a.skipped = `no gen/${unit}/check/compare.ts (the check writer provides it): cross-check A and the bench were skipped`;
+    if (cmp_ === undefined) a.skipped = `target ${target.name} has no comparison cases: cross-check A and the bench were skipped`;
+    else if (!hasCompare) a.skipped = `no gen/${unit}/${cmp_.casesFile} (the check writer provides it): cross-check A and the bench were skipped`;
     else {
       ctx.progress(`compare ${unit}: cross-check A, ${parsed.cases} cases against each generation`);
       const [ro, rn] = await Promise.all([runRunner(wsC, 'cases', 'old'), runRunner(wsNew, 'cases', 'new')]);
@@ -422,7 +259,7 @@ export async function compareCommand(ctx: CommandContext, extra: Record<string, 
       const nc = list(rn);
       if (oc.length !== nc.length || oc.some((c, i) => c.name !== nc[i]?.name)) {
         const i = oc.findIndex((c, k) => c.name !== nc[k]?.name);
-        return fail(`check/compare.ts produced different cases for the two generations (${i < 0 ? `${oc.length} versus ${nc.length} cases` : `case ${i + 1}: '${oc[i]?.name ?? ''}' versus '${nc[i]?.name ?? ''}'`}): cases(seed, count) must depend on its arguments only`);
+        return fail(`${cmp_?.casesFile ?? ''} produced different cases for the two generations (${i < 0 ? `${oc.length} versus ${nc.length} cases` : `case ${i + 1}: '${oc[i]?.name ?? ''}' versus '${nc[i]?.name ?? ''}'`}): cases(seed, count) must depend on its arguments only`);
       }
       a.cases = nc.length;
       for (const [i, n] of nc.entries()) {
@@ -445,12 +282,12 @@ export async function compareCommand(ctx: CommandContext, extra: Record<string, 
     // B and C — each generation's checks on the other's code.
     ctx.progress(`compare ${unit}: cross-checks B and C (old checks on new code, new checks on old code)`);
     const crossRun = async (ws: string): Promise<{ expected: FailingTest[]; findings: FailingTest[] }> => {
-      const files = testFilesOf(ws, unit);
-      if (files.length === 0) return { expected: [], findings: [] };
-      const r = await runSupervisedAsync(ws, ['--test', '--test-reporter=tap', ...files], timeoutMs);
-      const failing = r.status === 0 ? [] : failingTests(ws, r.output);
-      if (r.status === 124) failing.push({ name: `(the test run timed out after ${Math.round(timeoutMs / 1000)} s)`, file: '', ids: [] });
-      else if (r.status !== 0 && failing.length === 0) failing.push({ name: `(the test run failed without a failing test, exit ${r.status ?? 'none'})`, file: '', ids: [] });
+      const found = tree.checks(ws, unit);
+      if ('error' in found) return { expected: [], findings: [] };
+      const r = await tree.run(ws, found.files, timeoutMs);
+      const failing: FailingTest[] = r.status === 'pass' ? [] : r.failing.map(({ name, file, ids }) => ({ name, file, ids }));
+      if (r.status === 'timeout') failing.push({ name: `(the test run timed out after ${Math.round(timeoutMs / 1000)} s)`, file: '', ids: [] });
+      else if (r.status !== 'pass' && failing.length === 0) failing.push({ name: `(the test run failed without a failing test, exit ${r.exit ?? 'none'})`, file: '', ids: [] });
       return { expected: failing.filter(expectedOf), findings: failing.filter((f) => !expectedOf(f)) };
     };
     const [b, c] = await Promise.all([crossRun(wsB), crossRun(wsC)]);
@@ -537,9 +374,4 @@ export async function compareCommand(ctx: CommandContext, extra: Record<string, 
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }
-}
-
-const invoked = process.argv[1];
-if (invoked !== undefined && process.argv[2] === '--runner' && fs.existsSync(invoked) && fs.realpathSync(invoked) === fs.realpathSync(SELF)) {
-  void runner(process.argv.slice(3));
 }

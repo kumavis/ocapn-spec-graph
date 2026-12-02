@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { loadSpec } from '../specgraph.ts';
-import { decisionMd, type Fixture, holeMd, makeFixture, upstreamMd } from './fixture.ts';
+import { decisionMd, type Fixture, holeMd, upstreamMd } from './fixture.ts';
+import { makeTextFixture as makeFixture } from './text-fixture.ts';
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -63,7 +64,7 @@ test('authored: validation errors exit non-zero', async (t) => {
   const cases: [string, Record<string, string>, RegExp][] = [
     ['duplicate id: decision vs node', { 'spec/decisions/alpha.md': decisionMd('alpha') }, /duplicate id 'alpha'/],
     ['duplicate id: hole vs decision', { 'spec/holes/add-sum.md': holeMd('add-sum') }, /duplicate id 'add-sum'/],
-    ['duplicate id: upstream vs constraint', { 'spec/upstream/typescript.md': upstreamMd('typescript') }, /duplicate id 'typescript'/],
+    ['duplicate id: upstream vs constraint', { 'spec/upstream/text.md': upstreamMd('text') }, /duplicate id 'text'/],
     ['unknown affects', { 'spec/decisions/d.md': decisionMd('d', { affects: ['ALPHA-NOPE-9'] }) }, /'affects' names 'ALPHA-NOPE-9', which is neither a requirement ID nor a node id/],
     ['unknown upstream affects', { 'spec/upstream/u.md': upstreamMd('u', { affects: ['gamma'] }) }, /'affects' names 'gamma'/],
     ['unknown about', { 'spec/holes/h.md': holeMd('h', { about: ['BETA-X-1'] }) }, /'about' names 'BETA-X-1'/],
@@ -236,7 +237,7 @@ test('impact: decision, upstream, hole, requirement and node ids; dependents; to
   withFixture(
     {
       'spec/decisions/add-sum.md': decisionMd('add-sum', { affects: ['ALPHA-ADD-1'] }),
-      'gen/alpha/add.ts': `// req: ALPHA-ADD-1\n// req: ALPHA-ADD-2\nexport function add(a: number, b: number): number {\n  return a + b;\n}\n`,
+      'gen/alpha/add.txt': `req: ALPHA-ADD-1\nreq: ALPHA-ADD-2\nadd returns a + b\n`,
     },
     (f) => {
       // decision -> ALPHA-ADD-1 in alpha; beta depends on alpha
@@ -244,8 +245,8 @@ test('impact: decision, upstream, hole, requirement and node ids; dependents; to
       assert.equal(r.code, 0, r.stderr);
       assert.match(r.stdout, /^add-sum \(decision\): 1 requirement\(s\)$/m);
       assert.match(r.stdout, /unit alpha — 1 of 2 requirements \(50%\)\n {2}requirements:\n {4}ALPHA-ADD-1 {2}`add\(a, b\)` returns the sum of a and b\./);
-      assert.match(r.stdout, /checks to regenerate \(1\):\n {4}gen\/alpha\/check\/add\.test\.ts:5 {2}ALPHA-ADD-1: adds/);
-      assert.match(r.stdout, /code that would be re-checked, regenerated if a check fails \(1\):\n {4}gen\/alpha\/add\.ts:1\n/);
+      assert.match(r.stdout, /checks to regenerate \(1\):\n {4}gen\/alpha\/check\/add\.checks:1 {2}ALPHA-ADD-1: contains a \+ b/);
+      assert.match(r.stdout, /code that would be re-checked, regenerated if a check fails \(1\):\n {4}gen\/alpha\/add\.txt:1\n/);
       assert.match(r.stdout, /dependents — only affected if the Contract section changes:\n {2}beta {2}\(depends on alpha\)/);
       assert.match(r.stdout, /totals: 1 unit\(s\), 1 requirement\(s\), 1 test\(s\), 1 code location\(s\); 1 dependent unit\(s\)/);
       assert.match(r.stdout, /touched: alpha 1\/2 \(50%\)/);
@@ -254,7 +255,7 @@ test('impact: decision, upstream, hole, requirement and node ids; dependents; to
       let j = JSON.parse(f.run('impact', 'dbl-text', '--json').stdout);
       assert.deepEqual(j.inputs, [{ arg: 'dbl-text', kind: 'upstream', requirements: ['BETA-DBL-1'] }]);
       assert.deepEqual(j.units.map((u: { id: string; fraction: number }) => [u.id, u.fraction]), [['beta', 1]]);
-      assert.deepEqual(j.units[0].tests.map((h: { file: string; line: number }) => `${h.file}:${h.line}`), ['gen/beta/check/double.test.ts:5']);
+      assert.deepEqual(j.units[0].tests.map((h: { file: string; line: number }) => `${h.file}:${h.line}`), ['gen/beta/check/double.checks:1']);
       assert.deepEqual(j.dependents, []);
 
       // hole -> about
@@ -270,9 +271,9 @@ test('impact: decision, upstream, hole, requirement and node ids; dependents; to
       assert.deepEqual(j.totals, { units: 2, requirements: 3, tests: 3, code: 3, dependents: 0 });
 
       // constraint requirement: grouped under the constraint, citations from every unit
-      j = JSON.parse(f.run('impact', 'NQ-1', '--json').stdout);
+      j = JSON.parse(f.run('impact', 'TXT-1', '--json').stdout);
       assert.equal(j.units[0].kind, 'constraint');
-      assert.equal(j.units[0].id, 'non-quadratic');
+      assert.equal(j.units[0].id, 'text');
       assert.equal(j.units[0].tests.length, 2);
 
       // unknown ids
@@ -332,17 +333,17 @@ test('check: HAND-EDIT fails a locked unit whose files changed, were added or re
     assert.equal(r.code, 0, r.stdout);
     assert.doesNotMatch(r.stdout, /HAND-EDIT/);
 
-    f.edit('gen/alpha/add.ts', 'return a + b;', 'return b + a;');
-    f.write('gen/alpha/extra.ts', 'export const x = 1;\n');
-    f.rm('gen/alpha/types.ts');
-    f.edit('gen/alpha/index.ts', "export type { Pair } from './types.ts';\n", 'export type Pair = readonly [number, number];\n');
+    f.edit('gen/alpha/add.txt', 'add returns a + b', 'add returns a + b, always');
+    f.write('gen/alpha/extra.txt', 'x is 1\n');
+    f.rm('gen/alpha/types.txt');
+    f.edit('gen/alpha/main.txt', 'from add.txt and types.txt', 'from add.txt; Pair is two numbers');
     r = f.run('check', 'alpha');
     assert.equal(r.code, 1);
     assert.match(r.stdout, /check gen\/alpha\/ {2}FAILED\n {2}FAIL {3}HAND-EDIT -/);
-    assert.match(r.stdout, /gen\/alpha\/add\.ts {2}modified/);
-    assert.match(r.stdout, /gen\/alpha\/extra\.ts {2}added/);
-    assert.match(r.stdout, /gen\/alpha\/types\.ts {2}removed/);
-    assert.match(r.stdout, /gen\/alpha\/index\.ts {2}modified/);
+    assert.match(r.stdout, /gen\/alpha\/add\.txt {2}modified/);
+    assert.match(r.stdout, /gen\/alpha\/extra\.txt {2}added/);
+    assert.match(r.stdout, /gen\/alpha\/types\.txt {2}removed/);
+    assert.match(r.stdout, /gen\/alpha\/main\.txt {2}modified/);
     const j = JSON.parse(f.run('check', 'alpha', '--json').stdout);
     assert.equal(j.units[0].results[0].id, 'HAND-EDIT');
 
@@ -351,9 +352,11 @@ test('check: HAND-EDIT fails a locked unit whose files changed, were added or re
     assert.equal(r.code, 0, r.stdout);
     assert.doesNotMatch(r.stdout, /HAND-EDIT/);
 
-    // units without a lock are unaffected; lock itself is never blocked by it
+    // units without a lock are unaffected; a full lock under the unchanged node refuses it
+    // unless the files were regenerated, and records why
     assert.equal(f.run('check', 'beta').code, 0);
-    const l = f.run('lock', 'alpha');
+    assert.match(f.run('lock', 'alpha').stderr, /the node is unchanged since the lock and files differ from it/);
+    const l = f.run('lock', '--regenerated', 'regenerated for the test', 'alpha');
     assert.equal(l.code, 0, l.stdout + l.stderr);
     assert.equal(f.run('check', 'alpha').code, 0);
 

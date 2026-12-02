@@ -3,7 +3,9 @@
   "private": true,
   "workspaces": [
     "workflow",
-    "ocapn"
+    "ocapn",
+    "targets/ts",
+    "targets/tla"
   ],
   "scripts": {
     "test": "npm test --workspaces",

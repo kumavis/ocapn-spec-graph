@@ -12,20 +12,21 @@
 > used by this agent only), `<req-ids>` (the requirement IDs changed, added or
 > removed, as `plan` lists them), `<declared-as>` (`clarification` or
 > `behaviour change`), `<old-text>` (the previous text of each changed
-> requirement and vector) and `<plan>` (the output of
+> requirement and vector), `<plan>` (the output of
 > `specgraph plan <unit>`: the checks to regenerate, and whether vector data
-> must be re-extracted).
+> must be re-extracted) and `<target-addendum>` (the selective-checks
+> addendum of the unit's target, whole, or "none").
 > **May read** the method, the node, the `## Contract` sections of
 > `<dependencies>`, the constraints, and the existing `gen/<unit>/check/`.
 > **May not read** any file in `gen/<unit>/` outside `check/` (its checks
-> import `../index.ts` only), any other unit's source, git history or other
+> use the unit through its contract only), any other unit's source, git history or other
 > agents' scratch directories. It does not run the unit's suite.
 
-Project: a spec-driven TypeScript project at `<project-root>` built with the
+Project: a spec-driven project at `<project-root>` built with the
 spec-graph workflow. Read `<workflow>/README.md` ("Changing a requirement",
-"Closed world", "Traceability") and the rules of `check-writer.md`, which all
-apply here except that you change only part of an existing suite and do not
-run it.
+"Closed world", "Traceability") and the rules of `check-writer.md` with its
+target addendum, which all apply here except that you change only part of an
+existing suite and do not run it.
 
 Task: the requirements `<req-ids>` of `<node-file>` changed (declared as
 `<declared-as>`; the old text is in `<old-text>`). Bring the checks into line
@@ -36,18 +37,20 @@ with the new text, touching only what cites `<req-ids>`:
    encodes the old text. Write new tests for added IDs; remove or rewrite the
    tests of removed ones. Re-extract vector data by script from the node if
    `<plan>` says vector data must be re-extracted. Leave every other test as
-   it is. Every test name starts with the requirement IDs it checks: the
-   red-first run decides by those names which changed IDs a failing test
-   captures, so a test of a changed requirement must cite that requirement.
-   Bring the cases of `check/compare.ts` (see `check-writer.md`) in line too:
-   cases for added IDs, `ids` that name the changed requirements wherever
-   they decide an outcome.
-   A test must fail by an assertion (`node:assert`), never by its own
-   helpers or set-up throwing: the red-first run counts only assertion
-   failures as capturing a change, and reports a test that throws anything
-   else, times out or does not load as **errored** (the check may be broken),
+   it is. Every test cites the requirement IDs it checks, in the check
+   citation form of the unit's target: the red-first run decides by those
+   citations which changed IDs a failing test captures, so a test of a
+   changed requirement must cite that requirement. Where the unit's target
+   supports comparison, bring the comparison cases (see `check-writer.md`)
+   in line too: cases for added IDs, `ids` that name the changed
+   requirements wherever they decide an outcome.
+   A test must fail by an assertion (what the unit's target counts as an
+   assertion failure; the target addendum says), never by its own helpers
+   or set-up failing: the red-first run counts only assertion
+   failures as capturing a change, and reports a test that fails any other
+   way, times out or does not load as **errored** (the check may be broken),
    which stops the selective path until it is fixed or explained. Where code
-   that follows the old text makes a correct test throw before its assertion,
+   that follows the old text makes a correct test fail before its assertion,
    say so in your report, with the reason, so the coordinator can accept it.
 2. For a behaviour change, make sure at least one test tells old from new: it
    passes only under the new text. Use the vector the edit came with. Then
@@ -57,8 +60,8 @@ with the new text, touching only what cites `<req-ids>`:
    lock until it is ruled on. Test the boundaries and the error cases the
    changed requirements state, so that a near-miss of the new behaviour
    fails as surely as the old behaviour does.
-3. Typecheck (`npx tsc --noEmit -p <project-root>`; only errors in `check/`
-   are yours).
+3. Verify the check files with the target's own verification, as the
+   target addendum gives it (only errors in `check/` are yours).
 
 Then stop. Do not run the suite against the implementation, to prove a
 failure or for any other reason: the coordinator runs the regenerated checks
@@ -75,3 +78,8 @@ Report, for the coordinator's `redfirst` run:
   would be needed;
 - anything in the new text that is ambiguous or contradicts other
   requirements.
+
+Target addendum (read with this brief; it says how, for the unit's target,
+and changes neither what you may read nor what you must deliver):
+
+<target-addendum>

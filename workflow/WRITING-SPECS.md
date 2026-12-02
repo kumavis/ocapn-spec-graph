@@ -47,9 +47,10 @@ a model checker found (sections 4 and 6).
 - **Requirement**: a bullet with a bold ID (`**SLUG-LEN-1**`) in a node's
   `## Requirements`; one rule. The lock hashes each one's text separately.
 - **Behaviour node** (`spec/nodes/<id>.md`): what one **unit**, the code in
-  `gen/<id>/`, does: its **contract** (exported declarations, and prose for
-  what types cannot say), requirements, **vectors** (worked examples) and the
-  decisions it follows. Links: `depends`, `upstream`.
+  `gen/<id>/`, does: its **contract** (the declarations callers use, in the
+  form the unit's target defines, and prose for what they cannot say),
+  requirements, **vectors** (worked examples) and the decisions it follows.
+  Links: `depends`, `upstream`.
 - **Constraint node** (`spec/constraints/<id>.md`): requirements on all code
   in its `scope`, checked by the tool.
 - **Decision** (`spec/decisions/<id>.md`): one choice between legitimate
@@ -61,11 +62,21 @@ a model checker found (sections 4 and 6).
   `spec/sources.json`, and a path), `affects`.
 - **Hole** (`spec/holes/<id>.md`): a finding against the spec, code or
   checks. Links: `about` (requirement or node ids), `applied`, `evidence`.
-- **Links to code**: `// req: <ID>` on the code that exists because of a
-  requirement (`// req-none: <ID> — <why>` in `index.ts` if none does), and
-  test names that start with the IDs they check (`test('SLUG-LEN-1: ...')`);
-  `\* req:` and `\* check:` in a TLA+ unit. The `traceability` constraint
-  requires them in both directions.
+- **Links to code**: citations, in the forms the unit's target defines: one
+  on the code that exists because of a requirement (or, where none does, a
+  citation that says why, in the place the target names), and check names
+  that start with the IDs they check. The `traceability` constraint
+  requires them in both directions. Each target's README gives its forms.
+
+Illustration (target `ts`):
+
+```ts
+// gen/slug/index.ts
+const cut = slug.slice(0, maxLength); // req: SLUG-LEN-1
+// req-none: SLUG-ERR-3 — holds by SLUG-MAP-1, SLUG-LEN-1 and the errors together
+// gen/slug/check/slug.test.ts
+test('SLUG-LEN-1: a slug is cut at maxLength code units', () => { /* ... */ });
+```
 
 `trace`, `impact <id>` and `holes --owner` follow these links ("Commands");
 `status` validates them and warns about requirements no decision or upstream
@@ -87,25 +98,27 @@ void requirement becomes a one-line "Withdrawn: …" bullet.
 
 **State everything a caller can observe**: *inputs*, with their domain, edge
 values (empty, zero, the maximum) and whether bounds are inclusive;
-*outputs*, exactly; *errors*, with what identifies them to a caller (class,
-`code`, status), and which is reported when faults coincide; the *order of
+*outputs*, exactly; *errors*, with what identifies them to a caller (an
+error code, a kind, a status: whatever the unit's target lets a caller
+tell apart), and which is reported when faults coincide; the *order of
 checks*, which decides that; *limits*, when they are checked and what
 exceeding one does; the *unit* of every number ("64 UTF-16 code units", not
-"64"). Write invisible or ambiguous characters as escapes (`"\u00a0"`).
+"64"). Write invisible or ambiguous characters by code point (U+00A0), or
+as escapes in one notation the node names.
 
 **Quantifiers have domains.** "Every", "any", "no" and "always" claim
 something of a set: name it ("for every `title` of type `string`").
 
-**Absolute claims** ("never", "nothing else is thrown", "does not affect the
-output") were the commonest defect review found in node prose on the project
-the method was developed with: each was false for some input nobody listed.
-Write each one *backed by a property* (a requirement quantifying over a named
-domain, so a property check can draw inputs from it: SLUG-ERR-3 below) or
-*bounded by listed cases* ("throws only as SLUG-ERR-1 and SLUG-ERR-2
-state"). If you can do neither, delete it.
+**Absolute claims** ("never", "no other error is reported", "does not affect
+the output") were the commonest defect review found in node prose on the
+project the method was developed with: each was false for some input nobody
+listed. Write each one *backed by a property* (a requirement quantifying over
+a named domain, so a property check can draw inputs from it: SLUG-ERR-3
+below) or *bounded by listed cases* ("fails only as SLUG-ERR-1 and
+SLUG-ERR-2 state"). If you can do neither, delete it.
 
 **Contract, requirements or vectors.** The place decides what a later change
-costs. `## Contract` holds declarations, and prose only for what types cannot
+costs. `## Contract` holds declarations, and prose only for what they cannot
 say: any edit there, prose included, closes the selective path, forces a full
 regeneration and marks every dependant `stale-dep`; keep numbers, defaults,
 limits and codes out of it. `## Requirements` holds the rules; changing one
@@ -114,6 +127,13 @@ examples, each produced or checked by code the author ran and citing its IDs;
 they pin edge cases and never replace a rule. What a node does not state is
 not promised ("Closed world"); say "outside the contract" only where a reader
 would otherwise assume a promise.
+
+The example node below is for a unit of the `ts` target: its contract is a
+declaration in that target's form, and its contract prose says how a caller
+of such a unit tells the errors apart. The requirements, vectors and
+decisions name errors by code only, as any node can.
+
+Illustration (target `ts`):
 
 ````
 ---
@@ -131,6 +151,9 @@ Turns a title into a short lowercase ASCII string for use in a URL path.
 export function toSlug(title: string, maxLength?: number): string;
 ```
 
+`toSlug` fails with error `<CODE>` by throwing a `RangeError` whose `code`
+property is the string `'<CODE>'`.
+
 ## Requirements
 
 - **SLUG-MAP-1** The slug of `title` is made in three steps: every maximal
@@ -140,13 +163,13 @@ export function toSlug(title: string, maxLength?: number): string;
   A slug longer than `maxLength` is cut to its first `maxLength` code units,
   then a trailing `-` is removed.
 - **SLUG-ERR-1** `maxLength` is checked before `title` is read: unless it is
-  `undefined` or an integer from 1 to 256 inclusive, `toSlug` throws a
-  `RangeError` with `code` `'SLUG_LIMIT'`.
-- **SLUG-ERR-2** When the slug of SLUG-MAP-1 is empty, `toSlug` throws a
-  `RangeError` with `code` `'SLUG_EMPTY'`.
+  `undefined` or an integer from 1 to 256 inclusive, `toSlug` fails with
+  error `SLUG_LIMIT`.
+- **SLUG-ERR-2** When the slug of SLUG-MAP-1 is empty, `toSlug` fails with
+  error `SLUG_EMPTY`.
 - **SLUG-ERR-3** For every `title` of type `string` and every `maxLength` of
   type `number` or `undefined`, `toSlug` returns 1 to `maxLength` (or 64)
-  characters from `0`-`9`, `a`-`z` and `-`, or throws as SLUG-ERR-1 or
+  characters from `0`-`9`, `a`-`z` and `-`, or fails as SLUG-ERR-1 or
   SLUG-ERR-2 states.
 
 ## Vectors
@@ -159,8 +182,8 @@ export function toSlug(title: string, maxLength?: number): string;
 | V2 | `"Caf\u00e9 au lait"` | - | `"caf-au-lait"` | SLUG-MAP-1 |
 | V3 | `"alpha beta gamma"` | 12 | `"alpha-beta-g"` | SLUG-LEN-1 |
 | V4 | `"alpha beta gamma"` | 11 | `"alpha-beta"` | SLUG-LEN-1 |
-| V5 | `"!!!"` | 2.5 | throws `SLUG_LIMIT` | SLUG-ERR-1 |
-| V6 | `"!!!"` | - | throws `SLUG_EMPTY` | SLUG-ERR-2 |
+| V5 | `"!!!"` | 2.5 | fails `SLUG_LIMIT` | SLUG-ERR-1 |
+| V6 | `"!!!"` | - | fails `SLUG_EMPTY` | SLUG-ERR-2 |
 
 ## Decisions
 
@@ -255,8 +278,8 @@ affects: [SLUG-ERR-2]
 
 ## Decision
 
-When SLUG-MAP-1 leaves nothing (`"!!!"`, `""`), `toSlug` throws a
-`RangeError` with `code` `'SLUG_EMPTY'`.
+When SLUG-MAP-1 leaves nothing (`"!!!"`, `""`), `toSlug` fails with error
+`SLUG_EMPTY`.
 
 Reason: an empty slug gives a page its parent's path; an error makes the
 caller choose a fallback. Every caller observes the difference.
@@ -352,7 +375,7 @@ status: open
 ---
 # Letters outside ASCII are replaced where a caller may expect transliteration
 
-On `"Caf\u00e9 au lait"` SLUG-MAP-1 gives `"caf-au-lait"` (V2);
+On `"Café au lait"` SLUG-MAP-1 gives `"caf-au-lait"` (V2);
 transliteration would give `"cafe-au-lait"`. Both are legitimate.
 
 ## Resolution
@@ -419,7 +442,8 @@ requirements as a share of the node's.
   rules over inputs and outputs, invariants, limits, which error wins. Where
   exactness seems to need pseudocode, state the property it would guarantee
   and pin the hard cases with vectors. A node that must describe every state
-  transition is a model in prose: make it a `tla` unit ("Targets"), or split.
+  transition is a model in prose: make it a unit of a model-checking target,
+  if the project has one ("Targets"), or split.
 - **At equal precision, shorter is better**: drop restatements, history, and
   reasons that belong in a decision.
 
@@ -455,9 +479,9 @@ Invented examples of defects review finds, each followed by its rewrite.
 - **A survey and a ruling instead of a reason.** Before, under the decision:
   "## Survey: the reference reader (`reader.c:88`) rejects it too. Verdict:
   same. Ruling: confirmed at the lead's request; keep." After, titled "A
-  duplicate key in a table is a parse error": "`parseConfig` throws a
-  `SyntaxError` with `code` `'CONFIG_DUP_KEY'` when a key occurs twice in one
-  table, naming the line of the second occurrence. Reason: under 'first wins'
+  duplicate key in a table is a parse error": "`parseConfig` fails with error
+  `CONFIG_DUP_KEY` when a key occurs twice in one table, naming the line of
+  the second occurrence. Reason: under 'first wins'
   or 'last wins', readers that choose differently disagree silently; an error
   shows the problem where the file is written, and a file the pinned
   reference reader accepts is accepted here."
@@ -474,14 +498,14 @@ Invented examples of defects review finds, each followed by its rewrite.
   about POOL-OPT-1, titled "POOL-OPT-1 states an idle timeout of 30000 ms;
   pool-idle-timeout chooses 120000 ms".
 - **A loose statement.** Before: "Whitespace around keys is ignored." The
-  implementer used `trim()`, which also removes U+00A0; the tests did not.
-  After: "Leading and trailing U+0020 and U+0009 are removed from a key
-  before it is compared or stored, and no other character is; a key then
-  empty is a parse error (CONFIG-ERR-3)", with a vector: `"\u00a0port = 1"`
-  has key `"\u00a0port"`.
+  implementer used the platform's trim function, which also removes U+00A0;
+  the tests did not. After: "Leading and trailing U+0020 and U+0009 are
+  removed from a key before it is compared or stored, and no other character
+  is; a key then empty is a parse error (CONFIG-ERR-3)", with a vector: the
+  line U+00A0 followed by `port = 1` has the key U+00A0 followed by `port`.
 - **A hole that narrates its discovery.** Before: "Found by the second review
   round: generation 3 hangs on an empty file (checked in a scratch script)."
-  After: "`importCsv("")` never settles, on the code at commit `1a2b3c4`",
+  After: "`importCsv("")` never completes, on the code at commit `1a2b3c4`",
   with `evidence` naming the test that times out.
 - **An open question with no record; a status in two places.** Before,
   closing a node: "Should an empty document be an error? It returns `{}` for

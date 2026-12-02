@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { loadSpec, readLock } from '../specgraph.ts';
-import { makeFixture } from './fixture.ts';
+import { makeTextFixture as makeFixture } from './text-fixture.ts';
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -30,11 +30,11 @@ test('lock: writes node, dependency contract and node, constraint and file hashe
     // alpha has no lock yet, so its node hash is the current one
     assert.deepEqual(lock.deps, { alpha: { contract: spec.nodes.get('alpha')?.contractHash, node: spec.nodes.get('alpha')?.hash } });
     assert.deepEqual(JSON.parse(f.read('gen/beta/lock.json')).deps, { alpha: { contract: spec.nodes.get('alpha')?.contractHash, node: spec.nodes.get('alpha')?.hash } });
-    assert.deepEqual(Object.keys(lock.constraints), ['boundaries', 'deterministic', 'no-deps', 'non-quadratic', 'traceability', 'typescript']);
-    assert.equal(lock.constraints['typescript'], sha(f.read('spec/constraints/typescript.md')));
+    assert.deepEqual(Object.keys(lock.constraints), ['text', 'traceability']);
+    assert.equal(lock.constraints['text'], sha(f.read('spec/constraints/text.md')));
     assert.deepEqual(lock.files, {
-      'check/double.test.ts': sha(f.read('gen/beta/check/double.test.ts')),
-      'index.ts': sha(f.read('gen/beta/index.ts')),
+      'check/double.checks': sha(f.read('gen/beta/check/double.checks')),
+      'main.txt': sha(f.read('gen/beta/main.txt')),
     });
     // The contract hash covers exactly the ## Contract section.
     const alpha = f.read('spec/nodes/alpha.md');
@@ -52,11 +52,11 @@ test('lock: writes node, dependency contract and node, constraint and file hashe
 test('lock: refuses when check fails, and writes nothing', () => {
   const f = makeFixture();
   try {
-    f.edit('gen/alpha/add.ts', 'return a + b;', 'return (a + b) as number;');
+    f.edit('gen/alpha/add.txt', 'add returns a + b', `add returns a + b ${'and so on '.repeat(8)}`);
     const r = f.run('lock', 'alpha');
     assert.equal(r.code, 1);
     assert.match(r.stderr, /refusing to lock alpha: check failed/);
-    assert.match(r.stdout, /FAIL {3}TS-3/);
+    assert.match(r.stdout, /FAIL {3}TXT-1/);
     assert.equal(f.exists('gen/alpha/lock.json'), false);
   } finally {
     f.cleanup();
@@ -66,7 +66,7 @@ test('lock: refuses when check fails, and writes nothing', () => {
 test('lock: refuses when unit tests fail', () => {
   const f = makeFixture();
   try {
-    f.edit('gen/alpha/add.ts', 'return a + b;', 'return a - b;');
+    f.edit('gen/alpha/add.txt', 'add returns a + b', 'add returns a - b');
     const r = f.run('lock', 'alpha');
     assert.equal(r.code, 1);
     assert.match(r.stdout, /FAIL {3}tests/);
