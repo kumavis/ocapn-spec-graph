@@ -19,7 +19,7 @@ A unit of this target:
 | implementation | `gen/<id>/*.txt` (outside `check/`) |
 | implementation citation | a line `req: ID, ID` |
 | none-citation | a line `req-none: ID — why`, in `main.txt` only |
-| checks | `gen/<id>/check/*.checks`, one per line: `ID[, ID]: contains <text>` or `ID[, ID]: lacks <text>` |
+| checks | `gen/<id>/check/*.checks`, one per line: `ID[, ID]: contains <text>`, `ID[, ID]: lacks <text>`, `ID[, ID]: has <text>` (a line equal to it) or `ID[, ID]: agrees <text>` (at least two lines start with it, all the same), over the unit's implementation and that of the units it depends on |
 | skipped check | `skip ID: ...` |
 | `stop` line | the checks after it never run (`not-run`) |
 

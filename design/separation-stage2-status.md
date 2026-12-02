@@ -32,7 +32,8 @@ a sorted list of lines: two runs of the same code already differ in its line ord
 | Step | Commit | Verification |
 |---|---|---|
 | 7 text target, guard tests | 074f237 | suite 353 (352 pass, 1 todo); typecheck clean; ocapn identical |
-| 8 targets moved out, fallback removed | (next commit) | workflow 213 + targets/ts 92 + targets/tla 48 = 353, all pass; typecheck clean (root `npm run typecheck`: workflow, ocapn, targets/ts, targets/tla); ocapn identical; real checks: crypto 275, locators 977, messages 462, syrup 568 passing; ordering 196/196 TLC, the same 20 TLA-7 rows failing |
+| 8 targets moved out, fallback removed | 08650b9 | workflow 213 + targets/ts 92 + targets/tla 48 = 353, all pass; typecheck clean (root `npm run typecheck`: workflow, ocapn, targets/ts, targets/tla); ocapn identical; real checks: crypto 275, locators 977, messages 462, syrup 568 passing; ordering 196/196 TLC, the same 20 TLA-7 rows failing |
+| 9 core tests on the text target | (next commit) | workflow 226 + targets/ts 95 + targets/tla 48 = 369, all pass; `workflow/` alone (a copy with no `targets/` beside it) 226 tests, 225 pass, 1 skipped (agnostic's sibling-project scan, which needs `ocapn/` beside it, as before); typecheck clean; ocapn identical |
 
 ## Step 8: what moved and what changed
 
@@ -73,3 +74,40 @@ a sorted list of lines: two runs of the same code already differ in its line ord
   relative to the spec root)`; status, holes, upstream-hash, fetch-upstream still run.
 - specgraph-svg.ts counts the lines of every unit file (records and evidence excluded) inside or
   outside check/, not of `*.ts` files only.
+
+## Step 9: the core's tests on the text target
+
+- `workflow/tools/check/fixture.ts` keeps what every target's tests share (process and git
+  helpers, records, the nodes ALPHA_MD, BETA_MD, ALPHA5_MD, `emptyProject`, `handle`); the TS
+  units, `makeFixture`, `projectConfig` and the constraint-library list moved to
+  `targets/ts/check/fixture.ts` (which re-exports the core helpers; the tla tests import it).
+- `text-fixture.ts`: `makeTextFixture`, `textConfig`, and the same graph's units as text
+  (TEXT_GOOD_FILES, TEXT_ALPHA5_FILES: same node files, same requirement IDs, the same number of
+  files and checks per unit), plus the end-to-end test's prose graph (TEXT_E2E_FILES).
+- The text target gained what the ported tests need: its checks read the unit's implementation
+  and that of the units it depends on (transitively; in a tree, the other units copied), and two
+  verbs, `has <text>` (a line equal to it) and `agrees <text>` (at least two lines start with it,
+  all the same: a unit restating what it uses of a dependency agrees with it), so a dependency's
+  change behind its contract can fail a dependant's check, as code calling code does.
+- Ported to the text target (same test names, same count; TS file names, citations and checks
+  replaced by their text forms; constraint `typescript`/`no-deps` → `text`, NQ-1 → TXT-1, TS-3 →
+  TXT-1): authored 36, holes 15, sources 15, requirements 17, lock 4, status 13, depnode 10,
+  recheck 13 (with a manual constraint `notes` to remove), redfirst 13 (the subtest case without
+  subtests; the evidence-bound case shows the text target's "no check file may be added"),
+  selective 18, trace 3, targets-config 5 (+1 new: a project with no targets).
+- New core twins of tests that stay in the ts target: gates.test.ts 6 (drift ×2, symlinks,
+  --no-tests, dependants ×2), processes.test.ts 1 (the supervised batch), mutate.test.ts 5
+  (extras, sampling, diffs and changed lines, a run with its record and classification and the
+  lock warnings, errored checks in red-first and --accept-errored).
+- Kept as the ts target's (they assert ts behaviour), copies of the core-behaviour parts
+  included: targets/ts/check: check 26, errored 6, mutate 25, changed 12, compare 11, gates 8,
+  processes 4, and redfirst 3 (new file: the three red-first cases that rest on node --test
+  subtests, `adv-*.test.ts` killing tests, and the number mutants of an unused file, copied from
+  the core file before it was ported).
+- Core tests that still need a reference target: none. Core behaviour exercised only through the
+  ts target's tests: mutate's confirmation pass, timeouts, --jobs refusal, --materialize, extras
+  in a run and the copies' contents (mutate.test.ts); the selective gate's refusals for a missing,
+  stale or wrong-ref changed set and its invalid-mutant refusal (changed.test.ts; the text target
+  covers its success path in redfirst/depnode/selective and text-target); compare's explained and
+  unexplained differences, bench notes, timeouts and the full-lock compare warning
+  (compare.test.ts; the text target covers B and C without A).

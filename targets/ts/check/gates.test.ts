@@ -9,7 +9,7 @@ import * as path from 'node:path';
 import test from 'node:test';
 import { readLock } from '../../../workflow/tools/specgraph.ts';
 import { unreportedTests } from '../tap.ts';
-import { type Fixture, makeFixture } from '../../../workflow/tools/check/fixture.ts';
+import { type Fixture, makeFixture } from './fixture.ts';
 
 function withFixture(fn: (f: Fixture) => void, files: Record<string, string> = {}): void {
   const f = makeFixture(files);

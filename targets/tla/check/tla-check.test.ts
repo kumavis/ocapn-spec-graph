@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadSpec } from '../../../workflow/tools/specgraph.ts';
 import { runTlaChecks, type TlaCheckResult } from '../tla.ts';
-import { type Fixture, processesIn, projectConfig, settled } from '../../../workflow/tools/check/fixture.ts';
+import { type Fixture, processesIn, projectConfig, settled } from '../../ts/check/fixture.ts';
 import { CHAN_REORDER_CFG, TICK_FILES, makeTlaFixture, needsTlc } from './tla-fixture.ts';
 
 async function withTla(fn: (f: Fixture) => void | Promise<void>, files: Record<string, string> = {}): Promise<void> {

@@ -7,7 +7,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { runAsync } from '../../../workflow/tools/specgraph.ts';
 import { TLA_TOOLS, javaVersion } from '../tla.ts';
-import { type Fixture, makeFixture, projectConfig } from '../../../workflow/tools/check/fixture.ts';
+import { type Fixture, makeFixture, projectConfig } from '../../ts/check/fixture.ts';
 
 export const CHAN_MD = `---
 id: chan

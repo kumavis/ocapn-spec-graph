@@ -5,7 +5,7 @@ import './host.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readLock } from '../../../workflow/tools/specgraph.ts';
-import { type Fixture, settled } from '../../../workflow/tools/check/fixture.ts';
+import { type Fixture, settled } from '../../ts/check/fixture.ts';
 import { makeTlaFixture, needsTlc } from './tla-fixture.ts';
 
 async function withTla(fn: (f: Fixture) => void | Promise<void>): Promise<void> {

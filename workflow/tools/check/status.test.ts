@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import test from 'node:test';
-import { ALPHA_MD, type Fixture, makeFixture, REPO } from './fixture.ts';
+import { ALPHA_MD, type Fixture, REPO } from './fixture.ts';
+import { TEXT_GOOD_FILES, makeTextFixture as makeFixture } from './text-fixture.ts';
 
 test('status: no behaviour nodes is valid and says so', () => {
   const f = makeFixture({}, { bare: true });
@@ -34,8 +35,8 @@ test('status: missing (no dir / no lock), fresh, stale-body, stale-dep', () => {
     assert.deepEqual(s.nodes[1].reasons, ['no gen/beta/']);
 
     // regenerate beta and lock both
-    f.write('gen/beta/index.ts', `import { add } from '../alpha/index.ts';\n// req: BETA-DBL-1\nexport function double(x: number): number {\n  return add(x, x);\n}\n`);
-    f.write('gen/beta/check/double.test.ts', `import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { double } from '../index.ts';\ntest('BETA-DBL-1, NQ-1: doubles', () => { assert.equal(double(2), 4); });\n`);
+    f.write('gen/beta/main.txt', TEXT_GOOD_FILES['gen/beta/main.txt'] ?? '');
+    f.write('gen/beta/check/double.checks', TEXT_GOOD_FILES['gen/beta/check/double.checks'] ?? '');
     assert.equal(f.run('lock', 'alpha').code, 0);
     assert.equal(f.run('lock', 'beta').code, 0);
     s = JSON.parse(f.run('status', '--json').stdout);
@@ -62,9 +63,9 @@ test('status: missing (no dir / no lock), fresh, stale-body, stale-dep', () => {
     assert.match(text, /to recheck once their dependencies are fresh \(a dependency's contract changed; run recheck, regenerate what fails\): beta/);
 
     // hand edits to a locked unit are reported as a note
-    f.write('gen/beta/extra.ts', 'export {};\n');
+    f.write('gen/beta/extra.txt', 'more\n');
     s = JSON.parse(f.run('status', '--json').stdout);
-    assert.match(s.nodes[1].notes.join('\n'), /extra\.ts \(added\)/);
+    assert.match(s.nodes[1].notes.join('\n'), /extra\.txt \(added\)/);
   } finally {
     f.cleanup();
   }
@@ -95,7 +96,7 @@ test('status: graph validation errors exit non-zero', async (t) => {
       /duplicate id 'alpha'/,
     ],
     ['duplicate requirement ID', (f) => f.edit('spec/nodes/alpha.md', '**ALPHA-ADD-2**', '**ALPHA-ADD-1**'), /duplicate requirement ID ALPHA-ADD-1/],
-    ['duplicate with a constraint ID', (f) => f.edit('spec/nodes/alpha.md', '**ALPHA-ADD-2**', '**NQ-1**'), /duplicate requirement ID NQ-1/],
+    ['duplicate with a constraint ID', (f) => f.edit('spec/nodes/alpha.md', '**ALPHA-ADD-2**', '**TXT-1**'), /duplicate requirement ID TXT-1/],
     ['missing section', (f) => f.edit('spec/nodes/beta.md', '## Vectors', '## Examples'), /missing required section '## Vectors'/],
     ['bad requirement ID', (f) => f.edit('spec/nodes/alpha.md', '**ALPHA-ADD-2**', '**alpha-add-3**'), /'alpha-add-3' is not a valid requirement ID/],
   ];

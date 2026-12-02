@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { blockingHoles, loadSpec } from '../specgraph.ts';
-import { type Fixture, holeMd, makeFixture } from './fixture.ts';
+import { type Fixture, holeMd } from './fixture.ts';
+import { makeTextFixture as makeFixture } from './text-fixture.ts';
 
 function withFixture(files: Record<string, string>, fn: (f: Fixture) => void): void {
   const f = makeFixture(files);
@@ -146,7 +147,7 @@ test('applied: naming a unit the hole does not touch, or one twice, is a graph e
   const cases: [string, Record<string, string>, RegExp][] = [
     ['unknown unit', { 'spec/holes/h.md': holeMd('h', { about: ['ALPHA-ADD-1', 'BETA-DBL-1'], applied: ['gamma'] }) }, /'applied' names 'gamma', which is not a unit this hole's 'about' touches \(alpha, beta\)/],
     ['untouched unit', { 'spec/holes/h.md': holeMd('h', { about: ['ALPHA-ADD-1'], applied: ['beta'] }) }, /'applied' names 'beta', which is not a unit this hole's 'about' touches \(alpha\)/],
-    ['constraint requirement touches no unit', { 'spec/holes/h.md': holeMd('h', { about: ['NQ-1'], applied: ['alpha'] }) }, /'applied' names 'alpha', .*touches \(none\)/],
+    ['constraint requirement touches no unit', { 'spec/holes/h.md': holeMd('h', { about: ['TXT-1'], applied: ['alpha'] }) }, /'applied' names 'alpha', .*touches \(none\)/],
     ['twice', { 'spec/holes/h.md': holeMd('h', { about: ['alpha', 'beta'], applied: ['alpha', 'alpha'] }) }, /'applied' lists an entry twice/],
     ['not a list', { 'spec/holes/h.md': holeMd('h', { about: ['alpha', 'beta'], extra: 'applied: alpha\n' }) }, /'applied' must be a list/],
   ];

@@ -7,7 +7,7 @@ import test from 'node:test';
 import { changedLines, changedMutants, mutantSpan, parseDiffLines, type Mutant } from '../../../workflow/tools/mutate.ts';
 import { implSources, unitMutants } from '../mutants.ts';
 import { readLock } from '../../../workflow/tools/specgraph.ts';
-import { ALPHA5_FILES, type Fixture, gitCommitAll, gitIn, makeFixture, mutateChanged, runIn, settled } from '../../../workflow/tools/check/fixture.ts';
+import { ALPHA5_FILES, type Fixture, gitCommitAll, gitIn, makeFixture, mutateChanged, runIn, settled } from './fixture.ts';
 
 // ---------------------------------------------------------------------------
 // Changed lines

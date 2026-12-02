@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { loadSpec, normaliseText, readLock } from '../specgraph.ts';
-import { ALPHA5_FILES, type Fixture, makeFixture } from './fixture.ts';
+import type { Fixture } from './fixture.ts';
+import { TEXT_ALPHA5_FILES as ALPHA5_FILES, makeTextFixture as makeFixture } from './text-fixture.ts';
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -245,9 +246,9 @@ test('plan: selective path available, with the checks and code citing the change
       '  sections changed:     -',
       '  1 of 5 requirements changed since the last full lock, counting this change (20%); warn at 25%, refused above 40%',
       '  checks to regenerate (1):',
-      '    gen/alpha/check/more.test.ts:9  ALPHA-MUL-1: multiplies',
+      '    gen/alpha/check/more.checks:2  ALPHA-MUL-1: contains a * b',
       '  code to re-check (1):',
-      '    gen/alpha/mul.ts:1  req: ALPHA-MUL-1',
+      '    gen/alpha/mul.txt:1  req: ALPHA-MUL-1',
       'verdict: selective path available',
       'next: regenerate the checks for ALPHA-MUL-1 (briefs/selective-checks.md), then: redfirst alpha',
       '',
@@ -255,8 +256,8 @@ test('plan: selective path available, with the checks and code citing the change
     const j = planOf(f);
     assert.equal(j.verdict, 'selective');
     assert.deepEqual(j.fullReasons, []);
-    assert.deepEqual(j.checks, [{ file: 'gen/alpha/check/more.test.ts', line: 9, name: 'ALPHA-MUL-1: multiplies', kind: 'test', ids: ['ALPHA-MUL-1'] }]);
-    assert.deepEqual(j.code, [{ file: 'gen/alpha/mul.ts', line: 1, kind: 'req', ids: ['ALPHA-MUL-1'] }]);
+    assert.deepEqual(j.checks, [{ file: 'gen/alpha/check/more.checks', line: 2, name: 'ALPHA-MUL-1: contains a * b', kind: 'test', ids: ['ALPHA-MUL-1'] }]);
+    assert.deepEqual(j.code, [{ file: 'gen/alpha/mul.txt', line: 1, kind: 'req', ids: ['ALPHA-MUL-1'] }]);
     assert.equal(j.vectorsChanged, false);
     assert.equal(j.changes.fraction, 0.2);
     // read-only
@@ -272,8 +273,8 @@ test('plan: added and removed IDs, re-extracted vectors, and the warning at warn
     const r = f.run('plan', 'alpha');
     assert.equal(r.code, 0);
     assert.match(r.stdout, /requirements added: {3}ALPHA-MUL-3\n {2}requirements removed: ALPHA-NEG-1\n {2}sections changed: {5}vectors\n/);
-    assert.match(r.stdout, /checks to regenerate \(1\):\n {4}gen\/alpha\/check\/more\.test\.ts:5 {2}ALPHA-NEG-1: negates\n {4}and new tests for ALPHA-MUL-3\n/);
-    assert.match(r.stdout, /code to re-check \(1\):\n {4}gen\/alpha\/neg\.ts:1 {2}req: ALPHA-NEG-1\n/);
+    assert.match(r.stdout, /checks to regenerate \(1\):\n {4}gen\/alpha\/check\/more\.checks:1 {2}ALPHA-NEG-1: contains -x\n {4}and new tests for ALPHA-MUL-3\n/);
+    assert.match(r.stdout, /code to re-check \(1\):\n {4}gen\/alpha\/neg\.txt:1 {2}req: ALPHA-NEG-1\n/);
     assert.match(r.stdout, /vector data must be re-extracted \(the ## Vectors section changed\)/);
     assert.match(r.stdout, /warning: 2 of 5 requirements changed since the last full lock, counting this change \(40%\) is at or above warnChanged \(25%\): a full regeneration is advised/);
     assert.match(r.stdout, /verdict: selective path available/, '40% is at maxChanged, not above it');

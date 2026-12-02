@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import './host.ts';
 import test from 'node:test';
 import { checkUnits, loadSpec, type ReqResult } from '../../../workflow/tools/specgraph.ts';
-import { type Fixture, GOOD_FILES, makeFixture } from '../../../workflow/tools/check/fixture.ts';
+import { type Fixture, GOOD_FILES, makeFixture } from './fixture.ts';
 
 /** Run the constraint checks (without unit tests) and index the results by requirement ID. */
 function results(f: Fixture, id: string): Map<string, ReqResult> {

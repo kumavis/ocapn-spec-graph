@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import test from 'node:test';
 import { canonical, caseOutcome, thrownOutcome } from '../compare-runner.ts';
 import { filesHash, loadSpec } from '../../../workflow/tools/specgraph.ts';
-import { ALPHA5_FILES, type Fixture, gitCommitAll, gitIn, makeFixture, runIn, settled, workDir } from '../../../workflow/tools/check/fixture.ts';
+import { ALPHA5_FILES, type Fixture, gitCommitAll, gitIn, makeFixture, runIn, settled, workDir } from './fixture.ts';
 
 test('compare: canonical serialisation of every value kind', () => {
   assert.equal(canonical(1), 1);

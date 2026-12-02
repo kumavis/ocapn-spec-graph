@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import test from 'node:test';
 import { arrowsOf, historyEvents, outOfOrder, renderSpaceTime, type SpaceTimeStep, wrapText } from '../spacetime.ts';
-import { type Fixture } from '../../../workflow/tools/check/fixture.ts';
+import { type Fixture } from '../../ts/check/fixture.ts';
 import { makeTlaFixture } from './tla-fixture.ts';
 
 const send = (proc: string, peer: string, msg: number, label: string): Record<string, unknown> => ({ type: 'send', proc, peer, msg, label });

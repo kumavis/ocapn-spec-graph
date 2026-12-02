@@ -10,11 +10,16 @@
 //   - checks: the `check/*.checks` files, one check per line:
 //       ID[, ID]: contains <text>     passes when some implementation line contains <text>
 //       ID[, ID]: lacks <text>        passes when no implementation line contains <text>
+//       ID[, ID]: has <text>          passes when some implementation line is <text>
+//       ID[, ID]: agrees <text>       passes when at least two implementation lines start with
+//                                     <text> and they are all the same line (a unit restating
+//                                     what it uses of a dependency agrees with it)
 //       skip ID[, ID]: <anything>     skipped
 //       stop                          the checks after it never run (they are `not-run`)
 //     blank lines and lines starting with `#` are ignored; any other line is a check that
-//     errors (a malformed line, or an unknown verb). Citation lines are not implementation
-//     text: a check never passes because of a citation.
+//     errors (a malformed line, or an unknown verb). The implementation a check reads is the
+//     unit's and that of the units it depends on (what its own text may use); citation lines are
+//     not part of it, so a check never passes because of a citation.
 //   - its constraint library (constraints/text.md): TXT-1, every implementation line is at
 //     most 80 characters long.
 //
@@ -114,6 +119,19 @@ function parseRun(output: string): CheckResult[] | null {
   }
 }
 
+/** The units `unit` depends on, transitively (their text is what its own may use). */
+function dependencies(unit: UnitView): string[] {
+  const out = new Set<string>();
+  const walk = (id: string): void => {
+    for (const d of unit.spec.nodes.get(id)?.depends ?? []) if (!out.has(d)) {
+      out.add(d);
+      walk(d);
+    }
+  };
+  walk(unit.id);
+  return [...out].sort();
+}
+
 /** The unit's check files, relative to `root`. */
 function checkFiles(host: Host, root: string, id: string): string[] {
   return [...host.unitFiles(root, id)].filter(([rel]) => rel.startsWith('check/') && rel.endsWith('.checks')).map(([, abs]) => host.relTo(root, abs)).sort(host.cmp);
@@ -123,7 +141,8 @@ function runChecks(host: Host, unit: UnitView, timeoutMs?: number): ChecksRun {
   const files = checkFiles(host, unit.root, unit.id);
   const none = { results: [], ok: false, files, counts: { tests: 0, pass: 0, fail: 0 }, output: '', failed: [] };
   if (files.length === 0) return { ...none, stopped: 'no check/*.checks files', message: 'no check/*.checks files' };
-  const r = host.runSupervised(unit.root, [RUNNER, path.join('gen', unit.id), ...files], timeoutMs);
+  const deps = dependencies(unit).flatMap((d) => ['--with', path.join('gen', d)]);
+  const r = host.runSupervised(unit.root, [RUNNER, path.join('gen', unit.id), ...deps, ...files], timeoutMs);
   const results = parseRun(r.output);
   if (r.error !== '' || r.status === 124 || results === null) {
     const message = r.status === 124 ? 'timed out' : `could not run the checks: ${r.error || r.output.trim().split('\n').pop() || `exit ${String(r.status)}`}`;
@@ -196,7 +215,9 @@ const factory: TargetFactory = (host, name): Target => ({
     },
     async run(treeRoot, files, timeoutMs): Promise<TreeRun> {
       const unitDir = (files[0] ?? '').split('/').slice(0, 2).join('/');
-      const r = await host.runSupervisedAsync(treeRoot, [RUNNER, unitDir, ...files], timeoutMs);
+      // A copy of the project holds the unit and the units it depends on: the others are those.
+      const others = fs.readdirSync(path.join(treeRoot, 'gen')).filter((d) => `gen/${d}` !== unitDir).sort().flatMap((d) => ['--with', `gen/${d}`]);
+      const r = await host.runSupervisedAsync(treeRoot, [RUNNER, unitDir, ...others, ...files], timeoutMs);
       if (r.status === 124) return { status: 'timeout', exit: null, ms: r.ms, failing: [], suspect: false };
       const results = parseRun(r.output);
       const failing = (results ?? []).filter((x) => x.outcome === 'assertion' || x.outcome === 'errored').sort((a, b) => host.cmp(a.file, b.file) || host.cmp(a.name, b.name));

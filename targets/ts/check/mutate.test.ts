@@ -11,7 +11,7 @@ import test from 'node:test';
 import { applyMutant, parseExtras, resolveExtra, sampleMutants, unifiedDiff, type Mutant } from '../../../workflow/tools/mutate.ts';
 import { OPERATORS, generateMutants, implSources, unitMutants } from '../mutants.ts';
 import { readLock } from '../../../workflow/tools/specgraph.ts';
-import { type Fixture, makeFixture, runIn, settled, workDir } from '../../../workflow/tools/check/fixture.ts';
+import { type Fixture, makeFixture, runIn, settled, workDir } from './fixture.ts';
 
 const pick = (ms: Mutant[], op: string): string[] => ms.filter((m) => m.op === op).map((m) => `${m.line}: ${m.original} → ${m.replacement}`);
 

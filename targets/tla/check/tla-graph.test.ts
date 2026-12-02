@@ -8,7 +8,7 @@ import * as path from 'node:path';
 import test from 'node:test';
 import { checkUnits, loadSpec, type ReqResult } from '../../../workflow/tools/specgraph.ts';
 import { TLA_TOOLS, diagramOf_, tlaConfigOf } from '../tla.ts';
-import { type Fixture, projectConfig, runIn } from '../../../workflow/tools/check/fixture.ts';
+import { type Fixture, projectConfig, runIn } from '../../ts/check/fixture.ts';
 import { CHAN_CFG, CHAN_MD, CHAN_MODEL, CHAN_PROPS, makeTlaFixture, tlaJar } from './tla-fixture.ts';
 
 async function withTla(fn: (f: Fixture) => void | Promise<void>, files: Record<string, string> = {}, opts: { noJar?: boolean } = {}): Promise<void> {

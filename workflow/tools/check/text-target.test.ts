@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { after, describe, test } from 'node:test';
 import { loadSpec, readLock } from '../specgraph.ts';
 import { gitCommitAll, mutateChanged, runIn } from './fixture.ts';
-import { TEXT_TARGET, makeTextFixture, textConfig } from './text-fixture.ts';
+import { TEXT_E2E_FILES, TEXT_TARGET, makeTextFixture, textConfig } from './text-fixture.ts';
 
 interface Status {
   nodes: { id: string; status: string; reasons: string[]; staleDeps: string[]; patches: number; changes: { changed: string[] } | null; target: string }[];
@@ -17,7 +17,7 @@ interface Status {
 }
 
 describe('text target, end to end', () => {
-  const f = makeTextFixture();
+  const f = makeTextFixture(TEXT_E2E_FILES, { bare: true });
   // A two-requirement node: one changed requirement is half of it.
   f.write('spec/config.json', textConfig(['text'], { selective: { warnChanged: 1, maxChanged: 1 } }));
   after(() => f.cleanup());

@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import test from 'node:test';
 import { runSupervisedBatch } from '../../../workflow/tools/specgraph.ts';
 import { runTests } from '../tap.ts';
-import { type Fixture, makeFixture } from '../../../workflow/tools/check/fixture.ts';
+import { type Fixture, makeFixture } from './fixture.ts';
 
 /** True while `pid` is a live process (a zombie counts as gone). */
 function alive(pid: number): boolean {

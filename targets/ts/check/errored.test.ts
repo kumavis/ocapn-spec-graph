@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkFileHashes, filesHash, loadSpec, redFirstVerdict, runSupervised, type RedFirst } from '../../../workflow/tools/specgraph.ts';
 import { classifiedFailures, failingTests } from '../tap.ts';
-import { ALPHA5_FILES, type Fixture, gitCommitAll, makeFixture, mutateChanged } from '../../../workflow/tools/check/fixture.ts';
+import { ALPHA5_FILES, type Fixture, gitCommitAll, makeFixture, mutateChanged } from './fixture.ts';
 
 // ---------------------------------------------------------------------------
 // Classification of node's TAP output

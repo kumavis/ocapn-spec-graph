@@ -2,7 +2,7 @@
 // tests drive the tool through it, so they need no other target.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { type Fixture, REPO, emptyProject } from './fixture.ts';
+import { ALPHA5_MD, ALPHA_MD, BETA_MD, type Fixture, REPO, emptyProject } from './fixture.ts';
 
 /** The text target's module and its constraint library. */
 export const TEXT_TARGET = path.join(REPO, 'examples', 'text-target', 'target.ts');
@@ -58,8 +58,52 @@ Doubles numbers using alpha.
 
 ${SECTIONS}`;
 
-/** Two units, alpha and beta (beta depends on alpha), that pass `check`. */
+/**
+ * The units of the shared fixture graph (ALPHA_MD, BETA_MD of fixture.ts) as text: alpha's
+ * add.txt cites both of its requirements, its checks cite them and TXT-1; beta cites its one.
+ */
 export const TEXT_GOOD_FILES: Record<string, string> = {
+  'spec/nodes/alpha.md': ALPHA_MD,
+  'spec/nodes/beta.md': BETA_MD,
+  'gen/alpha/main.txt': `add and Pair, from add.txt and types.txt
+`,
+  'gen/alpha/types.txt': `Pair is two numbers
+`,
+  'gen/alpha/add.txt': `req: ALPHA-ADD-1, ALPHA-ADD-2
+add returns a + b
+`,
+  'gen/alpha/check/add.checks': `ALPHA-ADD-1: contains a + b
+ALPHA-ADD-2: contains a + b
+TXT-1: lacks TODO
+`,
+  'gen/beta/main.txt': `uses add of alpha
+
+req: BETA-DBL-1
+double returns add(x, x)
+`,
+  'gen/beta/check/double.checks': `BETA-DBL-1, TXT-1: contains add(x, x)
+`,
+};
+
+/** The five-requirement alpha of fixture.ts (ALPHA5_MD) as text, over TEXT_GOOD_FILES. */
+export const TEXT_ALPHA5_FILES: Record<string, string> = {
+  'spec/nodes/alpha.md': ALPHA5_MD,
+  'gen/alpha/main.txt': `add, neg and mul, from add.txt, neg.txt and mul.txt
+`,
+  'gen/alpha/neg.txt': `req: ALPHA-NEG-1
+neg returns -x
+`,
+  'gen/alpha/mul.txt': `req: ALPHA-MUL-1, ALPHA-MUL-2
+mul returns a * b
+`,
+  'gen/alpha/check/more.checks': `ALPHA-NEG-1: contains -x
+ALPHA-MUL-1: contains a * b
+ALPHA-MUL-2: contains a * b
+`,
+};
+
+/** The end-to-end test's graph: prose contracts. */
+export const TEXT_E2E_FILES: Record<string, string> = {
   'spec/nodes/alpha.md': TEXT_ALPHA_MD,
   'spec/nodes/beta.md': TEXT_BETA_MD,
   'gen/alpha/main.txt': `req: ALPHA-ADD-1
@@ -74,52 +118,6 @@ ALPHA-ADD-2: contains commutative
 double returns add(x, x)
 `,
   'gen/beta/check/double.checks': `BETA-DBL-1: contains add(x, x)
-`,
-};
-
-/** A five-requirement alpha, for per-requirement changes (as the TS fixture's ALPHA5). */
-export const TEXT_ALPHA5_MD = `---
-id: alpha
-kind: behaviour
-depends: []
-upstream: [none]
----
-# Alpha
-
-Arithmetic on numbers.
-
-## Contract
-\`add\`, \`neg\` and \`mul\` return numbers and never fail.
-
-## Requirements
-- **ALPHA-ADD-1** \`add(a, b)\` returns the sum of a and b.
-- **ALPHA-ADD-2** \`add\` is commutative
-  for all finite inputs.
-- **ALPHA-NEG-1** \`neg(x)\` returns the negation of x.
-- **ALPHA-MUL-1** \`mul(a, b)\` returns the product of a and b.
-- **ALPHA-MUL-2** \`mul(a, 0)\` is 0 for every positive a.
-
-## Vectors
-- \`add(2, 3)\` = 5; \`neg(2)\` = -2; \`mul(2, 3)\` = 6
-
-## Decisions
-None.
-
-## Open questions
-None.
-`;
-
-export const TEXT_ALPHA5_FILES: Record<string, string> = {
-  'spec/nodes/alpha.md': TEXT_ALPHA5_MD,
-  'gen/alpha/neg.txt': `req: ALPHA-NEG-1
-neg returns the negation of x
-`,
-  'gen/alpha/mul.txt': `req: ALPHA-MUL-1, ALPHA-MUL-2
-mul returns the product of a and b
-`,
-  'gen/alpha/check/more.checks': `ALPHA-NEG-1: contains negation
-ALPHA-MUL-1: contains product
-ALPHA-MUL-2: contains product
 `,
 };
 
