@@ -128,6 +128,8 @@ export interface UnitView {
   /** Its node; null for a unit directory without one. */
   node: BehaviourNode | null;
   spec: Spec;
+  /** The unit's analysis (`analyze` with scan), when the core has already made it. */
+  analyses?: FileAnalysis[];
 }
 
 /**

@@ -37,15 +37,11 @@ import {
   type FileAnalysis,
   type Finding,
   type Issue,
-  type ReqResult,
   type RunResult,
   type Spec,
   type TestRun,
-  type UnitCheck,
   cmp,
   firstLine,
-  handEditResult,
-  inScope,
   isPlainObject,
   listFiles,
   relTo,
@@ -1373,29 +1369,6 @@ function assemble(id: string, files: string[], results: TlaCheckResult[], versio
     .map((r) => ({ name: r.name, file: `gen/${id}/check/${r.cfg}.cfg`, ids: [...r.ids].sort(cmp), assertion: r.outcome === 'violated', error: r.outcome === 'errored' ? firstLine(r.detail, 200) : '' }))
     .sort((a, b) => cmp(a.file, b.file) || cmp(a.name, b.name));
   return { tests, failures };
-}
-
-/** The constraint checks (TLA-n) and, unless runChecks is false, the TLC checks of tla units. */
-export function checkTlaUnits(spec: Spec, ids: string[], runChecks: boolean, opts: { handEdits?: boolean }): UnitCheck[] {
-  return ids.map((id): UnitCheck => {
-    const info = readTlaUnit(spec, id);
-    const { findings, warnings } = tlaFindings(spec, id, info);
-    const results: ReqResult[] = [];
-    if (opts.handEdits === true) {
-      const he = handEditResult(spec.root, id);
-      if (he !== null) results.push(he);
-    }
-    for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
-      if (!inScope(c, id, 'tla')) continue;
-      for (const r of c.requirements) {
-        const how = MECHANISED_TLA[r.id];
-        const f = (findings.get(r.id) ?? []).sort((a, b) => cmp(a.file, b.file) || a.line - b.line);
-        results.push(how === undefined ? { id: r.id, constraint: c.id, status: 'manual', how: 'not mechanised', findings: [] } : { id: r.id, constraint: c.id, status: f.length > 0 ? 'fail' : 'pass', how, findings: f });
-      }
-    }
-    const tests = runChecks ? runTlaChecks(spec, id).tests : { ok: true, files: [], tests: 0, pass: 0, fail: 0, output: '', message: 'skipped', runner: 'tlc' };
-    return { id, ok: results.every((r) => r.status !== 'fail') && tests.ok, results, tests, warnings };
-  });
 }
 
 // ---------------------------------------------------------------------------

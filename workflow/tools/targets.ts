@@ -13,19 +13,9 @@
 // (TLA+ models checked with TLC; in tla.ts). Nothing here is evaluated at load time beyond
 // literals, because specgraph.ts and tla.ts import this module and each other.
 
-import {
-  type ClassifiedFailure,
-  type FileAnalysis,
-  type Spec,
-  type TestRun,
-  type UnitCheck,
-  analyzeTsUnit,
-  checkTsUnits,
-  classifiedFailures,
-  runTests,
-} from './specgraph.ts';
-import { MECHANISED_TLA, analyzeTlaUnit, checkTlaUnits, runTlaChecks } from './tla.ts';
-import { TARGET_API, type Target as TargetApi } from './target-api.ts';
+import { type ClassifiedFailure, type Spec, type TestRun, analyzeTsUnit, classifiedFailures, runTests, tsFindings } from './specgraph.ts';
+import { MECHANISED_TLA, analyzeTlaUnit, runTlaChecks, tlaFindings } from './tla.ts';
+import { type CitationForms, TARGET_API, type Target as TargetApi, type TargetFindings } from './target-api.ts';
 
 /** The target of a node that does not name one, and of a constraint without `targets:`. */
 export const DEFAULT_TARGET = 'ts';
@@ -40,11 +30,9 @@ export interface ChecksRun {
  * A built-in target: the descriptive members of target-api.ts's Target, and the operations it
  * has not taken over yet.
  */
-export interface Target extends Pick<TargetApi, 'api' | 'name' | 'description' | 'runner' | 'evidenceDirs' | 'constraintLibrary' | 'mechanised'> {
-  /** The citations of the unit's files: requirements cited by the implementation and by checks (and, with detScan, a ts unit's source findings). */
-  analyze(spec: Spec, id: string, detScan: boolean): FileAnalysis[];
-  /** The constraint checks of units of this target and, unless runChecks is false, their checks. */
-  check(spec: Spec, ids: string[], runChecks: boolean, opts: { handEdits?: boolean }): UnitCheck[];
+export interface Target extends Pick<TargetApi, 'api' | 'name' | 'description' | 'runner' | 'runnerInRecords' | 'evidenceDirs' | 'constraintLibrary' | 'mechanised' | 'analyze' | 'citationForms' | 'findings'> {
+  /** Run the unit's checks: the run record `check` reports. */
+  run(spec: Spec, id: string): TestRun;
   /** Run the unit's checks alone and classify the failing ones as assertion failures or errored. */
   runChecks(spec: Spec, id: string): ChecksRun;
   /** null when the command is supported for units of this target, else why not. */
@@ -68,6 +56,13 @@ export const MECHANISED_TS: Record<string, string> = {
   'TRACE-3': 'cited IDs exist',
 };
 
+/** The ts target's notation in the core's traceability messages. */
+const TS_FORMS: CitationForms = {
+  cites: { req: '// req:', 'req-none': '// req-none:', test: 'test name', 'skipped-test': 'test name', suite: 'test name' },
+  missingCheck: 'no test in gen/{unit}/check/ whose name starts with {id}',
+  missingImpl: 'no // req: {id} in gen/{unit}/ (outside check/) and no // req-none: in index.ts',
+};
+
 const TS: Target = {
   api: TARGET_API,
   name: 'ts',
@@ -76,8 +71,10 @@ const TS: Target = {
   evidenceDirs: [],
   constraintLibrary: '../constraints',
   mechanised: MECHANISED_TS,
-  analyze: (spec, id, detScan) => analyzeTsUnit(spec, id, detScan),
-  check: (spec, ids, runChecks, opts) => checkTsUnits(spec, ids, runChecks, opts),
+  analyze: (unit, opts) => analyzeTsUnit(unit.spec, unit.id, opts.scan),
+  citationForms: TS_FORMS,
+  findings: (units) => tsFindings(units),
+  run: (spec, id) => runTests(spec.root, id),
   runChecks: (spec, id) => {
     const tests = runTests(spec.root, id);
     return { tests, failures: classifiedFailures(spec.root, tests.output) };
@@ -90,14 +87,29 @@ const TLA: Target = {
   name: 'tla',
   description: 'TLA+ models, checked with TLC',
   runner: 'tlc',
+  runnerInRecords: true,
   evidenceDirs: ['traces'],
   constraintLibrary: '../constraints',
   // A getter: tla.ts may not have finished evaluating when this module does (they import each other).
   get mechanised() {
     return MECHANISED_TLA;
   },
-  analyze: (spec, id) => analyzeTlaUnit(spec, id),
-  check: (spec, ids, runChecks, opts) => checkTlaUnits(spec, ids, runChecks, opts),
+  analyze: (unit) => analyzeTlaUnit(unit.spec, unit.id),
+  // TLA-7 is the tla target's traceability; it does not mechanise TRACE-1..3, so the core uses these words nowhere yet.
+  citationForms: {
+    cites: { req: '\\* req:', 'req-none': '\\* req-none:', test: 'check', 'skipped-test': 'check', suite: 'check' },
+    missingCheck: 'no check of gen/{unit}/check/ cites {id}',
+    missingImpl: 'no \\* req: {id} in the model (gen/{unit}/*.tla) and no \\* req-none:',
+  },
+  findings: (units) => {
+    const out = new Map<string, TargetFindings>();
+    for (const u of units) {
+      const { findings, warnings } = tlaFindings(u.spec, u.id);
+      out.set(u.id, { byRequirement: findings, warnings });
+    }
+    return out;
+  },
+  run: (spec, id) => runTlaChecks(spec, id).tests,
   runChecks: (spec, id) => runTlaChecks(spec, id),
   unsupported: (command) => `${command} is not yet supported for target tla`,
 };
@@ -106,6 +118,9 @@ const TLA: Target = {
 export function targets(): readonly Target[] {
   return [TS, TLA];
 }
+
+/** The evidence directories of every known target. */
+export const evidenceDirs = (): string[] => [...new Set(targets().flatMap((t) => t.evidenceDirs))];
 
 /** The names of the known targets, in order. */
 export const targetNames = (): string[] => targets().map((t) => t.name);

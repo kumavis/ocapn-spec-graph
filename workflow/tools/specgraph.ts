@@ -55,7 +55,8 @@ import { isBuiltin } from 'node:module';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { DEFAULT_TARGET, MECHANISED_TS, targetNamed, targetNames, targetOf } from './targets.ts';
+import type { TargetFindings, UnitView } from './target-api.ts';
+import { DEFAULT_TARGET, type Target, evidenceDirs, targetNamed, targetNames, targetOf, targets } from './targets.ts';
 import { type TlaConfig, diagramCommand, loadTlaConfig } from './tla.ts';
 
 // ---------------------------------------------------------------------------
@@ -372,6 +373,8 @@ export interface Citation {
   note: string;
   /** A test name written as a template literal with substitutions: `name` is only its text before the first one. */
   template?: boolean;
+  /** false: shown by trace, but not counted for traceability (a ts `// req-none:` outside index.ts). */
+  counts?: boolean;
 }
 
 export interface FileAnalysis {
@@ -2104,7 +2107,7 @@ export function analyzeFile(abs: string, rel: string, inCheck: boolean, opts: { 
 
 /** The citations (and, with detScan, the findings) of a unit's files, read the way its target reads them. */
 export function analyzeUnit(spec: Spec, id: string, detScan: boolean): FileAnalysis[] {
-  return targetOf(spec, id).analyze(spec, id, detScan);
+  return targetOf(spec, id).analyze(unitView(spec, id), { scan: detScan });
 }
 
 /** analyzeUnit for a ts unit: every .ts file of gen/<id>/. */
@@ -2116,7 +2119,10 @@ export function analyzeTsUnit(spec: Spec, id: string, detScan: boolean): FileAna
   for (const abs of unitFiles(spec.root, id).values()) {
     if (!abs.endsWith('.ts')) continue;
     const inCheck = isInside(abs, checkDir);
-    out.push(analyzeFile(abs, relTo(spec.root, abs), inCheck, { detScan: detScan && !inCheck, randomness: node?.randomness ?? false }));
+    const fa = analyzeFile(abs, relTo(spec.root, abs), inCheck, { detScan: detScan && !inCheck, randomness: node?.randomness ?? false });
+    // A none-citation counts only in index.ts (elsewhere it is a TRACE-2 finding).
+    for (const c of fa.citations) if (c.kind === 'req-none' && abs !== path.join(dir, 'index.ts')) c.counts = false;
+    out.push(fa);
   }
   return out;
 }
@@ -2567,18 +2573,110 @@ export function failingTests(root: string, output: string): FailingTest[] {
   return classifiedFailures(root, output).map(({ name, file, ids }) => ({ name, file, ids }));
 }
 
+/** How a unit is shown to its target. */
+export function unitView(spec: Spec, id: string): UnitView {
+  return { id, root: spec.root, dir: unitDirOf(spec.root, id), node: spec.nodes.get(id) ?? null, spec };
+}
+
+/** A run record with no checks run: `message` says why. A target whose records name their runner gets it named. */
+function emptyRun(target: Target, ok: boolean, message: string): TestRun {
+  return { ok, files: [], tests: 0, pass: 0, fail: 0, output: '', message, ...(target.runnerInRecords === true ? { runner: target.runner } : {}) };
+}
+
+const TRACE_IDS = ['TRACE-1', 'TRACE-2', 'TRACE-3'];
+
 /**
- * `handEdits`: a unit with a lock.json whose files differ from it fails with a
- * HAND-EDIT row (code is never fixed by hand). Off for `lock` and while regenerating.
+ * TRACE-1..3 of a unit, from its target's citations: every node requirement is cited by a
+ * check (TRACE-1) and by the implementation or a none-citation (TRACE-2); every cited ID exists
+ * (TRACE-3). The words are the target's (`citationForms`).
+ */
+function traceFindings(spec: Spec, target: Target, id: string, node: BehaviourNode, analyses: FileAnalysis[], add: (req: string, file: string, line: number, message: string) => void): void {
+  const forms = target.citationForms;
+  const fill = (tpl: string, rid: string): string => tpl.replaceAll('{unit}', id).replaceAll('{id}', rid);
+  const implIds = new Set<string>();
+  const checkIds = new Set<string>();
+  for (const fa of analyses) {
+    for (const c of fa.citations) {
+      for (const cid of c.ids) {
+        if (!spec.requirements.has(cid)) add('TRACE-3', fa.rel, c.line, `${forms.cites[c.kind]} cites ${cid}, which does not exist in the spec`);
+        if (c.kind === 'req' && !fa.inCheck) implIds.add(cid);
+        if (c.kind === 'req-none' && c.counts !== false) implIds.add(cid);
+        if (c.kind === 'test') checkIds.add(cid);
+      }
+    }
+  }
+  for (const r of node.requirements) {
+    if (!checkIds.has(r.id)) add('TRACE-1', r.file, r.line, fill(forms.missingCheck, r.id));
+    if (!implIds.has(r.id)) add('TRACE-2', r.file, r.line, fill(forms.missingImpl, r.id));
+  }
+}
+
+/**
+ * The constraint checks of the units and, unless runUnitTests is false, their checks. Per unit:
+ * HAND-EDIT (`handEdits`: a unit with a lock.json whose files differ from it fails; off for
+ * `lock` and while regenerating), LAYOUT (an evidence directory of another target), one row
+ * per requirement of each constraint in scope (mechanised by the unit's target: pass or fail on
+ * its findings and, for TRACE-1..3, the core's; otherwise manual), the run, and SYMLINK.
  */
 export function checkUnits(spec: Spec, ids: string[], runUnitTests = true, opts: { handEdits?: boolean } = {}): UnitCheck[] {
+  const { root } = spec;
   const byTarget = new Map<string, string[]>();
   for (const id of ids) {
     const t = unitTarget(spec, id);
     byTarget.set(t, [...(byTarget.get(t) ?? []), id]);
   }
   const done = new Map<string, UnitCheck>();
-  for (const [t, tids] of byTarget) for (const u of targetNamed(t).check(spec, tids, runUnitTests, opts)) done.set(u.id, u);
+  for (const [t, tids] of byTarget) {
+    const target = targetNamed(t);
+    const traced = TRACE_IDS.some((x) => target.mechanised[x] !== undefined);
+    const views = tids.map((id) => unitView(spec, id));
+    // The core reads the citations once and lends them to the target's findings.
+    if (traced) for (const v of views) if (v.node !== null) v.analyses = target.analyze(v, { scan: true });
+    const found = target.findings(views, { implOnly: false });
+    for (const v of views) {
+      const { id, node } = v;
+      if (node === null) {
+        done.set(id, {
+          id,
+          ok: false,
+          results: [{ id: 'graph', constraint: '-', status: 'fail', how: '', findings: [{ file: `gen/${id}`, line: 0, message: `no spec/nodes/${id}.md` }] }],
+          tests: emptyRun(target, false, 'not run'),
+          warnings: [],
+        });
+        continue;
+      }
+      const tf = found.get(id);
+      const findings = new Map<string, Finding[]>();
+      for (const [req, list] of tf?.byRequirement ?? []) findings.set(req, [...list]);
+      const add = (req: string, file: string, line: number, message: string): void => {
+        findings.set(req, [...(findings.get(req) ?? []), { file, line, message }]);
+      };
+      if (traced) traceFindings(spec, target, id, node, v.analyses ?? [], add);
+      const results: ReqResult[] = [];
+      if (opts.handEdits === true) {
+        const he = handEditResult(root, id);
+        if (he !== null) results.push(he);
+      }
+      // Another target's evidence directory in this unit would be files outside every check.
+      const foreign = evidenceDirs().filter((d) => !target.evidenceDirs.includes(d) && fs.existsSync(path.join(v.dir, d)));
+      if (foreign.length > 0) {
+        const owners = (d: string): string => targets().filter((x) => x.evidenceDirs.includes(d)).map((x) => x.name).join(' or ');
+        results.push({ id: 'LAYOUT', constraint: '-', status: 'fail', how: 'evidence directories belong to other targets', findings: foreign.map((d) => ({ file: `gen/${id}/${d}/`, line: 0, message: `${d}/ is the evidence of a ${owners(d)} unit; a ${target.name} unit has none (its files would be outside every check)` })) });
+      }
+      for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
+        if (!inScope(c, id, target.name)) continue;
+        for (const r of c.requirements) {
+          const how = target.mechanised[r.id];
+          const f = (findings.get(r.id) ?? []).sort((a, b) => cmp(a.file, b.file) || a.line - b.line);
+          results.push(how === undefined
+            ? { id: r.id, constraint: c.id, status: 'manual', how: 'not mechanised', findings: [] }
+            : { id: r.id, constraint: c.id, status: f.length > 0 ? 'fail' : 'pass', how, findings: f });
+        }
+      }
+      const tests = runUnitTests ? target.run(spec, id) : emptyRun(target, true, 'skipped');
+      done.set(id, { id, ok: results.every((r) => r.status !== 'fail') && tests.ok, results, tests, warnings: tf?.warnings ?? [] });
+    }
+  }
   return ids.flatMap((id) => {
     const u = done.get(id);
     if (!u) return [];
@@ -2628,18 +2726,27 @@ export function handEditResult(root: string, id: string): ReqResult | null {
   };
 }
 
-/** checkUnits for ts units: typecheck, the mechanical constraint checks, node --test. */
-export function checkTsUnits(spec: Spec, ids: string[], runUnitTests = true, opts: { handEdits?: boolean } = {}): UnitCheck[] {
+/**
+ * The ts target's constraint findings: one typecheck over every unit's files, then per unit the
+ * non-.ts sources, TS-1/TS-2 from the compiler, the per-file findings and imports (TS-3, DET-n,
+ * BOUND-1/3, NODEPS-1), BOUND-2 (index.ts exports vs the contract), the placement of
+ * `// req-none:` (TRACE-2) and NQ-1. TRACE-1..3 proper are the core's.
+ */
+export function tsFindings(units: UnitView[]): Map<string, TargetFindings> {
+  const out = new Map<string, TargetFindings>();
+  const first = units[0];
+  if (first === undefined) return out;
+  const { spec } = first;
   const { root } = spec;
   const genDir = path.join(root, 'gen');
   const tsFiles: string[] = [];
-  for (const id of ids) for (const abs of unitFiles(root, id).values()) if (abs.endsWith('.ts')) tsFiles.push(abs);
+  for (const u of units) for (const abs of unitFiles(root, u.id).values()) if (abs.endsWith('.ts')) tsFiles.push(abs);
   const tc = typecheck(root, tsFiles);
   const checker = tc.program.getTypeChecker();
-  const out: UnitCheck[] = [];
 
-  for (const id of ids) {
-    const node = spec.nodes.get(id);
+  for (const u of units) {
+    const { id, node } = u;
+    if (node === null) continue;
     const dir = unitDirOf(root, id);
     const checkDir = path.join(dir, 'check');
     const indexAbs = path.join(dir, 'index.ts');
@@ -2650,18 +2757,8 @@ export function checkTsUnits(spec: Spec, ids: string[], runUnitTests = true, opt
       arr.push({ file, line, message });
       findings.set(req, arr);
     };
-    if (!node) {
-      out.push({
-        id,
-        ok: false,
-        results: [{ id: 'graph', constraint: '-', status: 'fail', how: '', findings: [{ file: `gen/${id}`, line: 0, message: `no spec/nodes/${id}.md` }] }],
-        tests: { ok: false, files: [], tests: 0, pass: 0, fail: 0, output: '', message: 'not run' },
-        warnings,
-      });
-      continue;
-    }
     const files = unitFiles(root, id);
-    const analyses = analyzeUnit(spec, id, true);
+    const analyses = u.analyses ?? analyzeTsUnit(spec, id, true);
 
     // Non-TS sources escape the typecheck.
     for (const [rel] of files) {
@@ -2737,54 +2834,18 @@ export function checkTsUnits(spec: Spec, ids: string[], runUnitTests = true, opt
       }
     }
 
-    // Traceability.
-    const implIds = new Set<string>();
+    // Where a none-citation may stand (TRACE-2), and whether an NQ-1 test exists.
     const testIds = new Set<string>();
     for (const fa of analyses) {
       for (const c of fa.citations) {
         for (const cid of c.ids) {
-          if (!spec.requirements.has(cid)) {
-            const what = c.kind === 'req' || c.kind === 'req-none' ? `// ${c.kind}:` : 'test name';
-            add('TRACE-3', fa.rel, c.line, `${what} cites ${cid}, which does not exist in the spec`);
-          }
-          if (c.kind === 'req' && !fa.inCheck) implIds.add(cid);
-          if (c.kind === 'req-none') {
-            if (fa.abs === indexAbs) implIds.add(cid);
-            else add('TRACE-2', fa.rel, c.line, `// req-none: must be in index.ts`);
-          }
+          if (c.kind === 'req-none' && fa.abs !== indexAbs) add('TRACE-2', fa.rel, c.line, `// req-none: must be in index.ts`);
           if (c.kind === 'test') testIds.add(cid);
         }
       }
     }
-    for (const r of node.requirements) {
-      if (!testIds.has(r.id)) add('TRACE-1', r.file, r.line, `no test in gen/${id}/check/ whose name starts with ${r.id}`);
-      if (!implIds.has(r.id)) add('TRACE-2', r.file, r.line, `no // req: ${r.id} in gen/${id}/ (outside check/) and no // req-none: in index.ts`);
-    }
     if (!testIds.has('NQ-1')) add('NQ-1', `gen/${id}/check`, 0, 'no test whose name starts with NQ-1 (scaling test)');
-
-    // Assemble per constraint requirement.
-    const results: ReqResult[] = [];
-    if (opts.handEdits === true) {
-      const he = handEditResult(root, id);
-      if (he !== null) results.push(he);
-    }
-    // traces/ is a TLA+ unit's evidence; in a ts unit it would be files outside every check.
-    const evidence = EVIDENCE_DIRS.filter((d) => fs.existsSync(path.join(dir, d)));
-    if (evidence.length > 0) {
-      results.push({ id: 'LAYOUT', constraint: '-', status: 'fail', how: 'evidence directories belong to other targets', findings: evidence.map((d) => ({ file: `gen/${id}/${d}/`, line: 0, message: `${d}/ is the evidence of a tla unit; a ts unit has none (its files would be outside every check)` })) });
-    }
-    for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
-      if (!inScope(c, id, 'ts')) continue;
-      for (const r of c.requirements) {
-        const how = MECHANISED_TS[r.id];
-        const f = (findings.get(r.id) ?? []).sort((a, b) => cmp(a.file, b.file) || a.line - b.line);
-        results.push(how === undefined
-          ? { id: r.id, constraint: c.id, status: 'manual', how: 'not mechanised', findings: [] }
-          : { id: r.id, constraint: c.id, status: f.length > 0 ? 'fail' : 'pass', how, findings: f });
-      }
-    }
-    const tests = runUnitTests ? runTests(root, id) : { ok: true, files: [], tests: 0, pass: 0, fail: 0, output: '', message: 'skipped' };
-    out.push({ id, ok: results.every((r) => r.status !== 'fail') && tests.ok, results, tests, warnings });
+    out.set(id, { byRequirement: findings, warnings });
   }
   return out;
 }
