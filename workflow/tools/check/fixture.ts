@@ -192,6 +192,13 @@ test('BETA-DBL-1, NQ-1: doubles', () => {
 `,
 };
 
+/** A fixture project's directory and its Fixture handle (nothing written yet but spec/nodes/). */
+export function emptyProject(): Fixture {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'specgraph-'));
+  fs.mkdirSync(path.join(root, 'spec', 'nodes'), { recursive: true });
+  return handle(root);
+}
+
 /** Create a fixture project. `files` overrides/extends GOOD_FILES unless `bare` is set. */
 export function makeFixture(files: Record<string, string> = {}, opts: { bare?: boolean } = {}): Fixture {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'specgraph-'));
@@ -203,6 +210,12 @@ export function makeFixture(files: Record<string, string> = {}, opts: { bare?: b
   const nm = [path.join(REPO, 'node_modules'), path.join(REPO, '..', 'node_modules')].find((d) => fs.existsSync(path.join(d, 'typescript')));
   if (nm === undefined) throw new Error('typescript is not installed');
   fs.symlinkSync(nm, path.join(root, 'node_modules'), 'dir');
+  const f = handle(root);
+  for (const [rel, content] of Object.entries(opts.bare === true ? files : { ...GOOD_FILES, ...files })) f.write(rel, content);
+  return f;
+}
+
+function handle(root: string): Fixture {
   const f: Fixture = {
     root,
     write(rel, content) {
@@ -221,7 +234,6 @@ export function makeFixture(files: Record<string, string> = {}, opts: { bare?: b
     run: (...args) => run(['--root', root, ...args]),
     cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
   };
-  for (const [rel, content] of Object.entries(opts.bare === true ? files : { ...GOOD_FILES, ...files })) f.write(rel, content);
   return f;
 }
 
