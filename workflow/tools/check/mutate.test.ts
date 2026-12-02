@@ -7,7 +7,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import test from 'node:test';
-import { OPERATORS, applyMutant, generateMutants, implSources, parseExtras, resolveExtra, sampleMutants, unifiedDiff, unitMutants, type Mutant } from '../mutate.ts';
+import { applyMutant, parseExtras, resolveExtra, sampleMutants, unifiedDiff, type Mutant } from '../mutate.ts';
+import { OPERATORS, generateMutants, implSources, unitMutants } from '../ts/mutants.ts';
 import { readLock } from '../specgraph.ts';
 import { type Fixture, makeFixture, runIn, settled, workDir } from './fixture.ts';
 

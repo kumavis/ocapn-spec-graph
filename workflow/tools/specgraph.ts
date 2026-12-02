@@ -38,8 +38,9 @@
 //   diagram <id> [<trace.json>...] [--out <dir>]
 //                       space-time diagrams (SVG) of a tla unit's counterexample traces
 //
-// Units have a target (node frontmatter `target:`): ts (the default) or tla. What differs
-// between targets sits behind the interface of tools/targets.ts; tools/tla.ts is the tla target.
+// Units have a target (node frontmatter `target:`), named by a string: ts (the default) or tla.
+// What differs between targets sits behind the interface of tools/target-api.ts; tools/targets.ts
+// registers the built-in ones, and tools/tla.ts is the tla target.
 //
 // spec/decisions, spec/upstream and spec/holes are validated but never hashed
 // into a lock: they are not normative for code.
@@ -50,26 +51,19 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
-import { isBuiltin } from 'node:module';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
-import { DEFAULT_TARGET, TARGET_NAMES, type TargetName, targetNamed, targetOf } from './targets.ts';
-import { type TlaConfig, diagramCommand, loadTlaConfig } from './tla.ts';
+import type { CheckResult, TargetCommand, UnitView } from './target-api.ts';
+import { type ProjectTargets, type Target, builtinTargets, evidenceDirs, loadProjectTargets, targetNamed, targetOf } from './targets.ts';
+import type { TlaConfig } from './tla/tla.ts';
 
 // ---------------------------------------------------------------------------
 // Constants
 
-const ID_SRC = '[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+';
+export const ID_SRC = '[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+';
 const ID_RE = new RegExp(`^${ID_SRC}$`);
 const ID_LIST_RE = new RegExp(`^(${ID_SRC}(?:\\s*,\\s*${ID_SRC})*)(.*)$`);
-const TEST_NAME_IDS_RE = new RegExp(`^(${ID_SRC}(?:, ${ID_SRC})*):`);
 const REQUIRED_SECTIONS = ['Contract', 'Requirements', 'Vectors', 'Decisions', 'Open questions'];
-const RANDOM_RE =
-  /^(randomBytes|randomUUID|randomInt|randomFill|randomFillSync|getRandomValues|webcrypto|pseudoRandomBytes|generateKey\w*|generatePrime\w*)$/;
-const GLOBAL_OBJECTS = /^(globalThis|global|self|window)\./;
-const NARROW_RE = /\/\/\s*narrow:/;
-const TS_DIRECTIVE_RE = /(\/\/|\/\*).*@ts-(ignore|expect-error|nocheck)\b/;
 const DEFAULT_ROOT = process.cwd();
 const DECISION_STATUSES = ['decided', 'convention', 'needs-owner', 'open'];
 const HOLE_FOUND_BY = ['spec-author', 'tool-builder', 'implementer', 'checker', 'adversary-code', 'adversary-checks', 'differential'];
@@ -92,23 +86,6 @@ export interface SelectiveThresholds {
   maxChanged: number;
 }
 export const DEFAULT_SELECTIVE: SelectiveThresholds = { warnPatches: 3, maxPatches: 5, warnChanged: 0.25, maxChanged: 0.4 };
-
-/** Requirement IDs this tool checks mechanically, and how. Others are reported as `manual`. */
-const MECHANISED: Record<string, string> = {
-  'BOUND-1': 'import specifiers',
-  'BOUND-2': 'index.ts exports vs contract declarations',
-  'BOUND-3': 'check/ imports of the unit',
-  'NODEPS-1': 'import specifiers',
-  'TS-1': 'tsc (compiler API) over the unit',
-  'TS-2': 'tsconfig erasableSyntaxOnly + .ts relative import extensions',
-  'TS-3': 'AST scan for any / as / <T> casts',
-  'DET-1': 'AST scan for Math.random, Date, performance, process.hrtime (ordering leakage not mechanised)',
-  'DET-2': 'AST scan for node:crypto random functions',
-  'NQ-1': 'presence of an NQ-1 test',
-  'TRACE-1': 'test names',
-  'TRACE-2': '// req: and // req-none: comments',
-  'TRACE-3': 'cited IDs exist',
-};
 
 // ---------------------------------------------------------------------------
 // Types
@@ -160,12 +137,16 @@ export interface BehaviourNode extends DocBase {
   /** `## Contract` (= contractHash), `## Vectors`, and every other normative line that is not a requirement. */
   sectionHashes: SectionHashes;
   contractLine: number;
+  /** The names the contract declares (its target's `contract` hook); [] for a prose contract. */
   contractNames: string[];
+  /** Frontmatter keys the targets read (readNodeKeys), by key. */
+  keys: ReadonlyMap<string, unknown>;
+  /** Filled from `keys` (compatibility, until callers read `keys`): ts `randomness:`. */
   randomness: boolean;
   /** `world:` in frontmatter; closed (the default) or open. Informational only. */
   world: 'closed' | 'open';
   /** `target:` in frontmatter: what the unit is written in and how it is checked (ts, the default, or tla). */
-  target: TargetName;
+  target: string;
   /** `models:` (target tla only): the ts units whose behaviour this model abstracts. Informational. */
   models: string[];
   /** `checked-only:` (target tla only): requirement IDs the model does not cite, because they are guarantees its checks verify. */
@@ -181,7 +162,7 @@ export interface BehaviourNode extends DocBase {
 export interface ConstraintNode extends DocBase {
   scope: 'all' | string[];
   /** `targets:` in frontmatter: the targets whose units the constraint applies to (default [ts]). */
-  targets: TargetName[];
+  targets: string[];
 }
 
 /** An authored decision (spec/decisions/<id>.md). Not normative for code: never hashed into a lock. */
@@ -254,7 +235,13 @@ export interface Spec {
   sources: Map<string, UpstreamSource> | null;
   /** Thresholds, from spec/config.json over the defaults. */
   selective: SelectiveThresholds;
-  /** How TLA+ units are checked: spec/config.json "tla" over the defaults. */
+  /** The targets the project uses (spec/config.json "targets"; the built-in ones when it names none). */
+  targetList: readonly Target[];
+  /** The target of a node without `target:` (null: the config declares targets but no default). */
+  defaultTarget: string | null;
+  /** Each target's settings (its loadConfig of spec/config.json under its name), by target name. */
+  targetConfig: Map<string, unknown>;
+  /** The tla target's settings (compatibility, until callers read targetConfig: tests read it). */
   tla: TlaConfig;
   /** Behaviour-node requirement IDs that no decision or upstream record affects, per node. */
   uncovered: Map<string, string[]>;
@@ -388,6 +375,8 @@ export interface Citation {
   note: string;
   /** A test name written as a template literal with substitutions: `name` is only its text before the first one. */
   template?: boolean;
+  /** false: shown by trace, but not counted for traceability (a ts `// req-none:` outside index.ts). */
+  counts?: boolean;
 }
 
 export interface FileAnalysis {
@@ -412,7 +401,7 @@ export const relTo = (root: string, abs: string): string => toPosix(path.relativ
 
 export const isInside = (target: string, dir: string): boolean => target === dir || target.startsWith(dir + path.sep);
 
-const splitLines = (text: string): string[] => text.split(/\r?\n/);
+export const splitLines = (text: string): string[] => text.split(/\r?\n/);
 
 export function listFiles(dir: string): string[] {
   const out: string[] = [];
@@ -443,7 +432,7 @@ export function pad(s: string, n: number): string {
   return s.length >= n ? s : s + ' '.repeat(n - s.length);
 }
 
-function parseIdList(s: string): { ids: string[]; rest: string } {
+export function parseIdList(s: string): { ids: string[]; rest: string } {
   const m = ID_LIST_RE.exec(s.trim());
   if (!m) return { ids: [], rest: s.trim() };
   return { ids: (m[1] ?? '').split(/\s*,\s*/), rest: (m[2] ?? '').trim() };
@@ -525,20 +514,6 @@ function parseSections(lines: string[], start: number): Section[] {
     }
   }
   close(lines.length);
-  return out;
-}
-
-function tsBlocks(lines: string[], start: number, end: number): { code: string; line: number }[] {
-  const out: { code: string; line: number }[] = [];
-  for (let i = start; i < end; i++) {
-    if (/^\s*```\s*(ts|typescript)\b/.test(lines[i] ?? '')) {
-      const body: string[] = [];
-      let j = i + 1;
-      while (j < end && !/^\s*```\s*$/.test(lines[j] ?? '')) body.push(lines[j++] ?? '');
-      out.push({ code: body.join('\n'), line: i + 2 });
-      i = j;
-    }
-  }
   return out;
 }
 
@@ -661,61 +636,29 @@ function nodePartHashes(lines: string[], sections: Section[], contractHash: stri
   return { requirements, sections: { contract: contractHash, vectors: sha256(normaliseText(vectors)), other: sha256(normaliseText(other)) } };
 }
 
-function collectBindingNames(name: ts.BindingName, out: string[]): void {
-  if (ts.isIdentifier(name)) out.push(name.text);
-  else for (const el of name.elements) if (!ts.isOmittedExpression(el)) collectBindingNames(el.name, out);
-}
-
-/** Names declared at top level of the contract's ```ts blocks. */
-export function contractNamesOf(code: string): { names: string[]; errors: string[] } {
-  const errors: string[] = [];
-  const diags = ts.transpileModule(code, {
-    reportDiagnostics: true,
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-  }).diagnostics ?? [];
-  for (const d of diags) {
-    if (d.category === ts.DiagnosticCategory.Error) errors.push(ts.flattenDiagnosticMessageText(d.messageText, '\n'));
-  }
-  const sf = ts.createSourceFile('contract.ts', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const names: string[] = [];
-  for (const st of sf.statements) {
-    const mods = ts.canHaveModifiers(st) ? (ts.getModifiers(st) ?? []) : [];
-    const isDefault = mods.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
-    if (ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) {
-      if (isDefault) names.push('default');
-      else if (st.name) names.push(st.name.text);
-    } else if (ts.isInterfaceDeclaration(st) || ts.isTypeAliasDeclaration(st) || ts.isEnumDeclaration(st)) {
-      names.push(isDefault ? 'default' : st.name.text);
-    } else if (ts.isModuleDeclaration(st)) {
-      if (ts.isIdentifier(st.name)) names.push(st.name.text);
-    } else if (ts.isVariableStatement(st)) {
-      for (const d of st.declarationList.declarations) collectBindingNames(d.name, names);
-    } else if (ts.isExportDeclaration(st)) {
-      if (st.exportClause && ts.isNamedExports(st.exportClause)) {
-        for (const el of st.exportClause.elements) names.push(el.name.text);
-      } else if (st.exportClause && ts.isNamespaceExport(st.exportClause)) {
-        names.push(st.exportClause.name.text);
-      } else {
-        errors.push('`export *` cannot be used in a contract (names must be listed)');
-      }
-    } else if (ts.isExportAssignment(st)) {
-      names.push('default');
-    } else if (ts.isImportDeclaration(st)) {
-      // imports of dependency types are not part of the exported surface
-    } else {
-      errors.push(`unsupported statement in contract: ${st.getText(sf).split('\n')[0] ?? ''}`);
-    }
-  }
-  return { names: [...new Set(names)].sort(cmp), errors };
+/**
+ * The node fields filled from target keys, kept while code and tests still read them by name:
+ * ts `randomness`, tla `models`, `checked-only` and `diagram`. TEMPORARY (stage 2 removes them).
+ */
+function compatKeys(keys: ReadonlyMap<string, unknown>): Pick<BehaviourNode, 'randomness' | 'models' | 'checkedOnly' | 'diagram'> {
+  const list = (k: string): string[] => {
+    const v = keys.get(k);
+    return Array.isArray(v) ? v.map(String) : [];
+  };
+  const d = keys.get('diagram');
+  const diagram = isPlainObject(d) && typeof d['history'] === 'string' && Array.isArray(d['processes']) && (typeof d['flowFromLabel'] === 'string' || d['flowFromLabel'] === null)
+    ? { history: d['history'], processes: d['processes'].map(String), flowFromLabel: d['flowFromLabel'] }
+    : { history: 'history', processes: [], flowFromLabel: null };
+  return { randomness: keys.get('randomness') === true, models: list('models'), checkedOnly: list('checked-only'), diagram };
 }
 
 /** Whether constraint `c` applies to unit `id`: in its scope, and the unit's target among its targets. */
-export function inScope(c: ConstraintNode, id: string, target: TargetName): boolean {
+export function inScope(c: ConstraintNode, id: string, target: string): boolean {
   return (c.scope === 'all' || c.scope.includes(id)) && c.targets.includes(target);
 }
 
 /** The target of unit `id` (its node's, or ts for a unit without a node). */
-export const unitTarget = (spec: Spec, id: string): TargetName => spec.nodes.get(id)?.target ?? DEFAULT_TARGET;
+export const unitTarget = (spec: Spec, id: string): string => spec.nodes.get(id)?.target ?? spec.defaultTarget ?? '';
 
 /**
  * A frontmatter flow mapping, `{ key: value, key: [a, b] }`: values are single words, quoted
@@ -763,17 +706,12 @@ export function parseFlowMapping(s: string): { map: Map<string, string | string[
   return { map };
 }
 
-/** The number of capture groups of a regular expression source, or why it does not compile. */
-function regexGroups(src: string): number | string {
-  try {
-    return (new RegExp(`${src}|`).exec('')?.length ?? 1) - 1;
-  } catch (e) {
-    return e instanceof Error ? e.message : String(e);
-  }
-}
-
 export function loadSpec(root: string): Spec {
   const errors: Issue[] = [];
+  const project: ProjectTargets = loadProjectTargets(root);
+  const tlist = project.list;
+  const names = tlist.map((t) => t.name);
+  const named = (name: string): Target => targetNamed({ targetList: tlist, defaultTarget: project.defaultTarget }, name);
   const warnings: Issue[] = [];
   const nodes = new Map<string, BehaviourNode>();
   const constraints = new Map<string, ConstraintNode>();
@@ -819,66 +757,34 @@ export function loadSpec(root: string): Spec {
     else if (typeof dep === 'string') errors.push({ file, line: 1, message: "'depends' must be a list, e.g. [a, b]" });
     else depends = dep;
     if (new Set(depends).size !== depends.length) errors.push({ file, line: 1, message: "'depends' lists an id twice" });
-    const rnd = fm.get('randomness');
-    if (rnd !== undefined && rnd !== 'true' && rnd !== 'false') {
-      errors.push({ file, line: 1, message: "'randomness' must be true or false" });
-    }
     const worldV = fm.get('world');
     if (worldV !== undefined && (typeof worldV !== 'string' || !WORLDS.includes(worldV))) {
       errors.push({ file, line: 1, message: `'world' must be closed or open (got ${JSON.stringify(worldV)})` });
     }
     const targetV = fm.get('target');
-    let target: TargetName = DEFAULT_TARGET;
+    let target: string = project.defaultTarget ?? '';
     if (targetV !== undefined) {
-      const t = TARGET_NAMES.find((x) => x === targetV);
-      if (t === undefined) errors.push({ file, line: 1, message: `'target' must be one of ${TARGET_NAMES.join(' | ')} (got ${JSON.stringify(targetV)})` });
+      const t = names.find((x) => x === targetV);
+      if (t === undefined) errors.push({ file, line: 1, message: `'target' must be one of ${names.join(' | ')} (got ${JSON.stringify(targetV)})` });
       else target = t;
-    }
-    const listKey = (key: string): string[] => {
-      const v = fm.get(key);
-      if (v === undefined) return [];
-      if (typeof v === 'string') {
-        errors.push({ file, line: 1, message: `'${key}' must be a list, e.g. [a, b]` });
-        return [];
-      }
-      if (new Set(v).size !== v.length) errors.push({ file, line: 1, message: `'${key}' lists an entry twice` });
-      return v;
-    };
-    const models = listKey('models');
-    const checkedOnly = listKey('checked-only');
-    const diagram = { history: 'history', processes: [] as string[], flowFromLabel: null as string | null };
-    const diagramV = fm.get('diagram');
-    if (diagramV !== undefined) {
-      const r = typeof diagramV === 'string' ? parseFlowMapping(diagramV) : { error: 'must be a mapping, e.g. { history: hist }' };
-      if ('error' in r) errors.push({ file, line: 1, message: `'diagram' ${r.error}` });
-      else {
-        for (const [k, v] of r.map) {
-          if (k === 'history' && typeof v === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) diagram.history = v;
-          else if (k === 'processes' && Array.isArray(v)) diagram.processes = v;
-          else if (k === 'flowFromLabel' && typeof v === 'string') {
-            const groups = regexGroups(v);
-            if (typeof groups === 'string') errors.push({ file, line: 1, message: `'diagram' flowFromLabel is not a valid regular expression: ${groups}` });
-            else if (groups !== 1) errors.push({ file, line: 1, message: `'diagram' flowFromLabel must have exactly one capture group, the flow (it has ${groups})` });
-            else diagram.flowFromLabel = v;
-          } else if (k === 'flowFromLabel') errors.push({ file, line: 1, message: `'diagram' flowFromLabel must be a quoted regular expression (got ${JSON.stringify(v)})` });
-          else if (k === 'history') errors.push({ file, line: 1, message: `'diagram' history must be a TLA+ variable name (got ${JSON.stringify(v)})` });
-          else if (k === 'processes') errors.push({ file, line: 1, message: "'diagram' processes must be a list, e.g. [a, b]" });
-          else errors.push({ file, line: 1, message: `'diagram' has unknown key '${k}' (expected history, processes, flowFromLabel)` });
-        }
+    } else if (project.defaultTarget === null) errors.push({ file, line: 1, message: `no 'target', and spec/config.json names no "defaultTarget"` });
+    // The keys each target reads from a node's frontmatter (every node's: a key on a node of
+    // another target is still read, then refused).
+    const keys = new Map<string, unknown>();
+    for (const t of tlist) for (const [k, v] of t.readNodeKeys?.(fm, (message) => errors.push({ file, line: 1, message })) ?? []) keys.set(k, v);
+    const own = named(target);
+    for (const t of tlist) {
+      if (t === own) continue;
+      for (const k of Object.keys(t.nodeKeys ?? {})) {
+        if (fm.has(k) && own.nodeKeys?.[k] === undefined) errors.push({ file, line: 1, message: `'${k}' applies to a node with target: ${t.name} only` });
       }
     }
-    if (target !== 'tla') {
-      for (const k of ['models', 'checked-only', 'diagram']) {
-        if (fm.has(k)) errors.push({ file, line: 1, message: `'${k}' applies to a node with target: tla only` });
-      }
-    }
+    // The contract's names, when the target reads its contract (otherwise it is prose).
     const contract = sections.find((s) => s.name === 'Contract');
     let contractNames: string[] = [];
-    if (contract && target === 'ts') {
-      const blocks = tsBlocks(lines, contract.start, contract.end);
-      if (blocks.length === 0) errors.push({ file, line: contract.line, message: 'Contract has no ```ts block' });
-      const r = contractNamesOf(blocks.map((b) => b.code).join('\n'));
-      for (const e of r.errors) errors.push({ file, line: contract.line, message: `Contract: ${e}` });
+    if (contract && own.contract) {
+      const r = own.contract({ text: contract.text, line: contract.line });
+      for (const e of r.errors) errors.push({ file, line: contract.line, message: e });
       contractNames = r.names;
     }
     const reqSec = sections.find((s) => s.name === 'Requirements');
@@ -903,12 +809,10 @@ export function loadSpec(root: string): Spec {
       sectionHashes: parts.sections,
       contractLine: contract?.line ?? 1,
       contractNames,
-      randomness: rnd === 'true',
       world: worldV === 'open' ? 'open' : 'closed',
       target,
-      models,
-      checkedOnly,
-      diagram,
+      keys,
+      ...compatKeys(keys),
     };
     if (!d.dup) nodes.set(d.id, node);
   }
@@ -922,14 +826,15 @@ export function loadSpec(root: string): Spec {
       if (sc !== 'all') errors.push({ file: d.file, line: 1, message: "'scope' must be 'all' or a list of node ids" });
     } else scope = sc;
     const tv = d.fm.get('targets');
-    let targets: TargetName[] = [DEFAULT_TARGET];
+    let targets: string[] = project.defaultTarget !== null ? [project.defaultTarget] : [];
+    if (tv === undefined && project.defaultTarget === null) errors.push({ file: d.file, line: 1, message: `no 'targets', and spec/config.json names no "defaultTarget"` });
     if (tv !== undefined) {
-      if (typeof tv === 'string' || tv.length === 0) errors.push({ file: d.file, line: 1, message: `'targets' must be a non-empty list of ${TARGET_NAMES.join(', ')}, e.g. [ts]` });
+      if (typeof tv === 'string' || tv.length === 0) errors.push({ file: d.file, line: 1, message: `'targets' must be a non-empty list of ${names.join(', ')}, e.g. [${project.defaultTarget ?? names[0] ?? ''}]` });
       else {
         targets = [];
         for (const t of tv) {
-          const known = TARGET_NAMES.find((x) => x === t);
-          if (known === undefined) errors.push({ file: d.file, line: 1, message: `'targets' names unknown target '${t}' (expected ${TARGET_NAMES.join(', ')})` });
+          const known = names.find((x) => x === t);
+          if (known === undefined) errors.push({ file: d.file, line: 1, message: `'targets' names unknown target '${t}' (expected ${names.join(', ')})` });
           else if (!targets.includes(known)) targets.push(known);
         }
       }
@@ -955,28 +860,24 @@ export function loadSpec(root: string): Spec {
     }
   }
 
-  // depends / scope references
+  // depends / scope references, and the targets' checks of their keys.
+  const spec0 = { root, nodes, constraints, requirements, targetList: tlist, defaultTarget: project.defaultTarget } as unknown as Spec; // narrow: validateNode reads nodes, constraints and requirements only
   for (const n of nodes.values()) {
     for (const d of n.depends) {
       const dn = nodes.get(d);
       if (!dn) {
         const what = constraints.has(d) ? 'a constraint, not a behaviour node' : 'unknown';
         errors.push({ file: n.file, line: 1, message: `depends on '${d}', which is ${what}` });
-      } else if (n.target === 'tla' && dn.target !== 'tla') {
-        errors.push({ file: n.file, line: 1, message: `depends on '${d}', a ${dn.target} unit: a tla unit may depend on tla units only (a model and code are linked through the spec)` });
-      } else if (n.target !== 'tla' && dn.target === 'tla') {
-        errors.push({ file: n.file, line: 1, message: `depends on '${d}', a tla unit: a ${n.target} unit may not depend on a model (they are linked through the spec)` });
+      } else if (dn.target !== n.target) {
+        // Across targets: the dependant's target decides, then the dependency's; neither says: refused.
+        const asked = [named(n.target), named(dn.target)].filter((t) => t.dependencyError !== undefined);
+        const why = asked.length === 0
+          ? `depends on '${d}', a ${dn.target} unit: a ${n.target} unit may depend on ${n.target} units only`
+          : asked.map((t) => t.dependencyError?.(n, dn) ?? null).find((x) => x !== null) ?? null;
+        if (why !== null) errors.push({ file: n.file, line: 1, message: why });
       }
     }
-    for (const m of n.models) {
-      const mn = nodes.get(m);
-      if (!mn) errors.push({ file: n.file, line: 1, message: `'models' names '${m}', which is not a behaviour node` });
-      else if (mn.target === 'tla') errors.push({ file: n.file, line: 1, message: `'models' names '${m}', a tla unit: a model abstracts the behaviour of code units` });
-    }
-    const own = new Set(n.requirements.map((r) => r.id));
-    for (const x of n.checkedOnly) {
-      if (!own.has(x)) errors.push({ file: n.file, line: 1, message: `'checked-only' names '${x}', which is not a requirement of this node` });
-    }
+    for (const t of tlist) t.validateNode?.(n, spec0, (message) => errors.push({ file: n.file, line: 1, message }));
   }
   for (const c of constraints.values()) {
     if (c.scope !== 'all') {
@@ -1166,8 +1067,11 @@ export function loadSpec(root: string): Spec {
       if (!sources.has(repo)) errors.push({ file: u.file, line: 1, message: `'source' names repository '${repo}', which is not listed in spec/sources.json` });
     }
   }
-  const selective = loadSelective(root, errors);
-  const tla = loadTlaConfig(root, errors);
+  // The project's targets: errors of loading them, after the config's own (loadSelective).
+  const selective = loadSelective(root, errors, project);
+  errors.push(...project.errors);
+  const targetConfig = loadTargetConfigs(root, errors, tlist);
+  const tla = targetConfig.get('tla') as TlaConfig; // narrow: the tla target's loadConfig returns a TlaConfig
 
   for (const dec of decisions.values()) {
     for (const src of dec.sources) {
@@ -1284,7 +1188,7 @@ export function loadSpec(root: string): Spec {
     }
   }
 
-  return { root, nodes, constraints, requirements, decisions, upstream, holes, sources, selective, tla, uncovered, errors, warnings, notes, order, units };
+  return { root, nodes, constraints, requirements, decisions, upstream, holes, sources, selective, targetList: tlist, defaultTarget: project.defaultTarget, targetConfig, tla, uncovered, errors, warnings, notes, order, units };
 }
 
 const SOURCE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -1343,7 +1247,7 @@ export function loadSources(root: string, errors: Issue[]): Map<string, Upstream
 }
 
 /** Thresholds from spec/config.json (`{ "selective": { ... } }`) over the defaults. */
-export function loadSelective(root: string, errors: Issue[]): SelectiveThresholds {
+export function loadSelective(root: string, errors: Issue[], project: ProjectTargets = loadProjectTargets(root)): SelectiveThresholds {
   const file = 'spec/config.json';
   const r = readJsonFile(root, file, errors);
   const out: SelectiveThresholds = { ...DEFAULT_SELECTIVE };
@@ -1353,7 +1257,9 @@ export function loadSelective(root: string, errors: Issue[]): SelectiveThreshold
     errors.push({ file, line: 0, message: 'must be an object: { "selective": { ... } }' });
     return out;
   }
-  for (const k of Object.keys(v)) if (k !== 'selective' && k !== 'tla') errors.push({ file, line: 0, message: `unknown key '${k}' (expected selective, tla)` });
+  // The keys of a project that declares its targets: also targets and defaultTarget; settings go under a target's name.
+  const keys = ['selective', ...(project.declared ? ['targets', 'defaultTarget'] : []), ...project.list.filter((t) => t.loadConfig !== undefined).map((t) => t.name)];
+  for (const k of Object.keys(v)) if (!keys.includes(k) && !(k === 'defaultTarget' && !project.declared)) errors.push({ file, line: 0, message: `unknown key '${k}' (expected ${keys.join(', ')})` });
   const sel = v['selective'];
   if (sel === undefined) return out;
   if (!isPlainObject(sel)) {
@@ -1374,6 +1280,25 @@ export function loadSelective(root: string, errors: Issue[]): SelectiveThreshold
   }
   if (out.warnPatches > out.maxPatches) errors.push({ file, line: 0, message: `selective.warnPatches (${out.warnPatches}) is above selective.maxPatches (${out.maxPatches})` });
   if (out.warnChanged > out.maxChanged) errors.push({ file, line: 0, message: `selective.warnChanged (${out.warnChanged}) is above selective.maxChanged (${out.maxChanged})` });
+  return out;
+}
+
+/** Each target's settings: its loadConfig of spec/config.json under its name (JSON errors are loadSelective's to report). */
+function loadTargetConfigs(root: string, errors: Issue[], tlist: readonly Target[]): Map<string, unknown> {
+  const file = 'spec/config.json';
+  let v: unknown;
+  try {
+    v = fs.existsSync(path.join(root, file)) ? JSON.parse(fs.readFileSync(path.join(root, file), 'utf8')) : undefined;
+  } catch {
+    v = undefined;
+  }
+  const out = new Map<string, unknown>();
+  for (const t of tlist) {
+    if (t.loadConfig === undefined) continue;
+    const r = t.loadConfig(isPlainObject(v) ? v[t.name] : undefined, root);
+    for (const message of r.errors) errors.push({ file, line: 0, message });
+    out.set(t.name, r.config);
+  }
   return out;
 }
 
@@ -1432,13 +1357,10 @@ export const EVIDENCE_FILES = ['mutation.json', 'compare.json'];
 /** Files of gen/<id>/ that are records written by the tool, not code: never hashed into a lock. */
 export const UNIT_RECORDS = ['lock.json', 'redfirst.json', 'recheck.json', ...EVIDENCE_FILES];
 
-/** Directories of gen/<id>/ that hold evidence the tool writes (a TLA+ unit's counterexample traces and their diagrams). */
-export const EVIDENCE_DIRS = ['traces'];
+/** A unit-relative path that is a record or evidence written by the tool (a target's evidence directory), not code: never hashed into a lock. */
+export const isUnitRecord = (rel: string): boolean => UNIT_RECORDS.includes(rel) || evidenceDirs().some((d) => rel.startsWith(`${d}/`));
 
-/** A unit-relative path that is a record or evidence written by the tool, not code: never hashed into a lock. */
-export const isUnitRecord = (rel: string): boolean => UNIT_RECORDS.includes(rel) || EVIDENCE_DIRS.some((d) => rel.startsWith(`${d}/`));
-
-/** Unit files (absolute) keyed by unit-relative posix path, the records (lock.json, redfirst.json, recheck.json, mutation.json, compare.json, traces/) excluded. */
+/** Unit files (absolute) keyed by unit-relative posix path, the records (lock.json, redfirst.json, recheck.json, mutation.json, compare.json, the targets' evidence directories) excluded. */
 export function unitFiles(root: string, id: string): Map<string, string> {
   const dir = unitDirOf(root, id);
   const out = new Map<string, string>();
@@ -1614,15 +1536,6 @@ export function changedMutationGate(spec: Spec, id: string, prev: Lock): { refus
   return { lines, warnings: [] };
 }
 
-/** The nearest node_modules directory at or above `root`, or null. */
-export function findNodeModules(root: string): string | null {
-  for (let d = path.resolve(root); ; d = path.dirname(d)) {
-    const nm = path.join(d, 'node_modules');
-    if (fs.existsSync(nm) && fs.statSync(nm).isDirectory()) return nm;
-    if (path.dirname(d) === d) return null;
-  }
-}
-
 /** The unit and the units it depends on, transitively (build order of the project). */
 export function unitClosure(spec: Spec, id: string): string[] {
   const need = new Set<string>([id]);
@@ -1640,8 +1553,9 @@ export function unitClosure(spec: Spec, id: string): string[] {
 
 /**
  * Copy what a unit's tests need into `dest` (a directory outside the project): gen/<u>/ of the
- * unit and of the units it depends on transitively (records excluded), the project's
- * package.json and tsconfig.json, and a link to node_modules (never copied). `override`
+ * unit and of the units it depends on transitively (records excluded), and what the unit's
+ * target lays out besides (its tree capability; ts: package.json, tsconfig.json, a link to
+ * node_modules, never copied). `override`
  * replaces the unit's implementation files or its check files (unit-relative path → content)
  * wholesale: used to pair one generation's code with another generation's checks.
  */
@@ -1662,16 +1576,7 @@ export function copyUnitTree(spec: Spec, id: string, dest: string, override: { i
       fs.writeFileSync(p, data);
     }
   }
-  for (const f of ['package.json', 'tsconfig.json']) if (fs.existsSync(path.join(root, f))) fs.copyFileSync(path.join(root, f), path.join(dest, f));
-  const nm = findNodeModules(root);
-  if (nm !== null && !fs.existsSync(path.join(dest, 'node_modules'))) fs.symlinkSync(nm, path.join(dest, 'node_modules'), 'dir');
-}
-
-/** The unit's test files (check/**\/*.test.ts) as paths relative to a tree laid out like the project. */
-export function testFilesOf(treeRoot: string, id: string): string[] {
-  return listFiles(path.join(treeRoot, 'gen', id, 'check'))
-    .filter((f) => f.endsWith('.test.ts'))
-    .map((f) => relTo(treeRoot, f));
+  targetOf(spec, id).tree?.prepare(root, dest);
 }
 
 function isStringRecord(v: unknown): v is Record<string, string> {
@@ -1867,334 +1772,32 @@ export function unitStatus(spec: Spec, node: BehaviourNode): UnitStatus {
   return res;
 }
 
-// ---------------------------------------------------------------------------
-// Source analysis
-
-function dottedName(n: ts.Expression): string | null {
-  if (ts.isIdentifier(n)) return n.text;
-  if (ts.isPropertyAccessExpression(n)) {
-    const l = dottedName(n.expression);
-    return l === null ? null : `${l}.${n.name.text}`;
-  }
-  if (ts.isElementAccessExpression(n) && ts.isStringLiteralLike(n.argumentExpression)) {
-    const l = dottedName(n.expression);
-    return l === null ? null : `${l}.${n.argumentExpression.text}`;
-  }
-  if (ts.isParenthesizedExpression(n)) return dottedName(n.expression);
-  return null;
-}
-
-function leftmostIdentifier(n: ts.Expression): string | null {
-  let cur: ts.Expression = n;
-  while (ts.isPropertyAccessExpression(cur) || ts.isElementAccessExpression(cur) || ts.isParenthesizedExpression(cur)) {
-    cur = cur.expression;
-  }
-  return ts.isIdentifier(cur) ? cur.text : null;
-}
-
-/** Identifier used as a property/member name rather than a reference. */
-function isNamePosition(id: ts.Identifier): boolean {
-  const p = id.parent;
-  if (ts.isPropertyAccessExpression(p)) return p.name === id;
-  if (ts.isQualifiedName(p)) return p.right === id;
-  if (
-    ts.isPropertyAssignment(p) ||
-    ts.isPropertyDeclaration(p) ||
-    ts.isPropertySignature(p) ||
-    ts.isMethodDeclaration(p) ||
-    ts.isMethodSignature(p) ||
-    ts.isGetAccessorDeclaration(p) ||
-    ts.isSetAccessorDeclaration(p) ||
-    ts.isEnumMember(p)
-  ) {
-    return p.name === id;
-  }
-  return false;
-}
-
-/** Identifier is only in a type position (cannot produce a runtime effect). */
-function isTypeOnly(id: ts.Node): boolean {
-  let cur: ts.Node = id;
-  while (cur.parent && !ts.isStatement(cur.parent)) {
-    const p: ts.Node = cur.parent;
-    if (ts.isExpressionWithTypeArguments(p) && ts.isHeritageClause(p.parent) && p.parent.token === ts.SyntaxKind.ExtendsKeyword) {
-      const owner = p.parent.parent;
-      if (ts.isClassDeclaration(owner) || ts.isClassExpression(owner)) return false;
-    }
-    if (ts.isTypeNode(p)) return true;
-    cur = p;
-  }
-  return ts.isTypeAliasDeclaration(cur.parent ?? cur) || ts.isInterfaceDeclaration(cur.parent ?? cur);
-}
-
-function testCallKind(call: ts.CallExpression): Citation['kind'] | null {
-  const c = call.expression;
-  if (ts.isIdentifier(c)) {
-    if (c.text === 'test' || c.text === 'it') return 'test';
-    if (c.text === 'describe' || c.text === 'suite') return 'suite';
-    return null;
-  }
-  if (ts.isPropertyAccessExpression(c)) {
-    const name = c.name.text;
-    const obj = c.expression;
-    if (ts.isIdentifier(obj) && ['test', 'it', 'describe', 'suite'].includes(obj.text)) {
-      const isSuite = obj.text === 'describe' || obj.text === 'suite';
-      if (name === 'skip' || name === 'todo') return isSuite ? 'suite' : 'skipped-test';
-      if (name === 'only') return isSuite ? 'suite' : 'test';
-      return null;
-    }
-    if ((name === 'test' || name === 'it') && call.arguments.length >= 2) return 'test';
-    if ((name === 'describe' || name === 'suite') && call.arguments.length >= 2) return 'suite';
-  }
-  return null;
-}
-
-function hasSkipOption(call: ts.CallExpression): boolean {
-  for (const a of call.arguments) {
-    if (!ts.isObjectLiteralExpression(a)) continue;
-    for (const p of a.properties) {
-      if (!ts.isPropertyAssignment(p) && !ts.isShorthandPropertyAssignment(p)) continue;
-      const n = p.name && ts.isIdentifier(p.name) ? p.name.text : '';
-      if (n !== 'skip' && n !== 'todo') continue;
-      if (ts.isPropertyAssignment(p) && p.initializer.kind === ts.SyntaxKind.FalseKeyword) continue;
-      return true;
-    }
-  }
-  return false;
-}
-
-export function analyzeFile(abs: string, rel: string, inCheck: boolean, opts: { detScan: boolean; randomness: boolean }): FileAnalysis {
-  const text = fs.readFileSync(abs, 'utf8');
-  const lines = splitLines(text);
-  const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const isTest = inCheck && abs.endsWith('.test.ts');
-  const fa: FileAnalysis = { abs, rel, inCheck, isTest, imports: [], findings: [], citations: [], warnings: [] };
-  const lineOf = (n: ts.Node): number => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
-  const seen = new Set<string>();
-  const find = (req: string, line: number, message: string): void => {
-    const k = `${req}\0${line}\0${message}`;
-    if (seen.has(k)) return;
-    seen.add(k);
-    fa.findings.push({ req, line, message });
-  };
-  const hasNarrow = (line: number): boolean => NARROW_RE.test(lines[line - 1] ?? '');
-  const cryptoLocals = new Set<string>(['crypto']);
-  const checkRandom = opts.detScan && !opts.randomness;
-  const isCryptoModule = (s: string): boolean => s === 'node:crypto' || s === 'crypto';
-
-  // Pre-pass: crypto imports.
-  for (const st of sf.statements) {
-    if (ts.isImportDeclaration(st) && ts.isStringLiteral(st.moduleSpecifier) && isCryptoModule(st.moduleSpecifier.text)) {
-      const cl = st.importClause;
-      if (cl?.name) cryptoLocals.add(cl.name.text);
-      const nb = cl?.namedBindings;
-      if (nb && ts.isNamespaceImport(nb)) cryptoLocals.add(nb.name.text);
-      if (nb && ts.isNamedImports(nb) && checkRandom) {
-        for (const el of nb.elements) {
-          const imported = (el.propertyName ?? el.name).text;
-          if (RANDOM_RE.test(imported)) {
-            find('DET-2', lineOf(el), `imports ${imported} from node:crypto, but the node does not declare randomness: true`);
-          }
-        }
-      }
-    }
-    if (ts.isExportDeclaration(st) && st.moduleSpecifier && ts.isStringLiteral(st.moduleSpecifier) && isCryptoModule(st.moduleSpecifier.text) && checkRandom) {
-      const ec = st.exportClause;
-      if (!ec) find('DET-2', lineOf(st), 're-exports all of node:crypto (includes random functions)');
-      else if (ts.isNamedExports(ec)) {
-        for (const el of ec.elements) {
-          const n = (el.propertyName ?? el.name).text;
-          if (RANDOM_RE.test(n)) find('DET-2', lineOf(el), `re-exports ${n} from node:crypto`);
-        }
-      }
-    }
-  }
-
-  const moduleText = (e: ts.Node | undefined): string | null =>
-    e !== undefined && ts.isStringLiteralLike(e) ? e.text : null;
-
-  const visit = (n: ts.Node): void => {
-    // Imports
-    if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier) {
-      fa.imports.push({ spec: moduleText(n.moduleSpecifier), line: lineOf(n) });
-    } else if (ts.isImportEqualsDeclaration(n) && ts.isExternalModuleReference(n.moduleReference)) {
-      fa.imports.push({ spec: moduleText(n.moduleReference.expression), line: lineOf(n) });
-    } else if (ts.isImportTypeNode(n)) {
-      const a = n.argument;
-      fa.imports.push({ spec: ts.isLiteralTypeNode(a) ? moduleText(a.literal) : null, line: lineOf(n) });
-    } else if (ts.isCallExpression(n)) {
-      const isImport = n.expression.kind === ts.SyntaxKind.ImportKeyword;
-      const isRequire = ts.isIdentifier(n.expression) && n.expression.text === 'require' && n.arguments.length === 1;
-      if (isImport || isRequire) {
-        const spec = moduleText(n.arguments[0]);
-        fa.imports.push({ spec, line: lineOf(n) });
-        if (checkRandom && spec !== null && isCryptoModule(spec)) {
-          find('DET-2', lineOf(n), 'dynamic import of node:crypto (random use cannot be ruled out)');
-        }
-      }
-      // Test names
-      if (isTest) {
-        let kind = testCallKind(n);
-        if (kind !== null) {
-          if (kind === 'test' && hasSkipOption(n)) kind = 'skipped-test';
-          const a0 = n.arguments[0];
-          let name: string | null = null;
-          const template = a0 !== undefined && ts.isTemplateExpression(a0);
-          if (a0 && ts.isStringLiteralLike(a0)) name = a0.text;
-          else if (a0 && ts.isTemplateExpression(a0)) name = a0.head.text;
-          const line = lineOf(n);
-          if (name === null) {
-            if (kind === 'test') fa.warnings.push({ line, message: 'test name is not a string literal; it cannot be traced' });
-          } else {
-            const m = TEST_NAME_IDS_RE.exec(name);
-            const ids = m ? (m[1] ?? '').split(', ') : [];
-            fa.citations.push({ kind, ids, line, name, note: '', ...(template ? { template: true } : {}) });
-            if (ids.length === 0 && kind === 'test') {
-              fa.warnings.push({ line, message: `test name does not start with a requirement ID: '${name}'` });
-            }
-          }
-        }
-      }
-    }
-    // TS-3
-    if (n.kind === ts.SyntaxKind.AnyKeyword) find('TS-3', lineOf(n), '`any` type');
-    if (ts.isAsExpression(n) || ts.isTypeAssertionExpression(n)) {
-      const t = n.type;
-      const isConst = ts.isTypeReferenceNode(t) && ts.isIdentifier(t.typeName) && t.typeName.text === 'const';
-      if (!isConst) {
-        const tl = lineOf(t);
-        const el = lineOf(n);
-        if (!(hasNarrow(tl) || hasNarrow(tl - 1) || hasNarrow(el) || hasNarrow(el - 1))) {
-          find('TS-3', tl, `cast \`${ts.isAsExpression(n) ? 'as ' : '<'}${t.getText(sf)}${ts.isAsExpression(n) ? '' : '>'}\` without a // narrow: comment`);
-        }
-      }
-    }
-    // DET-1
-    if (opts.detScan) {
-      if (ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)) {
-        const d = dottedName(n);
-        if (d !== null) {
-          const norm = d.replace(GLOBAL_OBJECTS, '');
-          if (norm === 'Math.random' || norm === 'process.hrtime') find('DET-1', lineOf(n), `references ${norm}`);
-          else if (norm !== d && (norm === 'Date' || norm === 'performance')) find('DET-1', lineOf(n), `references ${norm}`);
-        }
-      }
-      if (ts.isIdentifier(n) && (n.text === 'Date' || n.text === 'performance') && !isNamePosition(n) && !isTypeOnly(n)) {
-        find('DET-1', lineOf(n), `references ${n.text}`);
-      }
-    }
-    // DET-2
-    if (checkRandom && ts.isPropertyAccessExpression(n) && RANDOM_RE.test(n.name.text)) {
-      const left = leftmostIdentifier(n.expression);
-      if (left !== null && cryptoLocals.has(left)) {
-        find('DET-2', lineOf(n), `calls crypto ${n.name.text}, but the node does not declare randomness: true`);
-      }
-    }
-    ts.forEachChild(n, visit);
-  };
-  visit(sf);
-
-  // Comments: req, req-none, ts directives.
-  lines.forEach((l, i) => {
-    const line = i + 1;
-    if (TS_DIRECTIVE_RE.test(l)) find('TS-1', line, 'type-check suppression directive (@ts-ignore/@ts-expect-error/@ts-nocheck)');
-    const none = /\/\/\s*req-none:\s*(.*)$/.exec(l);
-    if (none) {
-      const { ids, rest } = parseIdList(none[1] ?? '');
-      const reason = rest.replace(/^[\s—–:-]+/, '').trim();
-      if (ids.length === 0) find('TRACE-3', line, `malformed // req-none: comment: ${l.trim()}`);
-      else if (reason === '') find('TRACE-2', line, `// req-none: ${ids.join(', ')} has no reason (expected '— <why>')`);
-      if (ids.length > 0) fa.citations.push({ kind: 'req-none', ids, line, name: '', note: reason });
-      return;
-    }
-    const req = /\/\/\s*req:\s*(.*)$/.exec(l);
-    if (req) {
-      const { ids } = parseIdList(req[1] ?? '');
-      if (ids.length === 0) find('TRACE-3', line, `malformed // req: comment: ${l.trim()}`);
-      else fa.citations.push({ kind: 'req', ids, line, name: '', note: '' });
-    }
-  });
-  fa.citations.sort((a, b) => a.line - b.line);
-  return fa;
-}
-
 /** The citations (and, with detScan, the findings) of a unit's files, read the way its target reads them. */
 export function analyzeUnit(spec: Spec, id: string, detScan: boolean): FileAnalysis[] {
-  return targetOf(spec, id).analyze(spec, id, detScan);
+  return targetOf(spec, id).analyze(unitView(spec, id), { scan: detScan });
 }
 
-/** analyzeUnit for a ts unit: every .ts file of gen/<id>/. */
-export function analyzeTsUnit(spec: Spec, id: string, detScan: boolean): FileAnalysis[] {
-  const node = spec.nodes.get(id);
-  const dir = unitDirOf(spec.root, id);
-  const checkDir = path.join(dir, 'check');
-  const out: FileAnalysis[] = [];
-  for (const abs of unitFiles(spec.root, id).values()) {
-    if (!abs.endsWith('.ts')) continue;
-    const inCheck = isInside(abs, checkDir);
-    out.push(analyzeFile(abs, relTo(spec.root, abs), inCheck, { detScan: detScan && !inCheck, randomness: node?.randomness ?? false }));
-  }
-  return out;
+/** A failing top-level test of a TAP run: its name, file (root-relative) and the IDs it and its failing subtests cite. */
+export interface FailingTest {
+  name: string;
+  file: string;
+  ids: string[];
 }
 
-// ---------------------------------------------------------------------------
-// Typecheck
-
-interface TypecheckResult {
-  program: ts.Program;
-  diags: { file: string | null; line: number; code: number; message: string }[];
-  configProblems: { req: string; message: string }[];
+/**
+ * A failing top-level test, classified: an ASSERTION failure (what failed is a node
+ * `AssertionError`, code `ERR_ASSERTION`, itself or in every failing subtest) or ERRORED
+ * (anything else: another thrown error, a timeout, a cancellation, a hook, a file that does not
+ * load). `error` is the first line of the first non-assertion error, at most 200 characters
+ * ('' for an assertion failure).
+ */
+export interface ClassifiedFailure extends FailingTest {
+  assertion: boolean;
+  error: string;
 }
 
-function typecheck(root: string, files: string[]): TypecheckResult {
-  const configProblems: { req: string; message: string }[] = [];
-  const configPath = path.join(root, 'tsconfig.json');
-  let options: ts.CompilerOptions = {
-    strict: true,
-    noUncheckedIndexedAccess: true,
-    exactOptionalPropertyTypes: true,
-    erasableSyntaxOnly: true,
-    verbatimModuleSyntax: true,
-    allowImportingTsExtensions: true,
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    target: ts.ScriptTarget.ES2023,
-    types: ['node'],
-    skipLibCheck: true,
-  };
-  if (!fs.existsSync(configPath)) {
-    configProblems.push({ req: 'TS-1', message: 'no tsconfig.json at the repository root' });
-  } else {
-    const cfg = ts.readConfigFile(configPath, (p) => ts.sys.readFile(p));
-    if (cfg.error) {
-      configProblems.push({ req: 'TS-1', message: `tsconfig.json: ${ts.flattenDiagnosticMessageText(cfg.error.messageText, '\n')}` });
-    } else {
-      const parsed = ts.parseJsonConfigFileContent(cfg.config, ts.sys, root, undefined, configPath);
-      for (const e of parsed.errors) {
-        if (e.code === 18003) continue; // "No inputs were found" — we supply root files ourselves
-        configProblems.push({ req: 'TS-1', message: `tsconfig.json: ${ts.flattenDiagnosticMessageText(e.messageText, '\n')}` });
-      }
-      options = parsed.options;
-    }
-  }
-  for (const k of ['strict', 'noUncheckedIndexedAccess', 'exactOptionalPropertyTypes'] as const) {
-    if (options[k] !== true) configProblems.push({ req: 'TS-1', message: `tsconfig.json does not enable ${k}` });
-  }
-  if (options.erasableSyntaxOnly !== true) configProblems.push({ req: 'TS-2', message: 'tsconfig.json does not enable erasableSyntaxOnly' });
-  const program = ts.createProgram({ rootNames: files, options: { ...options, noEmit: true } });
-  const diags: TypecheckResult['diags'] = [];
-  for (const d of ts.getPreEmitDiagnostics(program)) {
-    if (d.category !== ts.DiagnosticCategory.Error) continue;
-    const message = ts.flattenDiagnosticMessageText(d.messageText, '\n');
-    if (d.file) {
-      const line = d.start === undefined ? 1 : d.file.getLineAndCharacterOfPosition(d.start).line + 1;
-      diags.push({ file: path.resolve(d.file.fileName), line, code: d.code, message: `TS${d.code}: ${message}` });
-    } else {
-      diags.push({ file: null, line: 0, code: d.code, message: `TS${d.code}: ${message}` });
-    }
-  }
-  return { program, diags, configProblems };
-}
+/** The first line of a message, at most `n` characters. */
+const messageLine = (s: string, n = 200): string => firstLine((s.split('\n')[0] ?? '').trim(), n);
 
 // ---------------------------------------------------------------------------
 // Check
@@ -2395,206 +1998,148 @@ export function runSupervisedBatch(jobs: BatchJob[], concurrency: number): Batch
   return jobs.map(() => ({ status: null, timedOut: false, output: '', error: why, ms: 0 }));
 }
 
-export function runTests(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS): TestRun {
-  const files = [...unitFiles(root, id).entries()]
-    .filter(([rel]) => rel.startsWith('check/') && rel.endsWith('.test.ts'))
-    .map(([, abs]) => relTo(root, abs));
-  if (files.length === 0) return { ok: false, files, tests: 0, pass: 0, fail: 0, output: '', message: 'no check/*.test.ts files' };
-  const r = runSupervised(root, ['--test', '--test-reporter=tap', ...files], timeoutMs);
-  const output = r.output;
-  const num = (k: string): number => Number(new RegExp(`^# ${k} (\\d+)$`, 'm').exec(output)?.[1] ?? '0');
-  // A test file that ends before its tests run (process.exit, an early return of the module)
-  // exits 0: the exit status alone would count it as passing. Every declared test must report.
-  const unreported = r.error === '' && r.status !== 124 ? unreportedTests(root, files, output) : [];
-  const ok = r.status === 0 && unreported.length === 0;
-  const tests = num('tests');
-  const pass = num('pass');
-  const fail = num('fail') + num('cancelled');
-  const never = unreported.length > 0
-    ? `; ${plural(unreported.length, 'declared test')} never reported a result (the run ended before ${unreported.length === 1 ? 'it' : 'they'} ran): ${unreported.slice(0, 5).join(', ')}${unreported.length > 5 ? ', …' : ''}`
-    : '';
-  const message = r.error !== ''
-    ? `could not run tests: ${r.error}`
-    : r.status === 124 ? `timed out after ${Math.round(timeoutMs / 1000)} s (${pass}/${tests} passed before)` : `${pass}/${tests} passed, ${fail} failed${never}`;
-  return { ok, files, tests, pass, fail, output, message };
+/** What the core keeps of a run beside its record (never printed in --json): the per-check results, the runner's failing lines, the runner's name. */
+interface RunInfo {
+  results: CheckResult[];
+  failed: string[];
+  runner: string;
+}
+const runInfo = new WeakMap<TestRun, RunInfo>();
+
+/** The run record of a unit's checks, derived from the target's results: ok when the runner exited normally and every check passed or was skipped. */
+function runUnit(target: Target, spec: Spec, id: string): TestRun {
+  const r = target.runChecks(unitView(spec, id));
+  const ok = r.ok && r.results.every((x) => x.outcome === 'pass' || x.outcome === 'skipped');
+  const run: TestRun = {
+    ok,
+    files: r.files,
+    tests: r.counts.tests,
+    pass: r.counts.pass,
+    fail: r.counts.fail,
+    output: r.output,
+    message: r.message,
+    ...(target.runnerInRecords === true ? { runner: target.runner } : {}),
+    ...(r.report !== undefined ? { report: r.report } : {}),
+    ...(r.details !== undefined ? { details: r.details } : {}),
+  };
+  runInfo.set(run, { results: r.results, failed: r.failed, runner: target.runner });
+  return run;
 }
 
-/** The names of every test result line (top-level and nested) of node's TAP output, directives removed. */
-function reportedTestNames(output: string): string[] {
-  const out: string[] = [];
-  for (const line of output.split('\n')) {
-    const m = /^ *(?:not ok|ok) \d+ - (.*)$/.exec(line);
-    if (!m) continue;
-    let name = m[1] ?? '';
-    const directive = / # (SKIP|TODO)\b.*$/i.exec(name);
-    if (directive) name = name.slice(0, directive.index);
-    out.push(unescapeTap(name));
-  }
-  return out;
+/** The failing checks of a run (assertion failures and errored ones; not those that never ran), classified, sorted by file and name. */
+function failuresOf(results: readonly CheckResult[]): ClassifiedFailure[] {
+  return results
+    .filter((x) => x.outcome === 'assertion' || x.outcome === 'errored')
+    .map((x) => ({ name: x.name, file: x.file, ids: x.ids, assertion: x.outcome === 'assertion', error: x.error }))
+    .sort((a, b) => cmp(a.file, b.file) || cmp(a.name, b.name));
 }
+
+/** How a unit is shown to its target. */
+export function unitView(spec: Spec, id: string): UnitView {
+  return { id, root: spec.root, dir: unitDirOf(spec.root, id), node: spec.nodes.get(id) ?? null, spec };
+}
+
+/** A run record with no checks run: `message` says why. A target whose records name their runner gets it named. */
+function emptyRun(target: Target, ok: boolean, message: string): TestRun {
+  const run: TestRun = { ok, files: [], tests: 0, pass: 0, fail: 0, output: '', message, ...(target.runnerInRecords === true ? { runner: target.runner } : {}) };
+  runInfo.set(run, { results: [], failed: [], runner: target.runner });
+  return run;
+}
+
+const TRACE_IDS = ['TRACE-1', 'TRACE-2', 'TRACE-3'];
 
 /**
- * The tests declared in `files` (root-relative test files; read statically) that the TAP output
- * never reports, as `file:line 'name'`. A name written as a template literal is matched by its
- * text before the first substitution; one with no such text cannot be matched and is passed
- * over (the static scan already warns that it cannot be traced). Skipped and todo tests are
- * not required, nor are suites.
+ * TRACE-1..3 of a unit, from its target's citations: every node requirement is cited by a
+ * check (TRACE-1) and by the implementation or a none-citation (TRACE-2); every cited ID exists
+ * (TRACE-3). The words are the target's (`citationForms`).
  */
-export function unreportedTests(root: string, files: string[], output: string): string[] {
-  const reported = reportedTestNames(output);
-  const exact = new Set(reported);
-  const out: string[] = [];
-  for (const rel of files) {
-    const fa = analyzeFile(path.join(root, rel), rel, true, { detScan: false, randomness: true });
+function traceFindings(spec: Spec, target: Target, id: string, node: BehaviourNode, analyses: FileAnalysis[], add: (req: string, file: string, line: number, message: string) => void): void {
+  const forms = target.citationForms;
+  const fill = (tpl: string, rid: string): string => tpl.replaceAll('{unit}', id).replaceAll('{id}', rid);
+  const implIds = new Set<string>();
+  const checkIds = new Set<string>();
+  for (const fa of analyses) {
     for (const c of fa.citations) {
-      if (c.kind !== 'test') continue;
-      const seen = c.template === true ? c.name === '' || reported.some((n) => n.startsWith(c.name)) : exact.has(c.name);
-      if (!seen) out.push(`${rel}:${c.line} '${c.name}${c.template === true ? '…' : ''}'`);
+      for (const cid of c.ids) {
+        if (!spec.requirements.has(cid)) add('TRACE-3', fa.rel, c.line, `${forms.cites[c.kind]} cites ${cid}, which does not exist in the spec`);
+        if (c.kind === 'req' && !fa.inCheck) implIds.add(cid);
+        if (c.kind === 'req-none' && c.counts !== false) implIds.add(cid);
+        if (c.kind === 'test') checkIds.add(cid);
+      }
     }
   }
-  return out;
-}
-
-/** A failing top-level test of a TAP run: its name, file (root-relative) and the IDs it and its failing subtests cite. */
-export interface FailingTest {
-  name: string;
-  file: string;
-  ids: string[];
-}
-
-const unescapeTap = (s: string): string => s.replace(/\\(.)/g, (_, c: string) => (c === 'n' ? '\n' : c));
-
-/**
- * A failing top-level test, classified: an ASSERTION failure (what failed is a node
- * `AssertionError`, code `ERR_ASSERTION`, itself or in every failing subtest) or ERRORED
- * (anything else: another thrown error, a timeout, a cancellation, a hook, a file that does not
- * load). `error` is the first line of the first non-assertion error, at most 200 characters
- * ('' for an assertion failure).
- */
-export interface ClassifiedFailure extends FailingTest {
-  assertion: boolean;
-  error: string;
-}
-
-/** The YAML diagnostics block node's TAP reporter writes after a result line at `indent`. */
-function tapDiagnostics(lines: string[], at: number, indent: number): { failureType: string; code: string; error: string; location: string } {
-  const res = { failureType: '', code: '', error: '', location: '' };
-  const key = new RegExp(`^ {${indent + 2}}([A-Za-z_]+):(?: (.*))?$`);
-  if ((lines[at + 1] ?? '') !== `${' '.repeat(indent + 2)}---`) return res;
-  const seen = new Set<string>();
-  for (let j = at + 2; j < lines.length; j++) {
-    const l = lines[j] ?? '';
-    if (l === `${' '.repeat(indent + 2)}...`) break;
-    const m = key.exec(l);
-    if (!m) continue;
-    const k = m[1] ?? '';
-    // The first occurrence of a key is the test's own; later ones belong to nested values.
-    if (seen.has(k)) continue;
-    seen.add(k);
-    let v = (m[2] ?? '').trim();
-    if (/^[|>][-+]?$/.test(v)) {
-      // A block scalar: its lines are indented further; the first is what we want.
-      v = '';
-      for (let i = j + 1; i < lines.length; i++) {
-        const b = lines[i] ?? '';
-        if (b.trim() === '') continue;
-        if ((/^ */.exec(b)?.[0].length ?? 0) <= indent + 2) break;
-        v = b.trim();
-        break;
-      }
-    } else if (v.startsWith("'") && v.endsWith("'") && v.length >= 2) v = v.slice(1, -1).replace(/''/g, "'");
-    else if (v.startsWith('"') && v.endsWith('"') && v.length >= 2) {
-      try {
-        v = String(JSON.parse(v));
-      } catch {
-        v = v.slice(1, -1);
-      }
-    } else if (v === '~') v = '';
-    if (k === 'failureType') res.failureType = v;
-    else if (k === 'code') res.code = v;
-    else if (k === 'error') res.error = v;
-    else if (k === 'location') res.location = v;
+  for (const r of node.requirements) {
+    if (!checkIds.has(r.id)) add('TRACE-1', r.file, r.line, fill(forms.missingCheck, r.id));
+    if (!implIds.has(r.id)) add('TRACE-2', r.file, r.line, fill(forms.missingImpl, r.id));
   }
-  return res;
-}
-
-/** The first line of a message, at most `n` characters. */
-const messageLine = (s: string, n = 200): string => firstLine((s.split('\n')[0] ?? '').trim(), n);
-
-/** The failing top-level tests of node's TAP output, each classified as an assertion failure or errored, sorted by file and name. */
-export function classifiedFailures(root: string, output: string): ClassifiedFailure[] {
-  const lines = output.split('\n');
-  const out: ClassifiedFailure[] = [];
-  let pending = new Set<string>();
-  /** Failing nested tests (not the suites or tests that failed only through them) since the last top-level result. */
-  let nested: { assertion: boolean; error: string }[] = [];
-  /** `# ...` lines since the last top-level result: where a file that does not load leaves its error. */
-  let comments: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? '';
-    if (/^# /.test(line)) comments.push(line.slice(2));
-    const m = /^( *)(not ok|ok) \d+ - (.*)$/.exec(line);
-    if (!m) continue;
-    const indent = (m[1] ?? '').length;
-    let name = m[3] ?? '';
-    const directive = / # (SKIP|TODO)\b.*$/i.exec(name);
-    if (directive) name = name.slice(0, directive.index);
-    name = unescapeTap(name);
-    const failed = m[2] === 'not ok' && !(directive && /todo/i.test(directive[1] ?? ''));
-    const ids = TEST_NAME_IDS_RE.exec(name)?.[1]?.split(', ') ?? [];
-    const diag = failed ? tapDiagnostics(lines, i, indent) : null;
-    if (indent > 0) {
-      if (failed && diag) {
-        for (const x of ids) pending.add(x);
-        if (diag.failureType !== 'subtestsFailed') nested.push({ assertion: diag.code === 'ERR_ASSERTION', error: diag.code === 'ERR_ASSERTION' ? '' : messageLine(diag.error || diag.failureType) });
-      }
-      continue;
-    }
-    if (failed && diag) {
-      const abs = diag.location.replace(/:\d+:\d+$/, '');
-      const file = abs === '' ? '' : path.isAbsolute(abs) ? relTo(root, abs) : abs;
-      let assertion: boolean;
-      let error = '';
-      if (diag.failureType === 'subtestsFailed') {
-        const bad = nested.find((x) => !x.assertion);
-        assertion = nested.length > 0 && bad === undefined;
-        if (!assertion) error = bad?.error ?? messageLine(diag.error);
-      } else {
-        const bad = nested.find((x) => !x.assertion);
-        assertion = diag.code === 'ERR_ASSERTION' && bad === undefined;
-        if (!assertion) {
-          error = diag.code === 'ERR_ASSERTION' ? (bad?.error ?? '') : messageLine(diag.error || diag.failureType);
-          // A file that does not load: node reports 'test failed'; the error it printed is in the comments before.
-          const thrown = comments.find((c) => /^[A-Za-z]*Error\b/.test(c));
-          if (diag.code !== 'ERR_ASSERTION' && nested.length === 0 && thrown !== undefined && /^test failed$/.test(diag.error)) error = messageLine(thrown);
-        }
-      }
-      out.push({ name, file, ids: [...new Set([...ids, ...pending])].sort(cmp), assertion, error });
-    }
-    pending = new Set();
-    nested = [];
-    comments = [];
-  }
-  return out.sort((a, b) => cmp(a.file, b.file) || cmp(a.name, b.name));
-}
-
-/** The failing top-level tests of node's TAP output, sorted by file and name. */
-export function failingTests(root: string, output: string): FailingTest[] {
-  return classifiedFailures(root, output).map(({ name, file, ids }) => ({ name, file, ids }));
 }
 
 /**
- * `handEdits`: a unit with a lock.json whose files differ from it fails with a
- * HAND-EDIT row (code is never fixed by hand). Off for `lock` and while regenerating.
+ * The constraint checks of the units and, unless runUnitTests is false, their checks. Per unit:
+ * HAND-EDIT (`handEdits`: a unit with a lock.json whose files differ from it fails; off for
+ * `lock` and while regenerating), LAYOUT (an evidence directory of another target), one row
+ * per requirement of each constraint in scope (mechanised by the unit's target: pass or fail on
+ * its findings and, for TRACE-1..3, the core's; otherwise manual), the run, and SYMLINK.
  */
 export function checkUnits(spec: Spec, ids: string[], runUnitTests = true, opts: { handEdits?: boolean } = {}): UnitCheck[] {
-  const byTarget = new Map<TargetName, string[]>();
+  const { root } = spec;
+  const byTarget = new Map<string, string[]>();
   for (const id of ids) {
     const t = unitTarget(spec, id);
     byTarget.set(t, [...(byTarget.get(t) ?? []), id]);
   }
   const done = new Map<string, UnitCheck>();
-  for (const [t, tids] of byTarget) for (const u of targetNamed(t).check(spec, tids, runUnitTests, opts)) done.set(u.id, u);
+  for (const [t, tids] of byTarget) {
+    const target = targetNamed(spec, t);
+    const traced = TRACE_IDS.some((x) => target.mechanised[x] !== undefined);
+    const views = tids.map((id) => unitView(spec, id));
+    // The core reads the citations once and lends them to the target's findings.
+    if (traced) for (const v of views) if (v.node !== null) v.analyses = target.analyze(v, { scan: true });
+    const found = target.findings(views, { implOnly: false });
+    for (const v of views) {
+      const { id, node } = v;
+      if (node === null) {
+        done.set(id, {
+          id,
+          ok: false,
+          results: [{ id: 'graph', constraint: '-', status: 'fail', how: '', findings: [{ file: `gen/${id}`, line: 0, message: `no spec/nodes/${id}.md` }] }],
+          tests: emptyRun(target, false, 'not run'),
+          warnings: [],
+        });
+        continue;
+      }
+      const tf = found.get(id);
+      const findings = new Map<string, Finding[]>();
+      for (const [req, list] of tf?.byRequirement ?? []) findings.set(req, [...list]);
+      const add = (req: string, file: string, line: number, message: string): void => {
+        findings.set(req, [...(findings.get(req) ?? []), { file, line, message }]);
+      };
+      if (traced) traceFindings(spec, target, id, node, v.analyses ?? [], add);
+      const results: ReqResult[] = [];
+      if (opts.handEdits === true) {
+        const he = handEditResult(root, id);
+        if (he !== null) results.push(he);
+      }
+      // Another target's evidence directory in this unit would be files outside every check.
+      const foreign = evidenceDirs().filter((d) => !target.evidenceDirs.includes(d) && fs.existsSync(path.join(v.dir, d)));
+      if (foreign.length > 0) {
+        const owners = (d: string): string => spec.targetList.filter((x) => x.evidenceDirs.includes(d)).map((x) => x.name).join(' or ');
+        results.push({ id: 'LAYOUT', constraint: '-', status: 'fail', how: 'evidence directories belong to other targets', findings: foreign.map((d) => ({ file: `gen/${id}/${d}/`, line: 0, message: `${d}/ is the evidence of a ${owners(d)} unit; a ${target.name} unit has none (its files would be outside every check)` })) });
+      }
+      for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
+        if (!inScope(c, id, target.name)) continue;
+        for (const r of c.requirements) {
+          const how = target.mechanised[r.id];
+          const f = (findings.get(r.id) ?? []).sort((a, b) => cmp(a.file, b.file) || a.line - b.line);
+          results.push(how === undefined
+            ? { id: r.id, constraint: c.id, status: 'manual', how: 'not mechanised', findings: [] }
+            : { id: r.id, constraint: c.id, status: f.length > 0 ? 'fail' : 'pass', how, findings: f });
+        }
+      }
+      const tests = runUnitTests ? runUnit(target, spec, id) : emptyRun(target, true, 'skipped');
+      done.set(id, { id, ok: results.every((r) => r.status !== 'fail') && tests.ok, results, tests, warnings: tf?.warnings ?? [] });
+    }
+  }
   return ids.flatMap((id) => {
     const u = done.get(id);
     if (!u) return [];
@@ -2642,167 +2187,6 @@ export function handEditResult(root: string, id: string): ReqResult | null {
     how: 'files differ from lock.json (code is never fixed by hand; --allow-unlocked-changes while regenerating)',
     findings: drift.map((d) => ({ file: `gen/${id}/${d.file}`, line: 0, message: d.change })),
   };
-}
-
-/** checkUnits for ts units: typecheck, the mechanical constraint checks, node --test. */
-export function checkTsUnits(spec: Spec, ids: string[], runUnitTests = true, opts: { handEdits?: boolean } = {}): UnitCheck[] {
-  const { root } = spec;
-  const genDir = path.join(root, 'gen');
-  const tsFiles: string[] = [];
-  for (const id of ids) for (const abs of unitFiles(root, id).values()) if (abs.endsWith('.ts')) tsFiles.push(abs);
-  const tc = typecheck(root, tsFiles);
-  const checker = tc.program.getTypeChecker();
-  const out: UnitCheck[] = [];
-
-  for (const id of ids) {
-    const node = spec.nodes.get(id);
-    const dir = unitDirOf(root, id);
-    const checkDir = path.join(dir, 'check');
-    const indexAbs = path.join(dir, 'index.ts');
-    const findings = new Map<string, Finding[]>();
-    const warnings: Finding[] = [];
-    const add = (req: string, file: string, line: number, message: string): void => {
-      const arr = findings.get(req) ?? [];
-      arr.push({ file, line, message });
-      findings.set(req, arr);
-    };
-    if (!node) {
-      out.push({
-        id,
-        ok: false,
-        results: [{ id: 'graph', constraint: '-', status: 'fail', how: '', findings: [{ file: `gen/${id}`, line: 0, message: `no spec/nodes/${id}.md` }] }],
-        tests: { ok: false, files: [], tests: 0, pass: 0, fail: 0, output: '', message: 'not run' },
-        warnings,
-      });
-      continue;
-    }
-    const files = unitFiles(root, id);
-    const analyses = analyzeUnit(spec, id, true);
-
-    // Non-TS sources escape the typecheck.
-    for (const [rel] of files) {
-      if (/\.(m?js|cjs|mts|cts|tsx|jsx)$/.test(rel)) add('TS-1', `gen/${id}/${rel}`, 0, 'non-.ts source file is not type-checked');
-    }
-
-    // TS-1 / TS-2 from the compiler.
-    for (const p of tc.configProblems) add(p.req, 'tsconfig.json', 0, p.message);
-    for (const d of tc.diags) {
-      if (d.file === null) add('TS-1', '(global)', 0, d.message);
-      else if (isInside(d.file, dir)) add(d.code === 1294 ? 'TS-2' : 'TS-1', relTo(root, d.file), d.line, d.message);
-    }
-
-    // Per-file findings and imports.
-    for (const fa of analyses) {
-      for (const f of fa.findings) add(f.req, fa.rel, f.line, f.message);
-      for (const w of fa.warnings) warnings.push({ file: fa.rel, line: w.line, message: w.message });
-      for (const imp of fa.imports) {
-        if (imp.spec === null) {
-          add('BOUND-1', fa.rel, imp.line, 'non-literal module specifier cannot be verified');
-          continue;
-        }
-        const s = imp.spec;
-        if (s.startsWith('node:')) {
-          if (!isBuiltin(s)) add('NODEPS-1', fa.rel, imp.line, `'${s}' is not a Node built-in`);
-          continue;
-        }
-        if (s.startsWith('.') || s.startsWith('/') || s.startsWith('file:')) {
-          if (!s.endsWith('.ts') && !s.endsWith('.json')) add('TS-2', fa.rel, imp.line, `relative import '${s}' must carry the .ts extension`);
-          const target = s.startsWith('file:') ? fileURLToPath(s) : path.resolve(path.dirname(fa.abs), s);
-          if (isInside(target, dir)) {
-            if (fa.inCheck && !isInside(target, checkDir) && target !== indexAbs) {
-              add('BOUND-3', fa.rel, imp.line, `imports '${s}'; checks may import the unit only through gen/${id}/index.ts`);
-            }
-            continue;
-          }
-          const fromGen = path.relative(genDir, target);
-          if (!fromGen.startsWith('..') && !path.isAbsolute(fromGen) && fromGen !== '') {
-            const parts = fromGen.split(path.sep);
-            const dep = parts[0] ?? '';
-            if (!node.depends.includes(dep)) add('BOUND-1', fa.rel, imp.line, `imports gen/${dep}, which is not in depends`);
-            else if (parts.length !== 2 || parts[1] !== 'index.ts') {
-              add('BOUND-1', fa.rel, imp.line, `imports '${s}'; dependency ${dep} may be used only through gen/${dep}/index.ts`);
-            }
-            continue;
-          }
-          add('BOUND-1', fa.rel, imp.line, `imports '${s}', which is outside gen/`);
-          continue;
-        }
-        add('NODEPS-1', fa.rel, imp.line, isBuiltin(s) ? `built-in '${s}' must be imported as 'node:${s}'` : `imports npm package '${s}'`);
-        add('BOUND-1', fa.rel, imp.line, `'${s}' is not a unit file, a dependency's index.ts, or a node: built-in`);
-      }
-    }
-
-    // BOUND-2: exports of index.ts vs contract names.
-    const indexRel = `gen/${id}/index.ts`;
-    const sf = tc.program.getSourceFile(indexAbs);
-    if (!sf) add('BOUND-2', indexRel, 0, 'index.ts does not exist');
-    else {
-      const msym = checker.getSymbolAtLocation(sf);
-      const exported = new Map<string, ts.Symbol>();
-      for (const s of msym ? checker.getExportsOfModule(msym) : []) exported.set(s.name, s);
-      const want = new Set(node.contractNames);
-      for (const n of node.contractNames) {
-        if (!exported.has(n)) add('BOUND-2', node.file, node.contractLine, `contract name '${n}' is not exported from index.ts`);
-      }
-      for (const [n, s] of [...exported].sort((a, b) => cmp(a[0], b[0]))) {
-        if (want.has(n)) continue;
-        const decl = s.declarations?.[0];
-        const dsf = decl?.getSourceFile();
-        const where = decl && dsf ? { file: relTo(root, path.resolve(dsf.fileName)), line: dsf.getLineAndCharacterOfPosition(decl.getStart(dsf)).line + 1 } : { file: indexRel, line: 1 };
-        add('BOUND-2', where.file, where.line, `index.ts exports '${n}', which is not in the contract`);
-      }
-    }
-
-    // Traceability.
-    const implIds = new Set<string>();
-    const testIds = new Set<string>();
-    for (const fa of analyses) {
-      for (const c of fa.citations) {
-        for (const cid of c.ids) {
-          if (!spec.requirements.has(cid)) {
-            const what = c.kind === 'req' || c.kind === 'req-none' ? `// ${c.kind}:` : 'test name';
-            add('TRACE-3', fa.rel, c.line, `${what} cites ${cid}, which does not exist in the spec`);
-          }
-          if (c.kind === 'req' && !fa.inCheck) implIds.add(cid);
-          if (c.kind === 'req-none') {
-            if (fa.abs === indexAbs) implIds.add(cid);
-            else add('TRACE-2', fa.rel, c.line, `// req-none: must be in index.ts`);
-          }
-          if (c.kind === 'test') testIds.add(cid);
-        }
-      }
-    }
-    for (const r of node.requirements) {
-      if (!testIds.has(r.id)) add('TRACE-1', r.file, r.line, `no test in gen/${id}/check/ whose name starts with ${r.id}`);
-      if (!implIds.has(r.id)) add('TRACE-2', r.file, r.line, `no // req: ${r.id} in gen/${id}/ (outside check/) and no // req-none: in index.ts`);
-    }
-    if (!testIds.has('NQ-1')) add('NQ-1', `gen/${id}/check`, 0, 'no test whose name starts with NQ-1 (scaling test)');
-
-    // Assemble per constraint requirement.
-    const results: ReqResult[] = [];
-    if (opts.handEdits === true) {
-      const he = handEditResult(root, id);
-      if (he !== null) results.push(he);
-    }
-    // traces/ is a TLA+ unit's evidence; in a ts unit it would be files outside every check.
-    const evidence = EVIDENCE_DIRS.filter((d) => fs.existsSync(path.join(dir, d)));
-    if (evidence.length > 0) {
-      results.push({ id: 'LAYOUT', constraint: '-', status: 'fail', how: 'evidence directories belong to other targets', findings: evidence.map((d) => ({ file: `gen/${id}/${d}/`, line: 0, message: `${d}/ is the evidence of a tla unit; a ts unit has none (its files would be outside every check)` })) });
-    }
-    for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
-      if (!inScope(c, id, 'ts')) continue;
-      for (const r of c.requirements) {
-        const how = MECHANISED[r.id];
-        const f = (findings.get(r.id) ?? []).sort((a, b) => cmp(a.file, b.file) || a.line - b.line);
-        results.push(how === undefined
-          ? { id: r.id, constraint: c.id, status: 'manual', how: 'not mechanised', findings: [] }
-          : { id: r.id, constraint: c.id, status: f.length > 0 ? 'fail' : 'pass', how, findings: f });
-      }
-    }
-    const tests = runUnitTests ? runTests(root, id) : { ok: true, files: [], tests: 0, pass: 0, fail: 0, output: '', message: 'skipped' };
-    out.push({ id, ok: results.every((r) => r.status !== 'fail') && tests.ok, results, tests, warnings });
-  }
-  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -2863,8 +2247,17 @@ function tracePath(spec: Spec, arg: string, cwd: string) {
     const genDir = path.join(spec.root, 'gen');
     const unit = isInside(abs, genDir) ? (path.relative(genDir, abs).split(path.sep)[0] ?? '') : '';
     const inCheck = unit !== '' && isInside(abs, path.join(genDir, unit, 'check'));
-    const own = unit !== '' && unitTarget(spec, unit) !== 'ts' ? analyzeUnit(spec, unit, false).find((x) => x.abs === abs) : undefined;
-    const fa = own ?? (abs.endsWith('.ts') ? analyzeFile(abs, rel, inCheck || abs.endsWith('.test.ts'), { detScan: false, randomness: false }) : { citations: [] as Citation[] });
+    // A file of a unit whose target reads no single file is found in the unit's analysis; any
+    // other file, by the first target that reads it on its own.
+    const own = unit !== '' && targetOf(spec, unit).traceFile === undefined ? analyzeUnit(spec, unit, false).find((x) => x.abs === abs) : undefined;
+    const alone = (): FileAnalysis | undefined => {
+      for (const t of spec.targetList) {
+        const r = t.traceFile?.(abs, rel, inCheck);
+        if (r) return r;
+      }
+      return undefined;
+    };
+    const fa = own ?? alone() ?? { citations: [] as Citation[] };
     let cs = fa.citations;
     if (line !== null) {
       const before = cs.filter((c) => c.line <= line);
@@ -3390,7 +2783,7 @@ export interface RunResult {
   stderr: string;
 }
 
-const USAGE = `usage: specgraph [--root <dir>] [--json] <command>
+const CORE_USAGE = `usage: specgraph [--root <dir>] [--json] <command>
   status [--verbose]          unit staleness, graph validation, build order, authored records
   check [id...] [--allow-unlocked-changes] [--no-tests]
                               constraint checks + unit tests (default: all units in gen/);
@@ -3435,12 +2828,19 @@ const USAGE = `usage: specgraph [--root <dir>] [--json] <command>
   holes [--owner] [--all]     open holes by class (--all: resolved too; --owner: what needs the owner)
   upstream-hash <repo>:<path> <a>-<b>
                               sha256 of lines a..b of .upstream/<repo>/<path>, for spec/upstream/ records
-  fetch-upstream [name...]    clone each source of spec/sources.json at its pinned commit into .upstream/<name>/
-  fetch-tools                 download the pinned TLA+ tools (tla2tools.jar, checked by sha256) into .tools/,
-                              for units with target: tla
-  diagram <id> [<trace.json>...] [--out <dir>]
-                              render counterexample traces of a tla unit (default: all of gen/<id>/traces/)
-                              as SVG space-time diagrams, next to each trace or into <dir>`;
+  fetch-upstream [name...]    clone each source of spec/sources.json at its pinned commit into .upstream/<name>/`;
+
+/** The usage text: the core's commands, then the targets'. */
+const usage = (list: readonly Target[] = builtinTargets()): string => [CORE_USAGE, ...list.flatMap((t) => Object.values(t.commands ?? {}).map((c) => c.usage))].join('\n');
+
+/** The command `name` a target adds, and its target; null when none does. */
+function targetCommand(name: string, list: readonly Target[]): TargetCommand | null {
+  for (const t of list) {
+    const c = t.commands?.[name];
+    if (c !== undefined) return c;
+  }
+  return null;
+}
 
 /** Options that take a value (`--name <value>` or `--name=<value>`). */
 const VALUE_OPTIONS = ['--accept-errored', '--out', '--uncaptured', '--regenerated'];
@@ -3452,8 +2852,10 @@ const COMMAND_FLAGS: Record<string, string[]> = {
   lock: ['--selective', '--clarification', '--regenerated'],
   redfirst: ['--accept-errored', '--uncaptured'],
   holes: ['--owner', '--all'],
-  diagram: ['--out'],
 };
+
+/** The flags a command takes: the core's, or those of a target's command. */
+const commandFlags = (cmd: string, list: readonly Target[]): readonly string[] => COMMAND_FLAGS[cmd] ?? targetCommand(cmd, list)?.flags ?? [];
 
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
@@ -3489,14 +2891,18 @@ export function modelledBy(spec: Spec, id: string): string[] {
   return [...spec.nodes.values()].filter((n) => n.models.includes(id)).map((n) => n.id).sort(cmp);
 }
 
-/** Status notes about targets: a unit's target when it is not ts, what a model abstracts, and which models abstract a unit. */
+/**
+ * Status notes about targets: the unit's target when it is not the default one (with what its
+ * target adds), and every target's notes on it (which models abstract a unit, say).
+ */
 function targetNotes(spec: Spec, id: string): string[] {
   const n = spec.nodes.get(id);
   if (!n) return [];
   const out: string[] = [];
-  if (n.target !== DEFAULT_TARGET) out.push(`target ${n.target}${n.models.length > 0 ? `; models ${n.models.join(', ')}` : ''}`);
-  const by = modelledBy(spec, id);
-  if (by.length > 0) out.push(`modelled by ${by.join(', ')} (target tla)`);
+  const own = targetNamed(spec, n.target);
+  const mine = own.statusNotes?.(n, spec);
+  if (n.target !== spec.defaultTarget) out.push(`target ${n.target}${mine?.target !== undefined ? `; ${mine.target}` : ''}`);
+  for (const t of spec.targetList) out.push(...((t === own ? mine : t.statusNotes?.(n, spec))?.notes ?? []));
   return out;
 }
 
@@ -3510,7 +2916,7 @@ function failureLines(u: UnitCheck): string[] {
   }
   if (!u.tests.ok) {
     out.push(`  ${pad('tests', 10)}${u.tests.message}`);
-    for (const l of u.tests.output.split('\n').filter((x) => /^\s*not ok /.test(x))) out.push(`            ${l.trim()}`);
+    for (const l of runInfo.get(u.tests)?.failed ?? []) out.push(`            ${l}`);
   }
   return out;
 }
@@ -3533,12 +2939,12 @@ function fmtUnitCheck(u: UnitCheck, out: string[]): void {
     out.push(`  ${pad(tag, 7)}${pad(r.id, 10)}${pad(r.constraint, 15)}${r.how}`);
     for (const f of r.findings) out.push(`           ${f.file}${f.line > 0 ? `:${f.line}` : ''}  ${f.message}`);
   }
-  out.push(`  ${pad(u.tests.ok ? 'pass' : 'FAIL', 7)}${pad('tests', 10)}${pad(u.tests.runner ?? 'node --test', 15)}${u.tests.message}`);
+  const info = runInfo.get(u.tests);
+  out.push(`  ${pad(u.tests.ok ? 'pass' : 'FAIL', 7)}${pad('tests', 10)}${pad(u.tests.runner ?? info?.runner ?? '', 15)}${u.tests.message}`);
   for (const l of u.tests.report ?? []) out.push(`         ${l}`);
   if (!u.tests.ok && u.tests.output !== '' && u.tests.report === undefined) {
-    const all = u.tests.output.trimEnd().split('\n');
-    for (const l of all.filter((x) => /^\s*not ok /.test(x))) out.push(`           ${l.trim()}`);
-    for (const l of all.slice(-40)) out.push(`           | ${l}`);
+    for (const l of info?.failed ?? []) out.push(`           ${l}`);
+    for (const l of u.tests.output.trimEnd().split('\n').slice(-40)) out.push(`           | ${l}`);
   }
   for (const w of u.warnings) out.push(`  warning: ${w.file}${w.line > 0 ? `:${w.line}` : ''}: ${w.message}`);
 }
@@ -3598,8 +3004,8 @@ export interface CommandContext {
   progress: (line: string) => void;
 }
 
-/** Commands that run their child processes in parallel or download, so only `runAsync` runs them. */
-const ASYNC_COMMANDS = ['mutate', 'compare', 'fetch-tools'];
+/** Commands that run their child processes in parallel or download, so only `runAsync` runs them: mutate, compare and the targets' asynchronous commands. */
+const isAsyncCommand = (cmd: string, list: readonly Target[]): boolean => cmd === 'mutate' || cmd === 'compare' || targetCommand(cmd, list)?.async === true;
 
 /**
  * The CLI: `mutate` and `compare` (own modules, asynchronous), every other command through
@@ -3613,25 +3019,28 @@ export async function runAsync(argv: string[], cwd: string = process.cwd(), opts
     const a = argv[i] ?? '';
     if (a === '--root') {
       const v = argv[++i];
-      if (v === undefined) return { code: 2, stdout: '', stderr: `--root needs a directory\n${USAGE}\n` };
+      if (v === undefined) return { code: 2, stdout: '', stderr: `--root needs a directory\n${usage()}\n` };
       root = path.resolve(cwd, v);
     } else if (a.startsWith('--root=')) root = path.resolve(cwd, a.slice(7));
     else if (a === '--json') json = true;
-    else if (a === '-h' || a === '--help') return { code: 0, stdout: USAGE + '\n', stderr: '' };
+    else if (a === '-h' || a === '--help') return { code: 0, stdout: usage() + '\n', stderr: '' };
     else rest.push(a);
   }
   const at = rest.findIndex((a) => !a.startsWith('--'));
   const cmd = at < 0 ? undefined : rest[at];
-  if (cmd === undefined || !ASYNC_COMMANDS.includes(cmd)) return run(argv, cwd);
+  const project = loadProjectTargets(root).list;
+  if (cmd === undefined || !isAsyncCommand(cmd, project)) return run(argv, cwd);
   if (!fs.existsSync(path.join(root, 'spec'))) return { code: 2, stdout: '', stderr: `no spec/ directory under ${root}\n` };
   const ctx: CommandContext = { root, json, cwd, args: rest.filter((_, i) => i !== at), progress: opts.progress ?? (() => undefined) };
-  if (cmd === 'fetch-tools') return (await import('./tla.ts')).fetchToolsCommand(ctx, opts.extra ?? {});
-  // A command a unit's target does not support yet is refused before anything runs.
+  const own = targetCommand(cmd, project);
+  if (own !== null) return own.run(ctx, opts.extra ?? {}, () => loadSpec(root), new Map());
+  // A command a unit's target lacks the capability for is refused before anything runs.
   const unit = ctx.args[0];
   if (unit !== undefined && !unit.startsWith('--')) {
-    const node = loadSpec(root).nodes.get(unit);
-    const why = node ? targetNamed(node.target).unsupported(cmd === 'mutate' ? 'mutate' : 'compare') : null;
-    if (why !== null) return { code: 2, stdout: '', stderr: `${cmd} ${unit}: ${why}\n` };
+    const spec = loadSpec(root);
+    const node = spec.nodes.get(unit);
+    const t = node ? targetNamed(spec, node.target) : null;
+    if (t !== null && (t.tree === undefined || (cmd === 'mutate' && t.mutation === undefined))) return { code: 2, stdout: '', stderr: `${cmd} ${unit}: ${cmd} is not yet supported for target ${t.name}\n` };
   }
   if (cmd === 'mutate') return (await import('./mutate.ts')).mutateCommand(ctx, opts.extra ?? {});
   return (await import('./compare.ts')).compareCommand(ctx, opts.extra ?? {});
@@ -3651,16 +3060,16 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const a = argv[i] ?? '';
     if (a === '--root') {
       const v = argv[++i];
-      if (v === undefined) return { code: 2, stdout: '', stderr: `--root needs a directory\n${USAGE}\n` };
+      if (v === undefined) return { code: 2, stdout: '', stderr: `--root needs a directory\n${usage()}\n` };
       root = path.resolve(cwd, v);
     } else if (a.startsWith('--root=')) root = path.resolve(cwd, a.slice(7));
     else if (a === '--json') json = true;
-    else if (a === '-h' || a === '--help') return { code: 0, stdout: USAGE + '\n', stderr: '' };
+    else if (a === '-h' || a === '--help') return { code: 0, stdout: usage() + '\n', stderr: '' };
     else if (VALUE_OPTIONS.includes(a.split('=')[0] ?? '')) {
       // An option with a value: `--name <value>` or `--name=<value>`.
       const [name = '', ...eq] = a.split('=');
       const v = eq.length > 0 ? eq.join('=') : argv[++i];
-      if (v === undefined) return { code: 2, stdout: '', stderr: `${name} needs a value\n${USAGE}\n` };
+      if (v === undefined) return { code: 2, stdout: '', stderr: `${name} needs a value\n${usage()}\n` };
       flags.add(name);
       options.set(name, v);
       multi.set(name, [...(multi.get(name) ?? []), v]);
@@ -3668,16 +3077,17 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     else pos.push(a);
   }
   const [cmd, ...args] = pos;
-  if (cmd !== undefined && ASYNC_COMMANDS.includes(cmd)) return { code: 2, stdout: '', stderr: `'${cmd}' runs its processes in parallel: call runAsync (the CLI does)\n` };
-  const badFlags = [...flags].filter((f) => !(COMMAND_FLAGS[cmd ?? ''] ?? []).includes(f));
-  if (badFlags.length > 0) return { code: 2, stdout: '', stderr: `unknown option ${badFlags.join(', ')} for '${cmd ?? ''}'\n${USAGE}\n` };
+  const project = loadProjectTargets(root).list;
+  if (cmd !== undefined && isAsyncCommand(cmd, project)) return { code: 2, stdout: '', stderr: `'${cmd}' runs its processes in parallel: call runAsync (the CLI does)\n` };
+  const badFlags = [...flags].filter((f) => !commandFlags(cmd ?? '', project).includes(f));
+  if (badFlags.length > 0) return { code: 2, stdout: '', stderr: `unknown option ${badFlags.join(', ')} for '${cmd ?? ''}'\n${usage()}\n` };
   const done = (code: number): RunResult => ({ code, stdout: out.length ? out.join('\n') + '\n' : '', stderr: err.length ? err.join('\n') + '\n' : '' });
-  if (cmd === undefined) return { code: 2, stdout: '', stderr: USAGE + '\n' };
+  if (cmd === undefined) return { code: 2, stdout: '', stderr: usage() + '\n' };
   if (!fs.existsSync(path.join(root, 'spec'))) return { code: 2, stdout: '', stderr: `no spec/ directory under ${root}\n` };
   const spec = loadSpec(root);
 
   if (cmd === 'status') {
-    if (args.length > 0) return { code: 2, stdout: '', stderr: USAGE + '\n' };
+    if (args.length > 0) return { code: 2, stdout: '', stderr: usage() + '\n' };
     const ids = [...spec.nodes.keys()].sort(cmp);
     const statuses = ids.flatMap((id) => {
       const n = spec.nodes.get(id);
@@ -3688,7 +3098,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       out.push(JSON.stringify({
         nodes: statuses.map((s) => {
           const n = spec.nodes.get(s.id);
-          return { ...s, world: n?.world ?? 'closed', target: n?.target ?? DEFAULT_TARGET, models: n?.models ?? [], modelledBy: modelledBy(spec, s.id), checkedOnly: n?.checkedOnly ?? [], depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0, requirementIds: n?.requirements.map((r) => r.id) ?? [] };
+          return { ...s, world: n?.world ?? 'closed', target: n?.target ?? spec.defaultTarget, models: n?.models ?? [], modelledBy: modelledBy(spec, s.id), checkedOnly: n?.checkedOnly ?? [], depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0, requirementIds: n?.requirements.map((r) => r.id) ?? [] };
         }),
         constraints: [...spec.constraints.values()].map((c) => ({ id: c.id, scope: c.scope, targets: c.targets, hash: c.hash, requirements: c.requirements.map((r) => r.id) })),
         order: spec.order,
@@ -3925,12 +3335,12 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         // Mutation of the changed lines: red-first showed the new checks reject the old code; this
         // shows they reject near-misses of the new code. Refused, unlike the warnings below.
         const target = targetOf(spec, id);
-        if (target.unsupported('mutate') === null) {
+        if (target.tree !== undefined && target.mutation !== undefined) {
           const gate = changedMutationGate(spec, id, prev);
           if ('refusal' in gate) return refuse(gate.refusal);
           mutationLines = gate.lines;
           mutationWarnings = gate.warnings;
-        } else mutationLines = [`mutation of the changed lines: ${target.unsupported('mutate') ?? ''}; this selective lock rests on the red-first evidence and the full check`];
+        } else mutationLines = [`mutation of the changed lines: mutate is not yet supported for target ${target.name}; this selective lock rests on the red-first evidence and the full check`];
       }
     }
     const [res] = checkUnits(spec, [id]);
@@ -3965,7 +3375,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       out.push(`warning: ${id}: ${changedFraction(changes)} (warn at ${pct(spec.selective.warnChanged)}, refused above ${pct(spec.selective.maxChanged)}); regenerate it fully`);
     }
     // Evidence of the mutation run and of the comparison with the previous generation: warned, never refused.
-    if (targetOf(spec, id).unsupported('mutate') === null) for (const w of evidenceWarnings(spec, id, !selective && !clarification)) err.push(`warning: ${w}`);
+    if (targetOf(spec, id).mutation !== undefined) for (const w of evidenceWarnings(spec, id, !selective && !clarification)) err.push(`warning: ${w}`);
     out.push(...dependantsToRecheck(spec, id));
     // The dependants' checks run against the code just locked: a dependency's code can change
     // under an unchanged node and contract (a regeneration), which no hash a dependant records shows.
@@ -4069,7 +3479,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
             nodeHash: node.hash,
             checkHash: filesHash(root, id, 'check'),
             implHash: filesHash(root, id, 'impl'),
-            failing: res.tests.report === undefined ? failingTests(root, res.tests.output) : [],
+            failing: res.tests.report === undefined ? failuresOf(runInfo.get(res.tests)?.results ?? []).map(({ name, file, ids }) => ({ name, file, ids })) : [],
             findings: res.results.filter((x) => x.status === 'fail').flatMap((x) => (x.findings.length > 0 ? x.findings.map((f) => `${x.id} ${f.file}${f.line > 0 ? `:${f.line}` : ''} ${f.message}`) : [`${x.id} ${x.how}`])),
             constraints: st.constraintChanges.map((c) => `${c.id} ${c.change}`),
             deps: [...st.staleDeps.map((d) => `${d} contract changed`), ...st.recheckDeps.map((d) => `${d} changed, contract unchanged`)],
@@ -4187,10 +3597,10 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const notChanged = Object.keys(reasons).filter((x) => !p.changes?.ids.includes(x));
     if (notChanged.length > 0) return refuse(`--uncaptured names ${notChanged.join(', ')}, not ${notChanged.length === 1 ? 'a changed requirement' : 'changed requirements'} (changed: ${p.changes.ids.join(', ') || 'none'})`);
     const checkFiles = checkFileHashes(root, id);
-    const { tests, failures: all } = targetOf(spec, id).runChecks(spec, id);
-    if (tests.message.startsWith('could not run tests') || tests.message.startsWith('timed out') || tests.message.startsWith('no check/')) {
-      return refuse(`the tests did not run: ${tests.message}`);
-    }
+    const run = targetOf(spec, id).runChecks(unitView(spec, id));
+    const tests = { ok: run.ok && run.results.every((x) => x.outcome === 'pass' || x.outcome === 'skipped'), message: run.message, tests: run.counts.tests, pass: run.counts.pass, fail: run.counts.fail };
+    if (run.stopped !== null) return refuse(`the tests did not run: ${tests.message}`);
+    const all = failuresOf(run.results);
     if (!tests.ok && all.length === 0) all.push({ name: `(the test run failed without a failing test: ${tests.message})`, file: '', ids: [], assertion: false, error: messageLine(tests.message) });
     const errored: ErroredTest[] = all.filter((f) => !f.assertion).map(({ name, file, ids, error }) => ({ name, file, ids, error }));
     const acceptedErrored = accept !== undefined && errored.length > 0 ? accept.trim() : null;
@@ -4417,18 +3827,10 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     return done(0);
   }
 
-  if (cmd === 'diagram') {
-    const [id, ...files] = args;
-    if (id === undefined) return { code: 2, stdout: '', stderr: 'usage: specgraph diagram <id> [<trace.json>...] [--out <dir>]\n' };
-    const outDir = options.get('--out');
-    const r = diagramCommand(spec, id, files, outDir === undefined ? null : path.resolve(cwd, outDir), cwd);
-    if (json) {
-      out.push(JSON.stringify(r.json, null, 2));
-      return done(r.code);
-    }
-    out.push(...r.out);
-    err.push(...r.err);
-    return done(r.code);
+  const own = targetCommand(cmd, spec.targetList);
+  if (own !== null) {
+    const r = own.run({ root, json, cwd, args, progress: () => undefined }, {}, () => spec, options);
+    return 'then' in r ? { code: 2, stdout: '', stderr: `'${cmd}' runs asynchronously: call runAsync (the CLI does)\n` } : r;
   }
 
   if (cmd === 'upstream-hash') {
@@ -4444,15 +3846,16 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     return done(0);
   }
 
-  return { code: 2, stdout: '', stderr: `unknown command '${cmd}'\n${USAGE}\n` };
+  return { code: 2, stdout: '', stderr: `unknown command '${cmd}'\n${usage()}\n` };
 }
 
 const invokedPath = process.argv[1];
 if (invokedPath !== undefined && fs.existsSync(invokedPath) && fs.realpathSync(invokedPath) === fs.realpathSync(fileURLToPath(import.meta.url))) {
-  // Not a top-level await: mutate.ts and compare.ts import this module, which must have finished evaluating.
-  void runAsync(process.argv.slice(2), process.cwd(), { progress: (line) => process.stderr.write(`${line}\n`) }).then((r) => {
+  // Not a top-level await, and not before this module has finished evaluating: mutate.ts,
+  // compare.ts and the target modules spec/config.json names (loaded with require) import it.
+  setImmediate(() => void runAsync(process.argv.slice(2), process.cwd(), { progress: (line) => process.stderr.write(`${line}\n`) }).then((r) => {
     process.stdout.write(r.stdout);
     process.stderr.write(r.stderr);
     process.exitCode = r.code;
-  });
+  }));
 }

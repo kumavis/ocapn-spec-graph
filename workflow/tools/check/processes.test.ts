@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import test from 'node:test';
-import { runSupervisedBatch, runTests } from '../specgraph.ts';
+import { runSupervisedBatch } from '../specgraph.ts';
+import { runTests } from '../ts/tap.ts';
 import { type Fixture, makeFixture } from './fixture.ts';
 
 /** True while `pid` is a live process (a zombie counts as gone). */

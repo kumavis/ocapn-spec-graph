@@ -3,7 +3,8 @@
 // refusals of lock --selective and what it prints; and the selective path end to end.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { changedLines, changedMutants, implSources, mutantSpan, parseDiffLines, unitMutants, type Mutant } from '../mutate.ts';
+import { changedLines, changedMutants, mutantSpan, parseDiffLines, type Mutant } from '../mutate.ts';
+import { implSources, unitMutants } from '../ts/mutants.ts';
 import { readLock } from '../specgraph.ts';
 import { ALPHA5_FILES, type Fixture, gitCommitAll, gitIn, makeFixture, mutateChanged, runIn, settled } from './fixture.ts';
 

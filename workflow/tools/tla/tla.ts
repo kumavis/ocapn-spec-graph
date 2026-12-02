@@ -30,30 +30,121 @@ import * as path from 'node:path';
 import { renderSpaceTime } from './spacetime.ts';
 import {
   type BatchJob,
+  type BehaviourNode,
   type BatchResult,
   type Citation,
   type ClassifiedFailure,
   type CommandContext,
   type FileAnalysis,
   type Finding,
-  type Issue,
-  type ReqResult,
-  type RunResult,
+    type RunResult,
   type Spec,
   type TestRun,
-  type UnitCheck,
   cmp,
   firstLine,
-  handEditResult,
-  inScope,
   isPlainObject,
   listFiles,
+  parseFlowMapping,
   relTo,
   runSupervisedBatch,
   unitDirOf,
   unitFiles,
-} from './specgraph.ts';
-import type { ChecksRun } from './targets.ts';
+} from '../specgraph.ts';
+import type { CheckResult, ChecksRun } from '../target-api.ts';
+
+/** A tla unit's run in its own shape (its tests read it): the record, and the failing checks classified. */
+export interface TlaRun {
+  tests: TestRun;
+  failures: ClassifiedFailure[];
+}
+
+// ---------------------------------------------------------------------------
+// Node keys: models, checked-only, diagram
+
+/** The number of capture groups of a regular expression source, or why it does not compile. */
+function regexGroups(src: string): number | string {
+  try {
+    return (new RegExp(`${src}|`).exec('')?.length ?? 1) - 1;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
+/** The frontmatter keys only a tla node takes. */
+export const TLA_NODE_KEYS = {
+  models: { kind: 'nodes', help: 'the code units whose behaviour this model abstracts (informational)' },
+  'checked-only': { kind: 'requirements', help: 'requirement IDs the model does not cite: guarantees its checks verify' },
+  diagram: { kind: 'mapping', help: '{ history, processes, flowFromLabel }: how space-time diagrams are drawn' },
+} as const;
+
+/** Read `models:`, `checked-only:` and `diagram:` from a node's frontmatter (any node's; on another target's they are then refused). */
+export function tlaReadNodeKeys(fm: ReadonlyMap<string, string | string[]>, report: (message: string) => void): Map<string, unknown> {
+  const listKey = (key: string): string[] => {
+    const v = fm.get(key);
+    if (v === undefined) return [];
+    if (typeof v === 'string') {
+      report(`'${key}' must be a list, e.g. [a, b]`);
+      return [];
+    }
+    if (new Set(v).size !== v.length) report(`'${key}' lists an entry twice`);
+    return v;
+  };
+  const models = listKey('models');
+  const checkedOnly = listKey('checked-only');
+  const diagram = { history: 'history', processes: [] as string[], flowFromLabel: null as string | null };
+  const diagramV = fm.get('diagram');
+  if (diagramV !== undefined) {
+    const r = typeof diagramV === 'string' ? parseFlowMapping(diagramV) : { error: 'must be a mapping, e.g. { history: hist }' };
+    if ('error' in r) report(`'diagram' ${r.error}`);
+    else {
+      for (const [k, v] of r.map) {
+        if (k === 'history' && typeof v === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) diagram.history = v;
+        else if (k === 'processes' && Array.isArray(v)) diagram.processes = v;
+        else if (k === 'flowFromLabel' && typeof v === 'string') {
+          const groups = regexGroups(v);
+          if (typeof groups === 'string') report(`'diagram' flowFromLabel is not a valid regular expression: ${groups}`);
+          else if (groups !== 1) report(`'diagram' flowFromLabel must have exactly one capture group, the flow (it has ${groups})`);
+          else diagram.flowFromLabel = v;
+        } else if (k === 'flowFromLabel') report(`'diagram' flowFromLabel must be a quoted regular expression (got ${JSON.stringify(v)})`);
+        else if (k === 'history') report(`'diagram' history must be a TLA+ variable name (got ${JSON.stringify(v)})`);
+        else if (k === 'processes') report("'diagram' processes must be a list, e.g. [a, b]");
+        else report(`'diagram' has unknown key '${k}' (expected history, processes, flowFromLabel)`);
+      }
+    }
+  }
+  return new Map<string, unknown>([['models', models], ['checked-only', checkedOnly], ['diagram', diagram]]);
+}
+
+/** `models` names code units, `checked-only` the node's own requirements (checked on every node, as `models` is read on every node). */
+export function tlaValidateNode(n: BehaviourNode, spec: Spec, report: (message: string) => void): void {
+  for (const m of n.models) {
+    const mn = spec.nodes.get(m);
+    if (!mn) report(`'models' names '${m}', which is not a behaviour node`);
+    else if (mn.target === 'tla') report(`'models' names '${m}', a tla unit: a model abstracts the behaviour of code units`);
+  }
+  const own = new Set(n.requirements.map((r) => r.id));
+  for (const x of n.checkedOnly) {
+    if (!own.has(x)) report(`'checked-only' names '${x}', which is not a requirement of this node`);
+  }
+}
+
+/** A model and code are linked through the spec, never by a dependency: in either direction. */
+export function tlaDependencyError(dependant: BehaviourNode, dependency: BehaviourNode): string | null {
+  if (dependant.target === 'tla') return `depends on '${dependency.id}', a ${dependency.target} unit: a tla unit may depend on tla units only (a model and code are linked through the spec)`;
+  if (dependency.target === 'tla') return `depends on '${dependency.id}', a tla unit: a ${dependant.target} unit may not depend on a model (they are linked through the spec)`;
+  return null;
+}
+
+/** The tla units whose `models` name `id`. */
+export function modelledBy(spec: Spec, id: string): string[] {
+  return [...spec.nodes.values()].filter((n) => n.models.includes(id)).map((n) => n.id).sort(cmp);
+}
+
+/** Status notes: what a model abstracts (on the target note of a tla node), and which models abstract a unit. */
+export function tlaStatusNotes(n: BehaviourNode, spec: Spec): { target?: string; notes: string[] } {
+  const by = modelledBy(spec, n.id);
+  return { ...(n.target === 'tla' && n.models.length > 0 ? { target: `models ${n.models.join(', ')}` } : {}), notes: by.length > 0 ? [`modelled by ${by.join(', ')} (target tla)`] : [] };
+}
 
 // ---------------------------------------------------------------------------
 // The pinned tools and the project's configuration
@@ -96,27 +187,15 @@ export const DEFAULT_TLA_CONFIG: TlaConfig = {
 
 const TLA_KEYS = ['jar', 'java', 'javaOptions', 'workers', 'jobs', 'timeoutSeconds'];
 
-/** spec/config.json "tla" over the defaults. JSON syntax errors are reported by loadSelective, not again here. */
-export function loadTlaConfig(root: string, errors: Issue[]): TlaConfig {
+/** spec/config.json "tla" (`raw`; undefined when absent) over the defaults; JSON syntax errors are the core's to report. */
+export function tlaLoadConfig(raw: unknown, root: string): { config: TlaConfig; errors: string[] } {
   const out: TlaConfig = { ...DEFAULT_TLA_CONFIG, javaOptions: [...DEFAULT_TLA_CONFIG.javaOptions] };
-  const file = 'spec/config.json';
-  const abs = path.join(root, file);
-  if (!fs.existsSync(abs)) return out;
-  let v: unknown;
-  try {
-    v = JSON.parse(fs.readFileSync(abs, 'utf8'));
-  } catch {
-    return out;
-  }
-  if (!isPlainObject(v) || v['tla'] === undefined) return out;
-  const t = v['tla'];
-  if (!isPlainObject(t)) {
-    errors.push({ file, line: 0, message: "'tla' must be an object" });
-    return out;
-  }
-  for (const [k, x] of Object.entries(t)) {
+  const errors: string[] = [];
+  if (raw === undefined) return { config: out, errors };
+  if (!isPlainObject(raw)) return { config: out, errors: ["'tla' must be an object"] };
+  for (const [k, x] of Object.entries(raw)) {
     const err = (message: string): void => {
-      errors.push({ file, line: 0, message: `tla.${k}: ${message}` });
+      errors.push(`tla.${k}: ${message}`);
     };
     if (k === 'jar' || k === 'java') {
       if (typeof x !== 'string' || x.trim() === '') err(`must be a non-empty string (got ${JSON.stringify(x)})`);
@@ -130,7 +209,7 @@ export function loadTlaConfig(root: string, errors: Issue[]): TlaConfig {
       else out[k] = x;
     } else err(`unknown key (expected ${TLA_KEYS.join(', ')})`);
   }
-  return out;
+  return { config: out, errors };
 }
 
 const sha256 = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex');
@@ -1181,11 +1260,11 @@ interface RunState {
 }
 
 /** Run a tla unit's checks: SANY on every module, then TLC on every cfg; write traces/ and its diagrams. */
-export function runTlaChecks(spec: Spec, id: string): ChecksRun {
+export function runTlaChecks(spec: Spec, id: string): TlaRun {
   const { root } = spec;
   const info = readTlaUnit(spec, id);
   const files = info.cfgs.map((c) => `gen/${id}/${c.rel}`);
-  const notRun = (message: string): ChecksRun => ({ tests: { ok: false, files, tests: 0, pass: 0, fail: 0, output: message, message, runner: 'tlc' }, failures: [] });
+  const notRun = (message: string): TlaRun => ({ tests: { ok: false, files, tests: 0, pass: 0, fail: 0, output: message, message, runner: 'tlc' }, failures: [] });
   if (info.cfgs.length === 0) return notRun('no check/*.cfg files');
   const tools = resolveTools(spec);
   if ('error' in tools) return notRun(`could not run tests: ${tools.error}`);
@@ -1341,10 +1420,38 @@ export function runTlaChecks(spec: Spec, id: string): ChecksRun {
   }
 }
 
+/** The tla target's run of a unit's checks, as the core reads it: one result per check (a violation is an assertion failure). */
+export function tlaChecksRun(spec: Spec, id: string): ChecksRun {
+  const { tests } = runTlaChecks(spec, id);
+  const details = tests.details;
+  const results: CheckResult[] = [];
+  for (const d of details ?? []) {
+    const name = typeof d['name'] === 'string' ? d['name'] : '';
+    const cfg = typeof d['cfg'] === 'string' ? d['cfg'] : '';
+    const ids = Array.isArray(d['ids']) ? d['ids'].map(String).sort(cmp) : [];
+    const detail = typeof d['detail'] === 'string' ? d['detail'] : '';
+    const outcome = d['outcome'] === 'pass' ? 'pass' : d['outcome'] === 'violated' ? 'assertion' : 'errored';
+    results.push({ name, file: `gen/${id}/check/${cfg}.cfg`, ids, outcome, error: outcome === 'errored' ? firstLine(detail, 200) : '' });
+  }
+  return {
+    results,
+    // A run that could not start has no per-check records.
+    ok: details !== undefined,
+    stopped: details === undefined ? tests.message : null,
+    message: tests.message,
+    files: tests.files,
+    counts: { tests: tests.tests, pass: tests.pass, fail: tests.fail },
+    output: tests.output,
+    failed: tests.output.split('\n').filter((x) => /^\s*not ok /.test(x)).map((x) => x.trim()),
+    ...(tests.report !== undefined ? { report: tests.report } : {}),
+    ...(details !== undefined ? { details } : {}),
+  };
+}
+
 const secs = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 
 /** The TestRun and classified failures of a tla unit's check results. */
-function assemble(id: string, files: string[], results: TlaCheckResult[], version: string): ChecksRun {
+function assemble(id: string, files: string[], results: TlaCheckResult[], version: string): TlaRun {
   const pass = results.filter((r) => r.outcome === 'pass').length;
   const errored = results.filter((r) => r.outcome === 'errored').length;
   const fail = results.length - pass;
@@ -1373,29 +1480,6 @@ function assemble(id: string, files: string[], results: TlaCheckResult[], versio
     .map((r) => ({ name: r.name, file: `gen/${id}/check/${r.cfg}.cfg`, ids: [...r.ids].sort(cmp), assertion: r.outcome === 'violated', error: r.outcome === 'errored' ? firstLine(r.detail, 200) : '' }))
     .sort((a, b) => cmp(a.file, b.file) || cmp(a.name, b.name));
   return { tests, failures };
-}
-
-/** The constraint checks (TLA-n) and, unless runChecks is false, the TLC checks of tla units. */
-export function checkTlaUnits(spec: Spec, ids: string[], runChecks: boolean, opts: { handEdits?: boolean }): UnitCheck[] {
-  return ids.map((id): UnitCheck => {
-    const info = readTlaUnit(spec, id);
-    const { findings, warnings } = tlaFindings(spec, id, info);
-    const results: ReqResult[] = [];
-    if (opts.handEdits === true) {
-      const he = handEditResult(spec.root, id);
-      if (he !== null) results.push(he);
-    }
-    for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
-      if (!inScope(c, id, 'tla')) continue;
-      for (const r of c.requirements) {
-        const how = MECHANISED_TLA[r.id];
-        const f = (findings.get(r.id) ?? []).sort((a, b) => cmp(a.file, b.file) || a.line - b.line);
-        results.push(how === undefined ? { id: r.id, constraint: c.id, status: 'manual', how: 'not mechanised', findings: [] } : { id: r.id, constraint: c.id, status: f.length > 0 ? 'fail' : 'pass', how, findings: f });
-      }
-    }
-    const tests = runChecks ? runTlaChecks(spec, id).tests : { ok: true, files: [], tests: 0, pass: 0, fail: 0, output: '', message: 'skipped', runner: 'tlc' };
-    return { id, ok: results.every((r) => r.status !== 'fail') && tests.ok, results, tests, warnings };
-  });
 }
 
 // ---------------------------------------------------------------------------

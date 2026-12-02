@@ -6,7 +6,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import test from 'node:test';
-import { readLock, unreportedTests } from '../specgraph.ts';
+import { readLock } from '../specgraph.ts';
+import { unreportedTests } from '../ts/tap.ts';
 import { type Fixture, makeFixture } from './fixture.ts';
 
 function withFixture(fn: (f: Fixture) => void, files: Record<string, string> = {}): void {
