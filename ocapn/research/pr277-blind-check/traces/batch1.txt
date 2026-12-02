@@ -1,0 +1,66 @@
+flush/wit_fix_pp2_NoFlushSent.cfg | rc=12 | distinct=32 | 0s | Error: Invariant NoFlushSent is violated. | trace_states=4
+flush/wit_fix_pp3_NoFlushSent.cfg | rc=12 | distinct=64 | 1s | Error: Invariant NoFlushSent is violated. | trace_states=4
+flush/wit_fix_pp2_NoFlushCompletes.cfg | rc=12 | distinct=8958 | 2s | Error: Invariant NoFlushCompletes is violated. | trace_states=12
+flush/wit_fix_pp3_NoFlushCompletes.cfg | rc=12 | distinct=25982 | 3s | Error: Invariant NoFlushCompletes is violated. | trace_states=12
+flush/wit_fix_pp2_NoQueuedOnNewProm.cfg | rc=12 | distinct=2723 | 1s | Error: Invariant NoQueuedOnNewProm is violated. | trace_states=9
+flush/wit_fix_pp3_NoQueuedOnNewProm.cfg | rc=12 | distinct=3014 | 1s | Error: Invariant NoQueuedOnNewProm is violated. | trace_states=9
+flush/wit_fix_pp2_NoConcurrentFlush.cfg | rc=12 | distinct=6042 | 2s | Error: Invariant NoConcurrentFlush is violated. | trace_states=10
+flush/wit_fix_pp3_NoConcurrentFlush.cfg | rc=12 | distinct=10881 | 2s | Error: Invariant NoConcurrentFlush is violated. | trace_states=10
+flush/wit_fix_pp2_NoForwardDuringFlush.cfg | rc=13 | distinct=128 | 1s | Error: Action property NoForwardDuringFlush is violated. | trace_states=6
+flush/wit_fix_pp3_NoForwardDuringFlush.cfg | rc=13 | distinct=93 | 1s | Error: Action property NoForwardDuringFlush is violated. | trace_states=6
+flush/wit_fix_pp2_NoDivertDuringFlush.cfg | rc=13 | distinct=10223 | 2s | Error: Action property NoDivertDuringFlush is violated. | trace_states=12
+flush/wit_fix_pp3_NoDivertDuringFlush.cfg | rc=13 | distinct=27138 | 3s | Error: Action property NoDivertDuringFlush is violated. | trace_states=12
+flush/wit_prim_pp2_NoFlushSent.cfg | rc=12 | distinct=23 | 1s | Error: Invariant NoFlushSent is violated. | trace_states=4
+flush/wit_prim_pp3_NoFlushSent.cfg | rc=12 | distinct=43 | 1s | Error: Invariant NoFlushSent is violated. | trace_states=4
+flush/wit_prim_pp2_NoFlushCompletes.cfg | rc=12 | distinct=8928 | 2s | Error: Invariant NoFlushCompletes is violated. | trace_states=12
+flush/wit_prim_pp3_NoFlushCompletes.cfg | rc=12 | distinct=25455 | 2s | Error: Invariant NoFlushCompletes is violated. | trace_states=12
+flush/wit_prim_pp2_NoQueuedOnNewProm.cfg | rc=12 | distinct=3144 | 2s | Error: Invariant NoQueuedOnNewProm is violated. | trace_states=10
+flush/wit_prim_pp3_NoQueuedOnNewProm.cfg | rc=12 | distinct=2137 | 1s | Error: Invariant NoQueuedOnNewProm is violated. | trace_states=9
+flush/wit_prim_pp2_NoConcurrentFlush.cfg | rc=12 | distinct=5158 | 1s | Error: Invariant NoConcurrentFlush is violated. | trace_states=10
+flush/wit_prim_pp3_NoConcurrentFlush.cfg | rc=12 | distinct=11821 | 2s | Error: Invariant NoConcurrentFlush is violated. | trace_states=10
+flush/wit_prim_pp2_NoForwardDuringFlush.cfg | rc=13 | distinct=102 | 2s | Error: Action property NoForwardDuringFlush is violated. | trace_states=6
+flush/wit_prim_pp3_NoForwardDuringFlush.cfg | rc=13 | distinct=368 | 1s | Error: Action property NoForwardDuringFlush is violated. | trace_states=6
+flush/wit_prim_pp2_NoDivertDuringFlush.cfg | rc=13 | distinct=12115 | 4s | Error: Action property NoDivertDuringFlush is violated. | trace_states=12
+flush/wit_prim_pp3_NoDivertDuringFlush.cfg | rc=13 | distinct=48595 | 6s | Error: Action property NoDivertDuringFlush is violated. | trace_states=12
+flush/prim_both_local_e2e.cfg | rc=0 | distinct=609 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/prim_both_bounce_e2e.cfg | rc=12 | distinct=120 | 2s | Error: Invariant E2EFifo is violated. | trace_states=9
+flush/prim_both_bounce3_e2e.cfg | rc=12 | distinct=184 | 2s | Error: Invariant E2EFifo is violated. | trace_states=9
+flush/prim_both_handoff_e2e.cfg | rc=12 | distinct=1698 | 3s | Error: Invariant E2EFifo is violated. | trace_states=14
+flush/prim_both_chain_e2e.cfg | rc=12 | distinct=16649 | 4s | Error: Invariant E2EFifo is violated. | trace_states=18
+flush/prim_both_localchain_e2e.cfg | rc=0 | distinct=537 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/prim_both_twolisten_e2e.cfg | rc=0 | distinct=13866 | 4s | Model checking completed. No error has been found. | trace_states=0
+flush/prim_both_bouncep_e2e.cfg | rc=12 | distinct=11282 | 3s | Error: Invariant E2EFifo is violated. | trace_states=14
+flush/prim_both_handoffp_e2e.cfg | rc=12 | distinct=71229 | 10s | Error: Invariant E2EFifo is violated. | trace_states=19
+flush/prim_both_pp1_e2e.cfg | rc=12 | distinct=1454 | 2s | Error: Invariant E2EFifo is violated. | trace_states=13
+flush/prim_both_pp2_e2e.cfg | rc=12 | distinct=45448 | 6s | Error: Invariant E2EFifo is violated. | trace_states=17
+flush/prim_both_pp2w_e2e.cfg | rc=12 | distinct=109697 | 10s | Error: Invariant E2EFifo is violated. | trace_states=17
+flush/prim_both_pp3_e2e.cfg | rc=12 | distinct=863092 | 62s | Error: Invariant E2EFifo is violated. | trace_states=21
+flush/prim_forward_local_e2e.cfg | rc=0 | distinct=609 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/prim_forward_bounce_e2e.cfg | rc=12 | distinct=117 | 2s | Error: Invariant E2EFifo is violated. | trace_states=9
+flush/prim_forward_bounce3_e2e.cfg | rc=12 | distinct=184 | 2s | Error: Invariant E2EFifo is violated. | trace_states=9
+flush/prim_forward_handoff_e2e.cfg | rc=12 | distinct=1691 | 3s | Error: Invariant E2EFifo is violated. | trace_states=14
+flush/prim_forward_chain_e2e.cfg | rc=12 | distinct=12381 | 4s | Error: Invariant E2EFifo is violated. | trace_states=18
+flush/prim_forward_localchain_e2e.cfg | rc=0 | distinct=423 | 3s | Model checking completed. No error has been found. | trace_states=0
+flush/prim_forward_twolisten_e2e.cfg | rc=0 | distinct=6547 | 4s | Model checking completed. No error has been found. | trace_states=0
+flush/prim_forward_bouncep_e2e.cfg | rc=12 | distinct=6432 | 3s | Error: Invariant E2EFifo is violated. | trace_states=14
+flush/prim_forward_handoffp_e2e.cfg | rc=12 | distinct=40940 | 7s | Error: Invariant E2EFifo is violated. | trace_states=19
+flush/prim_forward_pp1_e2e.cfg | rc=12 | distinct=1283 | 1s | Error: Invariant E2EFifo is violated. | trace_states=13
+flush/prim_forward_pp2_e2e.cfg | rc=12 | distinct=35225 | 5s | Error: Invariant E2EFifo is violated. | trace_states=17
+flush/prim_forward_pp2w_e2e.cfg | rc=12 | distinct=85535 | 7s | Error: Invariant E2EFifo is violated. | trace_states=17
+flush/prim_forward_pp3_e2e.cfg | rc=12 | distinct=617696 | 40s | Error: Invariant E2EFifo is violated. | trace_states=21
+flush/prim_hold_local_e2e.cfg | rc=0 | distinct=609 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/prim_hold_bounce_e2e.cfg | rc=12 | distinct=113 | 2s | Error: Invariant E2EFifo is violated. | trace_states=9
+flush/prim_hold_bounce3_e2e.cfg | rc=12 | distinct=205 | 2s | Error: Invariant E2EFifo is violated. | trace_states=9
+flush/prim_hold_handoff_e2e.cfg | rc=12 | distinct=1710 | 2s | Error: Invariant E2EFifo is violated. | trace_states=14
+flush/prim_hold_chain_e2e.cfg | rc=12 | distinct=1892 | 3s | Error: Invariant E2EFifo is violated. | trace_states=19
+flush/prim_hold_localchain_e2e.cfg | rc=0 | distinct=149 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/prim_hold_twolisten_e2e.cfg | rc=0 | distinct=2614 | 3s | Model checking completed. No error has been found. | trace_states=0
+flush/prim_hold_bouncep_e2e.cfg | rc=12 | distinct=710 | 2s | Error: Invariant E2EFifo is violated. | trace_states=16
+flush/prim_hold_handoffp_e2e.cfg | rc=12 | distinct=1980 | 2s | Error: Invariant E2EFifo is violated. | trace_states=21
+flush/prim_hold_pp1_e2e.cfg | rc=12 | distinct=324 | 2s | Error: Invariant E2EFifo is violated. | trace_states=14
+flush/prim_hold_pp2_e2e.cfg | rc=0 | distinct=890 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/prim_hold_pp2w_e2e.cfg | rc=0 | distinct=1953 | 3s | Model checking completed. No error has been found. | trace_states=0
+flush/prim_hold_pp3_e2e.cfg | rc=12 | distinct=1427 | 2s | Error: Invariant E2EFifo is violated. | trace_states=24
+flush/prim_both_pp3_conc.cfg | rc=12 | distinct=2410280 | 193s | Error: Invariant E2EFifoOrNoConcurrent is violated. | trace_states=27
+flush/prim_forward_pp3_conc.cfg | rc=12 | distinct=1764002 | 137s | Error: Invariant E2EFifoOrNoConcurrent is violated. | trace_states=27
+flush/prim_hold_pp3_conc.cfg | rc=0 | distinct=1504 | 2s | Model checking completed. No error has been found. | trace_states=0

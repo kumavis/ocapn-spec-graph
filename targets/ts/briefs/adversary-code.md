@@ -1,0 +1,21 @@
+# Addendum for target `ts`: ADVERSARIAL CODE REVIEWER
+
+> Read together with the general brief `adversary-code.md` (the workflow's
+> `briefs/`), which the coordinator hands over with this text in place of
+> its `<target-addendum>`. The general brief's inputs, blindness, outputs
+> and report stand; this addendum says how they are done for a unit built
+> for target `ts`.
+
+Runtime: Node 22.18 or later; `.ts` runs directly via type stripping. The
+implementation is `gen/<unit>/*.ts`; import the unit by absolute path.
+
+Closed world: every value of the declared types includes any typed-array
+view, including ones with a non-zero offset.
+
+Resource promises: measure n versus 8n in CPU time with `process.cpuUsage`.
+
+Evidence for an A finding: a minimal standalone test file (`node:test`,
+importing the unit by absolute path) whose test name starts with the
+requirement ID(s) it relies on.
+
+`compare` is supported for this target.

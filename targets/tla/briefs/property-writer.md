@@ -1,5 +1,12 @@
 # Brief: PROPERTY WRITER for one tla unit
 
+**Replaces** `check-writer.md` (and, narrowed, `selective-checks.md`) of the
+workflow's general briefs for units built for target `tla`. The check
+writer's blindness rule holds: the property writer never reads the
+implementation — it reads the model only as far as the node's `## Contract`
+fixes it (it names the model's constants, variables and operators and runs
+it through the tool).
+
 > **Spawned by** the coordinator, for a full generation of a unit whose node
 > says `target: tla` (step 2 of "Full generation of a unit" in the method), in
 > parallel with the model author; narrowed to the changed requirement IDs
@@ -9,7 +16,8 @@
 > **Fill in** `<workflow>`, `<project-root>`, `<unit>`, `<node-file>`,
 > `<dependencies>` (the tla units in its `depends`, or "none"),
 > `<scratch-dir>` (a fresh directory outside the project, used by this agent
-> only) and, when narrowed, `<req-ids>` and `<plan>`.
+> only), `<target-dir>` (the absolute path of the `tla` target's directory)
+> and, when narrowed, `<req-ids>` and `<plan>`.
 > **May read** the method, the node, the `## Contract` sections of
 > `<dependencies>`, the project's constraints, and its own
 > `gen/<unit>/check/`. **May not read** the model (`gen/<unit>/*.tla`) beyond
@@ -23,8 +31,9 @@ Project: a project at `<project-root>` built with the spec-graph workflow.
 The unit is a TLA+ model that a different agent writes from the same node,
 concurrently, without seeing your properties. Your properties must follow
 from the node alone, so that a disagreement exposes a spec ambiguity or a
-modelling fault instead of a shared assumption. Read `<workflow>/README.md`
-("Targets" in full, "Closed world", "Traceability"), `<node-file>` (ignore
+modelling fault instead of a shared assumption. Read
+`<target-dir>/README.md` (the target's README) in full, `<workflow>/README.md` ("Closed world",
+"Traceability"), `<node-file>` (ignore
 `## Open questions`) and the constraints whose `targets` include `tla`
 (`TLA-1` to `TLA-7`).
 

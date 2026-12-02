@@ -1,0 +1,124 @@
+# Adopting the `tla` target
+
+The setup and specifics of the `tla` reference target, for a repository
+following `workflow/ADOPTING.md` (`{{SITE_URL}}ADOPTING.md`, "the adopting
+guide"); it applies to any project and names none. Its section 4 sends a
+project that chose this target to section 2 below; the rest is read with the
+adopting guide's sections 5 to 10. The target's reference (the layout of a
+model unit, its citations, checks, bounds, traces and diagrams) is
+`targets/tla/README.md` (`{{SITE_URL}}targets/tla/README.md`); "the README"
+below is the protocol's, `workflow/README.md`.
+
+## 1. What a `tla` unit is
+
+A unit is a TLA+ model of behaviour: concurrency, message ordering, a
+protocol with several parties. Its node says `target: tla`. The model is
+`gen/<id>/*.tla`; its checks are property modules `check/*.tla` and TLC
+configurations `check/*.cfg`, each configuration stating the bound under
+which its checks hold. SANY parses every module; TLC checks each
+configuration exhaustively, **within its bounds, and only there**. Every
+counterexample TLC finds is saved under `gen/<id>/traces/`, with a diagram,
+and committed with the unit as evidence. The model cites requirements with
+`\* req: <ID>` and properties name what they verify with `\* check: <ID>`
+(`targets/tla/README.md`). A model produces no executable code.
+
+## 2. Setup
+
+Needed besides the tool: a Java runtime, 11 or later (`java -version`). In
+this version the tool itself also needs the `ts` target's packages, even in
+a project with no `ts` unit: the adopting guide's section 2 sends you to
+`targets/ts/ADOPTING.md`, section 2, for them. Run in the shell of the
+adopting guide's section 4, so that `ROOT` is set:
+
+```sh
+cp targets/tla/constraints/tla.md $ROOT/spec/constraints/
+printf '.tools/\n' >> .gitignore
+npm run spec -- fetch-tools
+```
+
+`fetch-tools` downloads the pinned TLA+ tools (`tla2tools.jar`, checked by
+its sha256) into `$ROOT/.tools/`, which is git-ignored; run it once per
+checkout, before the first check of a `tla` unit. Without them, `check` and
+`lock` of a `tla` unit fail with a message naming `fetch-tools`, and units
+of other targets are unaffected. Done when it prints
+`fetched tla2tools.jar …` (or `… already present`) and no warning that Java
+was not found. A project may override, in `$ROOT/spec/config.json`
+under `"tla"`, the jar, the Java executable and its options, TLC's workers,
+the number of processes run at once and the timeout per run
+(`targets/tla/README.md`).
+
+**Constraint**: `tla` (`TLA-1` to `TLA-7`), read it in
+`targets/tla/constraints/tla.md`. It applies to `tla` units only and is what
+the target rests on, with its own traceability (`TLA-7`); keep its
+requirement IDs. Return to the adopting guide, section 4, and run
+`npm run spec -- status` there. With this target alone it prints
+`constraints: 2`.
+
+## 3. Generating and changing a unit
+
+The adopting guide's sections 5 and 6 apply, with these differences.
+
+- **Briefs.** Three roles are shaped differently for a model, and this
+  target's briefs replace the general ones: `targets/tla/briefs/model-author.md`
+  replaces `implementer.md` (and, narrowed, `selective-code.md`);
+  `targets/tla/briefs/property-writer.md` replaces `check-writer.md` (and,
+  narrowed, `selective-checks.md`); `targets/tla/briefs/adversary-model.md`
+  replaces both `adversary-code.md` and `adversary-checks.md`. The spec
+  author, port-tests, adjudication and coordinator briefs are the general
+  ones; `port-tests.md` ports a missing witness as a configuration in
+  `check/` instead of a test file.
+- **Step 2.** The model author and the property writer work in parallel,
+  blind to each other; the property writer reads the model only as far as
+  the node's `## Contract` fixes it (module name, constants, variables, the
+  operators and actions a property may name). Adjudicate a violated
+  property, or a witness TLC does not find, from the node, with the trace
+  the tool saved in `traces/` (and its diagram) as evidence.
+- **Steps 3 to 5.** One adversary, `adversary-model.md`, in place of the
+  code and check adversaries; its findings (vacuous properties, missing
+  witnesses, bounds too small, guards stronger than the rules) become holes.
+- **`mutate` and `compare` refuse a `tla` unit** (exit 2): they do nothing
+  for it. So `lock` does not warn about missing mutation or comparison
+  evidence, and `lock --selective` of a `tla` unit rests on the red-first
+  evidence, the full check and the narrow adversarial pass, without the
+  mutation of the changed lines (it says so before writing the lock): aim
+  that pass at the changed requirements with particular care. A blind
+  reimplementation or full regeneration of a model has no `compare` step.
+- **Dependencies.** A `tla` unit depends on `tla` units only, and no unit of
+  another target may depend on a `tla` unit: a model and code are linked
+  through the spec. A `tla` node may name the units of another target whose
+  behaviour it abstracts in `models: [<unit>...]`; that is informational
+  (`status` and `trace` show it), and nothing compares the model with the
+  code (`targets/tla/README.md`).
+- **Processes.** Checks run SANY and TLC as `java` processes, each run in a
+  process group of its own. After each agent, look for leftover `java`
+  processes the agent started and stop them.
+- **Commit `traces/`** with the unit: it is the evidence a reviewer and the
+  owner read.
+
+## 4. An existing project
+
+Read with the adopting guide's section 7. A model is derived the same way as
+any node, from the pinned existing code and documents (7.3 to 7.5): the
+model states the behaviour the code shows or the documents require, sorted
+into pinned, accidental and outside the contract. Then:
+
+- **7.6, generation 0, does not apply:** `compare` refuses `tla` units, so
+  there is no side branch and no comparison with the old code. The model
+  checker's counterexamples, the adversarial review and the owner's reading
+  of the `needs-owner` decisions carry the weight.
+- **7.8 and 7.9 do not apply:** a model has no callers. The existing code
+  stays as it is, or is replaced by units of a code target, which the
+  model's node may list in `models:`.
+
+## 5. Limits
+
+- **Bounds.** A passing check means TLC found no counterexample among the
+  states the configuration's bounds allow; it says nothing about larger
+  instances. Every report states the bounds; read them.
+- **No code.** A model is not an implementation: the behaviour it checks
+  holds in code only as far as that code's own node states the same rules
+  and its own checks test them.
+- **No mutation, no comparison.** `mutate` and `compare` refuse `tla` units
+  in this version; mutation of models is planned (`targets/tla/README.md`).
+  A selective lock of a model has no mutation gate.
+- **Dependencies** stay within the target (section 3).

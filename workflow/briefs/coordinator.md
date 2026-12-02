@@ -3,7 +3,8 @@
 > **Used by** the session the owner works with (a person or an agent). It is
 > not spawned; it spawns the other roles from the briefs in this directory.
 > **Fill in** `<workflow>` and `<project-root>`; each time it spawns an agent,
-> it fills that brief's placeholders and gives the agent a fresh
+> it fills that brief's placeholders, `<target-addendum>` with the unit's
+> target's addendum for that brief (or "none"), and gives the agent a fresh
 > `<scratch-dir>` of its own, outside the project.
 > **May read** everything, including the agents' reports and the files they
 > hand over. It writes the spec's authored records and holes, has gap-closing
@@ -14,6 +15,14 @@ Read `<workflow>/README.md` completely before starting, and every brief you
 are about to use. Read `<workflow>/WRITING-SPECS.md` too: you write every
 decision and hole by it, and review every node an agent hands you against its
 checklist.
+
+Every unit is built for a target, and each target the project uses supplies
+briefs (`README.md` in this directory, "Target briefs"): an addendum to a
+general brief, which you paste into that brief's `<target-addendum>`, or a
+replacement, which you spawn instead of the general brief. Read the briefs
+of every target the project uses, its coordinator addendum first: it says
+which steps below differ for that target's units. The steps below name the
+general briefs; for a unit whose target replaces one, spawn the replacement.
 
 ## Full generation of a unit
 
@@ -31,10 +40,11 @@ This is also the third tier of a change (full regeneration, below).
    yourself. Adjudicate every disagreement from the spec: a code fault →
    regenerate the code; a misread → the check writer's test is wrong; an
    ambiguity → fix the node (spec reviser) and regenerate what it touched.
-   Record each ruling as a hole. If the unit had a committed generation, run
-   `compare <unit>` now, before committing anything under `gen/<unit>/`
-   (the old generation is what `HEAD` holds; if you committed already, name
-   the old generation's commit with `--ref`), and rule on what it reports
+   Record each ruling as a hole. If the unit had a committed generation and
+   its target supports comparison, run `compare <unit>` now, before
+   committing anything under `gen/<unit>/` (the old generation is what
+   `HEAD` holds; if you committed already, name the old generation's commit
+   with `--ref`), and rule on what it reports
    ("Comparisons", below). Commit, `compare.json` included.
 3. **Adversarial review.** Spawn `adversary-code.md` and `adversary-checks.md`
    in parallel, fresh agents. Tell the check adversary how many parallel jobs
@@ -62,21 +72,10 @@ This is also the third tier of a change (full regeneration, below).
    skipped; go back to it rather than committing the lock (a full lock only
    warns; `lock --selective` refuses on its changed lines). Commit.
 
-**A tla unit** (`target: tla`) takes the same steps with its own roles:
-in step 2, `model-author.md` and `property-writer.md` in parallel, blind to
-each other (the property writer reads the model only as far as the node's
-Contract fixes it), and no `compare`; adjudicate a violated property or a
-witness TLC does not find from the node, with the trace the tool saved in
-`traces/` (and its diagram) as evidence. In steps 3–5, `adversary-model.md`
-in place of the code and check adversaries; its findings (vacuous
-properties, missing witnesses, bounds too small, guards stronger than the
-rules) become holes, and a missing witness becomes a cfg in `check/`
-(`port-tests.md`, for a cfg instead of a test file). Commit `traces/` with
-the unit: it is the evidence. `fetch-tools` once per checkout, before the
-first check of a tla unit. `mutate` and `compare` do not support tla units
-yet, so `lock` does not warn about their evidence, and a selective lock of a
-tla unit has no mutation gate: aim the narrow adversarial pass at the
-changed requirements with particular care.
+**Targets that differ.** A target may lack mutation or comparison (its
+README says), or replace roles (its briefs say which). Its units take the same steps with its own roles and evidence; its coordinator
+addendum says what changes, such as which steps have no `compare` or no
+mutation gate, and how a finding becomes a check.
 
 Units are generated in the build order `status` prints. When a unit's
 `## Contract` changed, the unit itself takes a full generation; once it is
@@ -186,7 +185,7 @@ decides.
    captured change) or `lock --clarification <unit>` (after a clarification).
    Any test ported in this step makes `mutation.json` stale: run
    `mutate <unit> --changed` again before the lock, which refuses otherwise.
-   Port tests only as new `adv-*.test.ts` files: the lock refuses any other
+   Port tests only as new `adv-` check files: the lock refuses any other
    change of the check files since `redfirst` ran.
    `lock --selective` prints the classified survivors of the changed set
    before it writes the lock; read them once more as the rulings they are.
@@ -221,8 +220,8 @@ requirements stand; the comparison with the old generation is the evidence.
    `gen/<unit>/` may be committed until `compare` has run, since the old
    generation is what `HEAD` holds (otherwise name it with `--ref`).
 2. **Checks.** Spawn `selective-checks.md` with the changed IDs and the
-   "checks to regenerate", as in a selective patch; it also brings the cases
-   of `check/compare.ts` for those IDs into line. No `redfirst`: cross-check
+   "checks to regenerate", as in a selective patch; it also brings the
+   comparison cases for those IDs into line. No `redfirst`: cross-check
    C of the comparison is the red-first evidence.
 3. **Code.** Remove the unit's implementation files (everything in
    `gen/<unit>/` outside `check/`, except the records `lock.json`,

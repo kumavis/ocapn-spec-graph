@@ -1,0 +1,56 @@
+ 1 Initial predicate
+ 2 AppSend
+     send A->B [msg=x op=deliver to=[t=export pos=<obj,bob>] ans=<m,x> rm=<none>]
+ 3 Receive
+     recv A->B [msg=x op=deliver to=[t=export pos=<obj,bob>] ans=<m,x> rm=<none>]
+     [B] route x
+ 4 Deliver
+     [B] deliver x to bob
+     send B->A [msg=y1 op=deliver to=[t=export pos=<obj,a1>] ans=<m,y1> rm=<none>]
+ 5 Receive
+     recv B->A [msg=y1 op=deliver to=[t=export pos=<obj,a1>] ans=<m,y1> rm=<none>]
+     [A] route y1
+ 6 Deliver
+     [A] deliver y1 to a1
+     send A->B [msg=y2 op=deliver to=[t=export pos=<obj,b1>] ans=<m,y2> rm=<res,A,<q,A,<m,y2>>>]
+ 7 Receive
+     recv A->B [msg=y2 op=deliver to=[t=export pos=<obj,b1>] ans=<m,y2> rm=<res,A,<q,A,<m,y2>>>]
+     [B] route y2
+ 8 Deliver
+     [B] deliver y2 to b1
+     send B->A [msg=y3 op=deliver to=[t=export pos=<obj,a2>] ans=<m,y3> rm=<res,B,<q,B,<m,y3>>>]
+ 9 Receive
+     recv B->A [msg=y3 op=deliver to=[t=export pos=<obj,a2>] ans=<m,y3> rm=<res,B,<q,B,<m,y3>>>]
+     [A] route y3
+10 AppSend
+     send A->B [msg=z op=deliver to=[t=answer pos=<m,x>] ans=<none> rm=<none>]
+11 Deliver
+     [A] deliver y3 to a2
+     send A->B [op=fulfill to=<res,B,<q,B,<m,y3>>> val=[t=import-object pos=<obj,a2>]]
+12 AppSend
+     send A->B [msg=w op=deliver to=[t=answer pos=<m,x>] ans=<none> rm=<none>]
+13 Receive
+     recv A->B [msg=z op=deliver to=[t=answer pos=<m,x>] ans=<none> rm=<none>]
+     send B->A [msg=z op=deliver to=[t=answer pos=<m,y1>] ans=<none> rm=<none>]
+14 Receive
+     recv B->A [msg=z op=deliver to=[t=answer pos=<m,y1>] ans=<none> rm=<none>]
+     send A->B [msg=z op=deliver to=[t=answer pos=<m,y2>] ans=<none> rm=<none>]
+15 Receive
+     recv A->B [op=fulfill to=<res,B,<q,B,<m,y3>>> val=[t=import-object pos=<obj,a2>]]
+16 Deliver
+     [B] resolve
+     send B->A [op=fulfill to=<res,A,<q,A,<m,y2>>> val=[t=export pos=<obj,a2>]]
+17 Receive
+     recv A->B [msg=w op=deliver to=[t=answer pos=<m,x>] ans=<none> rm=<none>]
+     send B->A [msg=w op=deliver to=[t=answer pos=<m,y1>] ans=<none> rm=<none>]
+18 Receive
+     recv B->A [op=fulfill to=<res,A,<q,A,<m,y2>>> val=[t=export pos=<obj,a2>]]
+19 Deliver
+     [A] resolve
+20 Receive
+     recv B->A [msg=w op=deliver to=[t=answer pos=<m,y1>] ans=<none> rm=<none>]
+     [A] route w
+21 Deliver
+     [A] deliver w to a2
+delivered: [bob=<x> a2=<y3,w> a1=<y1> b1=<y2>]
+sent: [A=<[ref=<imp,A,B,<obj,bob>> msg=x via=<imp,A,B,<obj,bob>>],[ref=<imp,A,B,<obj,b1>> msg=y2 via=<imp,A,B,<obj,b1>>],[ref=<q,A,<m,x>> msg=z via=<q,A,<m,x>>],[ref=<q,A,<m,x>> msg=w via=<q,A,<m,x>>]> B=<[ref=<imp,B,A,<obj,a1>> msg=y1 via=<imp,B,A,<obj,a1>>],[ref=<imp,B,A,<obj,a2>> msg=y3 via=<imp,B,A,<obj,a2>>]>]

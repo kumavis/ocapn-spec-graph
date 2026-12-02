@@ -10,16 +10,17 @@
 > `## Contract` changed: what changed that affects dependants, or "none"),
 > `<node-changes>` (the node-specific changes to make, quoting the owner where
 > the owner ruled), `<adv-tests>` (for each of the unit's unpromoted `adv-`
-> tests: its hole id and the evidence path of the test, or "none") and
+> tests: its hole id and the evidence path of the test, or "none"),
 > `<reference-tools>` (any scripts or libraries that may be used to compute
-> vectors independently, or "none").
+> vectors independently, or "none") and `<target-addendum>` (the
+> spec-reviser addendum of the unit's target, whole, or "none").
 > **May read** the method, the project's whole `spec/` (nodes, constraints,
 > decisions, upstream records and the pinned upstream sources, holes). **May
 > not read** `gen/` (it implements the previous spec) or other agents' scratch
 > directories. **May edit** only `<node-file>` and the hole records it
 > resolves, applies or promotes.
 
-Project: a spec-driven TypeScript project at `<project-root>` built with the
+Project: a spec-driven project at `<project-root>` built with the
 spec-graph workflow. Read `<workflow>/README.md` fully (method, node format,
 "Closed world", "Authored nodes", "Holes"), `<workflow>/WRITING-SPECS.md`
 (how to word the node, and how to edit it so that the cheapest tier of change
@@ -29,8 +30,8 @@ your node by two independent agents who see only the node, the `## Contract`
 sections of its dependencies and the constraints. Every behaviour the node
 PROMISES must be pinned. Under the closed-world rule (the default; the
 node's `world` frontmatter) anything not stated is outside the contract,
-arguments are assumed to be genuine values of their declared TypeScript
-types, and incidental shape (where an error's name/code live, prototypes and
+arguments are assumed to be genuine values of their declared types (in
+the contract form of the unit's target), and incidental shape (where an error's name/code live, prototypes and
 key order of results beyond what a caller needs, receivers, imitation
 objects, inherited or array options objects) is NOT pinned and has no
 vectors. In an open-world unit — one whose callers are not trusted code,
@@ -97,8 +98,14 @@ would have to guess. Replace every absolute claim in prose ("never", "nothing
 else is thrown", "does not depend on") by the cases it covers, or back it with
 a requirement a property check can test.
 
-Report: the new `## Contract` ts block verbatim; each contract change as a
+Report: the new `## Contract` declarations verbatim; each contract change as a
 bullet; requirement IDs changed / added / withdrawn; vector IDs added /
 retired; holes resolved, applied and promoted; `adv-` tests not promoted,
 with the reason; line count before and after; the records reported under
 item 2; anything unresolved or needing the owner.
+
+Target addendum (read with this brief; it says in which form the unit's
+target writes a contract, and changes neither what you may read and edit nor
+what you must deliver):
+
+<target-addendum>

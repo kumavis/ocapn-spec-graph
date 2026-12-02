@@ -9,13 +9,15 @@
 > adversary's test file (copied by the coordinator into
 > `spec/holes/evidence/<unit>/` or handed over in `<scratch-dir>`), the
 > requirement IDs, and the expected outcome on the current code (passes:
-> check-gap; fails: code-fault awaiting regeneration).
+> check-gap; fails: code-fault awaiting regeneration), and
+> `<target-addendum>` (the port-tests addendum of the unit's target, whole,
+> or "none").
 > **May read** the method, the node, the constraints, `gen/<unit>/check/` and
 > the test files in `<tests>`. **May not read** the implementation files of
-> `gen/<unit>/` (only import `../index.ts`), nor any agent's scratch directory
+> `gen/<unit>/` (it only uses the unit through its contract), nor any agent's scratch directory
 > other than its own and the files it was handed.
 
-Project: a spec-driven TypeScript project at `<project-root>` built with the
+Project: a spec-driven project at `<project-root>` built with the
 spec-graph workflow. Read `<workflow>/README.md` ("Adversarial review",
 "Traceability", "Closed world") and the constraints in
 `<project-root>/spec/constraints/`.
@@ -29,22 +31,28 @@ regeneration of the checks may drop an `adv-` test only after that.
 
 - Same inputs, same expected values, same error codes. If a test cannot be
   ported without changing an assertion, do not port it: report it.
-- Change only the form: imports become `../index.ts` (and `../../<dep>/index.ts`
-  for dependencies) instead of absolute paths; names start with the
-  requirement ID(s) (TRACE-1, TRACE-3); constraint violations are fixed (TS-3
-  casts, no npm imports, fixed seeds, CPU time for timing). Put a test in the
-  `adv-<topic>.test.ts` file for its topic when there is one, otherwise a new
-  `adv-` file; never into a blind check file. Reuse existing helpers rather
-  than duplicating them.
+- Change only the form: the unit (and its dependencies) are used through
+  their contracts the way the unit's checks use them, instead of by
+  absolute paths; each test cites its requirement ID(s) in the check
+  citation form of the unit's target (TRACE-1, TRACE-3); constraint
+  violations are fixed (the target addendum lists the usual ones; fixed
+  seeds, CPU time for timing). Put a test in the `adv-<topic>` file for its
+  topic when there is one, otherwise a new `adv-` file; never into a blind
+  check file. Reuse existing helpers rather than duplicating them.
 - Check each against the node: a test asserting behaviour no requirement
   states is not ported (report it as a spec gap for the coordinator). The
   node's `world` decides what is stated: in an open-world unit, how arguments
   are read and the shape of results count where the node says them.
-- Run the suite (`node --test "gen/<unit>/check/*.test.ts"` from
-  `<project-root>`, with a timeout) and typecheck
-  (`npx tsc --noEmit -p <project-root>`). Each ported test must have the
-  expected outcome given in `<tests>`; a code-fault test stays failing.
+- Run the suite, with a timeout, and the target's own verification of the
+  check files, both as the target addendum gives them. Each ported test
+  must have the expected outcome given in `<tests>`; a code-fault test stays
+  failing.
 
 Report: for each hole id, the `adv-` file and test name it became and its
 result, so the hole record can name it for promotion; tests not ported, with
 the reason; the suite totals before and after.
+
+Target addendum (read with this brief; it says how, for the unit's target,
+and changes neither what you may read nor what you must deliver):
+
+<target-addendum>
