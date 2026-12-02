@@ -2,33 +2,36 @@
 id: nonempty-swiss-num
 kind: decision
 status: decided
-affects: [LOC-VAL-6, LOC-URIP-11]
-sources: [locators#D14, locators#Q6]
+affects: [LOC-VAL-6, LOC-URIP-11, LOC-URIF-4, LOC-RT-3]
+sources: [upstream:captp-bootstrap-fetch]
 ---
-# An empty swiss number is invalid
+# A swiss number may be empty (0 bytes); its URI ends in `/s/`
 
 ## Decision
 
-`/s/` with nothing after it is far more likely a truncated URI than a zero-byte
-secret, and the in-band rule matches the URI rule. Chosen by the locators
-author (D14); the drafts are silent.
+A swiss number is valid iff its `byteLength` is at most 1024; the empty swiss
+number is valid (LOC-VAL-6; vector C29). In-band, `sturdyRefFromSyrup`
+accepts `0:` in the swiss position (LOC-SYR-6 step 5). `formatUri` writes the
+base64url encoding of no bytes, which is empty, so the path is `/s/` with
+nothing after it, and that happens iff the swiss number is empty (LOC-URIF-3,
+LOC-URIF-4). `parseUri` reads an empty segment after `/s/` as the empty swiss
+number (LOC-URIP-11), so `ocapn://d.tcp/s/` is a sturdyref, distinct from the
+peer URI `ocapn://d.tcp` (U35, U40, N26). The empty swiss number survives both
+round trips (LOC-RT-1, LOC-RT-3).
 
-Triage: needs-owner — fills a gap the drafts leave silent by rejecting a 0-byte swiss number another implementation may accept.
+Reason: the pinned CapTP draft makes the swiss number "a Binary Data type"
+(upstream `captp-bootstrap-fetch`) and sets no minimum length, and an empty
+byte string is Binary Data. Accepting it means a sturdyref record with a
+0-byte swiss number, which Endo at 04974c8 (read from source, not run) reads,
+writes and looks up like any other, is read here, and every swiss number
+round-trips through both forms. A URI cut short right after `/s/` parses as a
+sturdyref for the empty swiss number instead of failing; what `fetch` returns
+for it is the exporting peer's business.
 
 ## Alternatives
 
-- **Allow 0 bytes**: LOC-VAL-6 and LOC-URIP-11 change; vectors F31, M38, M69,
-  M72, M74 change. Not chosen.
-
-## Endo
-
-Endo does not check the swiss number's length: it is read as any bytestring
-(packages/ocapn/src/codecs/descriptors.js:316 "const swissNum = syrupReader.readBytestring();") and
-written as given (:332 "syrupWriter.writeBytestring(swissNum)"); `swissnumFromBytes` wraps any bytes
-(packages/ocapn/src/client/util.js:93-95). A 0-byte swiss is accepted and simply looked up in the
-swissnum table as '' (packages/ocapn/src/client/sturdyrefs.js:114-115). No URI form exists.
-
-Endo-verdict: silent
-Endo-change: none to match; copying Endo would make LOC-VAL-6 allow 0 bytes (vectors F31, M38, M69, M72, M74 flip).
-
-Ruling (2026-11-26, owner): The owner's principle: strictness that the drafts do not ask for is not added; what matters is that every value round-trips. So an empty swiss number is ACCEPTED (it round-trips as a trailing `/s/`, distinct from a peer URI). This reverses the working choice; the locators node still rejects it.
+- **Reject a 0-byte swiss number with `BAD_SWISS`**: LOC-VAL-6,
+  LOC-URIP-11, LOC-URIF-4 and LOC-RT-3 change; C29, U35, U40 and N26 give
+  `BAD_SWISS`. A truncated URI would then fail instead of naming an object. It
+  lost because the drafts allow the value, a sturdyref Endo can send would be
+  rejected, and LOC-RT-3 would need an exception.

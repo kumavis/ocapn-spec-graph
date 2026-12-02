@@ -3,31 +3,39 @@ id: uri-empty-hints-form
 kind: decision
 status: decided
 affects: [LOC-URIF-2, LOC-URIF-4, LOC-URIP-12, LOC-URIP-13, LOC-RT-3]
-sources: [upstream:locators-peer-uri, locators#D4, locators#Q4]
+sources: [upstream:locators-peer-uri, upstream:ts-ocapn-peer]
 ---
-# The URI form cannot express {} hints
+# In a URI, `{}` hints are a trailing `?` and no `?` means `false`, so both round-trip
 
 ## Decision
 
-`formatUri` writes `false` and `[]` hints the same way (no `?`), a bare `?`
-parses as `false`, and the URI round trip loses only this. URIs are not signed,
-so nothing breaks. Chosen by the locators author (D4).
+`formatUri` writes `false` hints as no query and `[]` hints (the struct `{}`)
+as a bare `?` (LOC-URIF-2), so its output ends in `?` iff the hints are `[]`
+(LOC-URIF-4). `parseUri` reads a URI with no `?` as hints `false`, and one
+whose first `?` is its last character as hints `[]` (LOC-URIP-12); a
+non-empty query is read by LOC-URIP-13. So both values survive
+`parseUri(formatUri(x))` (LOC-RT-3): `ocapn://abc.onion?` is
+`peerLocator('onion', 'abc', [])` (U31), `ocapn://d.tcp/s/?` a sturdyref with
+`[]` hints (U40, N26), and `formatUri(peerLocator('tcp', 'd', []))` is
+`'ocapn://d.tcp?'` (C39). `peerKey` never carries hints, so `[]` adds no `?`
+there (K12).
 
-Triage: needs-owner — fills a URI-form gap (what a bare ? means).
+Reason: in-band, `false` and `{}` are distinct values a peer may write and
+sign (decision `hints-false-and-empty-distinct`). The pinned Locators.md
+gives the URI for "Without hints (i.e. hints are set to false)" and for "With
+hints", and no form for an empty struct (upstream `locators-peer-uri`). A
+trailing `?` gives `{}` a form, so every locator round-trips through the URI
+with no exception, and a locator read from a URI re-encodes in-band to the
+form it was written from. Peer identity is unaffected, since it ignores
+hints. A reader that does not make the distinction reads both URIs as the
+same peer with different hints: the test suite at 31f0b80 writes no query
+when its hints are empty and builds its hints from `parse_qsl` in every case
+(upstream `ts-ocapn-peer`), so a URI it writes for `{}` hints is read here as
+`false`, and `ocapn://d.tcp` is read there as `{}`.
 
 ## Alternatives
 
-- **A trailing `?` marks `{}`**: LOC-URIF-2, LOC-URIF-4, LOC-URIP-12/13 and
-  LOC-RT-3 change; vectors N3, N21, S1, S2, C39, K12 change. Not chosen: an
-  invisible distinction no other implementation makes.
-
-## Endo
-
-Endo has no URI parser, so a bare `?` is never read. Its internal id formatter agrees with our
-formatting: `false` and `{}` hints both produce no `?`
-(packages/ocapn/src/client/util.js:33-36 "if (hints && typeof hints === 'object')" … "if (sortedKeys.length > 0)").
-
-Endo-verdict: silent
-Endo-change: none
-
-Ruling (2026-11-26, owner): By the owner's principle (no strictness the drafts do not ask for; every value must round-trip): an empty hints struct `{}` is written with a trailing `?` and a bare `?` parses to `{}`, so `false` and `{}` both round-trip through the URI. This reverses the working choice; the locators node still collapses them.
+- **Write `false` and `[]` the same way (no `?`), and read a bare `?` as
+  `false`**: LOC-URIF-2, LOC-URIF-4, LOC-URIP-12 and LOC-RT-3 change; U31,
+  U40, C39 and N26 change. It lost because `[]` hints would not survive
+  `formatUri` then `parseUri`, so LOC-RT-3 would need an exception.

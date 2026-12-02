@@ -3,39 +3,45 @@ id: sign-canonical-encoding
 kind: decision
 status: decided
 affects: [CRYPTO-SIGN-3, CRYPTO-VER-4, CRYPTO-VER-5, MSG-SIG-3, MSG-SIG-4, MSG-SIG-5, MSG-SIG-6]
-sources: [upstream:captp-desc-sig-envelope, crypto#D10, divergences#6, divergences#25]
+sources: [upstream:captp-desc-sig-envelope]
 ---
-# Sign the canonical encoding of a value; verify by re-encoding, never the received bytes
+# A signature covers the canonical Syrup encoding of a value; a received signature is verified over the re-encoding of the decoded value, never over the received bytes
 
 ## Decision
 
-Signing a value means signing `encode(value)`; verifying a received value means
-re-encoding the decoded value. With strict decoding this is byte-identical to
-what arrived. Chosen by the PM (item 6) and the crypto author (D10), reading
-CapTP's "The OCapN encoding provides canonicalization"; messages applies it to
-both signed structures.
+`signValue(privateKey, value)` signs the bytes `encode(value)` (CRYPTO-SIGN-3),
+so the entry order of a struct in `value` does not change the signature
+(vectors SV4, SV5). `verifyValue(publicKey, value, signature)` re-encodes
+`value` with `encode` and verifies the signature over those bytes, never over
+bytes that were received (CRYPTO-VER-4). For every byte string `b` that syrup
+`decode` accepts with default options, `verifyValue(pk, decode(b), s)` equals
+`verify(pk, b, s)` (CRYPTO-VER-5). messages applies this to both signed
+structures: the location signature of `op:start-session` covers the encoding
+of `<my-location LOC>` (MSG-SIG-3), and a `desc:sig-envelope` signature covers
+the encoding of the `signed` descriptor, on signing and on verifying
+(MSG-SIG-4, MSG-SIG-5). In both, the signed bytes are the canonical encoding
+of the inner record, equal to its bytes as they arrived (MSG-SIG-6).
 
-Triage: needs-owner — security-relevant: fixes what a signature covers and how received signatures are checked.
+Reason: the pinned CapTP draft (upstream `captp-desc-sig-envelope`) signs
+the serialized object, carries the object itself and relies on Syrup's
+canonical form: "1. Fully serialize to a CapTP object to Syrup octets. 2.
+Sign the result of step 1 using the private key", and "The value of `signed`
+should be the object itself (opposed to the binary data produced via
+serialization in step 1). Syrup itself provides canonicalization, which
+allows for serialization to always produce the same result." Syrup decoding
+here accepts only canonical input (decision `strict-syrup-decoding`,
+SYRUP-DEC-17), so re-encoding a decoded value gives exactly the received
+bytes, and a verified signature covers exactly what the signer signed. No
+codec has to keep the raw bytes of signed sub-records. A peer that signs a
+non-canonical encoding fails earlier: its bytes do not decode. Endo at
+04974c8 (read from source, not run) also signs the re-encoding and verifies by
+re-encoding the decoded value, so a signature either side makes over a
+canonically encoded value verifies on the other.
 
 ## Alternatives
 
-- **Verify over the received bytes**: CRYPTO-VER-4/VER-5 and MSG-SIG-3/5/6
-  change; the codec would have to keep raw slices of signed sub-records. Not
-  chosen: re-encoding needs no raw-byte plumbing and, with strict decoding,
-  gives the same answer.
-
-## Endo
-
-Endo signs the re-encoding of the value and verifies by re-encoding the decoded
-value, never the received bytes. `assertHandoffGiveSignatureValid` calls
-`serializeHandoffGive(handoffGive)` and then `publicKey.assertSignatureValid(...)`
-(`packages/ocapn/src/cryptography.js:281-282`). The receive and location checks do
-the same (`packages/ocapn/src/cryptography.js:307-308`, `:227-228`).
-`serializeHandoffGive` re-runs the record codec (`packages/ocapn/src/codecs/descriptors.js:414-418`).
-How strict Endo's Syrup reader is lies outside this area. If it accepts a
-non-canonical form, re-encoding gives different bytes, so the check fails closed.
-
-Endo-verdict: same
-Endo-change: none
-
-Ruling (2026-11-26, triaged against endojs/endo 04974c8 at the owner's request; where Endo and the drafts conflict the drafts win): decided — Endo does the same; the working choice stands.
+- **Verify over the received bytes**: CRYPTO-VER-4, CRYPTO-VER-5, MSG-SIG-3,
+  MSG-SIG-5 and MSG-SIG-6 change, and the decoders of syrup and messages must
+  return the raw byte slice of every signed sub-record (a contract change).
+  It lost because, with strict decoding, it gives the same answer as
+  re-encoding while adding raw-byte plumbing through every codec.

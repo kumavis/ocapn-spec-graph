@@ -3,33 +3,36 @@ id: all-query-params-are-hints
 kind: decision
 status: decided
 affects: [LOC-URIP-13, LOC-URIF-2]
-sources: [locators#Q7]
+sources: [upstream:locators-peer-uri, upstream:ts-ocapn-peer]
 ---
-# Every URI query parameter is a hint
+# Every query parameter of an `ocapn://` URI is a hint; no parameter name is reserved
 
 ## Decision
 
-There is no separate namespace for non-hint parameters (the 2025-02 minutes
-float application "intents"). Working choice of the locators author, listed
-only as an open question (Q7).
+`parseUri` reads every `&`-separated pair of a non-empty query as one hint
+(LOC-URIP-13): the decoded key and value of each pair become one
+`[key, value]` entry of the locator's hints, whatever the key is, and each
+pair counts toward the limit of 32 hints. No key is set apart for another
+purpose and no pair is dropped. `formatUri` writes the query from the hints
+alone (LOC-URIF-2), so a locator holds no query data besides its hints
+(vectors U3, U27, N9).
 
-Triage: needs-owner — fills an upstream gap in the URI form that the minutes leave open (application intents).
+Reason: the pinned Locators.md (upstream `locators-peer-uri`) gives the query
+one meaning: "If any hints exist they're added as part of the query
+parameters". It defines no other parameter. Every parameter a URI carries
+therefore reaches the netlayer as a hint, is kept by `formatUri(parseUri(u))`
+and in the `ocapn-peer` record (LOC-SYR-1), and changes no peer identity,
+since identity ignores hints (LOC-ID-1). In the test suite at 31f0b80,
+`OCapNPeer.from_uri` puts every `parse_qsl` pair into the hints (upstream
+`ts-ocapn-peer`), so a URI with extra parameters gives the same hints there
+and here.
 
 ## Alternatives
 
-- **Reserve a namespace for non-hint parameters**: LOC-URIP-13 and LOC-URIF-2
-  change. Not chosen yet.
-
-## Endo
-
-Endo has no `ocapn://` URI parser at all (no `URL`/`URLSearchParams` use in packages/ocapn/src), so
-it never reads a query. The only URI-shaped code is an internal map key, `locationToLocationId`
-(packages/ocapn/src/client/util.js:21 "a unique and deterministic way to identify a location as a
-string, for internal use"; packages/ocapn/src/client/types.js:12 "Not part of OCapN spec."), which
-writes every hint entry and nothing else as a query parameter (util.js:37-43
-"`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`"). No intent/non-hint concept.
-
-Endo-verdict: silent
-Endo-change: none
-
-Ruling (2026-11-26, PM judgment at the owner's direction): keep: every query parameter is a hint.
+- **Reserve a namespace for non-hint parameters (for example an application
+  "intent")**: LOC-URIP-13 sets those pairs apart, the contract gains a field
+  for them on `PeerLocator` and `SturdyRef`, LOC-URIF-2 writes them and
+  LOC-RT-3 must preserve them. It lost because the pinned drafts name no such
+  parameter or prefix: any name chosen here could collide with a hint a
+  netlayer defines, and the test suite reads those pairs as hints, so one URI
+  would give different locators in the two.
