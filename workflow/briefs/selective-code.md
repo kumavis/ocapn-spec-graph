@@ -12,10 +12,12 @@
 > `<dependencies>`, `<scratch-dir>` (a fresh directory outside the project,
 > used by this agent only), `<req-ids>` (the captured requirement IDs: the
 > `captured` list of `gen/<unit>/redfirst.json`), `<files>` (the
-> implementation files carrying `// req:` comments for them: "code to
+> implementation files carrying implementation citations of them: "code to
 > re-check" in `specgraph plan <unit>`), `<old-text>` (the previous text of
-> each changed requirement) and `<failures>` (the names of the failing tests:
-> the `failing` list of `redfirst.json`, names and requirement IDs only).
+> each changed requirement), `<failures>` (the names of the failing tests:
+> the `failing` list of `redfirst.json`, names and requirement IDs only) and
+> `<target-addendum>` (the selective-code addendum of the unit's target,
+> whole, or "none").
 > **May read** the method, the node, the `## Contract` sections of
 > `<dependencies>`, the constraints, and the implementation files of
 > `gen/<unit>/` (not only `<files>`, since they must keep working together).
@@ -25,10 +27,11 @@
 > seen, test source may not. Nor any other unit's source, git history or
 > other agents' scratch directories.
 
-Project: a spec-driven TypeScript project at `<project-root>` built with the
+Project: a spec-driven project at `<project-root>` built with the
 spec-graph workflow. Read `<workflow>/README.md` ("Changing a requirement",
-"Closed world", "Traceability") and the rules of `implementer.md`, which all
-apply here except that you rewrite only part of an existing unit.
+"Closed world", "Traceability") and the rules of `implementer.md` with its
+target addendum, which all apply here except that you rewrite only part of
+an existing unit.
 
 Task: the requirements `<req-ids>` of `<node-file>` changed (the old text is
 in `<old-text>`) and the existing code follows the old text, or, after a
@@ -38,7 +41,7 @@ satisfies the node and the constraints as they now stand:
 
 - You are responsible for the whole of each file you rewrite, not only the
   lines that cite `<req-ids>`: every requirement cited in it must still hold,
-  and its `// req:` comments must stay accurate.
+  and its implementation citations must stay accurate.
 - Do not touch implementation files outside `<files>` unless the change cannot
   be made without it; if so, say which and why (the selective lock warns
   about every changed file that cites none of the changed IDs, and the
@@ -53,7 +56,8 @@ satisfies the node and the constraints as they now stand:
 
 Then run the whole unit's suite, with a timeout:
 `node <workflow>/tools/specgraph.ts --root <project-root> check <unit> --allow-unlocked-changes`
-and `npx tsc --noEmit -p <project-root>`. You may read failing test names and
+and the target's own verification of the implementation files, as the
+target addendum gives it. You may read failing test names and
 their expected-versus-actual output from that output but must not open the
 test files.
 
@@ -72,3 +76,8 @@ you which requirement and which vector the code gets wrong; satisfy the
 requirement as the node states it, never patch around the particular test.
 Also: any requirement you could not satisfy and why; anything ambiguous in
 the new text.
+
+Target addendum (read with this brief; it says how, for the unit's target,
+and changes neither what you may read nor what you must deliver):
+
+<target-addendum>

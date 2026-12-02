@@ -1,6 +1,8 @@
 // The site generator (tools/site.ts), against small workflow directories in temp dirs: the file
 // set, placeholder substitution (inside the tarball too), the refusals, reproducibility, what is
-// never published (ignored, untracked, outside the directory), the tarball and llms.txt.
+// never published (ignored, untracked, outside the directory), the tarball and llms.txt; and the
+// reference targets published beside the protocol (a `targets/` directory beside the workflow
+// directory, or none).
 import assert from 'node:assert/strict';
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -38,20 +40,27 @@ interface Workflow {
   cleanup(): void;
 }
 
-/** A workflow directory `<tmp>/repo/workflow` holding FILES (plus `extra`), not yet a git repository. */
-function makeWorkflow(extra: Record<string, string> = {}, omit: string[] = []): Workflow {
+/**
+ * A workflow directory `<tmp>/repo/workflow` holding FILES (plus `extra`), not yet a git
+ * repository; with `targets`, also `<tmp>/repo/targets` holding those files (paths relative to it).
+ */
+function makeWorkflow(extra: Record<string, string> = {}, omit: string[] = [], targets?: Record<string, string>): Workflow {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
   const dir = path.join(root, 'repo', 'workflow');
-  for (const [rel, content] of Object.entries({ ...FILES, ...extra })) {
-    if (omit.includes(rel)) continue;
-    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
-    fs.writeFileSync(path.join(dir, rel), content);
-  }
+  const put = (base: string, files: Record<string, string>): void => {
+    for (const [rel, content] of Object.entries(files)) {
+      if (omit.includes(rel)) continue;
+      fs.mkdirSync(path.dirname(path.join(base, rel)), { recursive: true });
+      fs.writeFileSync(path.join(base, rel), content);
+    }
+  };
+  put(dir, { ...FILES, ...extra });
+  if (targets !== undefined) put(path.join(root, 'repo', 'targets'), targets);
   return { dir, root, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
-function withWorkflow(fn: (w: Workflow) => void, extra: Record<string, string> = {}, omit: string[] = []): void {
-  const w = makeWorkflow(extra, omit);
+function withWorkflow(fn: (w: Workflow) => void, extra: Record<string, string> = {}, omit: string[] = [], targets?: Record<string, string>): void {
+  const w = makeWorkflow(extra, omit, targets);
   try {
     fn(w);
   } finally {
@@ -330,5 +339,233 @@ test('site: in a repository, only tracked files of the workflow directory are pu
     const r3 = build(w, 'out');
     assert.equal(r3.status, 1);
     assert.match(r3.stderr, /ADOPTING\.md is missing .*not tracked by git/);
+  });
+});
+
+// Reference targets: `<repo>/targets/<name>/`, beside the workflow directory.
+
+const TARGETS: Record<string, string> = {
+  'ts/README.md': `# Target ts\n\nA reference target; site ${ph('SITE_URL')}.\n`,
+  'ts/ADOPTING.md': `# Adopting target ts\n\nVersion ${ph('VERSION')}; then back to ${ph('SITE_URL')}ADOPTING.md.\n`,
+  'ts/NOTES.md': '# Notes on ts\n\nAnother document.\n',
+  'ts/briefs/implementer.md': '# Addendum for target ts: IMPLEMENTER\n\nHow.\n',
+  'ts/briefs/check-writer.md': '# Addendum for target ts: CHECK WRITER\n\nHow.\n',
+  'ts/constraints/typed.md': '---\nid: typed\nkind: constraint\n---\n# Typed\n\nBody.\n',
+  'ts/target.ts': '// The ts target module.\nexport const name = "ts";\n',
+  'tla/README.md': '# Target tla\n\nModels.\n',
+  'tla/briefs/model-author.md': '# Brief: MODEL AUTHOR\n\nReplaces implementer.md.\n',
+  'tla/constraints/models.md': '---\nid: models\nkind: constraint\n---\n# Models\n\nBody.\n',
+  'STRAY.md': '# Not a target\n\nA file directly in the targets directory.\n',
+};
+const TARGET_FILES = Object.keys(TARGETS).filter((p) => p.includes('/'));
+const targetFilesOf = (name: string): string[] => [...TARGET_FILES.filter((p) => p.startsWith(`${name}/`)), `${name}/VERSION`].map((p) => `targets/${p}`).sort();
+const EXPECTED_WITH_TARGETS = [
+  ...EXPECTED,
+  ...['ts', 'tla'].flatMap((n) => [...targetFilesOf(n), `targets/${n}/llms-full.txt`, `specgraph-target-${n}.tgz`, `specgraph-target-${n}.tgz.sha256`]),
+].sort();
+
+function withTargets(fn: (w: Workflow) => void, extra: Record<string, string> = {}, targets: Record<string, string> = TARGETS): void {
+  withWorkflow(fn, extra, [], targets);
+}
+
+test('site: with no targets directory beside the workflow, the site is the protocol alone', () => {
+  withWorkflow((w) => {
+    assert.equal(build(w, 'out').status, 0);
+    const out = path.join(w.root, 'out');
+    assert.deepEqual(listAll(out), EXPECTED);
+    const llms = fs.readFileSync(path.join(out, 'llms.txt'), 'utf8');
+    assert.doesNotMatch(llms, /Reference targets|targets\//);
+    assert.doesNotMatch(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), /targets\/|specgraph-target-/);
+  });
+  // an explicit --targets that does not exist is refused
+  withWorkflow((w) => {
+    const r = build(w, 'out', '--targets', path.join(w.root, 'nowhere'));
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /not a directory: .*nowhere/);
+    assert.ok(!fs.existsSync(path.join(w.root, 'out')));
+  });
+});
+
+test('site: targets beside the workflow are published under targets/<name>/, with substitution, apart from the protocol', () => {
+  withTargets(
+    (w) => {
+      const r = build(w, 'out');
+      assert.equal(r.status, 0, r.stderr);
+      const out = path.join(w.root, 'out');
+      assert.deepEqual(listAll(out), EXPECTED_WITH_TARGETS);
+      const read = (p: string): string => fs.readFileSync(path.join(out, p), 'utf8');
+      for (const p of listAll(out)) if (!p.endsWith('.tgz')) assert.doesNotMatch(read(p), LEFTOVER, p);
+      // placeholders in target files, and the list of targets in the entry document
+      assert.equal(read('targets/ts/ADOPTING.md'), `# Adopting target ts\n\nVersion v-test; then back to ${BASE}ADOPTING.md.\n`);
+      assert.equal(read('targets/ts/VERSION'), 'v-test\n');
+      assert.ok(read('ADOPTING.md').includes(`\n- \`tla\` (Target tla): ${BASE}targets/tla/README.md\n- \`ts\` (Target ts): ${BASE}targets/ts/ADOPTING.md\n`), read('ADOPTING.md'));
+      // a file directly in targets/ belongs to no target
+      assert.ok(!fs.existsSync(path.join(out, 'targets', 'STRAY.md')));
+      // the protocol's llms-full.txt holds the protocol's documents only
+      const full = read('llms-full.txt');
+      assert.deepEqual(
+        [...full.matchAll(/^FILE: (.*)$/gm)].map((m) => m[1]),
+        ['ADOPTING.md', 'workflow/STYLE.md', 'workflow/WRITING-SPECS.md', 'workflow/README.md', 'workflow/briefs/README.md', 'workflow/briefs/worker.md', 'workflow/constraints/tidy.md'],
+      );
+      assert.doesNotMatch(full, /^(FILE|URL): .*targets\//m);
+      // each target's llms-full.txt: README, ADOPTING, other top-level documents, briefs, constraints
+      const tsFull = read('targets/ts/llms-full.txt');
+      assert.deepEqual(
+        [...tsFull.matchAll(/^FILE: (.*)\nURL: (.*)$/gm)].map((m) => [m[1], m[2]]),
+        ['README.md', 'ADOPTING.md', 'NOTES.md', 'briefs/check-writer.md', 'briefs/implementer.md', 'constraints/typed.md'].map((p) => [`targets/ts/${p}`, `${BASE}targets/ts/${p}`]),
+      );
+      assert.ok(tsFull.includes(read('targets/ts/ADOPTING.md')));
+      assert.deepEqual([...read('targets/tla/llms-full.txt').matchAll(/^FILE: (.*)$/gm)].map((m) => m[1]), ['targets/tla/README.md', 'targets/tla/briefs/model-author.md', 'targets/tla/constraints/models.md']);
+      // llms.txt: the reference targets come last, one subsection per target
+      const llms = read('llms.txt');
+      const h2 = [...llms.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+      assert.deepEqual(h2, ['Start here', 'Method', 'Briefs', 'Constraints', 'Tool', 'Optional', 'Reference targets']);
+      const refs = llms.slice(llms.indexOf('\n## Reference targets\n'));
+      assert.deepEqual([...refs.matchAll(/^### (.+)$/gm)].map((m) => m[1]), ['`tla`: Target tla', '`ts`: Target ts']);
+      const before = llms.slice(0, llms.indexOf('\n## Reference targets\n'));
+      assert.doesNotMatch(before, /targets\/|specgraph-target-/);
+      for (const p of ['targets/ts/README.md', 'targets/ts/ADOPTING.md', 'targets/ts/briefs/implementer.md', 'targets/ts/constraints/typed.md', 'targets/ts/target.ts', 'targets/ts/llms-full.txt', 'specgraph-target-ts.tgz', 'specgraph-target-ts.tgz.sha256', 'specgraph-target-tla.tgz']) {
+        assert.ok(refs.includes(`(${BASE}${p})`), p);
+      }
+      assert.ok(refs.includes(`- [briefs/implementer.md](${BASE}targets/ts/briefs/implementer.md): Addendum for target ts: IMPLEMENTER\n`));
+      for (const l of [...llms.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1] ?? '')) assert.ok(fs.existsSync(path.join(out, l.slice(BASE.length))), l);
+      // the landing page links each target's README and tarball
+      const html = read('index.html');
+      for (const f of ['targets/ts/README.md', 'targets/tla/README.md', 'specgraph-target-ts.tgz', 'specgraph-target-tla.tgz']) assert.ok(html.includes(`href="${BASE}${f}"`), f);
+      // the protocol's tarball holds nothing of the targets
+      assert.ok(untar(fs.readFileSync(path.join(out, 'specgraph-workflow.tgz'))).every((e) => e.name.startsWith('workflow/')));
+    },
+    { 'ADOPTING.md': `# Adopting it\n\nRead ${ph('SITE_URL')}llms.txt (version ${ph('VERSION')}).\n\nTargets:\n\n${ph('TARGETS')}\n` },
+  );
+});
+
+test('site: each target tarball holds targets/<name>/ with VERSION, reproducibly', () => {
+  withTargets((w) => {
+    assert.equal(build(w, 'out').status, 0);
+    const out = path.join(w.root, 'out');
+    for (const name of ['ts', 'tla']) {
+      const file = `specgraph-target-${name}.tgz`;
+      const tgz = fs.readFileSync(path.join(out, file));
+      assert.equal(tgz.readUInt32LE(4), 0, 'no gzip timestamp');
+      const entries = untar(tgz);
+      const names = entries.map((e) => e.name);
+      assert.deepEqual(names, [...names].sort());
+      assert.ok(names.every((n) => n.startsWith(`targets/${name}/`) || n === 'targets/'), names.join(' '));
+      const files = entries.filter((e) => e.type === '0');
+      assert.deepEqual(files.map((e) => e.name), targetFilesOf(name));
+      for (const e of entries) assert.equal(e.mtime, 946684800, e.name);
+      for (const e of files) assert.deepEqual(e.data, fs.readFileSync(path.join(out, e.name)), e.name);
+      assert.equal(files.find((e) => e.name === `targets/${name}/VERSION`)?.data.toString(), 'v-test\n');
+      const sha = createHash('sha256').update(tgz).digest('hex');
+      assert.equal(fs.readFileSync(path.join(out, `${file}.sha256`), 'utf8'), `${sha}  ${file}\n`);
+      const x = path.join(w.root, `x-${name}`);
+      fs.mkdirSync(x);
+      const t = spawnSync('tar', ['-xzf', path.join(out, file), '-C', x], { encoding: 'utf8' });
+      assert.equal(t.status, 0, t.stderr);
+      assert.deepEqual(fs.readdirSync(x), ['targets']);
+      assert.deepEqual(fs.readdirSync(path.join(x, 'targets')), [name]);
+    }
+    assert.equal(build(w, 'again').status, 0);
+    const again = path.join(w.root, 'again');
+    assert.deepEqual(listAll(again), listAll(out));
+    for (const p of listAll(out)) assert.ok(fs.readFileSync(path.join(out, p)).equals(fs.readFileSync(path.join(again, p))), p);
+  });
+});
+
+test('site: targets refusals: a placeholder left, a symlink out of the targets directory, a VERSION of its own, a bad name, --out holding it', () => {
+  withTargets(
+    (w) => {
+      const r = build(w, 'out');
+      assert.equal(r.status, 1);
+      assert.ok(r.stderr.includes(`targets/ts/briefs/odd.md: ${ph('OTHER')}`), r.stderr);
+      assert.ok(!fs.existsSync(path.join(w.root, 'out')));
+    },
+    {},
+    { ...TARGETS, 'ts/briefs/odd.md': `# Odd\n\nSee ${ph('OTHER')}.\n` },
+  );
+  withTargets((w) => {
+    // the workflow directory is outside the targets directory too
+    fs.symlinkSync(path.join('..', '..', 'workflow', 'README.md'), path.join(w.root, 'repo', 'targets', 'ts', 'linked.md'));
+    const r = build(w, 'out');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /refusing to publish ts\/linked\.md: it resolves outside the targets directory/);
+    assert.ok(!fs.existsSync(path.join(w.root, 'out')));
+  });
+  withTargets(
+    (w) => {
+      const r = build(w, 'out');
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /target tla has a VERSION file; the build writes its own/);
+    },
+    {},
+    { ...TARGETS, 'tla/VERSION': 'mine\n' },
+  );
+  withTargets(
+    (w) => {
+      const r = build(w, 'out');
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /a target's directory name must match .*: Bad Name/);
+    },
+    {},
+    { ...TARGETS, 'Bad Name/README.md': '# Bad\n' },
+  );
+  withTargets((w) => {
+    // an output directory that holds the targets directory is refused (it would be removed)
+    const t = path.join(w.root, 't');
+    fs.mkdirSync(t);
+    fs.renameSync(path.join(w.root, 'repo', 'targets'), path.join(t, 'targets'));
+    const r = spawnSync(process.execPath, [SITE, '--workflow', w.dir, '--targets', path.join(t, 'targets'), '--out', t, '--base-url', BASE], { encoding: 'utf8' });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /--out must not contain the targets directory/);
+    assert.ok(fs.existsSync(path.join(t, 'targets', 'ts', 'README.md')));
+  });
+});
+
+test('site: --targets names a targets directory anywhere; the default is the sibling of the workflow directory', () => {
+  withTargets((w) => {
+    // moved away from the workflow directory: no default, the site is the protocol alone ...
+    const elsewhere = path.join(w.root, 'elsewhere');
+    fs.renameSync(path.join(w.root, 'repo', 'targets'), elsewhere);
+    assert.equal(build(w, 'out').status, 0);
+    assert.deepEqual(listAll(path.join(w.root, 'out')), EXPECTED);
+    // ... unless named
+    const r = build(w, 'named', '--targets', elsewhere);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(listAll(path.join(w.root, 'named')), EXPECTED_WITH_TARGETS);
+  });
+});
+
+test('site: in a repository, only tracked files of the targets directory are published, and nothing outside the two roots', () => {
+  withTargets((w) => {
+    const repo = path.join(w.root, 'repo');
+    const git = (...args: string[]): void => {
+      const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', ...args], { cwd: repo, encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr);
+    };
+    fs.writeFileSync(path.join(repo, 'private.md'), 'private\n');
+    fs.mkdirSync(path.join(repo, 'project'));
+    fs.writeFileSync(path.join(repo, 'project', 'secret.md'), 'secret\n');
+    fs.writeFileSync(path.join(repo, '.gitignore'), 'targets/ts/ignored.md\n');
+    fs.writeFileSync(path.join(repo, 'targets', 'ts', 'ignored.md'), 'ignored\n');
+    git('init', '-q');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'init');
+    fs.writeFileSync(path.join(repo, 'targets', 'tla', 'untracked.md'), 'untracked\n');
+    const r = build(w, 'out');
+    assert.equal(r.status, 0, r.stderr);
+    const out = path.join(w.root, 'out');
+    assert.deepEqual(listAll(out), EXPECTED_WITH_TARGETS);
+    const names = ['ts', 'tla'].flatMap((n) => untar(fs.readFileSync(path.join(out, `specgraph-target-${n}.tgz`))).map((e) => e.name));
+    for (const n of ['targets/ts/ignored.md', 'targets/tla/untracked.md']) assert.ok(!names.includes(n), n);
+    for (const p of listAll(out)) {
+      const data = fs.readFileSync(path.join(out, p), 'utf8');
+      assert.ok(!data.includes('private\n') && !data.includes('secret\n'), p);
+    }
+    // a target whose files are all untracked is not published
+    git('rm', '-q', '-r', '--cached', 'targets/tla');
+    assert.equal(build(w, 'again').status, 0);
+    const again = listAll(path.join(w.root, 'again'));
+    assert.ok(!again.some((p) => p.startsWith('targets/tla/') || p.startsWith('specgraph-target-tla')), again.join(' '));
+    assert.ok(again.includes('targets/ts/README.md'));
   });
 });

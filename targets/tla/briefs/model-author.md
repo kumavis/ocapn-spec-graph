@@ -1,5 +1,10 @@
 # Brief: MODEL AUTHOR of one tla unit
 
+**Replaces** `implementer.md` (and, narrowed, `selective-code.md`) of the
+workflow's general briefs for units built for target `tla`. The implementer's
+blindness rule holds: the model author never reads checks — the property
+modules and cfgs.
+
 > **Spawned by** the coordinator, for a full generation of a unit whose node
 > says `target: tla` (step 2 of "Full generation of a unit" in the method), in
 > parallel with the property writer; also for the model of a blind
@@ -8,8 +13,9 @@
 > the failing checks from `redfirst.json`, never their source).
 > **Fill in** `<workflow>`, `<project-root>`, `<unit>`, `<node-file>`
 > (`<project-root>/spec/nodes/<unit>.md`), `<dependencies>` (the tla units in
-> its `depends`, or "none") and `<scratch-dir>` (a fresh directory outside the
-> project, used by this agent only).
+> its `depends`, or "none"), `<scratch-dir>` (a fresh directory outside the
+> project, used by this agent only) and `<target-dir>` (the absolute path of
+> the `tla` target's directory).
 > **May read** the method, the node, the `## Contract` sections of
 > `<dependencies>`, the project's constraints. **May not read** anything under
 > `gen/<unit>/check/` or `gen/<unit>/traces/`, the code of the units the node
@@ -19,8 +25,9 @@
 Project: a project at `<project-root>` built with the spec-graph workflow;
 `spec/` is the source and `gen/` is regenerated from it. Your unit is a TLA+
 model, checked by TLC against properties that a different agent writes from
-the same node without seeing your model. Read `<workflow>/README.md`
-("Targets" in full, "Closed world", "Traceability"), `<node-file>` (ignore
+the same node without seeing your model. Read `<target-dir>/README.md`
+(the target's README) in full, `<workflow>/README.md` ("Closed world",
+"Traceability"), `<node-file>` (ignore
 `## Open questions`) and `<project-root>/spec/constraints/` (those whose
 `targets` include `tla`, at least `TLA-1` to `TLA-7`).
 

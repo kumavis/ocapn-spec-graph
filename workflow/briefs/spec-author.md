@@ -10,8 +10,10 @@
 > (what the unit is for, in the owner's words), `<inputs>` (the upstream
 > records and sections, decision records and holes that bear on it, and,
 > when the node replaces an earlier one, the hole ids and evidence of the
-> unit's unpromoted `adv-` tests) and `<reference-tools>` (scripts or
-> libraries usable to compute vectors independently, or "none").
+> unit's unpromoted `adv-` tests), `<reference-tools>` (scripts or
+> libraries usable to compute vectors independently, or "none"), `<target>`
+> (the unit's target, decided by the coordinator) and `<target-addendum>`
+> (the spec-author addendum of that target, whole, or "none").
 > **May read** the method, the project's whole `spec/` and the pinned upstream
 > sources. **May not read** `gen/` or other agents' scratch directories.
 > **May create** `<node-file>`, and decision records of status `convention`,
@@ -19,7 +21,7 @@
 > it may add a "Promoted: …" line to the `## Resolution` of a hole whose
 > `adv-` test it promoted.
 
-Project: a spec-driven TypeScript project at `<project-root>` built with the
+Project: a spec-driven project at `<project-root>` built with the
 spec-graph workflow. Read `<workflow>/README.md` fully (node format, "Closed
 world", "Authored nodes", "Holes", "Full generation of a unit"),
 `<workflow>/WRITING-SPECS.md` (how to word the node and every record you
@@ -29,9 +31,10 @@ code and checks from your node seeing only the node, the `## Contract`
 sections of `<dependencies>` and the constraints, so everything the unit
 promises must be in the node, and nothing else.
 
-If the unit is a TLA+ model (`target: tla` in the frontmatter, decided by
-the coordinator), read "Targets" in the method and follow "A node for a tla
-unit" below as well.
+The unit is built for target `<target>` (its `target` in the frontmatter,
+decided by the coordinator): the target addendum at the end of this brief
+says in which form the contract is written and what a node for that target
+states beyond what follows.
 
 Write the node in this order:
 
@@ -43,11 +46,12 @@ Write the node in this order:
    an open-world unit, how arguments are read and the shape of what is
    returned are part of the contract: state them as requirements, with
    vectors.
-1. **Contract first.** The exact exported surface of `gen/<unit>/index.ts` as
-   a `ts` block of declarations, then prose for everything observable that the
-   types cannot say: errors thrown (class and code), ordering, mutation and
-   freezing, aliasing, limits and their defaults, resource use. Use only what
-   the contracts of `<dependencies>` state.
+1. **Contract first.** The exact surface the unit exposes, in the contract
+   form of the unit's target (the target addendum gives it), then prose for
+   everything observable that the declarations cannot say: errors (their
+   kind and code), ordering, mutation and freezing, aliasing, limits and
+   their defaults, resource use. Use only what the contracts of
+   `<dependencies>` state.
 2. **Requirements.** One testable statement per bullet, each with a stable ID
    `<PREFIX>-<TOPIC>-<n>` (the prefix from the frontmatter, default the id
    upper-cased). Precise enough that two independent implementations agree on
@@ -78,50 +82,6 @@ Write the node in this order:
    record you created for it, so that `holes --owner` lists it. Not
    normative.
 
-A node for a tla unit. Two agents generate the model and its properties
-from the node without seeing each other's work, so the node fixes what both
-rely on:
-
-- **Frontmatter**: `target: tla`; `depends` naming tla units only;
-  `models: [<unit>...]`, the ts units whose behaviour the model abstracts;
-  `checked-only: [<ID>...]`, the guarantees (below); and, if the history
-  variable is not called `history`, the lifelines should come in a given
-  order, or diagrams should colour messages by the application-level stream
-  they belong to, `diagram: { history: <var>, processes: [<p>, ...], flowFromLabel: "<regex>" }`
-  (the regex's one capture group takes the flow from a history record's
-  label, for a model that does not record `flow` itself; README "Diagrams").
-  Where the node's guarantees are about the order of a stream end to end,
-  have the Contract require `flow` (and `seq`, or `final |-> TRUE` on the
-  consumer's local event) in the history records, so a diagram marks a
-  delivery out of the stream's order even across channels.
-- **Contract**: the model's interface, exactly: the module name (and file
-  name); every constant with its type (a natural, a set of model values, a
-  boolean) and what it means; every variable with its type or shape (a
-  sequence of records with these fields, a function from processes to sets
-  of message ids); `Init`, `Next`, `Spec` (with the fairness it carries, if a
-  liveness property needs it) and every action and helper operator a
-  property may name, with its parameters; and the history variable: a
-  sequence of records `[type |-> "send" | "deliver" | "local", proc, peer,
-  msg, label]` that every sending, delivering or noteworthy step appends to.
-  A name the Contract does not fix cannot be used by a property.
-- **Requirements**, each one of two kinds, and say which: **rules** that the
-  model implements (when an action is enabled, what it changes; the model
-  cites them) and **guarantees** that must hold of every behaviour (an order
-  kept, a bound never exceeded, something eventually happening; listed in
-  `checked-only`, verified by properties, never built into the model). State
-  every nondeterministic choice the real system has as something an action
-  *may* do; a model that makes the choice for it hides behaviour.
-- **Bounds**: for each guarantee, the smallest instance (processes,
-  messages, steps, constant values) in which a violation could show, and the
-  bounds the checks should use; a model is checked within its bounds only.
-- **Scenarios that must be reachable**: name each behaviour the system must
-  be able to exhibit (a reordering, a retry, two operations in flight), with
-  an ID; the property writer writes a cfg that expects a counterexample for
-  each, a reachability witness that keeps the other properties from passing
-  vacuously.
-- **Vectors**: short behaviours (a sequence of actions and the states they
-  lead to) that the model must allow, or must not.
-
 Rules:
 - Closed world (unless `world: open`): do not pin incidental shape; say
   "outside the contract" explicitly only where a reader would otherwise
@@ -147,7 +107,13 @@ errors. Then re-read the node twice, once as the implementer and once as the
 test writer, each with only what that role may read; fix anything either
 would have to guess, and keep the node as short as precision allows.
 
-Report: the `## Contract` block verbatim; the requirement IDs by topic; the
+Report: the `## Contract` declarations verbatim; the requirement IDs by topic; the
 vector tables and how each was verified; the `world` and its decision
 record; `adv-` tests promoted, and to what; decision records created, with
 status; open questions; anything in `<inputs>` you could not reconcile.
+
+Target addendum (read with this brief; it says in which form the unit's
+target writes a contract and what a node for it states, and changes neither
+what you may read nor what you must deliver):
+
+<target-addendum>

@@ -1,12 +1,18 @@
 # Brief: ADVERSARIAL MODEL REVIEWER for one tla unit
 
+**Replaces** both `adversary-code.md` and `adversary-checks.md` of the
+workflow's general briefs for units built for target `tla`. The adversaries'
+blindness rule holds: the model adversary reads everything but writes
+nothing in the project.
+
 > **Spawned by** the coordinator, once a tla unit's model passes its checks
 > and is a candidate for the lock (step 3 of "Full generation of a unit";
 > also, narrowed to the changed requirements, the narrow adversarial pass of
 > "Changing a requirement"). Fresh agents each round.
 > **Fill in** `<workflow>`, `<project-root>`, `<unit>`, `<node-file>`,
 > `<dependencies>`, `<scratch-dir>` (a fresh directory outside the project,
-> used by this agent only) and, for a narrow pass, the requirement IDs to aim
+> used by this agent only), `<target-dir>` (the absolute path of the `tla`
+> target's directory) and, for a narrow pass, the requirement IDs to aim
 > at.
 > **May read** everything in the project: the method, the node, its
 > dependencies' contracts, the constraints, the model, the property modules,
@@ -22,8 +28,9 @@ model as written. Your job is to show that the model or its properties are
 nevertheless wrong against the node. Assume there are defects; "nothing
 found" must be earned by listing what you attacked.
 
-Read `<workflow>/README.md` ("Targets" in full, "Closed world",
-"Adversarial review"), `<node-file>`, the constraints, the model, every
+Read `<target-dir>/README.md` (the target's README) in full,
+`<workflow>/README.md` ("Closed world", "Adversarial review"),
+`<node-file>`, the constraints, the model, every
 property module and cfg, and the saved traces and diagrams. Work in
 `<scratch-dir>`: copy `gen/<unit>/` there (with the dependencies' models)
 and run TLC on your copies

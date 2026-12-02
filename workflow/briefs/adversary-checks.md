@@ -8,22 +8,27 @@
 > `<dependencies>`, `<scratch-dir>` (a fresh directory outside the project,
 > used by this agent only), the wall-time budget, `<jobs>` (how many mutants
 > may run in parallel), `<sample>` (how many mechanical mutants to run, or
-> "all") and, for a narrow pass, the requirement IDs whose code to mutate.
+> "all"), `<target-addendum>` (the check-adversary addendum of the unit's
+> target, whole, or "none") and, for a narrow pass, the requirement IDs
+> whose code to mutate. For a unit whose target supports mutation (its
+> README says; a target without it may replace this brief).
 > **May read** everything in the project. **May write** in the project only
 > what `specgraph mutate` writes (`gen/<unit>/mutation.json`), and only through
 > it. **May not** read another agent's scratch directory.
 
-Project: a spec-driven TypeScript project at `<project-root>` built with the
-spec-graph workflow (Node 22.18 or later; `.ts` runs directly via type
-stripping). `spec/` is the source; `gen/<unit>/` is generated from it; the
-unit's checks (`gen/<unit>/check/`, `node:test`) were written from the spec by
+Project: a spec-driven project at `<project-root>` built with the
+spec-graph workflow. `spec/` is the source; `gen/<unit>/` is generated from
+it; the unit's checks (`gen/<unit>/check/`) were written from the spec by
 an agent that never saw the implementation. The unit passes all of them. Your
 job is to prove the CHECKS are weak: find faulty implementations the suite
 accepts. Assume such mutants exist.
 
 Read `<workflow>/README.md` completely ("Closed world", "Adversarial review",
 "Mutation testing"), `<node-file>`, `<project-root>/spec/constraints/*.md`,
-`gen/<unit>/*.ts` and `gen/<unit>/check/*`. The tool does the mechanical
+the implementation (the files of `gen/<unit>/` outside `check/`) and
+`gen/<unit>/check/*`. The target addendum at the end of this brief says how
+the unit's checks are written and run, and which semantic mutants its
+mechanical operators do not make. The tool does the mechanical
 work; your work is the judgment. Below, `specgraph` is
 `node <workflow>/tools/specgraph.ts --root <project-root>`.
 
@@ -58,7 +63,7 @@ work; your work is the judgment. Below, `specgraph` is
    validation skipped on one entry point only; a canonical-form rule relaxed;
    an error code reused for the wrong fault; an effect performed twice, or
    before the check that should guard it; a cache or a retry that keeps stale
-   state; an `await` dropped, or two awaited steps swapped (the mechanical
+   state; and the faults the target addendum names (the mechanical
    operators make none of these). A `find` that does not occur
    exactly once comes back invalid; fix it and run again.
 3. **Classify every survivor**, including, in a narrow pass, every survivor
@@ -82,10 +87,10 @@ work; your work is the judgment. Below, `specgraph` is
    - `gap`: the mutant violates a specific requirement and no test notices.
      The note names the requirement ID.
 4. **Kill every gap.** For each, `specgraph mutate <unit> --materialize <id>
-   <scratch-dir>/m-<id>` writes the mutated tree; write a minimal `node:test`
-   file in `<scratch-dir>`, named for the requirement ID(s), that fails in
-   that tree and passes against the original unit (import each by absolute
-   path), and run both. Write it to stand on the node's text, not on the
+   <scratch-dir>/m-<id>` writes the mutated tree; write a minimal standalone
+   check in `<scratch-dir>`, in the check form of the unit's target, citing
+   the requirement ID(s), that fails in that tree and passes against the
+   original unit (use each by absolute path), and run both. Write it to stand on the node's text, not on the
    implementation's: the coordinator ports it into the checks as an `adv-`
    file.
 
@@ -103,3 +108,8 @@ original); the semantic mutants with their outcomes; the requirement IDs that
 are only weakly covered; how many generated mutants were not run, and what
 you did not cover. Keep equivalents to a grouped summary: their notes are in
 `mutation.json`.
+
+Target addendum (read with this brief; it says how, for the unit's target,
+and changes neither what you may read and write nor what you must deliver):
+
+<target-addendum>

@@ -1,6 +1,9 @@
-# Publishes the workflow directory's documentation and tool to GitHub Pages
-# (built by workflow/tools/site.ts). Only workflow/ is checked out, so nothing
-# else in the repository can reach the site.
+# Publishes the workflow directory's documentation and tool (the protocol) and the
+# reference targets in targets/ to GitHub Pages (built by workflow/tools/site.ts).
+# Only workflow/ and targets/ are checked out (with the repository's top-level
+# files, which a sparse checkout always includes), and the build publishes only
+# files git tracks inside those two directories, so nothing else in the
+# repository can reach the site.
 name: Pages
 
 on:
@@ -8,6 +11,7 @@ on:
     branches: [main]
     paths:
       - 'workflow/**'
+      - 'targets/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -30,7 +34,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: workflow
+          sparse-checkout: |
+            workflow
+            targets
           persist-credentials: false
 
       # The generator uses Node's standard library only: no npm ci.
@@ -44,7 +50,7 @@ jobs:
         uses: actions/configure-pages@v6
 
       - name: Build the site
-        run: node workflow/tools/site.ts --out _site --base-url "${{ steps.pages.outputs.base_url }}/" --version "${{ github.sha }}"
+        run: node workflow/tools/site.ts --targets targets --out _site --base-url "${{ steps.pages.outputs.base_url }}/" --version "${{ github.sha }}"
 
       - uses: actions/upload-pages-artifact@v5
         with:

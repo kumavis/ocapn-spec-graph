@@ -7,6 +7,13 @@ import { run, runAsync, type RunResult } from '../specgraph.ts';
 
 export const REPO = path.resolve(import.meta.dirname, '..', '..');
 
+/**
+ * The constraint library a fixture project receives: the protocol's (`<workflow>/constraints/`)
+ * and the reference targets' (`<workflow>/../targets/<name>/constraints/`), all copied into the
+ * fixture's `spec/constraints/`.
+ */
+export const CONSTRAINT_LIBRARIES = [path.join(REPO, 'constraints'), ...['ts', 'tla'].map((t) => path.join(REPO, '..', 'targets', t, 'constraints'))];
+
 /** Run a command through the CLI's asynchronous entry (mutate, compare), with options for tests. */
 export function runIn(f: Fixture, args: string[], extra: Record<string, unknown> = {}): Promise<RunResult> {
   return runAsync(['--root', f.root, ...args], f.root, { extra });
@@ -188,7 +195,7 @@ test('BETA-DBL-1, NQ-1: doubles', () => {
 /** Create a fixture project. `files` overrides/extends GOOD_FILES unless `bare` is set. */
 export function makeFixture(files: Record<string, string> = {}, opts: { bare?: boolean } = {}): Fixture {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'specgraph-'));
-  fs.cpSync(path.join(REPO, 'constraints'), path.join(root, 'spec', 'constraints'), { recursive: true });
+  for (const lib of CONSTRAINT_LIBRARIES) if (fs.existsSync(lib)) fs.cpSync(lib, path.join(root, 'spec', 'constraints'), { recursive: true });
   fs.mkdirSync(path.join(root, 'spec', 'nodes'), { recursive: true });
   fs.copyFileSync(path.join(REPO, 'tsconfig.json'), path.join(root, 'tsconfig.json'));
   fs.writeFileSync(path.join(root, 'package.json'), '{ "private": true, "type": "module" }\n');
