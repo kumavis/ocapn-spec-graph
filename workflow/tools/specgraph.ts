@@ -38,8 +38,9 @@
 //   diagram <id> [<trace.json>...] [--out <dir>]
 //                       space-time diagrams (SVG) of a tla unit's counterexample traces
 //
-// Units have a target (node frontmatter `target:`): ts (the default) or tla. What differs
-// between targets sits behind the interface of tools/targets.ts; tools/tla.ts is the tla target.
+// Units have a target (node frontmatter `target:`), named by a string: ts (the default) or tla.
+// What differs between targets sits behind the interface of tools/target-api.ts; tools/targets.ts
+// registers the built-in ones, and tools/tla.ts is the tla target.
 //
 // spec/decisions, spec/upstream and spec/holes are validated but never hashed
 // into a lock: they are not normative for code.
@@ -54,7 +55,7 @@ import { isBuiltin } from 'node:module';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { DEFAULT_TARGET, TARGET_NAMES, type TargetName, targetNamed, targetOf } from './targets.ts';
+import { DEFAULT_TARGET, MECHANISED_TS, targetNamed, targetNames, targetOf } from './targets.ts';
 import { type TlaConfig, diagramCommand, loadTlaConfig } from './tla.ts';
 
 // ---------------------------------------------------------------------------
@@ -92,23 +93,6 @@ export interface SelectiveThresholds {
   maxChanged: number;
 }
 export const DEFAULT_SELECTIVE: SelectiveThresholds = { warnPatches: 3, maxPatches: 5, warnChanged: 0.25, maxChanged: 0.4 };
-
-/** Requirement IDs this tool checks mechanically, and how. Others are reported as `manual`. */
-const MECHANISED: Record<string, string> = {
-  'BOUND-1': 'import specifiers',
-  'BOUND-2': 'index.ts exports vs contract declarations',
-  'BOUND-3': 'check/ imports of the unit',
-  'NODEPS-1': 'import specifiers',
-  'TS-1': 'tsc (compiler API) over the unit',
-  'TS-2': 'tsconfig erasableSyntaxOnly + .ts relative import extensions',
-  'TS-3': 'AST scan for any / as / <T> casts',
-  'DET-1': 'AST scan for Math.random, Date, performance, process.hrtime (ordering leakage not mechanised)',
-  'DET-2': 'AST scan for node:crypto random functions',
-  'NQ-1': 'presence of an NQ-1 test',
-  'TRACE-1': 'test names',
-  'TRACE-2': '// req: and // req-none: comments',
-  'TRACE-3': 'cited IDs exist',
-};
 
 // ---------------------------------------------------------------------------
 // Types
@@ -165,7 +149,7 @@ export interface BehaviourNode extends DocBase {
   /** `world:` in frontmatter; closed (the default) or open. Informational only. */
   world: 'closed' | 'open';
   /** `target:` in frontmatter: what the unit is written in and how it is checked (ts, the default, or tla). */
-  target: TargetName;
+  target: string;
   /** `models:` (target tla only): the ts units whose behaviour this model abstracts. Informational. */
   models: string[];
   /** `checked-only:` (target tla only): requirement IDs the model does not cite, because they are guarantees its checks verify. */
@@ -181,7 +165,7 @@ export interface BehaviourNode extends DocBase {
 export interface ConstraintNode extends DocBase {
   scope: 'all' | string[];
   /** `targets:` in frontmatter: the targets whose units the constraint applies to (default [ts]). */
-  targets: TargetName[];
+  targets: string[];
 }
 
 /** An authored decision (spec/decisions/<id>.md). Not normative for code: never hashed into a lock. */
@@ -710,12 +694,12 @@ export function contractNamesOf(code: string): { names: string[]; errors: string
 }
 
 /** Whether constraint `c` applies to unit `id`: in its scope, and the unit's target among its targets. */
-export function inScope(c: ConstraintNode, id: string, target: TargetName): boolean {
+export function inScope(c: ConstraintNode, id: string, target: string): boolean {
   return (c.scope === 'all' || c.scope.includes(id)) && c.targets.includes(target);
 }
 
 /** The target of unit `id` (its node's, or ts for a unit without a node). */
-export const unitTarget = (spec: Spec, id: string): TargetName => spec.nodes.get(id)?.target ?? DEFAULT_TARGET;
+export const unitTarget = (spec: Spec, id: string): string => spec.nodes.get(id)?.target ?? DEFAULT_TARGET;
 
 /**
  * A frontmatter flow mapping, `{ key: value, key: [a, b] }`: values are single words, quoted
@@ -828,10 +812,10 @@ export function loadSpec(root: string): Spec {
       errors.push({ file, line: 1, message: `'world' must be closed or open (got ${JSON.stringify(worldV)})` });
     }
     const targetV = fm.get('target');
-    let target: TargetName = DEFAULT_TARGET;
+    let target: string = DEFAULT_TARGET;
     if (targetV !== undefined) {
-      const t = TARGET_NAMES.find((x) => x === targetV);
-      if (t === undefined) errors.push({ file, line: 1, message: `'target' must be one of ${TARGET_NAMES.join(' | ')} (got ${JSON.stringify(targetV)})` });
+      const t = targetNames().find((x) => x === targetV);
+      if (t === undefined) errors.push({ file, line: 1, message: `'target' must be one of ${targetNames().join(' | ')} (got ${JSON.stringify(targetV)})` });
       else target = t;
     }
     const listKey = (key: string): string[] => {
@@ -922,14 +906,14 @@ export function loadSpec(root: string): Spec {
       if (sc !== 'all') errors.push({ file: d.file, line: 1, message: "'scope' must be 'all' or a list of node ids" });
     } else scope = sc;
     const tv = d.fm.get('targets');
-    let targets: TargetName[] = [DEFAULT_TARGET];
+    let targets: string[] = [DEFAULT_TARGET];
     if (tv !== undefined) {
-      if (typeof tv === 'string' || tv.length === 0) errors.push({ file: d.file, line: 1, message: `'targets' must be a non-empty list of ${TARGET_NAMES.join(', ')}, e.g. [ts]` });
+      if (typeof tv === 'string' || tv.length === 0) errors.push({ file: d.file, line: 1, message: `'targets' must be a non-empty list of ${targetNames().join(', ')}, e.g. [${DEFAULT_TARGET}]` });
       else {
         targets = [];
         for (const t of tv) {
-          const known = TARGET_NAMES.find((x) => x === t);
-          if (known === undefined) errors.push({ file: d.file, line: 1, message: `'targets' names unknown target '${t}' (expected ${TARGET_NAMES.join(', ')})` });
+          const known = targetNames().find((x) => x === t);
+          if (known === undefined) errors.push({ file: d.file, line: 1, message: `'targets' names unknown target '${t}' (expected ${targetNames().join(', ')})` });
           else if (!targets.includes(known)) targets.push(known);
         }
       }
@@ -2588,7 +2572,7 @@ export function failingTests(root: string, output: string): FailingTest[] {
  * HAND-EDIT row (code is never fixed by hand). Off for `lock` and while regenerating.
  */
 export function checkUnits(spec: Spec, ids: string[], runUnitTests = true, opts: { handEdits?: boolean } = {}): UnitCheck[] {
-  const byTarget = new Map<TargetName, string[]>();
+  const byTarget = new Map<string, string[]>();
   for (const id of ids) {
     const t = unitTarget(spec, id);
     byTarget.set(t, [...(byTarget.get(t) ?? []), id]);
@@ -2792,7 +2776,7 @@ export function checkTsUnits(spec: Spec, ids: string[], runUnitTests = true, opt
     for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
       if (!inScope(c, id, 'ts')) continue;
       for (const r of c.requirements) {
-        const how = MECHANISED[r.id];
+        const how = MECHANISED_TS[r.id];
         const f = (findings.get(r.id) ?? []).sort((a, b) => cmp(a.file, b.file) || a.line - b.line);
         results.push(how === undefined
           ? { id: r.id, constraint: c.id, status: 'manual', how: 'not mechanised', findings: [] }

@@ -1,20 +1,17 @@
-// Targets: what a unit is written in and how it is checked.
+// Targets: what a unit is written in and how it is checked; the built-in targets, registered here.
 //
 // One spec graph drives units of more than one target. Everything else (the lock, status,
 // staleness, plan, redfirst, the lock forms, recheck, holes, trace and impact) is the same for
-// every target; what differs sits behind the small interface below:
+// every target; what differs sits behind the interface of target-api.ts. A target is known by
+// the name nodes and constraints use (`target:`, `targets:`), a plain string.
 //
-//   - which files of gen/<id>/ are read for traceability, and how (`analyze`);
-//   - which constraint checks run and how the unit's checks are run (`check`, `runChecks`);
-//   - which commands are not supported yet (`unsupported`).
-//
-// Which constraints apply is the constraint's `targets:` (default [ts]), read by
-// specgraph.ts's inScope. Which files are implementation is the same rule for every target:
+// Which constraints apply is the constraint's `targets:` (default: the default target), read
+// by specgraph.ts's inScope. Which files are implementation is the same rule for every target:
 // everything outside check/ (and outside the tool's records and evidence).
 //
-// Two implementations: `ts` (TypeScript, node --test; in specgraph.ts) and `tla` (TLA+ models
-// checked with TLC; in tla.ts). Nothing here is evaluated at load time beyond literals, because
-// specgraph.ts and tla.ts import this module and each other.
+// Two targets are built in for now: `ts` (TypeScript, node --test; in specgraph.ts) and `tla`
+// (TLA+ models checked with TLC; in tla.ts). Nothing here is evaluated at load time beyond
+// literals, because specgraph.ts and tla.ts import this module and each other.
 
 import {
   type ClassifiedFailure,
@@ -27,12 +24,11 @@ import {
   classifiedFailures,
   runTests,
 } from './specgraph.ts';
-import { analyzeTlaUnit, checkTlaUnits, runTlaChecks } from './tla.ts';
+import { MECHANISED_TLA, analyzeTlaUnit, checkTlaUnits, runTlaChecks } from './tla.ts';
+import { TARGET_API, type Target as TargetApi } from './target-api.ts';
 
-export const TARGET_NAMES = ['ts', 'tla'] as const;
-export type TargetName = (typeof TARGET_NAMES)[number];
-/** The target of a node that does not name one. */
-export const DEFAULT_TARGET: TargetName = 'ts';
+/** The target of a node that does not name one, and of a constraint without `targets:`. */
+export const DEFAULT_TARGET = 'ts';
 
 /** A run of a unit's checks alone (what redfirst reads): the run, and its failing checks classified. */
 export interface ChecksRun {
@@ -40,8 +36,11 @@ export interface ChecksRun {
   failures: ClassifiedFailure[];
 }
 
-export interface Target {
-  readonly name: TargetName;
+/**
+ * A built-in target: the descriptive members of target-api.ts's Target, and the operations it
+ * has not taken over yet.
+ */
+export interface Target extends Pick<TargetApi, 'api' | 'name' | 'description' | 'runner' | 'evidenceDirs' | 'constraintLibrary' | 'mechanised'> {
   /** The citations of the unit's files: requirements cited by the implementation and by checks (and, with detScan, a ts unit's source findings). */
   analyze(spec: Spec, id: string, detScan: boolean): FileAnalysis[];
   /** The constraint checks of units of this target and, unless runChecks is false, their checks. */
@@ -52,8 +51,31 @@ export interface Target {
   unsupported(command: 'mutate' | 'compare'): string | null;
 }
 
+/** Requirement IDs the ts target checks mechanically, and how. Others are reported as `manual`. */
+export const MECHANISED_TS: Record<string, string> = {
+  'BOUND-1': 'import specifiers',
+  'BOUND-2': 'index.ts exports vs contract declarations',
+  'BOUND-3': 'check/ imports of the unit',
+  'NODEPS-1': 'import specifiers',
+  'TS-1': 'tsc (compiler API) over the unit',
+  'TS-2': 'tsconfig erasableSyntaxOnly + .ts relative import extensions',
+  'TS-3': 'AST scan for any / as / <T> casts',
+  'DET-1': 'AST scan for Math.random, Date, performance, process.hrtime (ordering leakage not mechanised)',
+  'DET-2': 'AST scan for node:crypto random functions',
+  'NQ-1': 'presence of an NQ-1 test',
+  'TRACE-1': 'test names',
+  'TRACE-2': '// req: and // req-none: comments',
+  'TRACE-3': 'cited IDs exist',
+};
+
 const TS: Target = {
+  api: TARGET_API,
   name: 'ts',
+  description: 'TypeScript units, checked with node --test',
+  runner: 'node --test',
+  evidenceDirs: [],
+  constraintLibrary: '../constraints',
+  mechanised: MECHANISED_TS,
   analyze: (spec, id, detScan) => analyzeTsUnit(spec, id, detScan),
   check: (spec, ids, runChecks, opts) => checkTsUnits(spec, ids, runChecks, opts),
   runChecks: (spec, id) => {
@@ -64,18 +86,36 @@ const TS: Target = {
 };
 
 const TLA: Target = {
+  api: TARGET_API,
   name: 'tla',
+  description: 'TLA+ models, checked with TLC',
+  runner: 'tlc',
+  evidenceDirs: ['traces'],
+  constraintLibrary: '../constraints',
+  // A getter: tla.ts may not have finished evaluating when this module does (they import each other).
+  get mechanised() {
+    return MECHANISED_TLA;
+  },
   analyze: (spec, id) => analyzeTlaUnit(spec, id),
   check: (spec, ids, runChecks, opts) => checkTlaUnits(spec, ids, runChecks, opts),
   runChecks: (spec, id) => runTlaChecks(spec, id),
   unsupported: (command) => `${command} is not yet supported for target tla`,
 };
 
-export function targetNamed(name: TargetName): Target {
-  return name === 'tla' ? TLA : TS;
+/** The targets this tool knows, in the order messages list them. */
+export function targets(): readonly Target[] {
+  return [TS, TLA];
 }
 
-/** The target of unit `id`: its node's, or ts for a unit without a node. */
+/** The names of the known targets, in order. */
+export const targetNames = (): string[] => targets().map((t) => t.name);
+
+/** The target called `name`; the default target for a name no target has (the graph reports it). */
+export function targetNamed(name: string): Target {
+  return targets().find((t) => t.name === name) ?? TS;
+}
+
+/** The target of unit `id`: its node's, or the default target for a unit without a node. */
 export function targetOf(spec: Spec, id: string): Target {
   return targetNamed(spec.nodes.get(id)?.target ?? DEFAULT_TARGET);
 }
