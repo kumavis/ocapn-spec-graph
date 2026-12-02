@@ -13,31 +13,21 @@
 // (TLA+ models checked with TLC; in tla.ts). Nothing here is evaluated at load time beyond
 // literals, because specgraph.ts and tla.ts import this module and each other.
 
-import { type ClassifiedFailure, type Spec, type TestRun, analyzeTsUnit, classifiedFailures, runTests, tsContract, tsFindings, tsReadNodeKeys } from './specgraph.ts';
-import { MECHANISED_TLA, TLA_NODE_KEYS, analyzeTlaUnit, runTlaChecks, tlaDependencyError, tlaFindings, tlaReadNodeKeys, tlaStatusNotes, tlaValidateNode } from './tla.ts';
+import { type Spec, analyzeTsUnit, tsContract, tsFindings, tsReadNodeKeys, tsRunChecks } from './specgraph.ts';
+import { MECHANISED_TLA, TLA_NODE_KEYS, analyzeTlaUnit, tlaChecksRun, tlaDependencyError, tlaFindings, tlaReadNodeKeys, tlaStatusNotes, tlaValidateNode } from './tla.ts';
 import type { BehaviourNode } from './specgraph.ts';
 import { type CitationForms, TARGET_API, type Target as TargetApi, type TargetFindings } from './target-api.ts';
 
 /** The target of a node that does not name one, and of a constraint without `targets:`. */
 export const DEFAULT_TARGET = 'ts';
 
-/** A run of a unit's checks alone (what redfirst reads): the run, and its failing checks classified. */
-export interface ChecksRun {
-  tests: TestRun;
-  failures: ClassifiedFailure[];
-}
-
 /**
  * A built-in target: the descriptive members of target-api.ts's Target, and the operations it
  * has not taken over yet.
  */
-export interface Target extends Pick<TargetApi, 'api' | 'name' | 'description' | 'runner' | 'runnerInRecords' | 'evidenceDirs' | 'constraintLibrary' | 'mechanised' | 'analyze' | 'citationForms' | 'findings' | 'nodeKeys' | 'readNodeKeys' | 'validateNode' | 'contract' | 'dependencyError'> {
+export interface Target extends Pick<TargetApi, 'api' | 'name' | 'description' | 'runner' | 'runnerInRecords' | 'evidenceDirs' | 'constraintLibrary' | 'mechanised' | 'analyze' | 'citationForms' | 'findings' | 'runChecks' | 'nodeKeys' | 'readNodeKeys' | 'validateNode' | 'contract' | 'dependencyError'> {
   /** Notes under a node in status and trace: `target` extends the core's target note of the target's own nodes. */
   statusNotes?(node: BehaviourNode, spec: Spec): { target?: string; notes: string[] };
-  /** Run the unit's checks: the run record `check` reports. */
-  run(spec: Spec, id: string): TestRun;
-  /** Run the unit's checks alone and classify the failing ones as assertion failures or errored. */
-  runChecks(spec: Spec, id: string): ChecksRun;
   /** null when the command is supported for units of this target, else why not. */
   unsupported(command: 'mutate' | 'compare'): string | null;
 }
@@ -80,11 +70,7 @@ const TS: Target = {
   analyze: (unit, opts) => analyzeTsUnit(unit.spec, unit.id, opts.scan),
   citationForms: TS_FORMS,
   findings: (units) => tsFindings(units),
-  run: (spec, id) => runTests(spec.root, id),
-  runChecks: (spec, id) => {
-    const tests = runTests(spec.root, id);
-    return { tests, failures: classifiedFailures(spec.root, tests.output) };
-  },
+  runChecks: (unit, opts) => tsRunChecks(unit.root, unit.id, opts?.timeoutMs),
   unsupported: () => null,
 };
 
@@ -122,8 +108,7 @@ const TLA: Target = {
     }
     return out;
   },
-  run: (spec, id) => runTlaChecks(spec, id).tests,
-  runChecks: (spec, id) => runTlaChecks(spec, id),
+  runChecks: (unit) => tlaChecksRun(unit.spec, unit.id),
   unsupported: (command) => `${command} is not yet supported for target tla`,
 };
 

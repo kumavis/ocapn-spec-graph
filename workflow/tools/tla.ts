@@ -51,7 +51,13 @@ import {
   unitDirOf,
   unitFiles,
 } from './specgraph.ts';
-import type { ChecksRun } from './targets.ts';
+import type { CheckResult, ChecksRun } from './target-api.ts';
+
+/** A tla unit's run in its own shape (its tests read it): the record, and the failing checks classified. */
+export interface TlaRun {
+  tests: TestRun;
+  failures: ClassifiedFailure[];
+}
 
 // ---------------------------------------------------------------------------
 // Node keys: models, checked-only, diagram
@@ -1267,11 +1273,11 @@ interface RunState {
 }
 
 /** Run a tla unit's checks: SANY on every module, then TLC on every cfg; write traces/ and its diagrams. */
-export function runTlaChecks(spec: Spec, id: string): ChecksRun {
+export function runTlaChecks(spec: Spec, id: string): TlaRun {
   const { root } = spec;
   const info = readTlaUnit(spec, id);
   const files = info.cfgs.map((c) => `gen/${id}/${c.rel}`);
-  const notRun = (message: string): ChecksRun => ({ tests: { ok: false, files, tests: 0, pass: 0, fail: 0, output: message, message, runner: 'tlc' }, failures: [] });
+  const notRun = (message: string): TlaRun => ({ tests: { ok: false, files, tests: 0, pass: 0, fail: 0, output: message, message, runner: 'tlc' }, failures: [] });
   if (info.cfgs.length === 0) return notRun('no check/*.cfg files');
   const tools = resolveTools(spec);
   if ('error' in tools) return notRun(`could not run tests: ${tools.error}`);
@@ -1427,10 +1433,38 @@ export function runTlaChecks(spec: Spec, id: string): ChecksRun {
   }
 }
 
+/** The tla target's run of a unit's checks, as the core reads it: one result per check (a violation is an assertion failure). */
+export function tlaChecksRun(spec: Spec, id: string): ChecksRun {
+  const { tests } = runTlaChecks(spec, id);
+  const details = tests.details;
+  const results: CheckResult[] = [];
+  for (const d of details ?? []) {
+    const name = typeof d['name'] === 'string' ? d['name'] : '';
+    const cfg = typeof d['cfg'] === 'string' ? d['cfg'] : '';
+    const ids = Array.isArray(d['ids']) ? d['ids'].map(String).sort(cmp) : [];
+    const detail = typeof d['detail'] === 'string' ? d['detail'] : '';
+    const outcome = d['outcome'] === 'pass' ? 'pass' : d['outcome'] === 'violated' ? 'assertion' : 'errored';
+    results.push({ name, file: `gen/${id}/check/${cfg}.cfg`, ids, outcome, error: outcome === 'errored' ? firstLine(detail, 200) : '' });
+  }
+  return {
+    results,
+    // A run that could not start has no per-check records.
+    ok: details !== undefined,
+    stopped: details === undefined ? tests.message : null,
+    message: tests.message,
+    files: tests.files,
+    counts: { tests: tests.tests, pass: tests.pass, fail: tests.fail },
+    output: tests.output,
+    failed: tests.output.split('\n').filter((x) => /^\s*not ok /.test(x)).map((x) => x.trim()),
+    ...(tests.report !== undefined ? { report: tests.report } : {}),
+    ...(details !== undefined ? { details } : {}),
+  };
+}
+
 const secs = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 
 /** The TestRun and classified failures of a tla unit's check results. */
-function assemble(id: string, files: string[], results: TlaCheckResult[], version: string): ChecksRun {
+function assemble(id: string, files: string[], results: TlaCheckResult[], version: string): TlaRun {
   const pass = results.filter((r) => r.outcome === 'pass').length;
   const errored = results.filter((r) => r.outcome === 'errored').length;
   const fail = results.length - pass;

@@ -55,7 +55,7 @@ import { isBuiltin } from 'node:module';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import type { TargetFindings, UnitView } from './target-api.ts';
+import type { CheckResult, ChecksRun, TargetFindings, UnitView } from './target-api.ts';
 import { DEFAULT_TARGET, type Target, evidenceDirs, targetNamed, targetNames, targetOf, targets } from './targets.ts';
 import { type TlaConfig, diagramCommand, loadTlaConfig } from './tla.ts';
 
@@ -2377,16 +2377,34 @@ export function runSupervisedBatch(jobs: BatchJob[], concurrency: number): Batch
 }
 
 export function runTests(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS): TestRun {
+  return runTestsDetail(root, id, timeoutMs).run;
+}
+
+/** A node --test run of a unit: its record, the runner's exit, and the declared tests that never reported. */
+interface TestsDetail {
+  run: TestRun;
+  /** Why the tests did not run to the end ('no check/*.test.ts files', could not start, timed out); null when they did. */
+  stopped: string | null;
+  /** The runner exited with status 0. */
+  exitedOk: boolean;
+  unreported: UnreportedTest[];
+}
+
+function runTestsDetail(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS): TestsDetail {
   const files = [...unitFiles(root, id).entries()]
     .filter(([rel]) => rel.startsWith('check/') && rel.endsWith('.test.ts'))
     .map(([, abs]) => relTo(root, abs));
-  if (files.length === 0) return { ok: false, files, tests: 0, pass: 0, fail: 0, output: '', message: 'no check/*.test.ts files' };
+  if (files.length === 0) {
+    const message = 'no check/*.test.ts files';
+    return { run: { ok: false, files, tests: 0, pass: 0, fail: 0, output: '', message }, stopped: message, exitedOk: false, unreported: [] };
+  }
   const r = runSupervised(root, ['--test', '--test-reporter=tap', ...files], timeoutMs);
   const output = r.output;
   const num = (k: string): number => Number(new RegExp(`^# ${k} (\\d+)$`, 'm').exec(output)?.[1] ?? '0');
   // A test file that ends before its tests run (process.exit, an early return of the module)
   // exits 0: the exit status alone would count it as passing. Every declared test must report.
-  const unreported = r.error === '' && r.status !== 124 ? unreportedTests(root, files, output) : [];
+  const missing = r.error === '' && r.status !== 124 ? unreportedTestList(root, files, output) : [];
+  const unreported = missing.map(fmtUnreported);
   const ok = r.status === 0 && unreported.length === 0;
   const tests = num('tests');
   const pass = num('pass');
@@ -2397,7 +2415,50 @@ export function runTests(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS):
   const message = r.error !== ''
     ? `could not run tests: ${r.error}`
     : r.status === 124 ? `timed out after ${Math.round(timeoutMs / 1000)} s (${pass}/${tests} passed before)` : `${pass}/${tests} passed, ${fail} failed${never}`;
-  return { ok, files, tests, pass, fail, output, message };
+  const stopped = r.error !== '' || r.status === 124 ? message : null;
+  return { run: { ok, files, tests, pass, fail, output, message }, stopped, exitedOk: r.error === '' && r.status === 0, unreported: missing };
+}
+
+/**
+ * The ts target's run of a unit's checks: node --test over check/**\/*.test.ts, read from its
+ * TAP output into one result per top-level test (a failing one classified as an assertion
+ * failure or errored, citing what its failing subtests cite too), plus one `not-run` per
+ * declared test that never reported.
+ */
+export function tsRunChecks(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS): ChecksRun {
+  const d = runTestsDetail(root, id, timeoutMs);
+  const { run } = d;
+  const results: CheckResult[] = [];
+  for (const t of tapTopLevel(run.output)) {
+    if (t.failed) continue;
+    results.push({ name: t.name, file: '', ids: TEST_NAME_IDS_RE.exec(t.name)?.[1]?.split(', ') ?? [], outcome: t.skipped ? 'skipped' : 'pass', error: '' });
+  }
+  for (const f of classifiedFailures(root, run.output)) results.push({ name: f.name, file: f.file, ids: f.ids, outcome: f.assertion ? 'assertion' : 'errored', error: f.error });
+  for (const u of d.unreported) results.push({ name: u.name, file: u.file, ids: u.ids, outcome: 'not-run', error: '' });
+  return {
+    results,
+    ok: d.exitedOk,
+    stopped: d.stopped,
+    message: run.message,
+    files: run.files,
+    counts: { tests: run.tests, pass: run.pass, fail: run.fail },
+    output: run.output,
+    failed: run.output.split('\n').filter((x) => /^\s*not ok /.test(x)).map((x) => x.trim()),
+  };
+}
+
+/** The top-level results of node's TAP output: name, whether it failed (a failing todo does not), whether skipped or todo. */
+function tapTopLevel(output: string): { name: string; failed: boolean; skipped: boolean }[] {
+  const out: { name: string; failed: boolean; skipped: boolean }[] = [];
+  for (const line of output.split('\n')) {
+    const m = /^(not ok|ok) \d+ - (.*)$/.exec(line);
+    if (!m) continue;
+    let name = m[2] ?? '';
+    const directive = / # (SKIP|TODO)\b.*$/i.exec(name);
+    if (directive) name = name.slice(0, directive.index);
+    out.push({ name: unescapeTap(name), failed: m[1] === 'not ok' && !(directive && /todo/i.test(directive[1] ?? '')), skipped: directive !== null });
+  }
+  return out;
 }
 
 /** The names of every test result line (top-level and nested) of node's TAP output, directives removed. */
@@ -2422,15 +2483,30 @@ function reportedTestNames(output: string): string[] {
  * not required, nor are suites.
  */
 export function unreportedTests(root: string, files: string[], output: string): string[] {
+  return unreportedTestList(root, files, output).map(fmtUnreported);
+}
+
+/** A declared test that never reported a result. */
+interface UnreportedTest {
+  file: string;
+  line: number;
+  name: string;
+  template: boolean;
+  ids: string[];
+}
+
+const fmtUnreported = (u: UnreportedTest): string => `${u.file}:${u.line} '${u.name}${u.template ? '…' : ''}'`;
+
+function unreportedTestList(root: string, files: string[], output: string): UnreportedTest[] {
   const reported = reportedTestNames(output);
   const exact = new Set(reported);
-  const out: string[] = [];
+  const out: UnreportedTest[] = [];
   for (const rel of files) {
     const fa = analyzeFile(path.join(root, rel), rel, true, { detScan: false, randomness: true });
     for (const c of fa.citations) {
       if (c.kind !== 'test') continue;
       const seen = c.template === true ? c.name === '' || reported.some((n) => n.startsWith(c.name)) : exact.has(c.name);
-      if (!seen) out.push(`${rel}:${c.line} '${c.name}${c.template === true ? '…' : ''}'`);
+      if (!seen) out.push({ file: rel, line: c.line, name: c.name, template: c.template === true, ids: [...c.ids].sort(cmp) });
     }
   }
   return out;
@@ -2564,6 +2640,42 @@ export function failingTests(root: string, output: string): FailingTest[] {
   return classifiedFailures(root, output).map(({ name, file, ids }) => ({ name, file, ids }));
 }
 
+/** What the core keeps of a run beside its record (never printed in --json): the per-check results, the runner's failing lines, the runner's name. */
+interface RunInfo {
+  results: CheckResult[];
+  failed: string[];
+  runner: string;
+}
+const runInfo = new WeakMap<TestRun, RunInfo>();
+
+/** The run record of a unit's checks, derived from the target's results: ok when the runner exited normally and every check passed or was skipped. */
+function runUnit(target: Target, spec: Spec, id: string): TestRun {
+  const r = target.runChecks(unitView(spec, id));
+  const ok = r.ok && r.results.every((x) => x.outcome === 'pass' || x.outcome === 'skipped');
+  const run: TestRun = {
+    ok,
+    files: r.files,
+    tests: r.counts.tests,
+    pass: r.counts.pass,
+    fail: r.counts.fail,
+    output: r.output,
+    message: r.message,
+    ...(target.runnerInRecords === true ? { runner: target.runner } : {}),
+    ...(r.report !== undefined ? { report: r.report } : {}),
+    ...(r.details !== undefined ? { details: r.details } : {}),
+  };
+  runInfo.set(run, { results: r.results, failed: r.failed, runner: target.runner });
+  return run;
+}
+
+/** The failing checks of a run (assertion failures and errored ones; not those that never ran), classified, sorted by file and name. */
+function failuresOf(results: readonly CheckResult[]): ClassifiedFailure[] {
+  return results
+    .filter((x) => x.outcome === 'assertion' || x.outcome === 'errored')
+    .map((x) => ({ name: x.name, file: x.file, ids: x.ids, assertion: x.outcome === 'assertion', error: x.error }))
+    .sort((a, b) => cmp(a.file, b.file) || cmp(a.name, b.name));
+}
+
 /** How a unit is shown to its target. */
 export function unitView(spec: Spec, id: string): UnitView {
   return { id, root: spec.root, dir: unitDirOf(spec.root, id), node: spec.nodes.get(id) ?? null, spec };
@@ -2571,7 +2683,9 @@ export function unitView(spec: Spec, id: string): UnitView {
 
 /** A run record with no checks run: `message` says why. A target whose records name their runner gets it named. */
 function emptyRun(target: Target, ok: boolean, message: string): TestRun {
-  return { ok, files: [], tests: 0, pass: 0, fail: 0, output: '', message, ...(target.runnerInRecords === true ? { runner: target.runner } : {}) };
+  const run: TestRun = { ok, files: [], tests: 0, pass: 0, fail: 0, output: '', message, ...(target.runnerInRecords === true ? { runner: target.runner } : {}) };
+  runInfo.set(run, { results: [], failed: [], runner: target.runner });
+  return run;
 }
 
 const TRACE_IDS = ['TRACE-1', 'TRACE-2', 'TRACE-3'];
@@ -2664,7 +2778,7 @@ export function checkUnits(spec: Spec, ids: string[], runUnitTests = true, opts:
             : { id: r.id, constraint: c.id, status: f.length > 0 ? 'fail' : 'pass', how, findings: f });
         }
       }
-      const tests = runUnitTests ? target.run(spec, id) : emptyRun(target, true, 'skipped');
+      const tests = runUnitTests ? runUnit(target, spec, id) : emptyRun(target, true, 'skipped');
       done.set(id, { id, ok: results.every((r) => r.status !== 'fail') && tests.ok, results, tests, warnings: tf?.warnings ?? [] });
     }
   }
@@ -3550,7 +3664,7 @@ function failureLines(u: UnitCheck): string[] {
   }
   if (!u.tests.ok) {
     out.push(`  ${pad('tests', 10)}${u.tests.message}`);
-    for (const l of u.tests.output.split('\n').filter((x) => /^\s*not ok /.test(x))) out.push(`            ${l.trim()}`);
+    for (const l of runInfo.get(u.tests)?.failed ?? []) out.push(`            ${l}`);
   }
   return out;
 }
@@ -3573,12 +3687,12 @@ function fmtUnitCheck(u: UnitCheck, out: string[]): void {
     out.push(`  ${pad(tag, 7)}${pad(r.id, 10)}${pad(r.constraint, 15)}${r.how}`);
     for (const f of r.findings) out.push(`           ${f.file}${f.line > 0 ? `:${f.line}` : ''}  ${f.message}`);
   }
-  out.push(`  ${pad(u.tests.ok ? 'pass' : 'FAIL', 7)}${pad('tests', 10)}${pad(u.tests.runner ?? 'node --test', 15)}${u.tests.message}`);
+  const info = runInfo.get(u.tests);
+  out.push(`  ${pad(u.tests.ok ? 'pass' : 'FAIL', 7)}${pad('tests', 10)}${pad(u.tests.runner ?? info?.runner ?? '', 15)}${u.tests.message}`);
   for (const l of u.tests.report ?? []) out.push(`         ${l}`);
   if (!u.tests.ok && u.tests.output !== '' && u.tests.report === undefined) {
-    const all = u.tests.output.trimEnd().split('\n');
-    for (const l of all.filter((x) => /^\s*not ok /.test(x))) out.push(`           ${l.trim()}`);
-    for (const l of all.slice(-40)) out.push(`           | ${l}`);
+    for (const l of info?.failed ?? []) out.push(`           ${l}`);
+    for (const l of u.tests.output.trimEnd().split('\n').slice(-40)) out.push(`           | ${l}`);
   }
   for (const w of u.warnings) out.push(`  warning: ${w.file}${w.line > 0 ? `:${w.line}` : ''}: ${w.message}`);
 }
@@ -4109,7 +4223,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
             nodeHash: node.hash,
             checkHash: filesHash(root, id, 'check'),
             implHash: filesHash(root, id, 'impl'),
-            failing: res.tests.report === undefined ? failingTests(root, res.tests.output) : [],
+            failing: res.tests.report === undefined ? failuresOf(runInfo.get(res.tests)?.results ?? []).map(({ name, file, ids }) => ({ name, file, ids })) : [],
             findings: res.results.filter((x) => x.status === 'fail').flatMap((x) => (x.findings.length > 0 ? x.findings.map((f) => `${x.id} ${f.file}${f.line > 0 ? `:${f.line}` : ''} ${f.message}`) : [`${x.id} ${x.how}`])),
             constraints: st.constraintChanges.map((c) => `${c.id} ${c.change}`),
             deps: [...st.staleDeps.map((d) => `${d} contract changed`), ...st.recheckDeps.map((d) => `${d} changed, contract unchanged`)],
@@ -4227,10 +4341,10 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const notChanged = Object.keys(reasons).filter((x) => !p.changes?.ids.includes(x));
     if (notChanged.length > 0) return refuse(`--uncaptured names ${notChanged.join(', ')}, not ${notChanged.length === 1 ? 'a changed requirement' : 'changed requirements'} (changed: ${p.changes.ids.join(', ') || 'none'})`);
     const checkFiles = checkFileHashes(root, id);
-    const { tests, failures: all } = targetOf(spec, id).runChecks(spec, id);
-    if (tests.message.startsWith('could not run tests') || tests.message.startsWith('timed out') || tests.message.startsWith('no check/')) {
-      return refuse(`the tests did not run: ${tests.message}`);
-    }
+    const run = targetOf(spec, id).runChecks(unitView(spec, id));
+    const tests = { ok: run.ok && run.results.every((x) => x.outcome === 'pass' || x.outcome === 'skipped'), message: run.message, tests: run.counts.tests, pass: run.counts.pass, fail: run.counts.fail };
+    if (run.stopped !== null) return refuse(`the tests did not run: ${tests.message}`);
+    const all = failuresOf(run.results);
     if (!tests.ok && all.length === 0) all.push({ name: `(the test run failed without a failing test: ${tests.message})`, file: '', ids: [], assertion: false, error: messageLine(tests.message) });
     const errored: ErroredTest[] = all.filter((f) => !f.assertion).map(({ name, file, ids, error }) => ({ name, file, ids, error }));
     const acceptedErrored = accept !== undefined && errored.length > 0 ? accept.trim() : null;
