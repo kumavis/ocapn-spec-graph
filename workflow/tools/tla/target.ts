@@ -25,8 +25,8 @@ const factory: TargetFactory = (_host, name): Target => ({
   runner: 'tlc',
   runnerInRecords: true,
   evidenceDirs: ['traces'],
-  // Where the constraint file (tla) is today.
-  constraintLibrary: '../../constraints',
+  // The target's constraint library, relative to this module.
+  constraintLibrary: '../../../targets/tla/constraints',
   mechanised: MECHANISED_TLA,
   nodeKeys: TLA_NODE_KEYS,
   readNodeKeys: (fm, report) => tlaReadNodeKeys(fm, report),

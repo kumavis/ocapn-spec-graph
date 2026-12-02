@@ -74,8 +74,8 @@ const factory: TargetFactory = (_host, name): Target => ({
   description: 'TypeScript units, checked with node --test',
   runner: 'node --test',
   evidenceDirs: [],
-  // Where the constraint files (typescript, boundaries, no-deps, deterministic, non-quadratic) are today.
-  constraintLibrary: '../../constraints',
+  // The target's constraint library, relative to this module.
+  constraintLibrary: '../../../targets/ts/constraints',
   mechanised: MECHANISED_TS,
   // `randomness:` is read on every node and refused on none (a key of no target's nodeKeys).
   readNodeKeys: (fm, report) => tsReadNodeKeys(fm, report),
