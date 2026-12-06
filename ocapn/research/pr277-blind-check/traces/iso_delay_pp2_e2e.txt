@@ -1,0 +1,48 @@
+ 1 Initial predicate
+ 2 AppSend
+     send A->B [msg=x op=deliver to=[t=export pos=<obj,bob>] ans=<m,x> rm=<none>]
+ 3 Receive
+     recv A->B [msg=x op=deliver to=[t=export pos=<obj,bob>] ans=<m,x> rm=<none>]
+     [B] route x
+ 4 Deliver
+     [B] deliver x to bob
+     send B->A [msg=y1 op=deliver to=[t=export pos=<obj,a1>] ans=<m,y1> rm=<none>]
+ 5 Receive
+     recv B->A [msg=y1 op=deliver to=[t=export pos=<obj,a1>] ans=<m,y1> rm=<none>]
+     [A] route y1
+ 6 Deliver
+     [A] deliver y1 to a1
+     send A->B [msg=y2 op=deliver to=[t=export pos=<obj,b1>] ans=<m,y2> rm=<res,A,<q,A,<m,y2>>>]
+ 7 AppSend
+     send A->B [msg=z op=deliver to=[t=answer pos=<m,x>] ans=<none> rm=<none>]
+ 8 Receive
+     recv A->B [msg=y2 op=deliver to=[t=export pos=<obj,b1>] ans=<m,y2> rm=<res,A,<q,A,<m,y2>>>]
+     [B] route y2
+ 9 Deliver
+     [B] deliver y2 to b1
+     send B->A [op=fulfill to=<res,A,<q,A,<m,y2>>> val=[t=import-object pos=<obj,b1>]]
+10 Receive
+     recv B->A [op=fulfill to=<res,A,<q,A,<m,y2>>> val=[t=import-object pos=<obj,b1>]]
+11 Deliver
+     [A] resolve
+12 Next
+     send B->A [op=listen to=[t=answer pos=<m,y1>] rm=<res,B,<q,B,<m,y1>>>]
+13 Receive
+     recv B->A [op=listen to=[t=answer pos=<m,y1>] rm=<res,B,<q,B,<m,y1>>>]
+     send A->B [op=fulfill to=<res,B,<q,B,<m,y1>>> val=[t=export pos=<obj,b1>]]
+14 AppSend
+     send A->B [msg=w op=deliver to=[t=answer pos=<m,x>] ans=<none> rm=<none>]
+15 Receive
+     recv A->B [msg=z op=deliver to=[t=answer pos=<m,x>] ans=<none> rm=<none>]
+     send B->A [msg=z op=deliver to=[t=answer pos=<m,y1>] ans=<none> rm=<none>]
+16 Receive
+     recv A->B [op=fulfill to=<res,B,<q,B,<m,y1>>> val=[t=export pos=<obj,b1>]]
+17 Deliver
+     [B] resolve
+18 Receive
+     recv A->B [msg=w op=deliver to=[t=answer pos=<m,x>] ans=<none> rm=<none>]
+     [B] route w
+19 Deliver
+     [B] deliver w to b1
+delivered: [bob=<x> a1=<y1> b1=<y2,w>]
+sent: [A=<[ref=<imp,A,B,<obj,bob>> msg=x via=<imp,A,B,<obj,bob>>],[ref=<imp,A,B,<obj,b1>> msg=y2 via=<imp,A,B,<obj,b1>>],[ref=<q,A,<m,x>> msg=z via=<q,A,<m,x>>],[ref=<q,A,<m,x>> msg=w via=<q,A,<m,x>>]> B=<[ref=<imp,B,A,<obj,a1>> msg=y1 via=<imp,B,A,<obj,a1>>]>]

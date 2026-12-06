@@ -4,6 +4,7 @@
 # Each run appends one line to results.txt (and writes logs/flush__<name>.log).
 cd "$(dirname "$0")"
 R=results.txt
+run2() { local n=$1; shift; ./gen.py "$n" "$@" >/dev/null && ./tlc.sh flush "$n.cfg" OrderingProps | tee -a results2.txt; }
 run() { # name workload kind switches...
   local n=$1; shift; ./gen.py "$n" "$@" >/dev/null && ./tlc.sh flush "$n.cfg" OrderingProps | tee -a $R; }
 BASEW="local bounce bounce3 handoff chain localchain twolisten bouncep handoffp"
@@ -47,4 +48,64 @@ iso)   # literal scope, object case suppressed as far as the switches allow (for
 pp4)   # four links: forward-only and hold-only policies, fix and primary
   for p in forward hold; do run fix_${p}_pp4_e2e pp4 e2e Scope=wide BypassRule=delay Policy=$p; done
   for p in forward hold; do run wide_${p}_pp4_e2e pp4 e2e Scope=wide Policy=$p; done ;;
+esac; done
+# ---- sections added after the pause (results2.txt) ----
+for s in "$@"; do case $s in
+t1small) # PR as written (route), pp3, readings x policies; hold first (small)
+  for p in hold forward both; do for pr in end recorded; do for df in TRUE FALSE; do
+    [ "$p$pr$df" = "bothendTRUE" ] && continue   # = wide_pp3_e2e, already run
+    run2 r_${p}_${pr}_${df}_pp3_e2e pp3 e2e Scope=wide Policy=$p PassRule=$pr DeferRemote=$df; done; done; done
+  for p in hold forward both; do run2 r_${p}_pp3_wflush pp3 wit:NoFlushSent Scope=wide Policy=$p
+                                 run2 r_${p}_pp3_wconc pp3 wit:NoConcurrentFlush Scope=wide Policy=$p; done ;;
+t1iso) # literal scope, forward, no defer: route/delay/none (D2 under the literal scope); literal + delay on bounce, pp1
+  for w in pp2 pp3; do for b in route delay none; do
+    run2 iso_${b}_${w}_e2e $w e2e Policy=forward DeferRemote=FALSE BypassRule=$b; done; done
+  for w in bounce pp1; do run2 litdelay_${w}_e2e $w e2e BypassRule=delay; done ;;
+t2small) # fix (wide+delay): main for every workload, hold and forward (pp3 forward last)
+  for p in hold forward; do for w in $BASEW pp1 pp2 pp2w; do run2 fixm_${p}_${w} $w main Scope=wide BypassRule=delay Policy=$p; done; done ;;
+t3small) # second candidate C2 (wide + none + end): main+E2E, all workloads but pp3, three policies
+  for p in hold forward both; do for w in $BASEW pp1 pp2 pp2w; do run2 c2_${p}_${w}_all $w all Scope=wide BypassRule=none Policy=$p; done; done
+  for p in hold forward both; do run2 c2_${p}_pp3_wconc pp3 wit:NoConcurrentFlush Scope=wide BypassRule=none Policy=$p; done ;;
+big) # the large pp3 runs, 25-minute cap
+  TMO=1500 run2 c2_hold_pp3_all pp3 all Scope=wide BypassRule=none Policy=hold
+  TMO=1500 run2 fixm_forward_pp3 pp3 main Scope=wide BypassRule=delay Policy=forward
+  TMO=1500 run2 fixm_hold_pp3 pp3 main Scope=wide BypassRule=delay Policy=hold
+  TMO=1500 run2 c2_forward_pp3_all pp3 all Scope=wide BypassRule=none Policy=forward
+  TMO=1500 run2 fixm_both_pp3 pp3 main Scope=wide BypassRule=delay Policy=both
+  TMO=1500 run2 c2_both_pp3_all pp3 all Scope=wide BypassRule=none Policy=both ;;
+p4) # four links; hold first, then forward, 25-minute cap
+  for b in route delay none; do TMO=1500 run2 p4_${b}_hold pp4 all Scope=wide BypassRule=$b Policy=hold; done
+  for b in route delay none; do TMO=1500 run2 p4_${b}_forward_e2e pp4 e2e Scope=wide BypassRule=$b Policy=forward; done ;;
+esac; done
+# ---- final sections (results2.txt) ----
+for s in "$@"; do case $s in
+wits) # rule-independent concurrent-case witness, pp2/pp3 x policies x rules; cycle for C2
+  for b in route delay none; do for p in hold forward both; do for w in pp2 pp3; do
+    run2 ws_${b}_${p}_${w} $w wit:NoConcurrentFlushS Scope=wide BypassRule=$b Policy=$p; done; done; done
+  for p in both forward; do run2 cyc_none_${p}_wconcS cyc cyw:NoConcurrentFlushS Scope=wide BypassRule=none Policy=$p; done ;;
+restr) # pp4 under Restrict (always resolve-me, no voluntary listen); calibration on pp3 first
+  TMO=1500 run2 rs_route_forward_pp3_e2e pp3 e2e Scope=wide Policy=forward Restrict=TRUE
+  TMO=1500 run2 rs_route_forward_pp3_ws pp3 wit:NoConcurrentFlushS Scope=wide Policy=forward Restrict=TRUE
+  TMO=1500 run2 rs_route_forward_pp4_ws pp4 wit:NoConcurrentFlushS Scope=wide Policy=forward Restrict=TRUE
+  TMO=1500 run2 rs_route_forward_pp4_e2e pp4 e2e Scope=wide Policy=forward Restrict=TRUE
+  TMO=1500 run2 rs_delay_forward_pp4_all pp4 all Scope=wide BypassRule=delay Policy=forward Restrict=TRUE
+  TMO=1500 run2 rs_none_forward_pp4_all pp4 all Scope=wide BypassRule=none Policy=forward Restrict=TRUE ;;
+restrboth)
+  TMO=1500 run2 rs_route_both_pp4_e2e pp4 e2e Scope=wide Policy=both Restrict=TRUE
+  TMO=1500 run2 rs_delay_both_pp4_all pp4 all Scope=wide BypassRule=delay Policy=both Restrict=TRUE
+  TMO=1500 run2 rs_none_both_pp4_all pp4 all Scope=wide BypassRule=none Policy=both Restrict=TRUE ;;
+esac; done
+for s in "$@"; do case $s in
+restrnodef) # pp4, Restrict, forward, DeferRemote=FALSE: does the fix's pp4 violation need deferral?
+  TMO=1500 run2 rs_delay_forward_nodef_pp4_all pp4 all Scope=wide BypassRule=delay Policy=forward DeferRemote=FALSE Restrict=TRUE
+  TMO=1500 run2 rs_none_forward_nodef_pp4_all pp4 all Scope=wide BypassRule=none Policy=forward DeferRemote=FALSE Restrict=TRUE
+  TMO=1500 run2 rs_route_forward_nodef_pp4_e2e pp4 e2e Scope=wide Policy=forward DeferRemote=FALSE Restrict=TRUE
+  TMO=1500 run2 rs_delay_forward_rec_pp4_all pp4 all Scope=wide BypassRule=delay Policy=forward PassRule=recorded Restrict=TRUE
+  TMO=1500 run2 rs_none_hold_pp4_all pp4 all Scope=wide BypassRule=none Policy=hold Restrict=TRUE
+  TMO=1500 run2 rs_delay_hold_pp4_all pp4 all Scope=wide BypassRule=delay Policy=hold Restrict=TRUE ;;
+esac; done
+for s in "$@"; do case $s in
+p4nodef) # pp4 unrestricted, forward, no deferral
+  TMO=1500 run2 p4_delay_forward_nodef_all pp4 all Scope=wide BypassRule=delay Policy=forward DeferRemote=FALSE
+  TMO=1500 run2 p4_none_forward_nodef_all pp4 all Scope=wide BypassRule=none Policy=forward DeferRemote=FALSE ;;
 esac; done

@@ -1,0 +1,21 @@
+ 1 Initial predicate
+ 2 AppSend
+     send A->B [msg=x op=deliver to=[t=export pos=<obj,bob>] ans=<m,x> rm=<none>]
+ 3 Receive
+     recv A->B [msg=x op=deliver to=[t=export pos=<obj,bob>] ans=<m,x> rm=<none>]
+     [B] route x
+ 4 Deliver
+     [B] deliver x to bob
+     send B->A [msg=y op=deliver to=[t=export pos=<obj,a>] ans=<m,y> rm=<res,B,<q,B,<m,y>>>]
+ 5 Receive
+     recv B->A [msg=y op=deliver to=[t=export pos=<obj,a>] ans=<m,y> rm=<res,B,<q,B,<m,y>>>]
+     [A] route y
+ 6 Deliver
+     [A] deliver y to a
+     send A->B [op=fulfill to=<res,B,<q,B,<m,y>>> val=[t=answer pos=<m,x>]]
+ 7 Receive
+     recv A->B [op=fulfill to=<res,B,<q,B,<m,y>>> val=[t=answer pos=<m,x>]]
+ 8 Deliver
+     [B] resolve
+delivered: [a=<y> bob=<x>]
+sent: [A=<[ref=<imp,A,B,<obj,bob>> msg=x via=<imp,A,B,<obj,bob>>]> B=<[ref=<imp,B,A,<obj,a>> msg=y via=<imp,B,A,<obj,a>>]>]

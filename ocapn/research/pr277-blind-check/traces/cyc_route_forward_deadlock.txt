@@ -1,0 +1,38 @@
+ 1 Initial predicate
+ 2 AppSend
+     send A->B [msg=x op=deliver to=[t=export pos=<obj,bob>] ans=<m,x> rm=<res,A,<q,A,<m,x>>>]
+ 3 Receive
+     recv A->B [msg=x op=deliver to=[t=export pos=<obj,bob>] ans=<m,x> rm=<res,A,<q,A,<m,x>>>]
+     [B] route x
+ 4 Deliver
+     [B] deliver x to bob
+     send B->A [msg=y op=deliver to=[t=export pos=<obj,a>] ans=<m,y> rm=<res,B,<q,B,<m,y>>>]
+     send B->A [op=flush to=<res,A,<q,A,<m,x>>> cf=<cf,B,<res,A,<q,A,<m,x>>>>]
+     flushes[<cf,B,<res,A,<q,A,<m,x>>>>] = [done=False dl=<> by=False holder=A snap=[k=remote to=[t=answer pos=<m,y>] ls={} isProm=True vat=B peer=A listened=True] tgt=<q,B,<m,y>>]
+ 5 Receive
+     recv B->A [msg=y op=deliver to=[t=export pos=<obj,a>] ans=<m,y> rm=<res,B,<q,B,<m,y>>>]
+     [A] route y
+ 6 AppSend
+     send B->A [msg=v op=deliver to=[t=answer pos=<m,y>] ans=<none> rm=<none>]
+ 7 Receive
+     recv B->A [op=flush to=<res,A,<q,A,<m,x>>> cf=<cf,B,<res,A,<q,A,<m,x>>>>]
+ 8 Deliver
+     [A] deliver y to a
+ 9 Deliver
+     [A] op:flush turn
+     send A->B [op=confirm to=<cf,B,<res,A,<q,A,<m,x>>>> nr=<res,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>]
+10 AppSend
+     [A] route z
+11 Receive
+     recv A->B [op=confirm to=<cf,B,<res,A,<q,A,<m,x>>>> nr=<res,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>]
+12 Receive
+     recv B->A [msg=v op=deliver to=[t=answer pos=<m,y>] ans=<none> rm=<none>]
+     [A] route v
+13 Deliver
+     [B] flush-confirm turn
+     send B->A [op=fulfill to=<res,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>> val=[t=answer pos=<m,y>]]
+     flushes[<cf,B,<res,A,<q,A,<m,x>>>>] = [done=True dl=<> by=False holder=A snap=[k=remote to=[t=answer pos=<m,y>] ls={} isProm=True vat=B peer=A listened=True] tgt=<q,B,<m,y>>]
+14 Receive
+     recv B->A [op=fulfill to=<res,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>> val=[t=answer pos=<m,y>]]
+delivered: [a=<y> bob=<x>]
+sent: [A=<[ref=<imp,A,B,<obj,bob>> msg=x via=<imp,A,B,<obj,bob>>],[ref=<q,A,<m,x>> msg=z via=<q,A,<f,<res,A,<q,A,<m,x>>>>>]> B=<[ref=<imp,B,A,<obj,a>> msg=y via=<imp,B,A,<obj,a>>],[ref=<q,B,<m,y>> msg=v via=<q,B,<m,y>>]>]

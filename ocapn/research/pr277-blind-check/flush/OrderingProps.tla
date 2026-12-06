@@ -538,6 +538,31 @@ NoConcurrentFlush == ~\E id \in DOMAIN flushes : flushes[id].by
 \* counterexample exists)
 E2EFifoOrNoConcurrent == E2EFifo \/ NoConcurrentFlush
 
+\* DIAGNOSTIC (cycle workload): a vat's own resolved promises form a loop,
+\* on which the model's End (ORD-REF-3's End(cells, c)) does not terminate
+RECURSIVE FwdReach(_, _, _)
+FwdReach(c, t, k) == k > 0 /\ cells[c].k = "fwd" /\ (cells[c].to = t \/ FwdReach(cells[c].to, t, k - 1))
+NoFwdCycle == \A c \in DOMAIN cells : ~FwdReach(c, c, Cardinality(DOMAIN cells))
+
+\* DIAGNOSTIC: at most n op:flush exchanges have been started
+FlushesAtMost(n) == Cardinality(DOMAIN flushes) <= n
+FlushesAtMost8 == FlushesAtMost(8)
+FlushesAtMost4 == FlushesAtMost(4)
+
+CellsAtMost20 == Cardinality(DOMAIN cells) <= 20
+ChansAtMost4 == \A p \in Pairs : Len(chan[p]) <= 4
+QueuesAtMost4 == \A c \in DOMAIN cells : cells[c].k = "pending" => Len(cells[c].q) <= 4
+
+\* WITNESS valid under every BypassRule: the concurrent case of PR:440-442 has
+\* happened -- a vat's own flush is still outstanding while the cell it was
+\* shortening to (tgt) already forwards to a new promise that the vat made as
+\* Holder of a flush for that very cell (PR:452-455)
+NoConcurrentFlushS ==
+  ~\E id \in DOMAIN flushes :
+     /\ ~flushes[id].done
+     /\ cells[flushes[id].tgt].k = "fwd"
+     /\ IsNewProm(cells[flushes[id].tgt].to)
+
 \* a Receive step from Holder u at Shortener v of a workload "deliver" while
 \* v's flush to u is outstanding
 RecvFromHolderDuringFlush(diverted) ==

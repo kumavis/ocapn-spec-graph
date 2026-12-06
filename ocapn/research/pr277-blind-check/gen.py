@@ -8,7 +8,7 @@ MAIN_INV = ["TypeOK","FieldTypes","P2PFifo","SameTarget","NoDup","DoneDelivered"
             "ListenOnlyOnPromises","FlushDone"]
 ACTION = {"CellsKept","FwdStable","NoForwardDuringFlush","NoDivertDuringFlush","NoNotifyFirstStep","NoRouteFirstStep"}
 name, wl, kind = sys.argv[1:4]
-sw = dict(FlushOn="TRUE", Policy='"both"', Scope='"promise"', PassRule='"end"', BypassRule='"route"', DeferRemote="TRUE")
+sw = dict(FlushOn="TRUE", Policy='"both"', Scope='"promise"', PassRule='"end"', BypassRule='"route"', DeferRemote="TRUE", Restrict="FALSE")
 for a in sys.argv[4:]:
     k, v = a.split("=", 1)
     if k not in sw: sys.exit("bad switch " + k)
@@ -20,6 +20,14 @@ for k, v in sw.items(): L.append("CONSTANT %s = %s" % (k, v))
 L += ["SPECIFICATION Spec", "VIEW View"]
 if kind == "main":
     L += ["INVARIANT"] + ["  " + i for i in MAIN_INV] + ["PROPERTY", "  CellsKept", "  FwdStable", "CHECK_DEADLOCK TRUE"]
+elif kind == "cyc":   # cycle workload: nothing can ever be delivered, so DoneDelivered/DoneNotified are dropped
+    L += ["INVARIANT"] + ["  " + i for i in ["TypeOK","FieldTypes","NoDup","TermOnlyWhenDone","NoFwdCycle","FlushDone"]] + ["PROPERTY", "  CellsKept", "  FwdStable", "CHECK_DEADLOCK TRUE"]
+elif kind == "cycc":  # cycle workload, states with a local forwarding loop not expanded (End undefined there)
+    L += ["CONSTRAINT", "  NoFwdCycle", "INVARIANT"] + ["  " + i for i in ["TypeOK","FieldTypes","NoDup","TermOnlyWhenDone","FlushDone"]] + ["PROPERTY", "  CellsKept", "  FwdStable", "CHECK_DEADLOCK TRUE"]
+elif kind.startswith("cyw:"):  # witness on the cycle workload under the same constraint
+    L += ["CONSTRAINT", "  NoFwdCycle", "INVARIANT"] + ["  " + p for p in kind[4:].split(",")] + ["CHECK_DEADLOCK FALSE"]
+elif kind == "all":   # main + E2EFifo in one run
+    L += ["INVARIANT"] + ["  " + i for i in MAIN_INV + ["E2EFifo"]] + ["PROPERTY", "  CellsKept", "  FwdStable", "CHECK_DEADLOCK TRUE"]
 elif kind == "e2e":
     L += ["INVARIANT", "  E2EFifo", "CHECK_DEADLOCK FALSE"]
 elif kind.startswith("wit:"):

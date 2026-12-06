@@ -1,0 +1,165 @@
+flush/cyc_route_both_c.cfg | rc=0 | cap=600 | distinct=11322 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/cyc_route_both_wconc.cfg | rc=12 | cap=600 | distinct=668 | 2s | Error: Invariant NoConcurrentFlush is violated. | trace_states=8
+flush/cyc_route_forward_c.cfg | rc=11 | cap=600 | distinct=3218 | 2s | Error: Deadlock reached. | trace_states=14
+flush/cyc_route_forward_wconc.cfg | rc=12 | cap=600 | distinct=475 | 1s | Error: Invariant NoConcurrentFlush is violated. | trace_states=8
+flush/cyc_route_hold_c.cfg | rc=0 | cap=600 | distinct=143 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/cyc_route_hold_wconc.cfg | rc=0 | cap=600 | distinct=143 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/cyc_delay_both_c.cfg | rc=12 | cap=600 | distinct=2815 | 2s | Error: Invariant FlushDone is violated. | trace_states=12
+flush/cyc_delay_both_wconc.cfg | rc=12 | cap=600 | distinct=804 | 1s | Error: Invariant NoConcurrentFlush is violated. | trace_states=8
+flush/cyc_delay_forward_c.cfg | rc=12 | cap=600 | distinct=1605 | 1s | Error: Invariant FlushDone is violated. | trace_states=12
+flush/cyc_delay_forward_wconc.cfg | rc=12 | cap=600 | distinct=541 | 2s | Error: Invariant NoConcurrentFlush is violated. | trace_states=8
+flush/cyc_delay_hold_c.cfg | rc=0 | cap=600 | distinct=143 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/cyc_delay_hold_wconc.cfg | rc=0 | cap=600 | distinct=143 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/cyc_none_both_c.cfg | rc=124 | cap=600 | distinct=Progress(61) at 2026-12-06 03:39:19: 4,804,656 states generated (249,783 s/min), 2,066,707 distinct states found (103,406 ds/min), 264,499 states left on queue. | 601s |  | trace_states=0
+flush/cyc_none_both_wconc.cfg | rc=124 | cap=600 | distinct=Progress(61) at 2026-12-06 03:49:21: 4,989,279 states generated (572,412 s/min), 2,140,171 distinct states found (230,729 ds/min), 273,996 states left on queue. | 601s |  | trace_states=0
+flush/cyc_none_forward_c.cfg | rc=11 | cap=600 | distinct=3050 | 3s | Error: Deadlock reached. | trace_states=14
+flush/cyc_none_both_f8.cfg | rc=124 | cap=600 | distinct=Progress(63) at 2026-12-06 03:59:33: 6,425,401 states generated (632,805 s/min), 2,733,162 distinct states found (264,605 ds/min), 330,855 states left on queue. | 601s |  | trace_states=0
+flush/cyc_none_both_CellsAtMost20.cfg | rc=12 | cap=300 | distinct=19203 | 3s | Error: Invariant CellsAtMost20 is violated. | trace_states=24
+flush/cyc_none_both_ChansAtMost4.cfg | rc=12 | cap=300 | distinct=232 | 1s | Error: Invariant ChansAtMost4 is violated. | trace_states=8
+flush/cyc_none_both_QueuesAtMost4.cfg | rc=124 | cap=300 | distinct=Progress(60) at 2026-12-06 04:04:55: 3,540,927 states generated (687,490 s/min), 1,558,458 distinct states found (285,595 ds/min), 193,685 states left on queue. | 301s |  | trace_states=0
+flush/cyc_none_both_FlushesAtMost4.cfg | rc=12 | cap=900 | distinct=101744 | 11s | Error: Invariant FlushesAtMost4 is violated. | trace_states=35
+flush/r_hold_end_TRUE_pp3_e2e.cfg | rc=0 | cap=600 | distinct=1957 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/r_hold_end_FALSE_pp3_e2e.cfg | rc=0 | cap=600 | distinct=1957 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/r_hold_recorded_TRUE_pp3_e2e.cfg | rc=0 | cap=600 | distinct=1957 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/r_hold_recorded_FALSE_pp3_e2e.cfg | rc=0 | cap=600 | distinct=1957 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/r_forward_end_TRUE_pp3_e2e.cfg | rc=12 | cap=600 | distinct=2806239 | 195s | Error: Invariant E2EFifo is violated. | trace_states=31
+flush/r_forward_end_FALSE_pp3_e2e.cfg | rc=12 | cap=600 | distinct=2139358 | 139s | Error: Invariant E2EFifo is violated. | trace_states=31
+flush/r_forward_recorded_TRUE_pp3_e2e.cfg | rc=12 | cap=600 | distinct=2843871 | 182s | Error: Invariant E2EFifo is violated. | trace_states=31
+flush/r_forward_recorded_FALSE_pp3_e2e.cfg | rc=12 | cap=600 | distinct=2011915 | 112s | Error: Invariant E2EFifo is violated. | trace_states=31
+flush/r_both_end_FALSE_pp3_e2e.cfg | rc=12 | cap=600 | distinct=3422634 | 196s | Error: Invariant E2EFifo is violated. | trace_states=31
+flush/r_both_recorded_TRUE_pp3_e2e.cfg | rc=12 | cap=600 | distinct=4369580 | 254s | Error: Invariant E2EFifo is violated. | trace_states=31
+flush/r_both_recorded_FALSE_pp3_e2e.cfg | rc=12 | cap=600 | distinct=3371594 | 189s | Error: Invariant E2EFifo is violated. | trace_states=31
+flush/r_hold_pp3_wflush.cfg | rc=12 | cap=600 | distinct=898 | 1s | Error: Invariant NoFlushSent is violated. | trace_states=13
+flush/r_hold_pp3_wconc.cfg | rc=0 | cap=600 | distinct=1957 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/r_forward_pp3_wflush.cfg | rc=12 | cap=600 | distinct=27 | 1s | Error: Invariant NoFlushSent is violated. | trace_states=4
+flush/r_forward_pp3_wconc.cfg | rc=12 | cap=600 | distinct=2199 | 1s | Error: Invariant NoConcurrentFlush is violated. | trace_states=10
+flush/r_both_pp3_wflush.cfg | rc=12 | cap=600 | distinct=23 | 1s | Error: Invariant NoFlushSent is violated. | trace_states=4
+flush/r_both_pp3_wconc.cfg | rc=12 | cap=600 | distinct=7100 | 1s | Error: Invariant NoConcurrentFlush is violated. | trace_states=10
+flush/iso_route_pp2_e2e.cfg | rc=12 | cap=600 | distinct=43857 | 4s | Error: Invariant E2EFifo is violated. | trace_states=19
+flush/iso_delay_pp2_e2e.cfg | rc=12 | cap=600 | distinct=40386 | 4s | Error: Invariant E2EFifo is violated. | trace_states=19
+flush/iso_none_pp2_e2e.cfg | rc=12 | cap=600 | distinct=37442 | 3s | Error: Invariant E2EFifo is violated. | trace_states=19
+flush/iso_route_pp3_e2e.cfg | rc=12 | cap=600 | distinct=742321 | 39s | Error: Invariant E2EFifo is violated. | trace_states=23
+flush/iso_delay_pp3_e2e.cfg | rc=12 | cap=600 | distinct=574765 | 29s | Error: Invariant E2EFifo is violated. | trace_states=23
+flush/iso_none_pp3_e2e.cfg | rc=12 | cap=600 | distinct=670914 | 33s | Error: Invariant E2EFifo is violated. | trace_states=23
+flush/litdelay_bounce_e2e.cfg | rc=12 | cap=600 | distinct=120 | 1s | Error: Invariant E2EFifo is violated. | trace_states=9
+flush/litdelay_pp1_e2e.cfg | rc=12 | cap=600 | distinct=1536 | 2s | Error: Invariant E2EFifo is violated. | trace_states=13
+flush/fixm_hold_local.cfg | rc=0 | cap=600 | distinct=609 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_hold_bounce.cfg | rc=0 | cap=600 | distinct=194 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_hold_bounce3.cfg | rc=0 | cap=600 | distinct=458 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_hold_handoff.cfg | rc=0 | cap=600 | distinct=789 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_hold_chain.cfg | rc=0 | cap=600 | distinct=965 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_hold_localchain.cfg | rc=0 | cap=600 | distinct=149 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_hold_twolisten.cfg | rc=0 | cap=600 | distinct=2614 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_hold_bouncep.cfg | rc=0 | cap=600 | distinct=886 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_hold_handoffp.cfg | rc=0 | cap=600 | distinct=1053 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_hold_pp1.cfg | rc=0 | cap=600 | distinct=398 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_hold_pp2.cfg | rc=0 | cap=600 | distinct=1244 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_hold_pp2w.cfg | rc=0 | cap=600 | distinct=2767 | 3s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_forward_local.cfg | rc=0 | cap=600 | distinct=609 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_forward_bounce.cfg | rc=0 | cap=600 | distinct=194 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_forward_bounce3.cfg | rc=0 | cap=600 | distinct=458 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_forward_handoff.cfg | rc=0 | cap=600 | distinct=1537 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_forward_chain.cfg | rc=0 | cap=600 | distinct=27438 | 4s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_forward_localchain.cfg | rc=0 | cap=600 | distinct=423 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_forward_twolisten.cfg | rc=0 | cap=600 | distinct=6547 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_forward_bouncep.cfg | rc=0 | cap=600 | distinct=18053 | 3s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_forward_handoffp.cfg | rc=0 | cap=600 | distinct=172851 | 22s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_forward_pp1.cfg | rc=0 | cap=600 | distinct=1887 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_forward_pp2.cfg | rc=0 | cap=600 | distinct=102366 | 11s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_forward_pp2w.cfg | rc=0 | cap=600 | distinct=451432 | 44s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_hold_local_all.cfg | rc=0 | cap=600 | distinct=609 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_hold_bounce_all.cfg | rc=0 | cap=600 | distinct=194 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_hold_bounce3_all.cfg | rc=0 | cap=600 | distinct=458 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_hold_handoff_all.cfg | rc=0 | cap=600 | distinct=789 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_hold_chain_all.cfg | rc=0 | cap=600 | distinct=965 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_hold_localchain_all.cfg | rc=0 | cap=600 | distinct=149 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_hold_twolisten_all.cfg | rc=0 | cap=600 | distinct=2614 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_hold_bouncep_all.cfg | rc=0 | cap=600 | distinct=886 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_hold_handoffp_all.cfg | rc=0 | cap=600 | distinct=1053 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_hold_pp1_all.cfg | rc=0 | cap=600 | distinct=398 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_hold_pp2_all.cfg | rc=0 | cap=600 | distinct=1244 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_hold_pp2w_all.cfg | rc=0 | cap=600 | distinct=2767 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_forward_local_all.cfg | rc=0 | cap=600 | distinct=609 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_forward_bounce_all.cfg | rc=0 | cap=600 | distinct=194 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_forward_bounce3_all.cfg | rc=0 | cap=600 | distinct=458 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_forward_handoff_all.cfg | rc=0 | cap=600 | distinct=1537 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_forward_chain_all.cfg | rc=0 | cap=600 | distinct=27438 | 5s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_forward_localchain_all.cfg | rc=0 | cap=600 | distinct=423 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_forward_twolisten_all.cfg | rc=0 | cap=600 | distinct=6547 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_forward_bouncep_all.cfg | rc=0 | cap=600 | distinct=18053 | 3s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_forward_handoffp_all.cfg | rc=0 | cap=600 | distinct=172851 | 24s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_forward_pp1_all.cfg | rc=0 | cap=600 | distinct=1887 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_forward_pp2_all.cfg | rc=0 | cap=600 | distinct=128422 | 14s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_forward_pp2w_all.cfg | rc=0 | cap=600 | distinct=550466 | 58s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_both_local_all.cfg | rc=0 | cap=600 | distinct=609 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_both_bounce_all.cfg | rc=0 | cap=600 | distinct=194 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_both_bounce3_all.cfg | rc=0 | cap=600 | distinct=458 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_both_handoff_all.cfg | rc=0 | cap=600 | distinct=1810 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_both_chain_all.cfg | rc=0 | cap=600 | distinct=34414 | 6s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_both_localchain_all.cfg | rc=0 | cap=600 | distinct=537 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_both_twolisten_all.cfg | rc=0 | cap=600 | distinct=13866 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_both_bouncep_all.cfg | rc=0 | cap=600 | distinct=30989 | 4s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_both_handoffp_all.cfg | rc=0 | cap=600 | distinct=326642 | 41s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_both_pp1_all.cfg | rc=0 | cap=600 | distinct=2250 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_both_pp2_all.cfg | rc=0 | cap=600 | distinct=176564 | 18s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_both_pp2w_all.cfg | rc=0 | cap=600 | distinct=700297 | 71s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_hold_pp3_wconc.cfg | rc=0 | cap=600 | distinct=1957 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_forward_pp3_wconc.cfg | rc=0 | cap=600 | distinct=5475148 | 356s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_hold_pp3_all.cfg | rc=0 | cap=1500 | distinct=1957 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_forward_pp3.cfg | rc=0 | cap=1500 | distinct=2817915 | 339s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_hold_pp3.cfg | rc=0 | cap=1500 | distinct=1957 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_forward_pp3_all.cfg | rc=0 | cap=1500 | distinct=5475148 | 720s | Model checking completed. No error has been found. | trace_states=0
+flush/fixm_both_pp3.cfg | rc=0 | cap=1500 | distinct=5263964 | 619s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_both_pp3_all.cfg | rc=0 | cap=1500 | distinct=9764154 | 1355s | Model checking completed. No error has been found. | trace_states=0
+flush/p4_route_hold.cfg | rc=0 | cap=1500 | distinct=3469 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/p4_delay_hold.cfg | rc=0 | cap=1500 | distinct=3469 | 3s | Model checking completed. No error has been found. | trace_states=0
+flush/p4_none_hold.cfg | rc=0 | cap=1500 | distinct=3469 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/p4_route_forward_e2e.cfg | rc=143 | cap=1500 | distinct=Progress(24) at 2026-12-06 05:46:56: 27,750,733 states generated (2,613,382 s/min), 11,324,675 distinct states found (1,001,268 ds/min), 3,599,818 states left on queue. | 618s |  | trace_states=0
+flush/p4_route_forward_e2e.cfg | rc=143 | cap=1500 | distinct=11324675 | 600s | stopped by me at depth 24 (pp3 counterexample depth 31), 3,599,818 states on queue | trace_states=0
+flush/ws_route_hold_pp2.cfg | rc=0 | cap=600 | distinct=1244 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/ws_route_hold_pp3.cfg | rc=0 | cap=600 | distinct=1957 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/ws_route_forward_pp2.cfg | rc=12 | cap=600 | distinct=2283 | 2s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/ws_route_forward_pp3.cfg | rc=12 | cap=600 | distinct=2120 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/ws_route_both_pp2.cfg | rc=12 | cap=600 | distinct=4488 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/ws_route_both_pp3.cfg | rc=12 | cap=600 | distinct=6637 | 2s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/ws_delay_hold_pp2.cfg | rc=0 | cap=600 | distinct=1244 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/ws_delay_hold_pp3.cfg | rc=0 | cap=600 | distinct=1957 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/ws_delay_forward_pp2.cfg | rc=12 | cap=600 | distinct=2233 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/ws_delay_forward_pp3.cfg | rc=12 | cap=600 | distinct=2932 | 2s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/ws_delay_both_pp2.cfg | rc=12 | cap=600 | distinct=4306 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/ws_delay_both_pp3.cfg | rc=12 | cap=600 | distinct=5908 | 2s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/ws_none_hold_pp2.cfg | rc=0 | cap=600 | distinct=1244 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/ws_none_hold_pp3.cfg | rc=0 | cap=600 | distinct=1957 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/ws_none_forward_pp2.cfg | rc=12 | cap=600 | distinct=1779 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/ws_none_forward_pp3.cfg | rc=12 | cap=600 | distinct=2661 | 2s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/ws_none_both_pp2.cfg | rc=12 | cap=600 | distinct=4492 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/ws_none_both_pp3.cfg | rc=12 | cap=600 | distinct=4745 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/cyc_none_both_wconcS.cfg | rc=12 | cap=600 | distinct=596 | 2s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=8
+flush/cyc_none_forward_wconcS.cfg | rc=12 | cap=600 | distinct=322 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=8
+flush/rs_route_forward_pp3_e2e.cfg | rc=12 | cap=1500 | distinct=50715 | 4s | Error: Invariant E2EFifo is violated. | trace_states=33
+flush/rs_route_forward_pp3_ws.cfg | rc=12 | cap=1500 | distinct=452 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/rs_route_forward_pp4_ws.cfg | rc=12 | cap=1500 | distinct=463 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=12
+flush/rs_route_forward_pp4_e2e.cfg | rc=12 | cap=1500 | distinct=365406 | 24s | Error: Invariant E2EFifo is violated. | trace_states=37
+flush/rs_delay_forward_pp4_all.cfg | rc=12 | cap=1500 | distinct=208839 | 30s | Error: Invariant E2EFifo is violated. | trace_states=32
+flush/rs_none_forward_pp4_all.cfg | rc=0 | cap=1500 | distinct=412259 | 60s | Model checking completed. No error has been found. | trace_states=0
+flush/rs_route_both_pp4_e2e.cfg | rc=12 | cap=1500 | distinct=1426076 | 85s | Error: Invariant E2EFifo is violated. | trace_states=37
+flush/rs_delay_both_pp4_all.cfg | rc=12 | cap=1500 | distinct=708783 | 94s | Error: Invariant E2EFifo is violated. | trace_states=32
+flush/rs_none_both_pp4_all.cfg | rc=0 | cap=1500 | distinct=2763912 | 395s | Model checking completed. No error has been found. | trace_states=0
+flush/rs_delay_forward_nodef_pp4_all.cfg | rc=0 | cap=1500 | distinct=15424 | 5s | Model checking completed. No error has been found. | trace_states=0
+flush/rs_none_forward_nodef_pp4_all.cfg | rc=0 | cap=1500 | distinct=39126 | 8s | Model checking completed. No error has been found. | trace_states=0
+flush/rs_route_forward_nodef_pp4_e2e.cfg | rc=12 | cap=1500 | distinct=36593 | 4s | Error: Invariant E2EFifo is violated. | trace_states=45
+flush/rs_delay_forward_rec_pp4_all.cfg | rc=12 | cap=1500 | distinct=208347 | 30s | Error: Invariant E2EFifo is violated. | trace_states=32
+flush/rs_none_hold_pp4_all.cfg | rc=0 | cap=1500 | distinct=672 | 2s | Model checking completed. No error has been found. | trace_states=0
+flush/rs_delay_hold_pp4_all.cfg | rc=0 | cap=1500 | distinct=672 | 1s | Model checking completed. No error has been found. | trace_states=0
+flush/cyc_off_main.cfg | rc=? | cap=600 | distinct=810 | ?s | Error: TLC threw an unexpected exception. | trace_states=0
+flush/cyc_off_diag.cfg | rc=? | cap=600 | distinct=576 | ?s | Error: Invariant NoFwdCycle is violated. | trace_states=8
+flush/cyc_route_both_live.cfg | rc=? | cap=600 | distinct=2581 | ?s | Error: Invariant NoFwdCycle is violated. | trace_states=12
+flush/cyc_delay_both_live.cfg | rc=? | cap=600 | distinct=2426 | ?s | Error: Invariant NoFwdCycle is violated. | trace_states=12
+flush/cyc_none_both_live.cfg | rc=? | cap=600 | distinct=2188 | ?s | Error: Invariant NoFwdCycle is violated. | trace_states=12
+flush/cyc_delay_hold_wit.cfg | rc=? | cap=600 | distinct=143 | ?s | Model checking completed. No error has been found. | trace_states=0
+flush/offchk_bounce.cfg | rc=? | cap=600 | distinct=143 | ?s | Model checking completed. No error has been found. | trace_states=0
+flush/offchk_chain.cfg | rc=? | cap=600 | distinct=22204 | ?s | Model checking completed. No error has been found. | trace_states=0
+flush/offchk_twolisten.cfg | rc=? | cap=600 | distinct=13866 | ?s | Model checking completed. No error has been found. | trace_states=0
+flush/fixchk_pp2.cfg | rc=? | cap=600 | distinct=144068 | ?s | Model checking completed. No error has been found. | trace_states=0
+flush/p4_delay_forward_nodef_all.cfg | rc=143 | cap=1500 | distinct=Progress(25) at 2026-12-06 06:13:40: 16,515,158 states generated (1,178,782 s/min), 6,993,335 distinct states found (463,520 ds/min), 2,102,901 states left on queue. | 801s |  | trace_states=0
+flush/p4_delay_forward_nodef_all.cfg | rc=143 | cap=1500 | distinct=6993335 | 840s | stopped by me at depth 25 (2,102,901 on queue), no error so far | trace_states=0

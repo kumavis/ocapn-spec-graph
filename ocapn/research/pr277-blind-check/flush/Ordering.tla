@@ -41,7 +41,11 @@ CONSTANT Workload
 \*               ignored: plain Holder behaviour).
 \* DeferRemote : BOOLEAN. TRUE = a Shortener may still defer (not shorten) a
 \*               listener on a remote promise (PR:418 "wishes to"), as ORD-RES-2.
-CONSTANTS FlushOn, Policy, Scope, PassRule, BypassRule, DeferRemote
+\* Restrict    : BOOLEAN, a state-space narrowing used only for pp4: every
+\*               answer-requesting deliver and every withdraw carries a resolve-me
+\*               resolver (no rm = None branch) and no vat listens by choice
+\*               (ORD-LSN-1 disabled; ORD-LSN-3 listens still happen).
+CONSTANTS FlushOn, Policy, Scope, PassRule, BypassRule, DeferRemote, Restrict
 
 \* req-none: ORD-OMIT-1 — the omitted mechanisms (encodings, session setup, abort, break, GC, op:get, arguments, wants-partial, several vats per peer) have no definition at all
 \* req-none: ORD-ABS-1 — handoff is modelled only by the deposit, give and withdraw messages and the Exporter's either-order rule (OrdNotify, OrdDecode, OrdDeliverDeposit, OrdDeliverWithdraw); certificates and gift-id bytes have no definition
@@ -151,6 +155,16 @@ WL == LET St == <<"start">>
                      y4 |-> P("A", Obj("b2"),  T("y3"), TRUE,  Obj("b2")),
                      z  |-> P("A", Ans("x"),   S("x"),  FALSE, None),
                      w  |-> P("A", Ans("x"),   S("z"),  FALSE, None)]],
+  \* cyc: a promise cycle between two vats.  B's answer for x resolves to B's
+  \* question y (hosted by A); A's answer for y resolves to A's question x
+  \* (hosted by B).  A pipelines z on x's answer, B pipelines v on y's answer.
+  \* No message can ever reach an object.
+  cyc |-> [vats |-> {"A", "B"}, home |-> [bob |-> "B", a |-> "A"],
+           holds |-> [A |-> {"bob"}, B |-> {"a"}],
+           prog |-> [x |-> P("A", Obj("bob"), St,     TRUE,  Ans("y")),
+                     y |-> P("B", Obj("a"),   T("x"), TRUE,  Ans("x")),
+                     z |-> P("A", Ans("x"),   S("x"), FALSE, None),
+                     v |-> P("B", Ans("y"),   S("y"), FALSE, None)]],
   \* pp2 with three messages on the reference under test
   pp2w |-> [vats |-> {"A", "B"}, home |-> [bob |-> "B", a1 |-> "A", b1 |-> "B"],
            holds |-> [A |-> {"bob", "b1"}, B |-> {"a1"}],
@@ -189,8 +203,13 @@ VARIABLES chan, runq, cells, sent, delivered, deposits, withdrawals, history, fl
 -----------------------------------------------------------------------------
 (* Helper operators *)
 
-RECURSIVE End(_, _)
-End(cs, c) == IF cs[c].k = "fwd" THEN End(cs, cs[c].to) ELSE c
+\* Depth-bounded (work/flush addition): equal to the Contract's End on every
+\* acyclic chain (no workload chain is longer than 40); on a loop of a vat's own
+\* forwarded promises (only the cycle workload `cyc` builds one) it returns a
+\* "fwd" cell, which every rule treats as "does not arise" (step disabled).
+RECURSIVE OrdEndK(_, _, _)
+OrdEndK(cs, c, k) == IF cs[c].k = "fwd" /\ k > 0 THEN OrdEndK(cs, cs[c].to, k - 1) ELSE c
+End(cs, c) == OrdEndK(cs, c, 40)
 
 \* req: ORD-REF-1
 RefCell(v, n) ==
@@ -433,7 +452,7 @@ OrdSendMsg(S, v, m) ==
                             ELSE OrdNewCell(S2, rm, [k |-> "res", vat |-> v, for |-> qc])
                   IN OrdSend(S3, v, ce.peer, [op |-> "deliver", to |-> ce.to, msg |-> m,
                                                ans |-> <<"m", m>>, rm |-> rm]))
-                  : rm \in {None, <<"res", v, qc>>}}
+                  : rm \in (IF Restrict THEN {<<"res", v, qc>>} ELSE {None, <<"res", v, qc>>})}
             [] OTHER -> {}
 
 -----------------------------------------------------------------------------
@@ -467,7 +486,7 @@ OrdDecode(S, v, u, x) ==
                  S3 == IF rm = None THEN S2
                        ELSE OrdNewCell(S2, rm, [k |-> "res", vat |-> v, for |-> qg])
              IN OrdSend(S3, v, w, [op |-> "withdraw", gift |-> g, rm |-> rm]))
-             : rm \in {None, <<"res", v, qg>>}}
+             : rm \in (IF Restrict THEN {<<"res", v, qg>>} ELSE {None, <<"res", v, qg>>})}
 
 -----------------------------------------------------------------------------
 (* Receipt *)
@@ -709,6 +728,7 @@ Deliver(v) ==
 
 \* req: ORD-LSN-1
 Listen(v, c) ==
+  /\ ~Restrict
   /\ c \in DOMAIN cells
   /\ cells[c].vat = v
   /\ cells[c].k = "remote"

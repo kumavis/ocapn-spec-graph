@@ -1,0 +1,31 @@
+ 1 Initial predicate
+ 2 AppSend
+     send A->B [msg=x op=deliver to=[t=export pos=<obj,bob>] ans=<m,x> rm=<res,A,<q,A,<m,x>>>]
+ 3 Receive
+     recv A->B [msg=x op=deliver to=[t=export pos=<obj,bob>] ans=<m,x> rm=<res,A,<q,A,<m,x>>>]
+     [B] route x
+ 4 Deliver
+     [B] deliver x to bob
+     send B->A [msg=y1 op=deliver to=[t=export pos=<obj,a1>] ans=<m,y1> rm=<res,B,<q,B,<m,y1>>>]
+     send B->A [op=flush to=<res,A,<q,A,<m,x>>> cf=<cf,B,<res,A,<q,A,<m,x>>>>]
+     flushes[<cf,B,<res,A,<q,A,<m,x>>>>] = [done=False dl=<> by=False tgt=<q,B,<m,y1>> holder=A snap=[k=remote to=[t=answer pos=<m,y1>] ls={} isProm=True vat=B peer=A listened=True]]
+ 5 Receive
+     recv B->A [msg=y1 op=deliver to=[t=export pos=<obj,a1>] ans=<m,y1> rm=<res,B,<q,B,<m,y1>>>]
+     [A] route y1
+ 6 Deliver
+     [A] deliver y1 to a1
+     send A->B [msg=y2 op=deliver to=[t=export pos=<obj,b1>] ans=<m,y2> rm=<none>]
+     send A->B [op=flush to=<res,B,<q,B,<m,y1>>> cf=<cf,A,<res,B,<q,B,<m,y1>>>>]
+     flushes[<cf,A,<res,B,<q,B,<m,y1>>>>] = [done=False dl=<> by=False tgt=<q,A,<m,y2>> holder=B snap=[k=remote to=[t=answer pos=<m,y2>] ls={} isProm=True vat=A peer=B listened=False]]
+ 7 Receive
+     recv A->B [msg=y2 op=deliver to=[t=export pos=<obj,b1>] ans=<m,y2> rm=<none>]
+     [B] route y2
+ 8 Receive
+     recv A->B [op=flush to=<res,B,<q,B,<m,y1>>> cf=<cf,A,<res,B,<q,B,<m,y1>>>>]
+ 9 Deliver
+     [B] deliver y2 to b1
+10 Deliver
+     [B] op:flush turn
+     send B->A [op=confirm to=<cf,A,<res,B,<q,B,<m,y1>>>> nr=<res,B,<q,B,<f,<res,B,<q,B,<m,y1>>>>>>]
+delivered: [bob=<x> a1=<y1> b1=<y2>]
+sent: [A=<[ref=<imp,A,B,<obj,bob>> msg=x via=<imp,A,B,<obj,bob>>],[ref=<imp,A,B,<obj,b1>> msg=y2 via=<imp,A,B,<obj,b1>>]> B=<[ref=<imp,B,A,<obj,a1>> msg=y1 via=<imp,B,A,<obj,a1>>]>]

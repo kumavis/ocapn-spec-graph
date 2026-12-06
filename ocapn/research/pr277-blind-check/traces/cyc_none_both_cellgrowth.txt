@@ -1,0 +1,67 @@
+ 1 Initial predicate
+ 2 AppSend
+     send A->B [msg=x op=deliver to=[t=export pos=<obj,bob>] ans=<m,x> rm=<res,A,<q,A,<m,x>>>]
+ 3 Receive
+     recv A->B [msg=x op=deliver to=[t=export pos=<obj,bob>] ans=<m,x> rm=<res,A,<q,A,<m,x>>>]
+     [B] route x
+ 4 Deliver
+     [B] deliver x to bob
+     send B->A [msg=y op=deliver to=[t=export pos=<obj,a>] ans=<m,y> rm=<res,B,<q,B,<m,y>>>]
+     send B->A [op=flush to=<res,A,<q,A,<m,x>>> cf=<cf,B,<res,A,<q,A,<m,x>>>>]
+     flushes[<cf,B,<res,A,<q,A,<m,x>>>>] = [done=False dl=<> by=False holder=A snap=[k=remote to=[t=answer pos=<m,y>] ls={} isProm=True vat=B peer=A listened=True] tgt=<q,B,<m,y>>]
+ 5 Receive
+     recv B->A [msg=y op=deliver to=[t=export pos=<obj,a>] ans=<m,y> rm=<res,B,<q,B,<m,y>>>]
+     [A] route y
+ 6 Deliver
+     [A] deliver y to a
+     send A->B [op=flush to=<res,B,<q,B,<m,y>>> cf=<cf,A,<res,B,<q,B,<m,y>>>>]
+     flushes[<cf,A,<res,B,<q,B,<m,y>>>>] = [done=False dl=<> by=False holder=B snap=[k=remote to=[t=answer pos=<m,x>] ls={} isProm=True vat=A peer=B listened=True] tgt=<q,A,<m,x>>]
+ 7 Receive
+     recv A->B [op=flush to=<res,B,<q,B,<m,y>>> cf=<cf,A,<res,B,<q,B,<m,y>>>>]
+ 8 Receive
+     recv B->A [op=flush to=<res,A,<q,A,<m,x>>> cf=<cf,B,<res,A,<q,A,<m,x>>>>]
+ 9 Deliver
+     [B] op:flush turn
+     send B->A [op=confirm to=<cf,A,<res,B,<q,B,<m,y>>>> nr=<res,B,<q,B,<f,<res,B,<q,B,<m,y>>>>>>]
+10 Receive
+     recv B->A [op=confirm to=<cf,A,<res,B,<q,B,<m,y>>>> nr=<res,B,<q,B,<f,<res,B,<q,B,<m,y>>>>>>]
+11 Deliver
+     [A] op:flush turn
+     send A->B [op=confirm to=<cf,B,<res,A,<q,A,<m,x>>>> nr=<res,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>]
+12 Receive
+     recv A->B [op=confirm to=<cf,B,<res,A,<q,A,<m,x>>>> nr=<res,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>]
+13 Deliver
+     [A] flush-confirm turn
+     send A->B [op=fulfill to=<res,B,<q,B,<f,<res,B,<q,B,<m,y>>>>>> val=[t=import-promise pos=<q,A,<f,<res,A,<q,A,<m,x>>>>>]]
+     flushes[<cf,A,<res,B,<q,B,<m,y>>>>] = [done=True dl=<> by=False holder=B snap=[k=remote to=[t=answer pos=<m,x>] ls={} isProm=True vat=A peer=B listened=True] tgt=<q,A,<m,x>>]
+14 Deliver
+     [B] flush-confirm turn
+     send B->A [op=fulfill to=<res,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>> val=[t=import-promise pos=<q,B,<f,<res,B,<q,B,<m,y>>>>>]]
+     flushes[<cf,B,<res,A,<q,A,<m,x>>>>] = [done=True dl=<> by=False holder=A snap=[k=remote to=[t=answer pos=<m,y>] ls={} isProm=True vat=B peer=A listened=True] tgt=<q,B,<m,y>>]
+15 Receive
+     recv A->B [op=fulfill to=<res,B,<q,B,<f,<res,B,<q,B,<m,y>>>>>> val=[t=import-promise pos=<q,A,<f,<res,A,<q,A,<m,x>>>>>]]
+16 Receive
+     recv B->A [op=fulfill to=<res,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>> val=[t=import-promise pos=<q,B,<f,<res,B,<q,B,<m,y>>>>>]]
+17 Deliver
+     [A] resolve
+18 Deliver
+     [B] resolve
+19 Next
+     send A->B [op=listen to=[t=export pos=<q,B,<f,<res,B,<q,B,<m,y>>>>>] rm=<res,A,<imp,A,B,<q,B,<f,<res,B,<q,B,<m,y>>>>>>>]
+20 Receive
+     recv A->B [op=listen to=[t=export pos=<q,B,<f,<res,B,<q,B,<m,y>>>>>] rm=<res,A,<imp,A,B,<q,B,<f,<res,B,<q,B,<m,y>>>>>>>]
+     send B->A [op=listen to=[t=export pos=<q,A,<f,<res,A,<q,A,<m,x>>>>>] rm=<res,B,<imp,B,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>>]
+21 Receive
+     recv B->A [op=listen to=[t=export pos=<q,A,<f,<res,A,<q,A,<m,x>>>>>] rm=<res,B,<imp,B,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>>]
+     send A->B [op=flush to=<res,B,<imp,B,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>> cf=<cf,A,<res,B,<imp,B,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>>>]
+     flushes[<cf,A,<res,B,<imp,B,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>>>] = [done=False dl=<> by=False holder=B snap=[k=remote to=[t=export pos=<q,B,<f,<res,B,<q,B,<m,y>>>>>] ls={} isProm=True vat=A peer=B listened=True] tgt=<imp,A,B,<q,B,<f,<res,B,<q,B,<m,y>>>>>>]
+22 Receive
+     recv A->B [op=flush to=<res,B,<imp,B,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>> cf=<cf,A,<res,B,<imp,B,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>>>]
+23 Deliver
+     [B] op:flush turn
+     send B->A [op=fulfill to=<res,A,<imp,A,B,<q,B,<f,<res,B,<q,B,<m,y>>>>>>> val=[t=import-promise pos=<q,B,<f,<res,B,<imp,B,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>>>>]]
+     send B->A [op=confirm to=<cf,A,<res,B,<imp,B,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>>> nr=<res,B,<q,B,<f,<res,B,<imp,B,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>>>>>]
+24 Receive
+     recv B->A [op=fulfill to=<res,A,<imp,A,B,<q,B,<f,<res,B,<q,B,<m,y>>>>>>> val=[t=import-promise pos=<q,B,<f,<res,B,<imp,B,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>>>>]]
+delivered: [a=<y> bob=<x>]
+sent: [A=<[ref=<imp,A,B,<obj,bob>> msg=x via=<imp,A,B,<obj,bob>>]> B=<[ref=<imp,B,A,<obj,a>> msg=y via=<imp,B,A,<obj,a>>]>]

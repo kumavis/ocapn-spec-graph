@@ -1,0 +1,34 @@
+ 1 Initial predicate
+ 2 AppSend
+     send A->B [msg=x op=deliver to=[t=export pos=<obj,bob>] ans=<m,x> rm=<res,A,<q,A,<m,x>>>]
+ 3 Receive
+     recv A->B [msg=x op=deliver to=[t=export pos=<obj,bob>] ans=<m,x> rm=<res,A,<q,A,<m,x>>>]
+     [B] route x
+ 4 Deliver
+     [B] deliver x to bob
+     send B->A [msg=y op=deliver to=[t=export pos=<obj,a>] ans=<m,y> rm=<res,B,<q,B,<m,y>>>]
+     send B->A [op=flush to=<res,A,<q,A,<m,x>>> cf=<cf,B,<res,A,<q,A,<m,x>>>>]
+     flushes[<cf,B,<res,A,<q,A,<m,x>>>>] = [done=False dl=<> by=False holder=A snap=[k=remote to=[t=answer pos=<m,y>] ls={} isProm=True vat=B peer=A listened=True] tgt=<q,B,<m,y>>]
+ 5 Receive
+     recv B->A [msg=y op=deliver to=[t=export pos=<obj,a>] ans=<m,y> rm=<res,B,<q,B,<m,y>>>]
+     [A] route y
+ 6 Receive
+     recv B->A [op=flush to=<res,A,<q,A,<m,x>>> cf=<cf,B,<res,A,<q,A,<m,x>>>>]
+ 7 Deliver
+     [A] deliver y to a
+     send A->B [op=flush to=<res,B,<q,B,<m,y>>> cf=<cf,A,<res,B,<q,B,<m,y>>>>]
+     flushes[<cf,A,<res,B,<q,B,<m,y>>>>] = [done=False dl=<> by=False holder=B snap=[k=remote to=[t=answer pos=<m,x>] ls={} isProm=True vat=A peer=B listened=True] tgt=<q,A,<m,x>>]
+ 8 Receive
+     recv A->B [op=flush to=<res,B,<q,B,<m,y>>> cf=<cf,A,<res,B,<q,B,<m,y>>>>]
+ 9 Deliver
+     [A] op:flush turn
+     flushes[<cf,A,<res,B,<q,B,<m,y>>>>] = [done=False dl=<<B,[op=confirm to=<cf,B,<res,A,<q,A,<m,x>>>> nr=<res,A,<q,A,<f,<res,A,<q,A,<m,x>>>>>>]>> by=True holder=B snap=[k=remote to=[t=answer pos=<m,x>] ls={} isProm=True vat=A peer=B listened=True] tgt=<q,A,<m,x>>]
+10 AppSend
+     [A] route z
+11 Deliver
+     [B] op:flush turn
+     flushes[<cf,B,<res,A,<q,A,<m,x>>>>] = [done=False dl=<<A,[op=confirm to=<cf,A,<res,B,<q,B,<m,y>>>> nr=<res,B,<q,B,<f,<res,B,<q,B,<m,y>>>>>>]>> by=True holder=A snap=[k=remote to=[t=answer pos=<m,y>] ls={} isProm=True vat=B peer=A listened=True] tgt=<q,B,<m,y>>]
+12 AppSend
+     [B] route v
+delivered: [a=<y> bob=<x>]
+sent: [A=<[ref=<imp,A,B,<obj,bob>> msg=x via=<imp,A,B,<obj,bob>>],[ref=<q,A,<m,x>> msg=z via=<q,A,<f,<res,A,<q,A,<m,x>>>>>]> B=<[ref=<imp,B,A,<obj,a>> msg=y via=<imp,B,A,<obj,a>>],[ref=<q,B,<m,y>> msg=v via=<q,B,<f,<res,B,<q,B,<m,y>>>>>]>]
