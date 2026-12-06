@@ -542,10 +542,10 @@ three; the rest are judged by the coordinator before step 2:
   spec pins the behaviour as far as the checks reach.
 
 Passing checks only prove what the checks cover (on the project the method
-was developed with, the sampled mutation runs and the adversarial reviews of
-fully green suites each found gaps; full mutation results are committed for
-one changed set only), so steps 6 and 7 are not optional; the tool enforces
-step 6.
+was developed with, the adversarial reviews of fully green suites found
+gaps, and a full mutation run of each of four units whose suites were green
+found 24 mutants, of about 3,500, that violated a requirement and passed),
+so steps 6 and 7 are not optional; the tool enforces step 6.
 
 **A target without mutation or comparison.** The tiers are the same for a
 unit whose target does not offer mutation or comparison ("Targets"), with two

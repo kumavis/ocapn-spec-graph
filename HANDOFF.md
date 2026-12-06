@@ -86,29 +86,72 @@ test` in `workflow/` (needs no `targets/`), `targets/ts/`, `targets/tla/`
 `main` is at `35cfbe1` (the `d7a1a78` release plus the first project's record
 changes); Pages deploys from `main` on pushes touching `workflow/**`,
 `targets/**` or `pages.yml`. The working branch `claude/tender-noether-okosm9`
-is at `404af80`, ahead of `main` by: `init` and `doctor`; `workspace` and
-`collect` (`provenance.json`, the lock's blind-split report); review stamps
-(`suspect`, `review`, `spec/reviews.json`), `superseded`/`withdrawn` statuses,
-size warnings; the usage rows. `ocapn/` is identical on both.
+is ahead of `main` by: `init` and `doctor`; `workspace` and `collect`
+(`provenance.json`, the lock's blind-split report); review stamps (`suspect`,
+`review`, `spec/reviews.json`), `superseded`/`withdrawn` statuses, size
+warnings; the README rewording (`773e680`); the lock fix of `c74e63a` (a full
+lock that changes no implementation file keeps the count of selective
+patches; `UPGRADING.md` section 5 has a paragraph on it); the blind check's
+final report; and, in `ocapn/`, the mutation evidence below (new `adv-`
+checks, locks, `mutation.json` for four units, 13 hole records). `ocapn/` is
+therefore no longer identical on both.
 
 `spec:status`, run 2026-12-06 in a worktree without upstream clones:
 
 | Unit | Target | State |
 |---|---|---|
-| syrup | ts | fresh; 568 checks; one selective patch |
-| crypto | ts | fresh; 275 checks |
-| locators | ts | fresh; 977 checks |
-| messages | ts | fresh; 462 checks; has the `op:flush` wire record |
+| syrup | ts | fresh; 573 checks; one selective patch |
+| crypto | ts | fresh; 279 checks |
+| locators | ts | fresh; 979 checks |
+| messages | ts | fresh; 464 checks; has the `op:flush` wire record |
 | ordering | tla | **stale-body**: the locked model is the pinned draft without flush (196 checks); the node carries the session-1 `op:flush` revision, unreviewed; 45 of 93 requirements changed (48%, past the 40% refusal: full regeneration) |
 
 Decisions 98 (63 decided, 33 convention, 2 needs-owner). Upstream records 110
-(`c300d75` recorded 0 changed with the clones present). Holes 9 open, none
-blocking, 92 resolved. Reviews: 1,030 links, all never reviewed (no
+(`c300d75` recorded 0 changed with the clones present). Holes 11 open, none
+blocking, 103 resolved. Reviews: 1,030 links, all never reviewed (no
 `spec/reviews.json` yet). Size warnings: node `syrup` (1,414 lines),
 requirements `ORD-WL-1` (6,295 characters), `MSG-REC-1`, `MSG-REC-2`. `npm run
-check` exits 1 while `ordering` is stale. No unit has `provenance.json`; the
-only mutation results are `gen/syrup/mutation.json` (9 mutants). Suites at the
-last merge (`9c8427f`): workflow 264, targets/ts 101, targets/tla 52, all pass.
+check` exits 1 while `ordering` is stale. No unit has `provenance.json`.
+Suites: workflow 267 at `c74e63a` (run by the agent that made the fix, not
+re-run by the coordinator); targets/ts 101 and targets/tla 52 at `9c8427f`.
+
+**Mutation evidence for the four TypeScript units (2026-12-06, complete).**
+Each unit's `gen/<unit>/mutation.json` holds a full mechanical run against its
+current checks, with every survivor classified and a note per survivor:
+
+| Unit | Mutants | Killed | Timed out | Survive | Score |
+|---|---|---|---|---|---|
+| syrup | 1,046 | 865 | 70 | 109 equivalent | 935 of 935 |
+| crypto | 554 | 471 | 4 | 74 equivalent, 2 unpromised | 475 of 475 |
+| locators | 867 | 806 | 6 | 55 equivalent | 812 of 812 |
+| messages | 1,020 | 897 | 18 | 103 equivalent, 1 unpromised | 915 of 915 |
+
+How it was done: a first full run per unit (raw scores 88.7%, 84.9%, 93.4%,
+89.2%); one check adversary per unit classified every survivor (368 in all:
+341 equivalent, 24 gaps, 3 unpromised) and wrote a killing test per gap; the
+coordinator recorded the gaps as holes with the tests as evidence
+(`spec/holes/evidence/<unit>/mutation-2026-12-06/`); a port agent blind to the
+implementation added them as `adv-` checks; each unit was locked with
+`lock --regenerated "<reason>"`; and the full run was repeated. All 24 gap
+mutants are now killed. Limits of this evidence:
+- No semantic (hand-written) mutants were run in this round; the adversaries'
+  untested suggestions are in their reports [session], among them a U+07FF
+  boundary in `syrup`'s UTF-8 length and empty-chunk pushes in the `messages`
+  frame decoder.
+- Timeouts count as kills and were not re-run on a quiet machine (the tool
+  measures its baseline at the run's own concurrency; the runs shared the
+  machine with agents).
+- Equivalence is a judgment. For `locators` and `messages` the adversary also
+  ran every survivor against generated inputs and found no difference beyond
+  the gaps; for `crypto`, two groups are equivalent only because no feasible
+  distinguishing input was found (keys of density about 2^-240; an S < L
+  check that Node's own crypto also enforces).
+- Holes from the round: check-gaps `syrup-0028` to `-0032`, `crypto-0009`,
+  `-0010`, `locators-0017`, `-0018`, `messages-0014`, `-0015` (all resolved by
+  the `adv-` checks); clarifications `crypto-0011` (what calling the
+  `PrivateKey` constructor does) and `messages-0016` (whether the frame
+  decoder object is frozen), open until each node's next revision.
+- 29 `adv-` check files now await promotion into their nodes.
 
 **The blind check of the op:flush ordering question finished on 2026-12-06.**
 Its final report, models and traces are `ocapn/research/pr277-blind-check/`
@@ -173,6 +216,12 @@ clean); `op:flush` added to the `ordering` node, whose reviser found the PR
    four days later, "continue": `main` merged back and pushed (`35cfbe1`),
    `init`/`doctor` (`a41adb5`), `workspace`/`collect` (`0ff21ac`), review
    stamps and size warnings (`9c8427f`), usage rows (`404af80`).
+8. Same day: the blind check finished and was saved (`56fe18d`); the owner
+   said "then do it" to classifying the mutation survivors; the mutation
+   evidence of section 3 was produced; re-locking `syrup` showed that a full
+   lock erased its selective-patch count, fixed in the tool (`c74e63a`) and
+   `syrup` re-locked with its count kept (`43bb78d`). The owner then asked for
+   a graceful stop once the last mutation run was processed.
 
 ## 5. What is next
 
@@ -227,21 +276,30 @@ not yet used on a real unit), blind to each other, to git history and to
 the chosen rule, hold versus forward-at-once, mixed flush settings, promise
 cycles, fault injection. Then lock and `spec:recheck`.
 
-**F. Evidence, on a quiet machine:** full `spec:mutate` on the four TypeScript
-units (30–60 minutes each; commit `mutation.json`); promote the 22 `adv-` files.
+**F. Evidence:** the full mutation runs are done (section 3). Left: promote
+the 29 `adv-` files into their nodes at each node's next revision (with
+`crypto-0011` and `messages-0016`); a round of semantic mutants per unit if
+wanted.
 
 **G. Housekeeping:**
-- Documents still overclaim (report, "stop claiming"): `workflow/README.md`
-  "Roles" says a disagreement "exposes a spec ambiguity", near line 536 that
-  mutation testing "found real gaps"; check the root `README.md` against the
-  owner's keep-the-code framing.
+- `workflow/README.md` was reworded for the report's "stop claiming" point
+  (`773e680`) and now cites the full mutation runs. Check the root
+  `README.md` against the owner's keep-the-code framing.
+- The selective-patch count can still be reset without a regeneration
+  [reported by the agent that fixed `c74e63a`, not fixed]: any change to an
+  implementation file under `lock --regenerated` resets it; a node edit
+  followed by a full lock resets it with no reason asked; `lock.json` is not
+  hashed, so a hand edit of `generation` goes unnoticed; the `maxPatches`
+  refusal suggests a plain `lock`, which is then refused for drift; a
+  no-drift re-lock drops the previous `regenerated` reason.
 - `spec/upstream/captp-pr277-op-flush.md`: add `ORD-FL-2`, `ORD-FL-3` to
   `affects`. Nine upstream records duplicate a `captp-d05-*` record.
 - The `messages` implementer's five node silences are still not holes
   (signing throwing a syrup error; verify "never throws"; typed values outside
   their types; `null` options; retention through an error's stack).
-- Open holes: `syrup-0026`, `locators-0015`, `-0016`, `messages-0011`,
-  `ordering-0001`, `-0003`, `-0005`, `-0022`, `-0025`.
+- Open holes: `syrup-0026`, `crypto-0011`, `locators-0015`, `-0016`,
+  `messages-0011`, `-0016`, `ordering-0001`, `-0003`, `-0005`, `-0022`,
+  `-0025`.
 
 **H. Later, ask first:** the TypeScript runtime layer (not started); model and
 code tied by traces (report, recommendation 8); measurement (10). Of the ten,
@@ -249,7 +307,9 @@ code tied by traces (report, recommendation 8); measurement (10). Of the ten,
 
 ## 6. Waiting on the owner
 
-1. Whether the branch's tool work goes to `main` (A).
+1. Whether the branch's work goes to `main` (A): the tool work and, since
+   2026-12-06, the `ocapn` mutation evidence. Put to the owner on 2026-12-06
+   with the next three items; no answer yet [session].
 2. `ordering-flush-concurrent-shortening` (hole `ordering-0025`), after B;
    `e2e-reference-fifo` (the guarantee's wording goes beyond the pinned draft).
 3. The decision-record proposals (C).
@@ -322,8 +382,8 @@ the coordinator's mistakes. It was to follow "op:flush lands all the way
 through"; confirm that, the audience and the length before drafting.
 
 - Material: `blog/notes.md` (append only; a section per session) and
-  `blog/agent-usage.tsv` (86 session-1 rows, about 19.9M tokens; 41 session-2
-  rows, about 11.7M by plain sum; three rows are cumulative figures of resumed
+  `blog/agent-usage.tsv` (86 session-1 rows, about 19.9M tokens; 50 session-2
+  rows, about 13.0M by plain sum; three rows are cumulative figures of resumed
   agents, so the sum counts some work twice). Append new rows. Figures are harness-reported, not billed; coordinator usage is
   unmeasured.
 - Positioning: the report's last section, summarized in `blog/notes.md`

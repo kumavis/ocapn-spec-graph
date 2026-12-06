@@ -439,3 +439,29 @@ From the 39 rows appended to `agent-usage.tsv` (data rows 87–125):
 - Caveats as before: harness-reported, not billed; coordinator usage not
   included and not available; the blind check's resumed run is not yet in the
   file, and when it reports its figure will be cumulative.
+
+### 2026-12-06, later: mutation evidence for the four TypeScript units
+
+- Every unit's suite was fully green and had been through adversarial review.
+  A full mechanical mutation run still found 24 mutants, of 3,487, that
+  violate a stated requirement and pass: 9 in `syrup`, 7 in `crypto`, 2 in
+  `locators`, 6 in `messages`. None is a fault in the code.
+- The raw scores (85% to 93%) say little: 341 of the 368 survivors are
+  equivalent. The classification is where the work is, and it took one agent
+  per unit about 10 to 13 minutes and 180k to 230k tokens each.
+- The gaps cluster: boundaries one step from a tested value (U+0080 and U+07FF
+  in UTF-8 length; 31 bytes where only 33 was tried; a valid key one byte
+  pattern from the 40 rejected encodings), and time on a path where only
+  memory was measured (pushes while values pile up behind a throwing callback,
+  the same gap in two units written by different agents).
+- Two adversaries, unasked, ran every survivor against hundreds of thousands
+  of generated inputs to back their equivalence calls. That is worth putting
+  in the brief.
+- Re-locking after adding checks exposed a hole in the tool: a full lock
+  erased the count of selective patches. Using the tool on a real unit found
+  what its own tests had asserted as intended behaviour.
+- The coordinator's sequencing mistake: classification agents ran while other
+  mutation runs were still going, so timeouts in those runs are less
+  trustworthy than they would be on a quiet machine. They were not re-run.
+- Wall-clock: about 6.5 hours, nearly all of it mutation runs (each unit
+  twice). Tokens for the round: about 1.4M across 9 agents.
