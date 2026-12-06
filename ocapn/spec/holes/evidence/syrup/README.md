@@ -55,3 +55,15 @@ and fail on the mutants named in `mutation-survivors.tsv`:
 Also: the NQ-1 timing tests are flaky under parallel load (the unmodified
 control failed with 3 suites running at once); S033 (NaN test on the decoded
 number) is equivalent only because V8's DataView preserves NaN payloads.
+
+# Evidence from the full mutation run of 2026-12-06
+
+`mutation-2026-12-06/` holds the killing tests the check adversary wrote for
+the 9 `gap` survivors of the full mechanical mutation run (1,046 mutants,
+856 killed, 70 timed out, 118 survived: 109 classified `equivalent`, 9 `gap`;
+the classes and notes are in `gen/syrup/mutation.json`). Each test loads the
+unit from the directory named by the environment variable `SYRUP_UNIT`
+(`common.ts`), so the same assertions run against a mutated tree written by
+`mutate syrup --materialize <mutant> <dir>` and against `gen/syrup`. Each
+fails on its mutants and passes on the locked unit. Holes `syrup-0028` to
+`syrup-0032` describe the gaps.
