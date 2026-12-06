@@ -83,44 +83,9 @@ export function loadProjectTargets(root: string): ProjectTargets {
   } else if (!isPlainObject(tv)) err("'targets' must be an object: { \"<name>\": \"<module path, relative to the spec root>\" }");
   else {
     for (const [name, p] of Object.entries(tv)) {
-      const bad = (why: string): void => err(`target '${name}': ${why}`);
-      if (!/^[a-z][a-z0-9-]*$/.test(name)) {
-        bad('a target name is lowercase letters, digits and hyphens, starting with a letter');
-        continue;
-      }
-      if (typeof p !== 'string' || p === '') {
-        bad('must be the path of its module, relative to the spec root');
-        continue;
-      }
-      const modPath = path.resolve(root, p);
-      if (modPath.split(path.sep).includes('node_modules')) {
-        bad(`${p} is under node_modules, where Node does not run TypeScript: copy the target directory into the repository, as for workflow/`);
-        continue;
-      }
-      if (!fs.existsSync(modPath)) {
-        bad(`${p} does not exist`);
-        continue;
-      }
-      let mod: unknown;
-      try {
-        mod = requireHere(modPath);
-      } catch (e) {
-        const code = isPlainObject(e) && typeof e['code'] === 'string' ? e['code'] : '';
-        bad(code === 'ERR_REQUIRE_ASYNC_MODULE' ? `${p} uses top-level await, so it cannot be loaded synchronously` : `${p} failed to load: ${e instanceof Error ? e.message.split('\n')[0] ?? '' : String(e)}`);
-        continue;
-      }
-      const factory: unknown = isPlainObject(mod) ? mod['default'] : undefined;
-      if (typeof factory !== 'function') {
-        bad(`${p} has no default export that makes the target (a TargetFactory of tools/target-api.ts)`);
-        continue;
-      }
-      // narrow: a module's default export, checked to be a function, called as the interface says
-      const t = makeTarget(factory as TargetFactory, name);
-      if ('errors' in t) {
-        for (const e of t.errors) bad(e);
-        continue;
-      }
-      list.push(t);
+      const t = loadTarget(root, name, p);
+      if ('errors' in t) for (const e of t.errors) err(`target '${name}': ${e}`);
+      else list.push(t);
     }
   }
   // Two targets may not claim the same command or evidence directory.
@@ -136,6 +101,36 @@ export function loadProjectTargets(root: string): ProjectTargets {
   }
   if (named !== null && !list.some((t) => t.name === named)) err(`'defaultTarget' names '${named}', which is not a configured target (${list.map((t) => t.name).join(', ') || 'none'})`);
   return { list, defaultTarget: named, declared: tv !== undefined, errors };
+}
+
+/** Why a target module at `modPath` is refused before it is loaded (it is under node_modules); null when it is not. */
+export function refusedModulePath(p: string, modPath: string): string | null {
+  return modPath.split(path.sep).includes('node_modules') ? `${p} is under node_modules, where Node does not run TypeScript: copy the target directory into the repository, as for workflow/` : null;
+}
+
+/**
+ * The target `name`, from the module at `p` (relative to the spec root `root`), or why it is
+ * refused (the messages of spec/config.json's errors, without the target's name).
+ */
+export function loadTarget(root: string, name: string, p: unknown): Target | { errors: string[] } {
+  const bad = (why: string): { errors: string[] } => ({ errors: [why] });
+  if (!/^[a-z][a-z0-9-]*$/.test(name)) return bad('a target name is lowercase letters, digits and hyphens, starting with a letter');
+  if (typeof p !== 'string' || p === '') return bad('must be the path of its module, relative to the spec root');
+  const modPath = path.resolve(root, p);
+  const refused = refusedModulePath(p, modPath);
+  if (refused !== null) return bad(refused);
+  if (!fs.existsSync(modPath)) return bad(`${p} does not exist`);
+  let mod: unknown;
+  try {
+    mod = requireHere(modPath);
+  } catch (e) {
+    const code = isPlainObject(e) && typeof e['code'] === 'string' ? e['code'] : '';
+    return bad(code === 'ERR_REQUIRE_ASYNC_MODULE' ? `${p} uses top-level await, so it cannot be loaded synchronously` : `${p} failed to load: ${e instanceof Error ? e.message.split('\n')[0] ?? '' : String(e)}`);
+  }
+  const factory: unknown = isPlainObject(mod) ? mod['default'] : undefined;
+  if (typeof factory !== 'function') return bad(`${p} has no default export that makes the target (a TargetFactory of tools/target-api.ts)`);
+  // narrow: a module's default export, checked to be a function, called as the interface says
+  return makeTarget(factory as TargetFactory, name);
 }
 
 /** The evidence directories of a project's targets, by spec root and the text of its config (they are read for every unit file listing). */

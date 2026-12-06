@@ -93,15 +93,25 @@ constraint library) is a directory committed in the repository, outside any
 
 `ADOPTING.md` is the step-by-step procedure, for a new repository or an existing one; what follows is the short form.
 
-1. Create the layout above, and choose the targets the project's units are
-   built for; each target's `ADOPTING.md` sets it up, and `spec/config.json`
-   names each one and the default ("Targets"). Copy the constraints
-   the project wants into its `spec/constraints/`: the protocol's
-   `constraints/traceability.md`, and those of each chosen target's library;
-   adjust a constraint's `scope` if it should not apply to every unit.
-   Requirement IDs of library constraints are what the tool mechanises, so
-   keep them. Which constraints a project takes is the owner's choice (each
-   constraint file says what it costs; `ADOPTING.md`, section 4).
+1. Choose the targets the project's units are built for (each target's
+   `ADOPTING.md` says what it needs installed first), then set up the spec
+   root with `init`, naming each target's module and the default
+   ("Targets"):
+
+   ```sh
+   node workflow/tools/specgraph.ts --root . init --target <name>=targets/<name>/target.ts --default <name>
+   ```
+
+   It creates the layout above, copies the protocol's
+   `constraints/traceability.md` and each chosen target's constraint
+   library into `spec/constraints/`, writes `spec/config.json`, adds the
+   `spec` package script and the ignore lines, runs each target's own setup,
+   and ends with `status`; `doctor` then checks the setup. Adjust a
+   constraint's `scope` if it should not apply to every unit. Requirement
+   IDs of library constraints are what the tool mechanises, so keep them.
+   Which constraints a project takes is the owner's choice (each constraint
+   file says what it costs; `ADOPTING.md`, section 4, which also lists what
+   `init` does, for doing it by hand).
 2. Add package scripts that call the tools with `--root` pointing at the
    spec root, one per command (`ADOPTING.md`, section 4, sets up one `spec`
    script that does the same for every command), for example, with the tool
@@ -1207,6 +1217,8 @@ node <workflow>/tools/specgraph.ts --root <project> [--json] <command>
 
 | Command | Does |
 |---|---|
+| `init --target <name>=<module path> [--target ...] [--default <name>]` | set up the spec root: create `spec/nodes`, `spec/constraints`, `spec/decisions` and `gen`; copy the protocol's constraint and each named target's constraint library into `spec/constraints/`; write `spec/config.json` (each module path, given relative to the current directory, written relative to the spec root; `--default`, else the first target named, as `defaultTarget`; other keys kept); add the `spec` script to the nearest `package.json` above the current directory; append `node_modules/` and `.upstream/` to the repository's `.gitignore`; run each target's `init` hook (files at the spec root, ignore lines, notes: `WRITING-TARGETS.md`); print each step, then `status`. A file that exists and differs is reported as `kept`, never overwritten; a module under `node_modules` or one that does not load is refused, before anything is written. Idempotent: a second run prints `init: nothing to do`; without `--target` it redoes the setup of the targets the config names |
+| `doctor` | check the setup, one line each (`ok`, `FAIL`, `note`); exit 1 if one fails: the Node version; git, and the spec root inside a repository; `spec/config.json` present and each target module loading (the loader's error if not); a default target where a node or constraint names none; each target's `doctor` hook (its packages or runtime); a constraint file naming a target the config does not configure; constraint copies that differ from the libraries (a note) |
 | `status [--verbose]` | unit staleness (`missing`, `stale-body`, `stale-dep`, `recheck`, `drift`, `fresh`; `drift`: nothing it was locked against changed, but its files differ from the lock); for a `stale-body` unit, the requirement IDs changed, added and removed and the sections changed; for a `recheck` unit, the constraints changed and the dependencies changed without changing their contract; patch counts and changed-fraction warnings, graph validation, build order, authored records and open holes; `--json` also gives each node's `world` and each unit's `changes`, `staleDeps` and `recheckDeps` |
 | `check [id...] [--allow-unlocked-changes] [--no-tests]` | constraint checks and the unit's checks (default: every unit in `gen/`); a locked unit whose files differ from `lock.json` fails (HAND-EDIT), a unit holding a symlink fails (SYMLINK), and so does a unit in which a declared check never reports a result. `--no-tests`: the constraint checks only, nothing in `check/` is run (what a blind implementer runs). What else a target reports here (bounds, states, traces): its README |
 | `plan <id>` | read-only, for a `stale-body` unit: the changed, added and removed requirement IDs, the checks to regenerate, the code to re-check, whether vector data must be re-extracted, and the verdict (selective path available, or full regeneration required, with the reasons and the dependants to recheck) |

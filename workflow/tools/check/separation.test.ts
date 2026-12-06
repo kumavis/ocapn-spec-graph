@@ -31,8 +31,8 @@ const NAMED_WORDS = new Set(['ts', 'tla', 'tlc', 'sany', 'tsc', 'tsconfig', 'jav
 /** Text in a string literal that names a target or its tools. */
 const NAMED_TEXT: RegExp[] = [/^ts$/, /^tla$/, /\btla\b/i, /\bTLC\b/, /\bSANY\b/, /\btsc\b/, /tsconfig/, /\.test\.ts\b/, /\bindex\.ts\b/, /--test\b/, /AssertionError/, /ERR_ASSERTION/, /\bjava\b/i, / \.ts\b/, /\bcheck\/\w+\.ts\b/];
 
-/** Where `node_modules` may appear: where the core refuses it (the loader) or skips it (the site's walk). */
-const NODE_MODULES_OK = new Set(['targets.ts', 'site.ts']);
+/** Where `node_modules` may appear: where the core refuses it (the loader), skips it (the site's walk) or ignores it (init's .gitignore line). */
+const NODE_MODULES_OK = new Set(['targets.ts', 'site.ts', 'init.ts']);
 /** Where a `.ts` file may be singled out: the site, which describes the tool's own modules (the tool runs on Node's type stripping). */
 const TS_FILES_OK = new Set(['site.ts']);
 

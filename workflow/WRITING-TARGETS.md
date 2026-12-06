@@ -89,6 +89,22 @@ its own (the `tla` target's `TLA-7`).
   and still let the selective lock through (the killing checks of mutation
   gaps, `adv-` files for the `ts` target); absent, no check file may be
   added.
+- **Setup** (`init`, `doctor`): what `init` sets up for the target besides
+  copying its constraint library and naming it in `spec/config.json`, as a
+  plan the core carries out and reports: files to create at the spec root
+  (a configuration file its checks need), top-level fields of a JSON file
+  to set (created when absent), lines for the repository's `.gitignore`,
+  and notes for what is left to the adopter (a download, a choice for the
+  owner). The core never overwrites what exists and differs: it reports it
+  as `kept`. And the target's own lines of `doctor`, each `ok`, `fail` or
+  `note` (its packages resolve, its runtime is installed, its tools are
+  fetched). Both are given the spec root, the directory of the target's
+  module and the target's settings. Absent, `init` does only the core's part
+  and `doctor` checks nothing of the target. The `ts` target writes its
+  compiler configuration and makes `gen/` ES modules, and checks its
+  packages; the `tla` target ignores its tools directory and notes
+  `fetch-tools`, and checks for a runtime and the fetched tools. Its
+  `ADOPTING.md`, "Setup", says what `init` does for it.
 
 ## Optional capabilities
 
@@ -206,7 +222,18 @@ export interface Target {
   readonly mutation?: MutationCapability;
   readonly comparison?: ComparisonCapability;
   readonly commands?: Readonly<Record<string, TargetCommand>>;
+  // Setting up a project
+  init?(ctx: SetupContext): InitPlan;        // what `init` sets up besides the constraint library
+  doctor?(ctx: SetupContext): DoctorLine[];  // the target's own lines of `doctor`
 }
+export interface SetupContext { root: string; moduleDir: string; config: unknown } // config: its settings
+export interface InitPlan {
+  files?: { path: string; content: string }[];  // spec-root-relative; written when absent, else reported
+  json?: { path: string; fields: Record<string, unknown>; create?: Record<string, unknown> }[]; // fields set when absent
+  ignore?: string[];                            // .gitignore lines, added when absent
+  notes?: string[];                             // printed as `note:` lines
+}
+export interface DoctorLine { status: 'ok' | 'fail' | 'note'; message: string } // fail: doctor exits 1
 export interface NodeKey { kind: 'bool' | 'list' | 'nodes' | 'requirements' | 'mapping'; help: string }
 export interface CitationForms {
   cites: Readonly<Record<'req' | 'req-none' | 'test' | 'skipped-test' | 'suite', string>>; // TRACE-3 wording
@@ -304,15 +331,15 @@ come back as `not-run`, which the target adds for every declared check that
 reported nothing. Capabilities: a `tree` whose `prepare` copies nothing, and
 `mutation` with one operator, `drop` (delete one implementation line); no
 comparison, so `compare` runs only cross-checks B and C; no contract
-parsing, node keys or commands.
+parsing, node keys, commands or setup hooks (`init` copies its constraint
+library and needs nothing else).
 
 **Trying it.** In a repository with the tool in `workflow/` (`ADOPTING.md`,
 section 2), with the spec root at the repository root:
 
 ```sh
-mkdir -p spec/nodes spec/constraints gen/greeting/check
-cp workflow/constraints/traceability.md workflow/examples/text-target/constraints/text.md spec/constraints/
-printf '{ "targets": { "text": "workflow/examples/text-target/target.ts" }, "defaultTarget": "text" }\n' > spec/config.json
+node workflow/tools/specgraph.ts --root . init --target text=workflow/examples/text-target/target.ts
+mkdir -p gen/greeting/check
 printf -- '---\nid: greeting\nkind: behaviour\ndepends: []\nupstream: []\n---\n# Greeting\n\nWhat the front desk says.\n\n## Contract\nOne line of text that greets a visitor.\n\n## Requirements\n- **GREETING-HELLO-1** The greeting says `hello, visitor`.\n- **GREETING-CALM-1** The greeting has no `!`.\n\n## Vectors\n- a visitor arrives: `hello, visitor`\n\n## Decisions\nNone.\n\n## Open questions\nNone.\n' > spec/nodes/greeting.md
 node workflow/tools/specgraph.ts --root . status
 printf 'req: GREETING-HELLO-1\nhello, visitor\nreq-none: GREETING-CALM-1 — no line above has one\n' > gen/greeting/main.txt
@@ -323,6 +350,9 @@ node workflow/tools/specgraph.ts --root . lock greeting
 node workflow/tools/specgraph.ts --root . status
 ```
 
+`init` creates the layout, copies `traceability.md` and `text.md` into
+`spec/constraints/` and writes `spec/config.json`
+(`{ "targets": { "text": "workflow/examples/text-target/target.ts" }, "defaultTarget": "text" }`).
 The first `status` shows `constraints: 2` and the unit `missing`; `check`
 ends `check: 1 unit(s), 0 failed`; `mutate` kills its one mutant;
 `lock` prints `locked gen/greeting/ (2 files, 2 tests passed; full lock)`;
