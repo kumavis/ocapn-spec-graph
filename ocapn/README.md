@@ -24,18 +24,22 @@ Known gaps and divergences in the upstream documents are surveyed in
 
 | Unit | Node | Depends on | State |
 |---|---|---|---|
-| `syrup` | [spec/nodes/syrup.md](spec/nodes/syrup.md) | — | fresh, 568 tests |
-| `crypto` | [spec/nodes/crypto.md](spec/nodes/crypto.md) | syrup | fresh, 275 tests |
-| `locators` | [spec/nodes/locators.md](spec/nodes/locators.md) | syrup | fresh, 977 tests |
-| `messages` | [spec/nodes/messages.md](spec/nodes/messages.md) | syrup, locators, crypto | fresh, 462 tests |
+| `syrup` | [spec/nodes/syrup.md](spec/nodes/syrup.md) | — | fresh, 573 tests |
+| `crypto` | [spec/nodes/crypto.md](spec/nodes/crypto.md) | syrup | fresh, 279 tests |
+| `locators` | [spec/nodes/locators.md](spec/nodes/locators.md) | syrup | fresh, 979 tests |
+| `messages` | [spec/nodes/messages.md](spec/nodes/messages.md) | syrup, locators, crypto | fresh, 464 tests |
 | `ordering` | [spec/nodes/ordering.md](spec/nodes/ordering.md) | — | stale: a TLA+ model of message ordering; its locked model passes 196 TLC checks, and its node has since been revised to add `op:flush`, so it awaits regeneration |
 
-As reported by `npm run spec:status` on 2026-12-02: four units fresh and one
+As reported by `npm run spec:status` on 2026-12-06: four units fresh and one
 stale; 98 decisions (63 decided, 33 convention, 2 needs-owner); 110 upstream
-records, all matching their pinned sources; 9 open holes, none blocking, 92
+records, all matching their pinned sources; 11 open holes, none blocking, 103
 resolved. The four TypeScript units' tests pass; `npm run check` as a whole
 exits 1 until `ordering` is regenerated. Build order: ordering, then
 syrup → crypto → locators → messages.
+
+Each TypeScript unit has a full mutation record (`gen/<unit>/mutation.json`):
+every mechanical mutant run, every survivor classified, and the checks that
+kill the survivors found to be gaps added as `adv-` checks on 2026-12-06.
 
 ## Commands
 
