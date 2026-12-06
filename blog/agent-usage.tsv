@@ -131,3 +131,5 @@ Classify crypto mutation survivors	finished	228716	46	11.0
 Port crypto killing tests	finished	110111	24	2.2
 Port syrup killing tests	finished	107020	30	3.7
 Tool: full lock keeps the generation when no implementation file changed	finished	121385	30	5.1
+Classify locators mutation survivors	finished	176631	36	9.6
+Port locators killing tests	finished	90932	19	2.5

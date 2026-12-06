@@ -81,7 +81,7 @@
   },
   "files": {
     "base64url.ts": "b0468aba73cd6797ab0b9b2688bacd2b68973fd7ea1e65b0894509834ba56c87",
-    "check/adv-LOC-DEF-1-LOC-VAL-1-LOC-VAL-2-utf8-length-boundaries.test.ts": "74471db342cee5e20962a267e6565e036d17e789f8e211d5ff727054823605f0",
+    "check/adv-LOC-DEF-1-LOC-VAL-1-LOC-VAL-2-utf8-length-boundaries.test.ts": "ba3afdcbdd2c6a3c91d5cb840f4ccddf25191601f686af4518509961af953095",
     "check/adv-LOC-TYPE-1-LOC-TYPE-3-LOC-CTOR-3-frozen-arguments-not-aliased.test.ts": "c9b33fc0c5892c8150f8186f42bd893ede7ead8edb5832bfb4ffd1584e5f61ca",
     "check/adv-LOC-URIP-1-length-is-code-units.test.ts": "918f3a943eb21d1a8dc852b229560ac6bebe0eeff419437fa9d4211b9732b517",
     "check/adv-LOC-URIP-16-every-code-unit-outside-alphabet.test.ts": "35b72859616a406aa78164257a6a1a944f5f899959cf33835ee76dae748f413c",
@@ -111,5 +111,6 @@
   "generation": {
     "patches": 0,
     "changed": []
-  }
+  },
+  "regenerated": "two tests added to check/adv-LOC-DEF-1-LOC-VAL-1-LOC-VAL-2-utf8-length-boundaries.test.ts by the adversarial round on the full mutation run of 2026-12-06 (holes locators-0017, locators-0018); no implementation file changed"
 }
