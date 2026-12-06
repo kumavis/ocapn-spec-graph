@@ -126,3 +126,8 @@ Tool: role workspaces and provenance	finished	318663	104	25.1
 Tool: review stamps for records, size warnings	finished	316504	105	15.8
 Rewrite handoff and session notes	finished	244803	67	8.1
 Blind check of the op:flush ordering finding (resumed to completion)	finished	411818	103	168.1
+Classify syrup mutation survivors	finished	216593	45	10.2
+Classify crypto mutation survivors	finished	228716	46	11.0
+Port crypto killing tests	finished	110111	24	2.2
+Port syrup killing tests	finished	107020	30	3.7
+Tool: full lock keeps the generation when no implementation file changed	finished	121385	30	5.1

@@ -103,7 +103,7 @@ error: spec/config.json: target 'ts': targets/ts/target.ts failed to load: Canno
 
 ## 5. Added after the 2026-12-02 release
 
-Three features landed after the release this note was first written for (commit `d7a1a78`). None changes a node, a generated file, a lock or a unit's status; each adds output that needs no action, and something you may do.
+Three features and one change of behaviour landed after the release this note was first written for (commit `d7a1a78`). None changes a node, a generated file, a lock or a unit's status; each adds output that needs no action, and something you may do.
 
 | Feature | What an upgraded project sees | What it may do |
 |---|---|---|
@@ -119,3 +119,5 @@ Adopting the review stamps, from the repository root:
 4. From then on, after each node edit and before the lock: `suspect`, read and rewrite each record listed, `review <record-id> --by <role> --reason "<what was checked>"` (coordinator brief, "Records behind the node"). Done when `suspect` exits 0.
 
 The size warnings are prompts to split a node or a requirement (`WRITING-SPECS.md`, section 8), not gates; if a project's nodes are long by design, raise the limits in `spec/config.json` rather than ignore the lines.
+
+One change of behaviour, also after that release: a full lock of a unit whose node is unchanged since its lock, and in which no implementation file differs from that lock, now keeps the lock's count of selective patches and its set of changed requirements. Before, such a lock reset both, so re-locking after adding checks from an adversarial round, or re-locking an unchanged unit, erased the record that the thresholds on selective patches read. A full lock that follows a change of the node or of an implementation file resets them as before. Nothing to do; a unit whose count was reset this way keeps the reset count until its next full generation.

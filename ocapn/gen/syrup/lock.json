@@ -119,8 +119,12 @@
     "types.ts": "ad2245ab893eafc48c4327f68d6ae1d446a27efb4544db9a62163a0d778e0513"
   },
   "generation": {
-    "patches": 0,
-    "changed": []
+    "patches": 1,
+    "changed": [
+      "SYRUP-DEC-17",
+      "SYRUP-DEC-7",
+      "SYRUP-PREFIX-4"
+    ]
   },
   "regenerated": "check files added by the adversarial round on the full mutation run of 2026-12-06: adv-SYRUP-ENC-5.u0080-two-byte-utf8.test.ts (hole syrup-0028), adv-SYRUP-STREAM-1.decoders-keep-own-bytes.test.ts (holes syrup-0029, syrup-0030), adv-SYRUP-STREAM-6.pushes-after-throwing-onvalue.test.ts (hole syrup-0031) and adv-SYRUP-HELP-5.list-or-bytes-with-kind.test.ts (hole syrup-0032); no implementation file changed"
 }
