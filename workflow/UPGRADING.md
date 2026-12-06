@@ -87,6 +87,7 @@ Run from the repository root. `ROOT` is your spec root (`.` or a subdirectory su
 
 ## 4. If something breaks
 
+- Run `npm run spec -- doctor` first: it checks an upgraded project's setup (each target module loads, a default target, no constraint naming a target that is not configured, as in step 5, each target's packages or runtime) one line each; its notes that your constraint copies differ from the libraries are expected after step 5.
 - `error: spec/nodes/<id>.md:1: no target is configured (spec/config.json "targets")`, and every command but `status`, `holes`, `upstream-hash` and `fetch-upstream` refuses with `no target is configured`: step 4 was skipped or the file is not valid JSON (`spec/config.json: not valid JSON` is printed too).
 - `error: spec/config.json: target 'ts': targets/ts/target.ts does not exist`, with `no target named 'ts' is configured`: the module path is not relative to the spec root; with a spec root in a subdirectory it starts `../`.
 - `error: spec/constraints/tla.md:1: 'targets' names unknown target 'tla' (expected ts)`: step 5 (remove `tla.md`, or configure `tla` if you have model units).

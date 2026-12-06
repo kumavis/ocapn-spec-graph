@@ -126,6 +126,44 @@ export interface Target {
   readonly comparison?: ComparisonCapability;
   /** Commands the target adds. */
   readonly commands?: Readonly<Record<string, TargetCommand>>;
+
+  // Setting up a project (`init`, `doctor`)
+
+  /** What `init` sets up for this target besides copying its constraint library (files at the spec root, ignore lines, notes). */
+  init?(ctx: SetupContext): InitPlan;
+  /** The target's own requirements, one line each, for `doctor` (its packages or runtime, say). */
+  doctor?(ctx: SetupContext): DoctorLine[];
+}
+
+/** What `init` and `doctor` tell a target about the project. */
+export interface SetupContext {
+  /** The spec root, absolute. */
+  root: string;
+  /** The directory of the target's module, absolute. */
+  moduleDir: string;
+  /** The target's settings in spec/config.json (under its name); undefined when absent. */
+  config: unknown;
+}
+
+/** What a target's `init` asks for; the core writes it, never overwriting what differs, and reports each step. */
+export interface InitPlan {
+  /** Files to create, spec-root-relative: written when absent, reported (never overwritten) when they exist and differ. */
+  files?: { path: string; content: string }[];
+  /**
+   * Top-level fields of a JSON file (spec-root-relative) to set: a field absent is added, one set
+   * to another value is reported and kept; a file absent is created with `create` and `fields`.
+   */
+  json?: { path: string; fields: Record<string, unknown>; create?: Record<string, unknown> }[];
+  /** Lines for the repository's .gitignore, added when absent. */
+  ignore?: string[];
+  /** What is left for the adopter to do, printed as `note:` lines. */
+  notes?: string[];
+}
+
+/** One line of `doctor`: `ok`, `fail` (doctor exits 1) or `note` (printed, not a failure). */
+export interface DoctorLine {
+  status: 'ok' | 'fail' | 'note';
+  message: string;
 }
 
 export interface NodeKey {

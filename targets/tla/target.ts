@@ -21,6 +21,7 @@ import {
   tlaStatusNotes,
   tlaValidateNode,
 } from './tla.ts';
+import { tlaDoctor, tlaInit } from './setup.ts';
 
 const factory: TargetFactory = (host, name): Target => {
   setHost(host, name);
@@ -59,6 +60,9 @@ const factory: TargetFactory = (host, name): Target => {
   },
   runChecks: (unit) => tlaChecksRun(unit.spec, unit.id),
   loadConfig: (raw, root) => tlaLoadConfig(raw, root),
+  // init: the ignore line of .tools/ and a note to fetch the tools; doctor: Java and the fetched tools.
+  init: (ctx) => tlaInit(ctx),
+  doctor: (ctx) => tlaDoctor(ctx),
   commands: {
     'fetch-tools': {
       usage: `  fetch-tools                 download the pinned TLA+ tools (tla2tools.jar, checked by sha256) into .tools/,

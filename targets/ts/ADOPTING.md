@@ -44,13 +44,46 @@ Done when `node_modules/typescript` and `node_modules/@types/node` exist.
 
 ## 3. Setup
 
-Install the packages of section 2 first. Then run in the shell of the
-adopting guide's section 4, so that `ROOT` is set (`.` in a new repository,
-`specgraph` in an existing one).
+Install the packages of section 2 first: `init` loads the target, and the
+target imports `typescript` as it loads, so without them `init` refuses it
+(`failed to load: Cannot find package 'typescript'`). Then, in the adopting
+guide's section 4, name the target to `init` as
+`--target ts=targets/ts/target.ts`, with `--default ts` if a node without
+`target:` is to be a `ts` unit:
 
-**The target's entry** in `$ROOT/spec/config.json` names the module
-`targets/ts/target.ts` by its path relative to the spec root, and makes
-`ts` the default target (a node without `target:` is then a `ts` unit):
+```sh
+node workflow/tools/specgraph.ts --root $ROOT init --target ts=targets/ts/target.ts --default ts
+```
+
+**What `init` does for this target**, besides its entry in
+`$ROOT/spec/config.json` and copying its constraint library
+(`targets/ts/constraints/*.md`) into `$ROOT/spec/constraints/`:
+
+- writes `$ROOT/tsconfig.json`, the strict configuration `TS-1` and `TS-2`
+  rest on (`targets/ts/tsconfig.template.json`; it covers `gen/`);
+- makes generated code ES modules: it sets `"type": "module"` in
+  `$ROOT/package.json` if there is one (in a new repository, `ROOT=.`, that
+  is the root `package.json`, as `npm pkg set type=module` would), and
+  otherwise writes `$ROOT/package.json` as `{ "private": true, "type": "module" }`
+  (with `ROOT=specgraph` the root `package.json` keeps its meaning for
+  existing `.js` files);
+- prints a note to **ask the owner** about three of the constraints (below).
+
+A `tsconfig.json` that exists and differs, or a `"type"` already set to
+something else, is kept and reported, never overwritten: make it agree by
+hand. Some versions of npm write `"type": "commonjs"` with `npm init -y`; in
+a new repository, run `npm pkg set type=module` then. `doctor` then checks, for this target, that `typescript` and
+`@types/node` resolve from `targets/ts/` and from the spec root, that the
+spec root's `tsconfig.json` exists (a `note` if it differs from the
+template), and that `gen/` is ES modules.
+
+**Still by hand:** the packages (section 2), and the owner's choice of
+constraints.
+
+**By hand, for a layout `init` does not cover.** The target's entry in
+`$ROOT/spec/config.json` names the module `targets/ts/target.ts` by its path
+relative to the spec root, and makes `ts` the default target (a node
+without `target:` is then a `ts` unit):
 
 ```sh
 M=targets/ts/target.ts   # with ROOT=specgraph: M=../targets/ts/target.ts
@@ -112,8 +145,9 @@ cover, after reading what each costs (its file says). Narrowing one
 Deleting `no-deps` alone does not allow npm packages: `BOUND-1` refuses them
 too.
 
-Return to the adopting guide, section 4, and run `npm run spec -- status`
-there. With this target alone it prints `constraints: 6`.
+Return to the adopting guide, section 4: the `status` that ends `init`
+prints `constraints: 6` with this target alone, and `npm run spec -- doctor`
+then ends `doctor: all checks passed`.
 
 ## 4. Generating and changing a unit
 

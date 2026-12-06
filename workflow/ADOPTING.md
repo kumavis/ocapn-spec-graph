@@ -222,20 +222,83 @@ subdirectory such as `specgraph` in an existing one, so that what a target
 sets up at the spec root (a configuration file that covers everything below
 it, for example) leaves existing code alone.
 
+First, for each target chosen in section 3, read its `ADOPTING.md`
+(`targets/<name>/ADOPTING.md`), section "Setup", and install what it says
+must be there before `init`: the packages a target loads, for one (`init`
+loads every target it is given and refuses one that does not load). Then,
+from the repository root, name each target with the path of its module, and
+the default target (that of every node without `target:` and of every
+constraint without `targets:`, the protocol's `traceability` among them):
+
 ```sh
 ROOT=.        # in an existing repository: ROOT=specgraph
 npm init -y   # only if there is no package.json yet
-npm pkg set scripts.spec="node workflow/tools/specgraph.ts --root $ROOT"
-mkdir -p $ROOT/spec/nodes $ROOT/spec/constraints $ROOT/spec/decisions $ROOT/gen
-cp workflow/constraints/traceability.md $ROOT/spec/constraints/
-printf 'node_modules/\n.upstream/\n' >> .gitignore
+node workflow/tools/specgraph.ts --root $ROOT init --target <name>=targets/<name>/target.ts --default <name>
 ```
 
-Now, for each target chosen in section 3, follow its `ADOPTING.md`
-(`targets/<name>/ADOPTING.md`), its section "Setup", in the same shell, so
-that `ROOT` is still set. It copies the target's constraints into
-`$ROOT/spec/constraints/` and makes what its units need to run; it ends by
-sending you back here.
+With several targets, repeat `--target` (`--target <a>=targets/<a>/target.ts
+--target <b>=targets/<b>/target.ts`) and make the default the target most
+nodes use; a node of another target names it with `target:`. The example
+target is `--target text=workflow/examples/text-target/target.ts`. Each path
+is relative to the directory `init` runs in; `init` writes it into
+`spec/config.json` relative to the spec root. `init` prints each thing it
+did, a `note:` for each thing left to you (a target's download, a choice
+for the owner), and ends with `status`. Done when that `status` prints no
+error, `spec/nodes/ has no nodes`, and a `constraints:` count of 1
+(`traceability`) plus the target's library: 6 with the `ts` target alone, 2
+with `tla` alone, 7 with both. Do what the notes say (each target's
+`ADOPTING.md`, "Setup", lists them), then:
+
+```sh
+npm run spec -- doctor
+```
+
+Done when it ends `doctor: all checks passed`. `doctor` checks what is most
+often wrong (the Node version, git and the repository, `spec/config.json`
+and each target module's loading, a default target where one is needed,
+each target's own requirements, constraint files that name a target the
+config does not configure) and prints one line each, `FAIL` with the cause,
+`note` for a constraint copy that differs from its library (a narrowed
+scope, or another version); it exits 1 if a check fails. Run it again
+whenever something does not work.
+
+`init` can be run again: it changes nothing that is already as it would
+make it, and says so (`init: nothing to do`). Run without `--target` it
+redoes the setup of the targets `spec/config.json` names; with a new
+`--target` it adds that target. It never overwrites a file that exists and
+differs (a constraint you narrowed, a configuration file of your own): it
+reports it as `kept` and leaves it. It refuses a target module under
+`node_modules`, where Node does not run the tool's source (section 2).
+One script is enough: every command is `npm run spec -- <command>`
+(`npm run spec -- -h` lists them, those of the configured targets included);
+the README's per-command scripts are optional.
+
+**What `init` does**, for a layout it does not cover (run these by hand, or
+fix what it reported as `kept`):
+
+1. Creates `$ROOT/spec/nodes`, `$ROOT/spec/constraints`, `$ROOT/spec/decisions`
+   and `$ROOT/gen`.
+2. Copies the protocol's constraint, `workflow/constraints/traceability.md`,
+   and every file of each target's constraint library
+   (`targets/<name>/constraints/*.md`) into `$ROOT/spec/constraints/`.
+3. Writes `$ROOT/spec/config.json` (below), keeping any other key it has.
+4. Adds the `spec` script to the nearest `package.json` above the directory
+   it runs in, if it has none:
+   `npm pkg set scripts.spec="node workflow/tools/specgraph.ts --root $ROOT"`
+   (the paths relative to that `package.json`). Without a `package.json` it
+   adds none, and says so.
+5. Appends `node_modules/` and `.upstream/` to the repository's
+   `.gitignore`, if absent.
+6. Runs each target's own setup: files it writes at the spec root, lines it
+   adds to `.gitignore`, and notes. Each target's `ADOPTING.md`, "Setup",
+   says what that is for it, with the commands that do the same by hand.
+
+```sh
+mkdir -p $ROOT/spec/nodes $ROOT/spec/constraints $ROOT/spec/decisions $ROOT/gen
+cp workflow/constraints/traceability.md targets/<name>/constraints/*.md $ROOT/spec/constraints/
+npm pkg set scripts.spec="node workflow/tools/specgraph.ts --root $ROOT"
+printf 'node_modules/\n.upstream/\n' >> .gitignore
+```
 
 **Declaring targets.** The tool loads only the targets that
 `$ROOT/spec/config.json` names (README, "Targets"; `WRITING-TARGETS.md`), so
@@ -243,10 +306,9 @@ the file is required. Under `"targets"` it maps each target's name (the one
 nodes give in `target:`) to the path of the target's module, relative to the
 spec root; `"defaultTarget"` names the target of every node without
 `target:` and of every constraint without `targets:` (the protocol's
-`traceability` among them). Each target's `ADOPTING.md` gives its own entry
-and the rest of its setup; write the file with one entry per target chosen
-in section 3. For a target extracted to `targets/<name>/`, with the spec
-root at the repository root (`ROOT=.`):
+`traceability` among them); `init` takes the first target named when
+`--default` is not given. For a target extracted to `targets/<name>/`, with
+the spec root at the repository root (`ROOT=.`), `init` writes:
 
 ```json
 { "targets": { "<name>": "targets/<name>/target.ts" }, "defaultTarget": "<name>" }
@@ -258,8 +320,6 @@ and with the spec root one level down (`ROOT=specgraph`):
 { "targets": { "<name>": "../targets/<name>/target.ts" }, "defaultTarget": "<name>" }
 ```
 
-With several targets, list each under `"targets"` and make the default the
-target most nodes use; a node of another target names it with `target:`.
 The example target's module is `workflow/examples/text-target/target.ts`
 (`../workflow/examples/text-target/target.ts` from `specgraph`); the
 walk-through at the end of `WRITING-TARGETS.md` gives its setup.
@@ -267,18 +327,12 @@ Without a `"targets"` key, every node is a graph error
 (`no target is configured (spec/config.json "targets")`) and `check`,
 `lock` and the other commands that run a unit's target refuse; a target
 whose module cannot be loaded (a package it needs is not installed, say) is
-an error of `spec/config.json` that names the cause. Then:
+an error of `spec/config.json` that names the cause. Check the result at any
+time with:
 
 ```sh
 npm run spec -- status
 ```
-
-Done when it prints no error, `spec/nodes/ has no nodes`, and a
-`constraints:` count of 1 (`traceability`) plus the files the targets'
-setups copied: 6 with the `ts` target alone, 2 with `tla` alone, 7 with both.
-One script is enough: every command is `npm run spec -- <command>`
-(`npm run spec -- -h` lists them, those of the configured targets included);
-the README's per-command scripts are optional.
 
 **Constraints.** `traceability` (`{{SITE_URL}}workflow/constraints/traceability.md`)
 is the protocol's own: every requirement is cited by a check and by the
@@ -583,7 +637,8 @@ designed, with files handed over between them.
 - The layout is fixed (`spec/`, `gen/<id>/`, one directory per unit), and
   generated code may use only what its target allows: for both reference
   targets, nothing of the repository outside `gen/`.
-- There is no `init` or import command. Sections 4 and 7 are manual.
+- There is no import command: section 7 is manual. `init` (section 4) sets
+  up a spec root and its targets, and brings no existing code in.
 - **Shape.** One repository, one spec root, one owner who rules, and a
   coordinator that can start fresh agents from a brief and hand them files.
   Blindness between the agents that write a unit is by construction only as

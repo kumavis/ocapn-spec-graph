@@ -34,8 +34,8 @@ Spawn every role that writes part of a unit (`implementer.md`,
 reviewers too when you can:
 
 1. `specgraph workspace <role> <unit> --out <dir>`, with `<dir>` a new
-   directory outside the project (and outside any other agent's scratch
-   directory). It holds exactly what the role may read for the unit
+   directory outside the repository (the tool refuses one inside the
+   project) and outside any other agent's scratch directory. It holds exactly what the role may read for the unit
    (`../README.md`, "Roles"), with the briefs under `context/`. Fill the
    brief's `<project-root>` with `<dir>`, never with the project, and give
    the agent no other path but `<workflow>` and its `<scratch-dir>`. Hand
