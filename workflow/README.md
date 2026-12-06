@@ -20,7 +20,9 @@ It addresses two problems:
 - **Being stuck on an existing implementation.** When code is the source,
   its accidents become its contract and changing direction means editing
   history. Here any unit can be rebuilt from the spec at any time; that the
-  rebuild passes the checks is the proof the spec pins the behaviour.
+  rebuild passes the checks, and differs from the previous generation only
+  where the spec changed ("Comparing generations"), is the evidence that the
+  spec pins the behaviour as far as the checks reach.
 
 This document is the **protocol**: it names no implementation language or
 formalism. Each unit of a project is built for a **target**, a component the
@@ -170,8 +172,14 @@ used.
 
 The blindness rules are the point of the roles: implementer and check writer
 each see only the spec, so a disagreement between them exposes a spec
-ambiguity instead of a shared assumption; no agent reads another agent's
-scratch directory.
+ambiguity; no agent reads another agent's scratch directory. Agreement is
+weaker evidence than disagreement: it shows that the text read the same way
+to these two readers, not that the reading is right. Agents of one model
+family share misreadings, as independently written programs have long been
+measured to share failures, and on the project the method was developed with
+two blind agents agreed on every check at first contact while a reviewer's
+injected faults still passed those checks. Adequacy comes from the steps
+after agreement: adversarial review and mutation testing.
 
 The tool makes the views and records the split. `workspace <role> <unit>
 --out <dir>` writes, outside the project, a directory holding exactly what
@@ -529,12 +537,13 @@ three; the rest are judged by the coordinator before step 2:
 - the change removes behaviour, so that old checks may all still pass;
 - the unit is past `warnPatches` or `warnChanged`, with a rebuild of its code
   due anyway. Code that survives many edits accumulates history; a clean rebuild
-  from the spec is the remedy, and that it still passes is the proof the spec
-  pins the behaviour.
+  from the spec is the remedy, and that it still passes is evidence that the
+  spec pins the behaviour as far as the checks reach.
 
 Passing checks only prove what the checks cover (on the project the method
-was developed with, mutation testing of fully green suites found real gaps
-every time it was run), so steps 6 and 7 are not optional; the tool enforces
+was developed with, the sampled mutation runs and the adversarial reviews of
+fully green suites each found gaps; full mutation results are committed for
+one changed set only), so steps 6 and 7 are not optional; the tool enforces
 step 6.
 
 **A target without mutation or comparison.** The tiers are the same for a
