@@ -70,6 +70,8 @@
     "bytes.ts": "50966fe4c2c698335a34300bbad029230245ebfdf1c491111a74b3fd7e5f28b9",
     "check/adv-CRYPTO-OUT-1-CRYPTO-SIGN-1-empty-message-result.test.ts": "ecaae9064515b0be08c6a0016333b7b3cd43039be00ecc5fee456d9872bfa291",
     "check/adv-CRYPTO-PRIV-1-no-outside-construction.test.ts": "3027844685cea1d594db5d0ff540073964fb0ee50bc998cdc29cc92f0eda4200",
+    "check/adv-CRYPTO-VER-1-CRYPTO-VER-5-canonical-key-patterns.test.ts": "9bd1c2b2a15fc8634613f2f0ada85de65c27897ed5419542d3a13d1915078da1",
+    "check/adv-CRYPTO-WIRE-2-CRYPTO-WIRE-4-list-is-array.test.ts": "304760266c0a06ec8703412a6cadf8ee600498b7cc46ec0f082d18fe2822ee18",
     "check/adv-CRYPTO-WIRE-2-CRYPTO-WIRE-4-unregistered-symbols.test.ts": "5ba630d798bc981206bb667407655c3baf42b706bb218cdff86eadae4b81a440",
     "check/adv-CRYPTO-WIRE-4-tag-per-position.test.ts": "dc8e7f3d112aa90755031d638a837b2e240b055f9dcc6eefda77396bf2e51597",
     "check/api.test.ts": "a62884839c0ebad196b012294483ef6a1181226feaa197f800a900c1b3984e81",
@@ -93,5 +95,6 @@
   "generation": {
     "patches": 0,
     "changed": []
-  }
+  },
+  "regenerated": "check files added by the adversarial round on the full mutation run of 2026-12-06: adv-CRYPTO-VER-1-CRYPTO-VER-5-canonical-key-patterns.test.ts (hole crypto-0009) and adv-CRYPTO-WIRE-2-CRYPTO-WIRE-4-list-is-array.test.ts (hole crypto-0010); no implementation file changed"
 }
