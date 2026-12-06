@@ -52,6 +52,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CheckResult, TargetCommand, UnitView } from './target-api.ts';
 import { type ProjectTargets, type Target, evidenceDirsOf, loadProjectTargets, targetNamed, targetOf } from './targets.ts';
+import { setupCommand } from './init.ts';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -423,7 +424,7 @@ export function parseIdList(s: string): { ids: string[]; rest: string } {
 // ---------------------------------------------------------------------------
 // Spec parsing
 
-function parseFrontmatter(lines: string[], file: string, errors: Issue[]): { fm: Map<string, FmValue>; end: number } {
+export function parseFrontmatter(lines: string[], file: string, errors: Issue[]): { fm: Map<string, FmValue>; end: number } {
   const fm = new Map<string, FmValue>();
   if (lines[0]?.trim() !== '---') {
     errors.push({ file, line: 1, message: 'missing frontmatter (file must start with ---)' });
@@ -2728,6 +2729,10 @@ export interface RunResult {
 }
 
 const CORE_USAGE = `usage: specgraph [--root <dir>] [--json] <command>
+  init --target <name>=<module path> [--target ...] [--default <name>]
+                              set up the spec root: layout, constraint libraries, spec/config.json, the
+                              "spec" package script, .gitignore, what each target sets up; then status
+  doctor                      check the setup (Node, git, config, targets, constraints); exit 1 if one fails
   status [--verbose]          unit staleness, graph validation, build order, authored records
   check [id...] [--allow-unlocked-changes] [--no-tests]
                               constraint checks + unit tests (default: all units in gen/);
@@ -3004,6 +3009,8 @@ function refuseNoTargets(cmd: string, spec: Spec): RunResult {
 }
 
 export function run(argv: string[], cwd: string = process.cwd()): RunResult {
+  const setup = setupCommand(argv, cwd); // init, doctor (tools/init.ts)
+  if (setup !== null) return setup;
   const out: string[] = [];
   const err: string[] = [];
   let root = DEFAULT_ROOT;

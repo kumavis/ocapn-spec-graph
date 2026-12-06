@@ -10,6 +10,7 @@ import { SELF as COMPARE_RUNNER } from './compare-runner.ts';
 import { OPERATORS, implSources, loadProblem, syntaxProblem, unitMutants } from './mutants.ts';
 import { classifiedFailures, findNodeModules, testFilesOf, tsRunChecks } from './tap.ts';
 import { tsFindings } from './typecheck.ts';
+import { tsDoctor, tsInit } from './setup.ts';
 
 /** Requirement IDs the ts target checks mechanically, and how. Others are reported as `manual`. */
 export const MECHANISED_TS: Record<string, string> = {
@@ -107,6 +108,9 @@ const factory: TargetFactory = (host, name): Target => {
     cases: (treeRoot, unit, seed, count, out) => ({ args: runnerArgs(treeRoot, unit, 'cases', seed, count, out), out }),
     bench: (treeRoot, unit, seed, count, out) => ({ args: runnerArgs(treeRoot, unit, 'bench', seed, count, out), out }),
   },
+  // init: the strict tsconfig.json at the spec root, ES modules for gen/; doctor: those and the packages.
+  init: (ctx) => tsInit(ctx),
+  doctor: (ctx) => tsDoctor(ctx),
   };
 };
 

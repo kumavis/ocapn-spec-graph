@@ -25,34 +25,30 @@ and committed with the unit as evidence. The model cites requirements with
 ## 2. Setup
 
 Needed besides the tool: a Java runtime, 11 or later (`java -version`). No
-npm package is needed at run time. Run in the shell of the adopting guide's
-section 4, so that `ROOT` is set.
-
-**The target's entry** in `$ROOT/spec/config.json` names the module
-`targets/tla/target.ts` by its path relative to the spec root. With `tla`
-alone, write the file, making `tla` the default target too (a project needs
-one: the protocol's `traceability` names no `targets`):
+npm package is needed at run time. In the adopting guide's section 4, name
+the target to `init` as `--target tla=targets/tla/target.ts`. With `tla`
+alone, it is the default target too (a project needs one: the protocol's
+`traceability` names no `targets`); with the `ts` target too, make `ts` the
+default and give every `tla` node `target: tla`:
 
 ```sh
-M=targets/tla/target.ts   # with ROOT=specgraph: M=../targets/tla/target.ts
-printf '{\n  "targets": { "tla": "%s" },\n  "defaultTarget": "tla"\n}\n' "$M" > $ROOT/spec/config.json
+node workflow/tools/specgraph.ts --root $ROOT init --target tla=targets/tla/target.ts --default tla
+# with ts too:
+node workflow/tools/specgraph.ts --root $ROOT init --target ts=targets/ts/target.ts --target tla=targets/tla/target.ts --default ts
 ```
 
-With the `ts` target too, follow its setup first; it writes the file with
-`"defaultTarget": "ts"`. Then add the entry to its `"targets"`, and give
-every `tla` node `target: tla`:
+**What `init` does for this target**, besides its entry in
+`$ROOT/spec/config.json` and copying `targets/tla/constraints/tla.md` into
+`$ROOT/spec/constraints/`: it adds `.tools/` to the repository's
+`.gitignore`, and, while the TLA+ tools are not there, prints a note to run
+`fetch-tools`. It writes nothing else at the spec root. `doctor` then
+checks, for this target, that Java runs and is 11 or later, and that the
+pinned tools are fetched (by their sha256).
+
+**Still by hand:** installing Java, and fetching the tools once per
+checkout, after `init`:
 
 ```sh
-M=targets/tla/target.ts   # with ROOT=specgraph: M=../targets/tla/target.ts
-node -e 'const fs = require("fs"), [f, m] = process.argv.slice(1), c = JSON.parse(fs.readFileSync(f, "utf8")); c.targets.tla = m; fs.writeFileSync(f, JSON.stringify(c, null, 2) + "\n")' $ROOT/spec/config.json "$M"
-```
-
-Until the file names the target, the tool does not know its commands
-(`unknown command 'fetch-tools'`). Then:
-
-```sh
-cp targets/tla/constraints/tla.md $ROOT/spec/constraints/
-printf '.tools/\n' >> .gitignore
 npm run spec -- fetch-tools
 ```
 
@@ -65,14 +61,36 @@ of other targets are unaffected. Done when it prints
 was not found. A project may override, in `$ROOT/spec/config.json`
 under `"tla"`, the jar, the Java executable and its options, TLC's workers,
 the number of processes run at once and the timeout per run
-(`targets/tla/README.md`).
+(`targets/tla/README.md`). Until the config names the target, the tool does
+not know its commands (`unknown command 'fetch-tools'`).
+
+**By hand, for a layout `init` does not cover.** The target's entry in
+`$ROOT/spec/config.json` names the module `targets/tla/target.ts` by its
+path relative to the spec root. With `tla` alone, write the file, making
+`tla` the default target too:
+
+```sh
+M=targets/tla/target.ts   # with ROOT=specgraph: M=../targets/tla/target.ts
+printf '{\n  "targets": { "tla": "%s" },\n  "defaultTarget": "tla"\n}\n' "$M" > $ROOT/spec/config.json
+```
+
+With the `ts` target too, follow its setup first; it writes the file with
+`"defaultTarget": "ts"`. Then add the entry to its `"targets"`:
+
+```sh
+M=targets/tla/target.ts   # with ROOT=specgraph: M=../targets/tla/target.ts
+node -e 'const fs = require("fs"), [f, m] = process.argv.slice(1), c = JSON.parse(fs.readFileSync(f, "utf8")); c.targets.tla = m; fs.writeFileSync(f, JSON.stringify(c, null, 2) + "\n")' $ROOT/spec/config.json "$M"
+cp targets/tla/constraints/tla.md $ROOT/spec/constraints/
+printf '.tools/\n' >> .gitignore
+```
 
 **Constraint**: `tla` (`TLA-1` to `TLA-7`), read it in
 `targets/tla/constraints/tla.md`. It applies to `tla` units only and is what
 the target rests on, with its own traceability (`TLA-7`); keep its
-requirement IDs. Return to the adopting guide, section 4, and run
-`npm run spec -- status` there. With this target alone it prints
-`constraints: 2`.
+requirement IDs. Return to the adopting guide, section 4: the `status` that
+ends `init` prints `constraints: 2` with this target alone (7 with `ts`
+too), and `npm run spec -- doctor`, once the tools are fetched, ends
+`doctor: all checks passed`.
 
 ## 3. Generating and changing a unit
 
