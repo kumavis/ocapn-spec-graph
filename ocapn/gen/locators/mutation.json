@@ -41,8 +41,8 @@
       "replacement": "129",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "base64url.ts:8 DECODE table one entry longer; index 128 is never read because sextet() maps c >= 128 to -1 (line 37). LOC-URIP-16 unchanged; probe over all 2-char segments found no difference."
     },
     {
       "id": "num-608668db",
@@ -67,7 +67,7 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -79,7 +79,7 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -109,8 +109,8 @@
       "replacement": "65",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "base64url.ts:9 the table-fill loop also runs for i = -1 or i = 64, where ALPHABET.charCodeAt gives NaN; t[NaN] = i on an Int8Array is a no-op, so DECODE is unchanged (LOC-URIF-5 alphabet, LOC-URIP-16). Probe found no difference."
     },
     {
       "id": "num-49d3a9a7",
@@ -157,7 +157,7 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -953,8 +953,8 @@
       "replacement": "62",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "base64url.ts:27 mask & 62 instead of & 63 for the 2nd char of a 1-byte tail: that sextet is (b & 3) << 4, whose low bit is always 0, so the output is identical (LOC-URIF-5). Probe over all 256 byte values: same."
     },
     {
       "id": "num-554ee839",
@@ -1415,8 +1415,8 @@
       "replacement": "62",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "base64url.ts:30 mask & 62 instead of & 63 for the 3rd char of a 2-byte tail: that sextet is (b1 & 15) << 2, low bit always 0, so output is identical (LOC-URIF-5). Probe over all byte values: same."
     },
     {
       "id": "num-7817fb3b",
@@ -1585,8 +1585,8 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "base64url.ts:8/37 'invalid' marker -1 becomes -2; sextet() only tests v < 0, so every character outside the alphabet is still BAD_SWISS (LOC-URIP-16). No input differs."
     },
     {
       "id": "num-7577899f",
@@ -1629,8 +1629,8 @@
       "replacement": "127",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "base64url.ts:37 c < 127 instead of c < 128: c = 127 (DEL) now maps to -1 directly instead of via DECODE[127], which is -1 anyway; still BAD_SWISS (LOC-URIP-16)."
     },
     {
       "id": "cmp-11ac6fcb",
@@ -6271,8 +6271,8 @@
       "replacement": "0x7ff",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: U+07FF is 2 UTF-8 bytes but the mutant counts it as 3, so a transport of 32 x U+07FF (64 bytes, valid) throws BAD_TRANSPORT, and designators of 512 x U+07FF, hint keys of 32 and hint values of 512 are rejected likewise; the vectors only use U+00E9/U+00F6 and U+0800 or above at the limits. Killed by kill-LOC-DEF-1-LOC-VAL-1-LOC-VAL-2-LOC-VAL-3-LOC-VAL-4-utf8-edges.test.ts, test 1."
     },
     {
       "id": "cmp-56a0828a",
@@ -6567,7 +6567,7 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -6615,8 +6615,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "text.ts:21 default for a high surrogate at the end of the string changes from 0 to -1 or 1; both are < 0xDC00 so the string is still not well-formed (LOC-DEF-1). No input differs; confirmed by a differential probe."
     },
     {
       "id": "num-57a8c6d2",
@@ -6835,8 +6835,8 @@
       "replacement": "0xe000",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4 (well-formed): the mutant treats a high surrogate followed by U+E000 as a surrogate pair, so the ill-formed designator U+D800 U+E000 is accepted instead of BAD_DESIGNATOR (likewise BAD_TRANSPORT and BAD_HINT for the other fields). Killed by kill-LOC-DEF-1-LOC-VAL-1-LOC-VAL-2-LOC-VAL-3-LOC-VAL-4-utf8-edges.test.ts, test 2."
     },
     {
       "id": "arith-343ee568",
@@ -7007,8 +7007,8 @@
       "replacement": "0xdbff",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "text.ts:25 lone-low-surrogate branch now starts at 0xDBFF, but 0xDBFF is already taken by the high-surrogate branch on line 20, so the branch sees the same inputs. LOC-DEF-1 behaviour unchanged; probe found no difference."
     },
     {
       "id": "num-325e642a",
@@ -8095,8 +8095,8 @@
       "replacement": "257",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:34 PE_TABLE of 255 or 257 entries: PE only indexes UTF-8 bytes of well-formed strings, which are never 0xFF or above, so no looked-up entry changes (LOC-URIF-1). Probe formatting every code point below U+0900 and astral samples: same."
     },
     {
       "id": "num-f90fa615",
@@ -8107,7 +8107,7 @@
       "replacement": "255",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -8245,8 +8245,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:42 pe() loop also writes parts[-1] (a non-index property) or parts[len] = undefined; Array.join ignores the former and renders undefined as '', so PE output is unchanged (LOC-URIF-1, LOC-URIF-2). Probe: same."
     },
     {
       "id": "num-e6ef8143",
@@ -8257,7 +8257,7 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -8593,7 +8593,7 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -8623,7 +8623,7 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -8635,7 +8635,7 @@
       "replacement": "3",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -8683,8 +8683,8 @@
       "replacement": "9",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:75-78 character-class bit values changed (U=2, SD=1 or 3, PCT=9): U and SD are only ever tested together (masks U|SD|PCT and U|SD|EXTRA_Q|PCT, lines 166 and 210) and every class value stays non-zero inside those masks, so LOC-URIP-5 and LOC-URIP-13 step 1 accept the same characters. Probe over all code units 0..131 in authority and query: same."
     },
     {
       "id": "num-cb185ddb",
@@ -8713,7 +8713,7 @@
       "replacement": "129",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -8725,7 +8725,7 @@
       "replacement": "127",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -8755,7 +8755,7 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -8803,7 +8803,7 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -8815,8 +8815,8 @@
       "replacement": "129",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:80-81 CLASS table built with 127 or 129 entries, or its unreserved loop run from -1 or 1, or up to 127/128/129: the codes added or dropped (-1, 0, 127, 128) are not unreserved, so no class bit changes for a character allIn reads; a missing CLASS[127] reads undefined, which also fails the mask. LOC-URIP-5 and LOC-URIP-13 unchanged; probe: same."
     },
     {
       "id": "num-ce4723bb",
@@ -8827,7 +8827,7 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -8839,7 +8839,7 @@
       "replacement": "127",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -9046,7 +9046,7 @@
       "replacement": ">",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -9166,7 +9166,7 @@
       "replacement": "127",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -9178,8 +9178,8 @@
       "replacement": "129",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:91 allIn non-ASCII cut-off moved (c > 128, c >= 127, c >= 129): code units 127 and 128 are rejected either way (CLASS[127] is 0, CLASS[128] is undefined so the mask test fails), so LOC-URIP-5 and LOC-URIP-13 step 1 give BAD_CHAR for the same inputs. Probe over code units 0..131: same."
     },
     {
       "id": "num-72cee3eb",
@@ -9366,8 +9366,8 @@
       "replacement": "0x2f",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:97 hexVal accepts 0x2F too, but for '/' it returns 0x2F - 0x30 = -1, which is still not-a-hex-digit (BAD_PERCENT, LOC-URIP-8). Probe of percent-slash sequences: same."
     },
     {
       "id": "num-372ae482",
@@ -9903,8 +9903,8 @@
       "replacement": "0x60",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:99 hexVal would treat the backquote (0x60) as hex value 9, but a backquote never reaches pd(): it is outside U/SD/% in the authority (BAD_CHAR at line 166, LOC-URIP-5) and outside the query set (line 210, LOC-URIP-13 step 1), and the swiss segment is never percent-decoded (LOC-URIP-11). Tried percent-backquote sequences in designator, transport and query: same codes."
     },
     {
       "id": "num-9b70b043",
@@ -10017,8 +10017,8 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:100 hexVal's failure value -1 becomes -2; callers only test for a negative value, so BAD_PERCENT is unchanged (LOC-URIP-8)."
     },
     {
       "id": "num-3766a8eb",
@@ -10245,7 +10245,7 @@
       "replacement": "-",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -10275,8 +10275,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:111 the bound guarding the high hex digit is weakened (always true, i-1, i+0, or i+1 <= n): when % is the last character, s.charCodeAt(n) is NaN and hexVal(NaN) is -1, the same value the guard supplied, so BAD_PERCENT is unchanged (LOC-URIP-8). Probe of % at end and before 1 char: same."
     },
     {
       "id": "cmp-9abd3b6b",
@@ -10305,7 +10305,7 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -10353,7 +10353,7 @@
       "replacement": "0",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -10365,8 +10365,8 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:111 the high digit is read only when i+2 is below n: whenever that is false the low digit's guard (i+2 below n) also gives -1, so the escape fails with BAD_PERCENT exactly when it did before (LOC-URIP-8). Probe: same."
     },
     {
       "id": "num-8340dfde",
@@ -10395,8 +10395,8 @@
       "replacement": "0",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:111 fallback -1 becomes -0, which is not negative; but that fallback is used only when % is the last character, where the low digit's fallback -1 still triggers BAD_PERCENT (LOC-URIP-8). Probe of trailing % in each component: same."
     },
     {
       "id": "num-8cdca2ad",
@@ -10407,8 +10407,8 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:111 fallback -1 becomes -2; still negative, BAD_PERCENT unchanged (LOC-URIP-8)."
     },
     {
       "id": "arith-2759c910",
@@ -10437,7 +10437,7 @@
       "replacement": "-",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -10467,8 +10467,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:112 the bound guarding the low hex digit is weakened (always true, i-2, i+1, or i+2 <= n): when the escape is cut off, s.charCodeAt(i+2) is NaN and hexVal(NaN) is -1, the same value the guard supplied, so BAD_PERCENT is unchanged (LOC-URIP-8). Probe: same."
     },
     {
       "id": "cond-284af1f3",
@@ -10479,7 +10479,7 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -10526,7 +10526,7 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -10538,8 +10538,8 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:112 fallback -1 becomes -2; still negative, BAD_PERCENT unchanged (LOC-URIP-8)."
     },
     {
       "id": "num-345ea6fc",
@@ -11029,8 +11029,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:123 pd() returns a copy (slice) instead of a view (subarray); the bytes go only to the TextDecoder and are never returned, so the decoded strings are identical (LOC-URIP-8, LOC-URIP-9). The extra copy is O(length), so LOC-LIM-2's linear bound still holds."
     },
     {
       "id": "guard-b1453c85",
@@ -11267,7 +11267,7 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -11297,7 +11297,7 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -11324,8 +11324,8 @@
       "replacement": "7",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:146 the explicit length-below-8 check is removed or moved to 7: the 8-character loop at lines 147-151 reads charCodeAt past the end as NaN, which never equals a scheme character, so every input shorter than 8 is still BAD_SCHEME (LOC-URIP-2, LOC-URIP-14). Probe of every prefix of ocapn:// and OCAPN://: same."
     },
     {
       "id": "str-da79cca9",
@@ -11508,7 +11508,7 @@
       "replacement": "<",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -11592,7 +11592,7 @@
       "replacement": "0x59",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -11640,8 +11640,8 @@
       "replacement": "0x5b",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:149 the case-fold range is moved by one at either end ('@' or '[' also folded; 'Z', or 'Y' and 'Z', not folded): the scheme ocapn:// contains no backquote, '{', 'y' or 'z', so a character that is folded differently fails the comparison either way and BAD_SCHEME is unchanged (LOC-URIP-2). Probe of every printable ASCII at each of the 8 positions: same."
     },
     {
       "id": "num-d7d36a09",
@@ -11652,7 +11652,7 @@
       "replacement": "0x40",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
@@ -13462,8 +13462,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "uri.ts:213 the &-count loop also reads index -1 or index length, where charCodeAt gives NaN, never 0x26, so the pair count and TOO_MANY_HINTS at 33 pairs are unchanged (LOC-URIP-13 step 2). Probe with 28..35 pairs, trailing & and only-& queries: same."
     },
     {
       "id": "cond-355d7d82",
@@ -13509,7 +13509,7 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
+      "class": "equivalent",
       "note": ""
     },
     {
