@@ -4,7 +4,7 @@ kind: hole
 about: [CRYPTO-WIRE-2, CRYPTO-WIRE-4]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/crypto/mutation-2026-12-06/kill-CRYPTO-WIRE-2-CRYPTO-WIRE-4-list-is-array.test.ts]
 ---
@@ -27,5 +27,8 @@ each time. It fails on both mutants and passes on the locked unit.
 
 ## Resolution
 
-Port the killing test into `gen/crypto/check/` as an `adv-` check, and promote
-it into the node as vectors at the node's next revision.
+Resolved (2026-12-06): the killing test is ported without a change to its
+assertions as `gen/crypto/check/adv-CRYPTO-WIRE-2-CRYPTO-WIRE-4-list-is-array.test.ts`,
+tests "CRYPTO-WIRE-2: an array-like record or struct in any list position is MALFORMED_STRUCTURE" and "CRYPTO-WIRE-4: …" of the same wording, and locked with the unit (279 tests pass). It is an `adv-` check,
+written by an agent that saw the code: it is to be promoted into the node as
+a vector or a stated property at the node's next revision.

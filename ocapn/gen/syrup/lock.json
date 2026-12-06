@@ -87,9 +87,13 @@
     "typescript": "6a578c11a812d162a51f1f96405505969f3c9faa978a8b63b05f3fb6664066e2"
   },
   "files": {
+    "check/adv-SYRUP-ENC-5.u0080-two-byte-utf8.test.ts": "cdd73c7e241143cef4e4143a59f1f0b9b4ac78ae296a7dd0121d45122681799c",
     "check/adv-SYRUP-HELP-3.new-pairs-for-frozen-entries.test.ts": "cb6901aa757cc6308df4a29eacdf73627d286a72b65b0761ee140df465c634dd",
     "check/adv-SYRUP-HELP-4.new-fields-for-frozen-array.test.ts": "658af7e1d360f5f45b9626639f7b7a18c2ae2513efc8feacba5a9b4036571721",
+    "check/adv-SYRUP-HELP-5.list-or-bytes-with-kind.test.ts": "8965ade1eedc884d811f43fe66127d8a4d49bd8be62cdcaee5fd10301e9f0cf6",
+    "check/adv-SYRUP-STREAM-1.decoders-keep-own-bytes.test.ts": "1753880543c51ec578b64f98f0175e2b9925c411e43c83285d2dbf70a011775c",
     "check/adv-SYRUP-STREAM-6.buffer-after-large-value.test.ts": "0485cbc20e03f2e30daeb4e07f35f0fcfb75734ea458c35d2912f4af0b03e3ce",
+    "check/adv-SYRUP-STREAM-6.pushes-after-throwing-onvalue.test.ts": "7e14647646bf8da75592bf892cb42f3dc09559ef2cfca22d74cb810ffbceba7a",
     "check/adv-common.ts": "1d002f75cf658c02cc35835700b71da87e6daae0c4b1bbae29911e167aa95af5",
     "check/decode.test.ts": "eb8bc09c01bdb2e768d9c51e69330817dc2d92c0adf12f802868bd9bda310e43",
     "check/encode.test.ts": "4cf5e1a5e1298dcfdbab88883d92ae347c95c40e43ff927e9e8739420f819451",
@@ -115,11 +119,8 @@
     "types.ts": "ad2245ab893eafc48c4327f68d6ae1d446a27efb4544db9a62163a0d778e0513"
   },
   "generation": {
-    "patches": 1,
-    "changed": [
-      "SYRUP-DEC-17",
-      "SYRUP-DEC-7",
-      "SYRUP-PREFIX-4"
-    ]
-  }
+    "patches": 0,
+    "changed": []
+  },
+  "regenerated": "check files added by the adversarial round on the full mutation run of 2026-12-06: adv-SYRUP-ENC-5.u0080-two-byte-utf8.test.ts (hole syrup-0028), adv-SYRUP-STREAM-1.decoders-keep-own-bytes.test.ts (holes syrup-0029, syrup-0030), adv-SYRUP-STREAM-6.pushes-after-throwing-onvalue.test.ts (hole syrup-0031) and adv-SYRUP-HELP-5.list-or-bytes-with-kind.test.ts (hole syrup-0032); no implementation file changed"
 }

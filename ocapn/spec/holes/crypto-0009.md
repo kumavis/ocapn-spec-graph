@@ -4,7 +4,7 @@ kind: hole
 about: [CRYPTO-VER-1, CRYPTO-VER-2, CRYPTO-VER-5]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/crypto/mutation-2026-12-06/kill-CRYPTO-VER-1-CRYPTO-VER-5-canonical-key-patterns.test.ts]
 ---
@@ -36,5 +36,8 @@ each of the five mutants and passes on the locked unit.
 
 ## Resolution
 
-Port the killing test into `gen/crypto/check/` as an `adv-` check, and promote
-it into the node as vectors at the node's next revision.
+Resolved (2026-12-06): the killing test is ported without a change to its
+assertions as `gen/crypto/check/adv-CRYPTO-VER-1-CRYPTO-VER-5-canonical-key-patterns.test.ts`,
+its two tests, one per key ("… a canonical prime-order key f5…ff outside the byte test verifies its own signatures" and the same for `01…80`), and locked with the unit (279 tests pass). It is an `adv-` check,
+written by an agent that saw the code: it is to be promoted into the node as
+a vector or a stated property at the node's next revision.

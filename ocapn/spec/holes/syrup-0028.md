@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-ENC-5, SYRUP-ENC-6]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/mutation-2026-12-06/kill-SYRUP-ENC-5.test.ts]
 ---
@@ -23,6 +23,8 @@ It fails on both mutants and passes on the locked unit.
 
 ## Resolution
 
-Port the killing test into `gen/syrup/check/` as an `adv-` check, and promote
-it into the node as a vector or a stated property at the node's next
-revision.
+Resolved (2026-12-06): the killing test is ported without a change to its
+assertions as `gen/syrup/check/adv-SYRUP-ENC-5.u0080-two-byte-utf8.test.ts`,
+test "SYRUP-ENC-5, SYRUP-ENC-6: U+0080 (the first 2-byte code point) encodes with its 2-byte UTF-8 length", and locked with the unit (573 tests pass). It is an `adv-` check,
+written by an agent that saw the code: it is to be promoted into the node as
+a vector or a stated property at the node's next revision.

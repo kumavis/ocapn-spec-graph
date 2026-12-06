@@ -4,7 +4,7 @@ kind: hole
 about: [SYRUP-HELP-5]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/syrup/mutation-2026-12-06/kill-SYRUP-HELP-5.test.ts]
 ---
@@ -31,6 +31,8 @@ not name this case.
 
 ## Resolution
 
-Port the killing test into `gen/syrup/check/` as an `adv-` check, and promote
-it into the node as a vector or a stated property at the node's next
-revision.
+Resolved (2026-12-06): the killing test is ported without a change to its
+assertions as `gen/syrup/check/adv-SYRUP-HELP-5.list-or-bytes-with-kind.test.ts`,
+test "SYRUP-HELP-5, SYRUP-ENC-13: isStruct and isRecord are false for a list or a Uint8Array, whatever its own properties", and locked with the unit (573 tests pass). It is an `adv-` check,
+written by an agent that saw the code: it is to be promoted into the node as
+a vector or a stated property at the node's next revision.
