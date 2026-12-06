@@ -23,8 +23,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Internal mode/payload-type tags (core.ts:15-22): the mutated constant stays distinct from its siblings (MODE 0..3, PAY 0..2) and tags are only compared with each other, never exposed. No requirement states them; no observable change."
     },
     {
       "id": "num-1b643cd8",
@@ -113,8 +113,8 @@
       "replacement": "4",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Internal mode/payload-type tags (core.ts:15-22): the mutated constant stays distinct from its siblings (MODE 0..3, PAY 0..2) and tags are only compared with each other, never exposed. No requirement states them; no observable change."
     },
     {
       "id": "num-756f93b8",
@@ -161,8 +161,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Internal mode/payload-type tags (core.ts:15-22): the mutated constant stays distinct from its siblings (MODE 0..3, PAY 0..2) and tags are only compared with each other, never exposed. No requirement states them; no observable change."
     },
     {
       "id": "num-60b0d5a8",
@@ -227,8 +227,8 @@
       "replacement": "3",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Internal mode/payload-type tags (core.ts:15-22): the mutated constant stays distinct from its siblings (MODE 0..3, PAY 0..2) and tags are only compared with each other, never exposed. No requirement states them; no observable change."
     },
     {
       "id": "num-4bed916c",
@@ -239,8 +239,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:50 EMPTY becomes a 1-byte array. Parser.buf holds EMPTY only between runs (set back in run's finally); it is never read or written outside run, so nothing observable changes (one byte per process; Resources bounds unaffected)."
     },
     {
       "id": "num-8cce7e40",
@@ -515,8 +515,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Initial values of Parser fields r, payStart, payEnd, base (core.ts:75-84). Each is assigned before it is read: r at the start of every digit run (core.ts:177), payStart/payEnd before MODE_PAYLOAD/MODE_FLOAT is entered (195, 263-264), base at the top of run (108). No observable change."
     },
     {
       "id": "num-dba8f326",
@@ -527,8 +527,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Initial values of Parser fields r, payStart, payEnd, base (core.ts:75-84). Each is assigned before it is read: r at the start of every digit run (core.ts:177), payStart/payEnd before MODE_PAYLOAD/MODE_FLOAT is entered (195, 263-264), base at the top of run (108). No observable change."
     },
     {
       "id": "num-3085ab8d",
@@ -539,8 +539,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Initial values of Parser fields r, payStart, payEnd, base (core.ts:75-84). Each is assigned before it is read: r at the start of every digit run (core.ts:177), payStart/payEnd before MODE_PAYLOAD/MODE_FLOAT is entered (195, 263-264), base at the top of run (108). No observable change."
     },
     {
       "id": "num-a3394789",
@@ -551,8 +551,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Initial values of Parser fields r, payStart, payEnd, base (core.ts:75-84). Each is assigned before it is read: r at the start of every digit run (core.ts:177), payStart/payEnd before MODE_PAYLOAD/MODE_FLOAT is entered (195, 263-264), base at the top of run (108). No observable change."
     },
     {
       "id": "num-06178fa6",
@@ -563,8 +563,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Initial values of Parser fields r, payStart, payEnd, base (core.ts:75-84). Each is assigned before it is read: r at the start of every digit run (core.ts:177), payStart/payEnd before MODE_PAYLOAD/MODE_FLOAT is entered (195, 263-264), base at the top of run (108). No observable change."
     },
     {
       "id": "num-7c66fd38",
@@ -575,8 +575,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Initial values of Parser fields r, payStart, payEnd, base (core.ts:75-84). Each is assigned before it is read: r at the start of every digit run (core.ts:177), payStart/payEnd before MODE_PAYLOAD/MODE_FLOAT is entered (195, 263-264), base at the top of run (108). No observable change."
     },
     {
       "id": "num-72e0ab69",
@@ -587,8 +587,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Initial values of Parser fields r, payStart, payEnd, base (core.ts:75-84). Each is assigned before it is read: r at the start of every digit run (core.ts:177), payStart/payEnd before MODE_PAYLOAD/MODE_FLOAT is entered (195, 263-264), base at the top of run (108). No observable change."
     },
     {
       "id": "num-82bd6a64",
@@ -599,8 +599,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Initial values of Parser fields r, payStart, payEnd, base (core.ts:75-84). Each is assigned before it is read: r at the start of every digit run (core.ts:177), payStart/payEnd before MODE_PAYLOAD/MODE_FLOAT is entered (195, 263-264), base at the top of run (108). No observable change."
     },
     {
       "id": "guard-21f647a0",
@@ -1325,8 +1325,8 @@
       "replacement": ">=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:147: with an empty stack, stack[stack.length - 1] is stack[-1], which is undefined, so top is undefined exactly as in the original (the ! is erased at run time). No observable change."
     },
     {
       "id": "cmp-c5125163",
@@ -1355,8 +1355,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:147: with an empty stack, stack[stack.length - 1] is stack[-1], which is undefined, so top is undefined exactly as in the original (the ! is erased at run time). No observable change."
     },
     {
       "id": "cond-ea276d7a",
@@ -1385,8 +1385,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:147: with an empty stack, stack[stack.length - 1] is stack[-1], which is undefined, so top is undefined exactly as in the original (the ! is erased at run time). No observable change."
     },
     {
       "id": "num-0501ba7b",
@@ -2372,8 +2372,8 @@
       "replacement": "0",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:178 pos = i instead of i + 1 at a digit run's first byte: the loop re-reads byte i in MODE_DIGITS with r = i; neither DEC-4 check can fire for i = r (i === r + 1 false; i - r + 1 = 1 <= K since K >= 1), and the DEC-1 size check for i already passed, so pos becomes i + 1. Same codes, offsets, values (SYRUP-DEC-1, SYRUP-DEC-4); one extra loop step only."
     },
     {
       "id": "num-49f24b1a",
@@ -2814,8 +2814,8 @@
       "replacement": "-",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:195 pos after `D`: in MODE_FLOAT the loop never reads pos (it tests end < payEnd) and takeFloat sets pos = payEnd before anything uses it. No observable change (SYRUP-DEC-8)."
     },
     {
       "id": "num-bdb59c19",
@@ -2826,8 +2826,8 @@
       "replacement": "0",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:195 pos after `D`: in MODE_FLOAT the loop never reads pos (it tests end < payEnd) and takeFloat sets pos = payEnd before anything uses it. No observable change (SYRUP-DEC-8)."
     },
     {
       "id": "num-edfdd0eb",
@@ -2838,8 +2838,8 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:195 pos after `D`: in MODE_FLOAT the loop never reads pos (it tests end < payEnd) and takeFloat sets pos = payEnd before anything uses it. No observable change (SYRUP-DEC-8)."
     },
     {
       "id": "guard-ab66eec6",
@@ -3336,8 +3336,8 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:208 initial prevStart/prevEnd of a struct frame (-1 -> -2 or -0): prevStart stays negative so the `prevStart >= 0` test (332) still skips the first key, and prevEnd is not read before both are set from a real key. No observable change."
     },
     {
       "id": "num-6067322e",
@@ -3348,8 +3348,8 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:208 initial prevStart/prevEnd of a struct frame (-1 -> -2 or -0): prevStart stays negative so the `prevStart >= 0` test (332) still skips the first key, and prevEnd is not read before both are set from a real key. No observable change."
     },
     {
       "id": "num-7751e65a",
@@ -3414,8 +3414,8 @@
       "replacement": "0",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:208 initial prevStart/prevEnd of a struct frame (-1 -> -2 or -0): prevStart stays negative so the `prevStart >= 0` test (332) still skips the first key, and prevEnd is not read before both are set from a real key. No observable change."
     },
     {
       "id": "guard-4edef7bc",
@@ -4038,8 +4038,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:233 digits subarray -> slice: a copy of at most K digits, whose content is identical; BigInt/Number conversion of the same text already costs O(d). Same results; the Resources digit-conversion exception covers the extra O(d)."
     },
     {
       "id": "cmp-4d8ccaba",
@@ -4944,8 +4944,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:252 initial L: L is overwritten whenever it is used (!tooBig branch); when tooBig the decoder throws before reading L. No observable change."
     },
     {
       "id": "num-d8a2dfc4",
@@ -4956,8 +4956,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:252 initial L: L is overwritten whenever it is used (!tooBig branch); when tooBig the decoder throws before reading L. No observable change."
     },
     {
       "id": "cmp-5ed38a30",
@@ -5002,8 +5002,8 @@
       "replacement": "17",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:253 count > 16 -> > 17: a 17-digit run without leading zero (LEADING_ZERO already checked) is >= 10^16 > 2^52 >= M, so Number() gives L > M and the same LIMIT_SIZE at s + M is thrown (SYRUP-DEC-2). No observable change."
     },
     {
       "id": "num-bd826f1c",
@@ -5030,8 +5030,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:254 always computing L = Number(digits): for runs over 16 digits L is >= 10^16 or Infinity, both > M, so the same LIMIT_SIZE at s + M (SYRUP-DEC-2); the extra cost is O(d) with d <= K, within the stated digit-conversion exception. No observable change."
     },
     {
       "id": "cond-d84f17af",
@@ -5060,8 +5060,8 @@
       "replacement": ">=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:256 L > M -> L >= M: when L === M, rel >= 2 so rel + L > M already throws the same LIMIT_SIZE (SYRUP-DEC-2). No observable change."
     },
     {
       "id": "cmp-40104f4c",
@@ -5474,8 +5474,8 @@
       "replacement": "-",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:265 pos after a length terminator: in MODE_PAYLOAD the loop never reads pos (it tests end < payEnd) and takePayload sets pos = payEnd first. No observable change (SYRUP-DEC-6, SYRUP-DEC-7)."
     },
     {
       "id": "num-4721b65f",
@@ -5486,8 +5486,8 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:265 pos after a length terminator: in MODE_PAYLOAD the loop never reads pos (it tests end < payEnd) and takePayload sets pos = payEnd first. No observable change (SYRUP-DEC-6, SYRUP-DEC-7)."
     },
     {
       "id": "num-690ddb1f",
@@ -5498,8 +5498,8 @@
       "replacement": "0",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:265 pos after a length terminator: in MODE_PAYLOAD the loop never reads pos (it tests end < payEnd) and takePayload sets pos = payEnd first. No observable change (SYRUP-DEC-6, SYRUP-DEC-7)."
     },
     {
       "id": "guard-964c7295",
@@ -5510,8 +5510,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:266 / 349 `return false` deleted at the end of digit() / emit(): the function returns undefined, and every caller uses the result only as a truthiness test (if (...) return true) or returns it into one. No observable change."
     },
     {
       "id": "call-bb29d8bf",
@@ -5522,8 +5522,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:270 payload view subarray -> slice: an extra transient copy of a payload whose bytes are all present; the returned byte array is still copied into a fresh plain Uint8Array (SYRUP-TYPE-4) and strings decode the same bytes. Transient memory stays O(pending + chunk) (Resources). No observable change."
     },
     {
       "id": "cmp-88f93983",
@@ -6589,8 +6589,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:303 `return NaN` deleted: for the only accepted NaN pattern 7ff8000000000000 the fall-through reads the same bits with getFloat64, which yields NaN (SYRUP-DEC-8). No observable change."
     },
     {
       "id": "num-5b88e6f2",
@@ -6601,8 +6601,8 @@
       "replacement": "9",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:306-307 scratch buffer for getFloat64 (9 bytes instead of 8, or a slice copy): getFloat64(0) reads the same 8 bytes. No observable change (SYRUP-DEC-8)."
     },
     {
       "id": "num-71c0fc5c",
@@ -6631,8 +6631,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:306-307 scratch buffer for getFloat64 (9 bytes instead of 8, or a slice copy): getFloat64(0) reads the same 8 bytes. No observable change (SYRUP-DEC-8)."
     },
     {
       "id": "num-c0f857e5",
@@ -7093,8 +7093,8 @@
       "replacement": ">",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:332 prevStart >= 0 -> > 0 / >= 1: a struct key never starts at index 0 (it follows the `{`), so prevStart is >= 1 whenever set. No observable change (SYRUP-DEC-14)."
     },
     {
       "id": "cond-c0e27c80",
@@ -7123,8 +7123,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:332 compare also for the first key: prevStart = prevEnd = -1 gives buf.subarray(-1-base, -1-base), an empty view; a key is never empty, so compareBytes returns 1 and neither UNSORTED_KEYS nor DUPLICATE_KEY fires (SYRUP-DEC-14). No observable change."
     },
     {
       "id": "num-4622cbd1",
@@ -7135,8 +7135,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:332 prevStart >= 0 -> > 0 / >= 1: a struct key never starts at index 0 (it follows the `{`), so prevStart is >= 1 whenever set. No observable change (SYRUP-DEC-14)."
     },
     {
       "id": "num-b7e7a1b3",
@@ -7147,8 +7147,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:332 compare also for the first key: prevStart = prevEnd = -1 gives buf.subarray(-1-base, -1-base), an empty view; a key is never empty, so compareBytes returns 1 and neither UNSORTED_KEYS nor DUPLICATE_KEY fires (SYRUP-DEC-14). No observable change."
     },
     {
       "id": "call-4309be3d",
@@ -7159,8 +7159,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:335 key views subarray -> slice: the copies hold the same bytes, so the comparison result is the same (SYRUP-DEC-14). Each key is copied at most twice per struct level (as the new key and as the previous key), so decoding stays O(n * min(depth, maxDepth)) as Resources states; transient memory O(key). Only the per-comparison constant changes; no aggregate bound is exceeded."
     },
     {
       "id": "call-6a67cc0d",
@@ -7171,8 +7171,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:335 key views subarray -> slice: the copies hold the same bytes, so the comparison result is the same (SYRUP-DEC-14). Each key is copied at most twice per struct level (as the new key and as the previous key), so decoding stays O(n * min(depth, maxDepth)) as Resources states; transient memory O(key). Only the per-comparison constant changes; no aggregate bound is exceeded."
     },
     {
       "id": "cmp-b4f96d02",
@@ -7471,8 +7471,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "core.ts:266 / 349 `return false` deleted at the end of digit() / emit(): the function returns undefined, and every caller uses the result only as a truthiness test (if (...) return true) or returns it into one. No observable change."
     },
     {
       "id": "cond-6d38c4ed",
@@ -8199,8 +8199,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:16 Builder starts with a 1-byte buffer: reserve grows it as before; when a 1-byte encoding fills it exactly, run returns that buffer, which is still new, plain and owns its ArrayBuffer (SYRUP-ENC-16). No observable change."
     },
     {
       "id": "num-e3dda778",
@@ -8301,8 +8301,8 @@
       "replacement": ">=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:25 need > length -> >=: also reallocates when a reserve exactly fills the buffer; the new capacity is max(need, min(2*len, limit)), so copies stay amortised O(n) and capacity O(maxOutputBytes) (SYRUP-ENC-17, Resources). Output bytes unchanged."
     },
     {
       "id": "cond-1a6a4715",
@@ -8343,8 +8343,8 @@
       "replacement": "65",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:26 growth constants (minimum 64 -> 63/65, factor 2 -> 3): capacity is still capped by max(need, maxOutputBytes) and growth stays geometric, so memory O(n) bounded by O(maxOutputBytes) and amortised O(n) copying hold (Resources, SYRUP-ENC-17). Output bytes unchanged."
     },
     {
       "id": "num-275cf7ec",
@@ -8367,8 +8367,8 @@
       "replacement": "63",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:26 growth constants (minimum 64 -> 63/65, factor 2 -> 3): capacity is still capped by max(need, maxOutputBytes) and growth stays geometric, so memory O(n) bounded by O(maxOutputBytes) and amortised O(n) copying hold (Resources, SYRUP-ENC-17). Output bytes unchanged."
     },
     {
       "id": "num-e6773678",
@@ -8379,8 +8379,8 @@
       "replacement": "3",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:26 growth constants (minimum 64 -> 63/65, factor 2 -> 3): capacity is still capped by max(need, maxOutputBytes) and growth stays geometric, so memory O(n) bounded by O(maxOutputBytes) and amortised O(n) copying hold (Resources, SYRUP-ENC-17). Output bytes unchanged."
     },
     {
       "id": "call-3085a5f8",
@@ -8391,8 +8391,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:28 copying the old buffer through slice: an extra transient copy of len bytes during growth; the bytes copied are the same. Bounds of Resources hold (constant factor). No observable change."
     },
     {
       "id": "num-bdd4bcd4",
@@ -8505,8 +8505,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:45 ascii loop i <= length: writes charCodeAt(length) = NaN, stored as 0, at one position past the reserved bytes (or is dropped when out of bounds). ascii() is always followed by byte() (type byte, sign or `:`) at exactly that position, so the stray 0 is overwritten; a regrowth copies only len bytes. Output unchanged (SYRUP-ENC-2, ENC-5, ENC-8)."
     },
     {
       "id": "num-2396149e",
@@ -8709,8 +8709,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "GAP SYRUP-ENC-5 (and SYRUP-ENC-6, ENC-17): c <= 0x80 counts U+0080 as one UTF-8 byte, so encode(\"\\u0080\") gives a length prefix 1 and a truncated payload instead of 3222c280. No vector has a 2-byte character at the bottom of its range. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-syrup/kill-SYRUP-ENC-5.test.ts (fails on mutant, passes on original)."
     },
     {
       "id": "cond-023f60b6",
@@ -8793,8 +8793,8 @@
       "replacement": "0x81",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "GAP SYRUP-ENC-5 (and SYRUP-ENC-6, ENC-17): c < 0x81 counts U+0080 as one UTF-8 byte, so encode(\"\\u0080\") gives a length prefix 1 and a truncated payload instead of 3222c280. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-syrup/kill-SYRUP-ENC-5.test.ts (fails on mutant, passes on original)."
     },
     {
       "id": "num-f8064901",
@@ -9342,8 +9342,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:92 sentinel for a high surrogate at the end of the string (0 -> 1 or -1): every sentinel below 0xDC00 makes the same `return -1` (LONE_SURROGATE, SYRUP-ENC-7). No observable change."
     },
     {
       "id": "num-f00bed10",
@@ -9354,8 +9354,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:92 sentinel for a high surrogate at the end of the string (0 -> 1 or -1): every sentinel below 0xDC00 makes the same `return -1` (LONE_SURROGATE, SYRUP-ENC-7). No observable change."
     },
     {
       "id": "cmp-3031eaaa",
@@ -9528,8 +9528,8 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:93 / 96 `return -1` -> `return -2`: the caller only tests n < 0 (writeText), so the same LONE_SURROGATE (SYRUP-ENC-7). No observable change."
     },
     {
       "id": "num-ded9a34d",
@@ -9745,8 +9745,8 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:93 / 96 `return -1` -> `return -2`: the caller only tests n < 0 (writeText), so the same LONE_SURROGATE (SYRUP-ENC-7). No observable change."
     },
     {
       "id": "num-493c3383",
@@ -9774,8 +9774,8 @@
       "replacement": "0xdbff",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:96 c >= 0xdc00 -> c >= 0xdbff: c = 0xDBFF is already taken by the high-surrogate branch at line 91, so this branch sees the same code units. No observable change (SYRUP-ENC-7)."
     },
     {
       "id": "num-8add4341",
@@ -10711,8 +10711,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:158 v < 0n -> v <= 0n / v < 1n: they differ only for v = 0n, where -v === v === 0n, and the sign byte is chosen separately at line 161. Same digits (SYRUP-ENC-2). No observable change."
     },
     {
       "id": "cmp-bc3f6b62",
@@ -10795,8 +10795,8 @@
       "replacement": "1n",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:158 v < 0n -> v <= 0n / v < 1n: they differ only for v = 0n, where -v === v === 0n, and the sign byte is chosen separately at line 161. Same digits (SYRUP-ENC-2). No observable change."
     },
     {
       "id": "arith-0a127c5b",
@@ -11357,8 +11357,8 @@
       "replacement": ">",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:173 the loop that zeroes the 6 low NaN bytes (skipped, shortened, or extended by one): Builder.reserve only hands out bytes that were never written (buffers are zero-filled at allocation, len only grows, and growth copies only [0, len)), so those bytes are already 0; an extra 0 at position at + 9 lies past the reservation and is overwritten by the next write. Output stays 447ff8000000000000 (SYRUP-ENC-4)."
     },
     {
       "id": "cmp-b76a4d25",
@@ -11369,8 +11369,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:173 the loop that zeroes the 6 low NaN bytes (skipped, shortened, or extended by one): Builder.reserve only hands out bytes that were never written (buffers are zero-filled at allocation, len only grows, and growth copies only [0, len)), so those bytes are already 0; an extra 0 at position at + 9 lies past the reservation and is overwritten by the next write. Output stays 447ff8000000000000 (SYRUP-ENC-4)."
     },
     {
       "id": "num-6ef3fcc0",
@@ -11399,8 +11399,8 @@
       "replacement": "10",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:173 the loop that zeroes the 6 low NaN bytes (skipped, shortened, or extended by one): Builder.reserve only hands out bytes that were never written (buffers are zero-filled at allocation, len only grows, and growth copies only [0, len)), so those bytes are already 0; an extra 0 at position at + 9 lies past the reservation and is overwritten by the next write. Output stays 447ff8000000000000 (SYRUP-ENC-4)."
     },
     {
       "id": "num-9e103ae3",
@@ -11429,8 +11429,8 @@
       "replacement": "4",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:173 the loop that zeroes the 6 low NaN bytes (skipped, shortened, or extended by one): Builder.reserve only hands out bytes that were never written (buffers are zero-filled at allocation, len only grows, and growth copies only [0, len)), so those bytes are already 0; an extra 0 at position at + 9 lies past the reservation and is overwritten by the next write. Output stays 447ff8000000000000 (SYRUP-ENC-4)."
     },
     {
       "id": "num-d04fbbb6",
@@ -11441,8 +11441,8 @@
       "replacement": "8",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:173 the loop that zeroes the 6 low NaN bytes (skipped, shortened, or extended by one): Builder.reserve only hands out bytes that were never written (buffers are zero-filled at allocation, len only grows, and growth copies only [0, len)), so those bytes are already 0; an extra 0 at position at + 9 lies past the reservation and is overwritten by the next write. Output stays 447ff8000000000000 (SYRUP-ENC-4)."
     },
     {
       "id": "num-dc9cf84f",
@@ -12122,8 +12122,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:211 / 229 / 232 `'x' in obj ? obj.x : undefined` -> obj.x: for a genuine object a missing property reads as undefined either way (getters, proxies and inherited properties are outside the contract, D17). Same INVALID_VALUE / same walk (SYRUP-ENC-13). No observable change."
     },
     {
       "id": "cond-8b127832",
@@ -12592,8 +12592,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:211 / 229 / 232 `'x' in obj ? obj.x : undefined` -> obj.x: for a genuine object a missing property reads as undefined either way (getters, proxies and inherited properties are outside the contract, D17). Same INVALID_VALUE / same walk (SYRUP-ENC-13). No observable change."
     },
     {
       "id": "cond-da64dc9e",
@@ -12688,8 +12688,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:211 / 229 / 232 `'x' in obj ? obj.x : undefined` -> obj.x: for a genuine object a missing property reads as undefined either way (getters, proxies and inherited properties are outside the contract, D17). Same INVALID_VALUE / same walk (SYRUP-ENC-13). No observable change."
     },
     {
       "id": "num-e55e662e",
@@ -12718,8 +12718,8 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:236 record frame starts at i = -2 instead of -1: the label test is f.i < 0, true for both, after which i is set to 0. No observable change (SYRUP-ENC-10, ENC-15)."
     },
     {
       "id": "guard-0c416d5f",
@@ -12868,8 +12868,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:250 / 261 struct key and entry views subarray -> slice: copies with identical bytes, so the same sort, duplicate test and output (SYRUP-ENC-11, ENC-12). Each byte is copied once more per enclosing struct level, which Resources already allows (copied once per level, O(n * min(depth, maxDepth) * log n))."
     },
     {
       "id": "num-25223e8a",
@@ -13270,8 +13270,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:250 / 261 struct key and entry views subarray -> slice: copies with identical bytes, so the same sort, duplicate test and output (SYRUP-ENC-11, ENC-12). Each byte is copied once more per enclosing struct level, which Resources already allows (copied once per level, O(n * min(depth, maxDepth) * log n))."
     },
     {
       "id": "num-2acfad12",
@@ -14188,8 +14188,8 @@
       "replacement": "3",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:305 struct frame half = 3 instead of 2: the dispatch tests half === 0 and half === 1 and treats anything else as \"value done\". No observable change."
     },
     {
       "id": "num-abc77d24",
@@ -14284,8 +14284,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:315 always slice the result: the returned array is still a new plain Uint8Array owning its buffer exactly, with the same bytes (SYRUP-ENC-16); one extra O(n) copy within the O(n) memory of Resources."
     },
     {
       "id": "cond-b5b70ae2",
@@ -14314,8 +14314,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "encode.ts:315 always slice the result: the returned array is still a new plain Uint8Array owning its buffer exactly, with the same bytes (SYRUP-ENC-16); one extra O(n) copy within the O(n) memory of Resources."
     },
     {
       "id": "call-46b32a86",
@@ -14416,8 +14416,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "helpers.ts:6 a.length < b.length -> <=: differs only for equal lengths, where both arms give the same n. No observable change (SYRUP-HELP-1)."
     },
     {
       "id": "cmp-c583d1d2",
@@ -14445,8 +14445,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "helpers.ts:6 n = a.length always: when b is shorter, the loop reads b[i] = undefined at i = b.length, which differs from a[i] and returns 1 (x < undefined is false), exactly what the prefix rule gives (a longer, b a proper prefix -> 1); earlier differences return as before. Same results for all views (SYRUP-HELP-1, C1-C8), and the loop still stops by min length + 1."
     },
     {
       "id": "cond-f1656337",
@@ -14527,8 +14527,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "helpers.ts:7 loop starts at i = -1: a[-1] and b[-1] are both undefined (typed arrays have no index -1), equal, so the loop continues to i = 0 as before. No observable change (SYRUP-HELP-1)."
     },
     {
       "id": "cmp-4bdf122e",
@@ -14557,8 +14557,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "helpers.ts:10 x < y -> x <= y: only evaluated when x !== y. No observable change (SYRUP-HELP-1)."
     },
     {
       "id": "cmp-ddb00b60",
@@ -14856,8 +14856,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "helpers.ts:13 a.length < b.length -> <=: only reached when the lengths differ. No observable change (SYRUP-HELP-1)."
     },
     {
       "id": "cmp-fb8cfd54",
@@ -15408,8 +15408,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "GAP SYRUP-HELP-5: isStruct(v) must be false unless v is an object that is not an array or a Uint8Array. With the guard forced false, isStruct(Object.assign([1n], { kind: \"struct\" })) and isStruct(Object.assign(hex(\"00\"), { kind: \"struct\" })) return true; such a list is a genuine SyrupList (encode treats it as a list, SYRUP-ENC-13). The suite's HELP-5 check uses no array or Uint8Array with a kind. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-syrup/kill-SYRUP-HELP-5.test.ts."
     },
     {
       "id": "cond-dbb9c777",
@@ -15436,8 +15436,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "GAP SYRUP-HELP-5: guard deleted, so isStruct reads v.kind of arrays and Uint8Arrays: isStruct(Object.assign([1n], { kind: \"struct\" })) is true, but the node defines a struct as an object that is not an array or a Uint8Array. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-syrup/kill-SYRUP-HELP-5.test.ts."
     },
     {
       "id": "cmp-be541909",
@@ -15510,8 +15510,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "GAP SYRUP-HELP-5: isRecord(v) must be false unless v is an object that is not an array or a Uint8Array. With the guard forced false, isRecord(Object.assign([1n], { kind: \"record\" })) and the same on a Uint8Array return true. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-syrup/kill-SYRUP-HELP-5.test.ts."
     },
     {
       "id": "guard-697ca548",
@@ -15522,8 +15522,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "GAP SYRUP-HELP-5: guard deleted, so isRecord reads v.kind of arrays and Uint8Arrays: isRecord(Object.assign([1n], { kind: \"record\" })) is true, contrary to the node's definition. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-syrup/kill-SYRUP-HELP-5.test.ts."
     },
     {
       "id": "cmp-aaa00452",
@@ -16228,8 +16228,8 @@
       "replacement": "65",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:7 MIN_CAPACITY 64 -> 63/65: changes only the minimum buffer size used by growth and shrink; memory between calls stays O(pending) and growth stays geometric, so SYRUP-STREAM-6 holds. No observable change."
     },
     {
       "id": "num-a98cf0cd",
@@ -16240,8 +16240,8 @@
       "replacement": "63",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:7 MIN_CAPACITY 64 -> 63/65: changes only the minimum buffer size used by growth and shrink; memory between calls stays O(pending) and growth stays geometric, so SYRUP-STREAM-6 holds. No observable change."
     },
     {
       "id": "num-7d2ef34f",
@@ -16266,8 +16266,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "GAP SYRUP-STREAM-1 (S is the concatenation of this decoder's accepted chunks; SYRUP-STREAM-2): the module-level EMPTY becomes 1 byte, so a fresh (or emptied) decoder writes a 1-byte chunk into the shared EMPTY; another decoder doing the same overwrites it. d1.push(\"1\"); d2.push(\"t\"); d1.push(\"+\") delivers true then throws UNEXPECTED_BYTE instead of delivering 1n. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-syrup/kill-SYRUP-STREAM-1.test.ts."
     },
     {
       "id": "num-be1a1158",
@@ -16296,8 +16296,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:15 initial #base = -1: the first non-empty append sees used = 1 > cap 0, reallocates (copying an empty range) and sets base = delivered = 0; empty pushes before that only run the parser with end = 0, which reads nothing. No observable change."
     },
     {
       "id": "num-c1baf8bd",
@@ -16380,8 +16380,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:21 initial #pendingAtFailure: assigned in #fail before #failed is set, and read only when #failed is set. No observable change (SYRUP-STREAM-5)."
     },
     {
       "id": "num-ea8e5404",
@@ -16392,8 +16392,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:21 initial #pendingAtFailure: assigned in #fail before #failed is set, and read only when #failed is set. No observable change (SYRUP-STREAM-5)."
     },
     {
       "id": "cmp-986c29e1",
@@ -16440,8 +16440,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:31 pending getter without the failed branch: after #fail, every push throws the stored error before touching #end or #delivered, so end - delivered stays equal to the value stored in #pendingAtFailure. Same pending (SYRUP-STREAM-5)."
     },
     {
       "id": "guard-b0fce996",
@@ -16452,8 +16452,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:31 pending getter without the failed branch: after #fail, every push throws the stored error before touching #end or #delivered, so end - delivered stays equal to the value stored in #pendingAtFailure. Same pending (SYRUP-STREAM-5)."
     },
     {
       "id": "guard-7a49d16c",
@@ -16684,8 +16684,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:50 shrink also after failure: #fail has set #buf to the 0-length EMPTY, so cap > MIN_CAPACITY is false and shrink does nothing. No observable change (SYRUP-STREAM-6)."
     },
     {
       "id": "cond-76976498",
@@ -16696,8 +16696,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:62 fail on any exception from parser.run: run throws only SyrupErrors for inputs within the limits (onValue is called outside that try), so only an engine failure such as an allocation failure would differ, which is outside the contract (\"Nothing else is thrown for inputs within the limits\"). No observable change."
     },
     {
       "id": "cond-e521a5d1",
@@ -16786,8 +16786,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:86 parser.reset(1 or -1) on failure: the parser is discarded on the next line (#parser = undefined); reset only releases its stack. No observable change."
     },
     {
       "id": "num-ca1502ee",
@@ -16798,8 +16798,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:86 parser.reset(1 or -1) on failure: the parser is discarded on the next line (#parser = undefined); reset only releases its stack. No observable change."
     },
     {
       "id": "cmp-b9cfaee2",
@@ -16846,8 +16846,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:93 no early return for an empty chunk: used + 0 > cap is false (used <= cap always), and set(empty, end - base) with end - base <= length is a no-op. No observable change (SYRUP-STREAM-2, S8)."
     },
     {
       "id": "guard-1ece17e2",
@@ -16858,8 +16858,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:93 no early return for an empty chunk: used + 0 > cap is false (used <= cap always), and set(empty, end - base) with end - base <= length is a no-op. No observable change (SYRUP-STREAM-2, S8)."
     },
     {
       "id": "num-4bc66c0f",
@@ -16888,8 +16888,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:93 no early return for an empty chunk: used + 0 > cap is false (used <= cap always), and set(empty, end - base) with end - base <= length is a no-op. No observable change (SYRUP-STREAM-2, S8)."
     },
     {
       "id": "cmp-574e7a9a",
@@ -16918,8 +16918,8 @@
       "replacement": ">=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:96 used + n > cap -> >=: also compacts or reallocates when a chunk exactly fills the buffer; the copy is O(live) and either charged to dead bytes (compaction needs dead >= live) or followed by a capacity of at least 2*live, so the O(|S| + calls) amortisation of SYRUP-STREAM-6 holds. Tried: the n/8n one-byte-push input of kill-SYRUP-STREAM-6.test.ts gives ratio 6.6 (passes)."
     },
     {
       "id": "cond-120434f5",
@@ -16960,8 +16960,8 @@
       "replacement": ">",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:99 compaction taken less often (dead > live, never, or live + n < cap): the fallback allocates max(live + n, 2*live, 64), geometric growth, so time stays amortised O(|S| + calls) and memory O(pending + chunk) (SYRUP-STREAM-6). Tried: the n/8n input of kill-SYRUP-STREAM-6.test.ts (many values left pending by a throwing onValue, one-byte pushes) gives ratio 7.4-7.7 (passes)."
     },
     {
       "id": "cmp-704e2d8d",
@@ -16972,8 +16972,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "GAP SYRUP-STREAM-6 (total push time O(|S| + number of calls), NQ-1): dead >= live -> dead <= live compacts when only a few bytes are dead. With N complete values left pending by an onValue that throws (SYRUP-STREAM-7) and a full buffer, every one-byte push copies all N pending bytes: O(N) per call, quadratic overall. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-syrup/kill-SYRUP-STREAM-6.test.ts: ratio 52.1 on the mutant (fails), 8.1 on the original (passes)."
     },
     {
       "id": "cmp-7bb6a68f",
@@ -17002,8 +17002,8 @@
       "replacement": "<",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:99 compaction taken less often (dead > live, never, or live + n < cap): the fallback allocates max(live + n, 2*live, 64), geometric growth, so time stays amortised O(|S| + calls) and memory O(pending + chunk) (SYRUP-STREAM-6). Tried: the n/8n input of kill-SYRUP-STREAM-6.test.ts (many values left pending by a throwing onValue, one-byte pushes) gives ratio 7.4-7.7 (passes)."
     },
     {
       "id": "cond-462404a3",
@@ -17014,8 +17014,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:99 compaction taken less often (dead > live, never, or live + n < cap): the fallback allocates max(live + n, 2*live, 64), geometric growth, so time stays amortised O(|S| + calls) and memory O(pending + chunk) (SYRUP-STREAM-6). Tried: the n/8n input of kill-SYRUP-STREAM-6.test.ts (many values left pending by a throwing onValue, one-byte pushes) gives ratio 7.4-7.7 (passes)."
     },
     {
       "id": "cond-c8e81a3d",
@@ -17076,8 +17076,8 @@
       "replacement": "3",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:102 growth factor 2 -> 3: capacity max(live + n, 3*live, 64) is still O(pending + chunk) during a push, and shrink (cap > 4*live) brings it back to O(pending) between calls; growth stays geometric (SYRUP-STREAM-6). Tried the kill-SYRUP-STREAM-6 input: ratio 7.9."
     },
     {
       "id": "num-b3cf3fdb",
@@ -17100,8 +17100,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:103 copy the live bytes through slice: an extra transient copy of `live` bytes, same content, within O(pending + chunk) transient memory (SYRUP-STREAM-6). No observable change."
     },
     {
       "id": "arith-21176523",
@@ -17146,8 +17146,8 @@
       "replacement": ">=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:116 shrink threshold cap > 4*live -> >= 4*live, > 5*live or > 3*live: between calls capacity stays at most a constant times max(pending, 64), so O(pending) holds; each shrink copies `live` bytes, at most once per drop of live by a constant factor, so time stays amortised O(|S| + calls) (SYRUP-STREAM-6)."
     },
     {
       "id": "cmp-c491e79f",
@@ -17170,8 +17170,8 @@
       "replacement": ">=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:116 cap > 64 -> cap >= 64: a 64-byte buffer with live < 16 is replaced by another 64-byte buffer (or EMPTY) after a push: O(64) = O(1) per call, within O(|S| + calls) and O(pending + 1) memory (SYRUP-STREAM-6)."
     },
     {
       "id": "cond-4474324e",
@@ -17210,8 +17210,8 @@
       "replacement": "5",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:116 shrink threshold cap > 4*live -> >= 4*live, > 5*live or > 3*live: between calls capacity stays at most a constant times max(pending, 64), so O(pending) holds; each shrink copies `live` bytes, at most once per drop of live by a constant factor, so time stays amortised O(|S| + calls) (SYRUP-STREAM-6)."
     },
     {
       "id": "num-c59135d6",
@@ -17222,8 +17222,8 @@
       "replacement": "3",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:116 shrink threshold cap > 4*live -> >= 4*live, > 5*live or > 3*live: between calls capacity stays at most a constant times max(pending, 64), so O(pending) holds; each shrink copies `live` bytes, at most once per drop of live by a constant factor, so time stays amortised O(|S| + calls) (SYRUP-STREAM-6)."
     },
     {
       "id": "cmp-520c6d51",
@@ -17270,8 +17270,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:117 with live === 0 a new 64-byte buffer instead of the shared EMPTY: a constant 64 bytes held per decoder, within O(pending + 1) (SYRUP-STREAM-6; table R thresholds are MiB-scale). No behavioural change."
     },
     {
       "id": "num-530b5997",
@@ -17282,8 +17282,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:117 with live === 0 a new 64-byte buffer instead of the shared EMPTY: a constant 64 bytes held per decoder, within O(pending + 1) (SYRUP-STREAM-6; table R thresholds are MiB-scale). No behavioural change."
     },
     {
       "id": "num-a349c30a",
@@ -17294,8 +17294,8 @@
       "replacement": "3",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:117 shrunk capacity max(3*live, 64) or max(live, 64): still >= live, so no byte is lost, and O(pending) between calls; a later push regrows geometrically (SYRUP-STREAM-6). No observable change."
     },
     {
       "id": "num-afb1b651",
@@ -17323,8 +17323,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:117 shrunk capacity max(3*live, 64) or max(live, 64): still >= live, so no byte is lost, and O(pending) between calls; a later push regrows geometrically (SYRUP-STREAM-6). No observable change."
     },
     {
       "id": "call-0f962995",
@@ -17335,8 +17335,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:119 copy through slice when shrinking: an extra transient copy of `live` bytes with the same content (SYRUP-STREAM-6 transient bound). No observable change."
     },
     {
       "id": "cmp-66cb5ee7",
@@ -17363,8 +17363,8 @@
       "replacement": ">=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:119 copy also when live = 0: next is then EMPTY and the copied range subarray(dead, dead) is empty, so set() is a no-op. No observable change."
     },
     {
       "id": "cond-48438c6f",
@@ -17375,8 +17375,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:119 copy also when live = 0: next is then EMPTY and the copied range subarray(dead, dead) is empty, so set() is a no-op. No observable change."
     },
     {
       "id": "cond-5d6afe7e",
@@ -17403,8 +17403,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stream.ts:119 copy also when live = 0: next is then EMPTY and the copied range subarray(dead, dead) is empty, so set() is a no-op. No observable change."
     },
     {
       "id": "num-f43a15b9",
@@ -17415,8 +17415,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "GAP SYRUP-STREAM-1 / SYRUP-STREAM-9 (S keeps every accepted byte; the split does not change deliveries): live > 0 -> live > 1 skips the copy when exactly one undelivered byte remains at a shrink, so that byte becomes 0x00. Pushing `t`x99 + `1` then `+` throws UNEXPECTED_BYTE @99 instead of delivering 1n. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-syrup/kill-SYRUP-STREAM-1.test.ts."
     },
     {
       "id": "cmp-4527180d",
