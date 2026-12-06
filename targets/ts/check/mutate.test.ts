@@ -11,7 +11,7 @@ import test from 'node:test';
 import { applyMutant, parseExtras, resolveExtra, sampleMutants, unifiedDiff, type Mutant } from '../../../workflow/tools/mutate.ts';
 import { OPERATORS, generateMutants, implSources, unitMutants } from '../mutants.ts';
 import { readLock } from '../../../workflow/tools/specgraph.ts';
-import { type Fixture, makeFixture, runIn, settled, workDir } from './fixture.ts';
+import { type Fixture, makeFixture, otherWarnings, runIn, settled, workDir } from './fixture.ts';
 
 const pick = (ms: Mutant[], op: string): string[] => ms.filter((m) => m.op === op).map((m) => `${m.line}: ${m.original} → ${m.replacement}`);
 
@@ -611,24 +611,24 @@ test('lock warns, never refuses, when mutation.json is missing, stale, or has un
   try {
     let r = f.run('lock', 'alpha');
     assert.equal(r.code, 0, r.stdout + r.stderr);
-    assert.equal(r.stderr, 'warning: no gen/alpha/mutation.json: the checks have not been mutation-tested (mutate alpha)\n');
+    assert.equal(otherWarnings(r.stderr), 'warning: no gen/alpha/mutation.json: the checks have not been mutation-tested (mutate alpha)\n');
     const extras = path.join(work, 'x.json');
     fs.writeFileSync(extras, JSON.stringify([{ id: 'S01', file: 'add.ts', find: 'return a + b;', replace: 'return b + a;', note: 'commuted' }]));
     await runIn(f, ['mutate', 'alpha', '--extra', extras, '--jobs', '1'], { ...FAST, workDir: work });
     assert.equal(byId(f, 'S01').outcome, 'survived');
     r = f.run('lock', 'alpha');
     assert.equal(r.code, 0);
-    assert.equal(r.stderr, 'warning: gen/alpha/mutation.json has 1 unclassified survivor (mutate alpha --classify <mutant>=equivalent|unpromised|gap)\n');
+    assert.equal(otherWarnings(r.stderr), 'warning: gen/alpha/mutation.json has 1 unclassified survivor (mutate alpha --classify <mutant>=equivalent|unpromised|gap)\n');
     await runIn(f, ['mutate', 'alpha', '--classify', 'S01=gap']);
-    assert.equal(f.run('lock', 'alpha').stderr, 'warning: gen/alpha/mutation.json has 1 survivor classed gap: each needs a killing test and a check-gap hole\n');
+    assert.equal(otherWarnings(f.run('lock', 'alpha').stderr), 'warning: gen/alpha/mutation.json has 1 survivor classed gap: each needs a killing test and a check-gap hole\n');
     await runIn(f, ['mutate', 'alpha', '--classify', 'S01=equivalent', '--note', 'add is commutative']);
-    assert.equal(f.run('lock', 'alpha').stderr, '');
+    assert.equal(otherWarnings(f.run('lock', 'alpha').stderr), '');
     f.edit('gen/alpha/check/add.test.ts', 'assert.equal(add(2, 3), 5);', 'assert.equal(add(2, 3), 5);\n  assert.equal(add(0, 0), 0);');
     r = f.run('lock', '--regenerated', 'a test added', 'alpha');
     assert.equal(r.code, 0);
-    assert.equal(r.stderr, 'warning: gen/alpha/mutation.json is stale: the checks changed since it was recorded (mutate alpha)\n');
+    assert.equal(otherWarnings(r.stderr), 'warning: gen/alpha/mutation.json is stale: the checks changed since it was recorded (mutate alpha)\n');
     f.edit('gen/alpha/add.ts', 'return a + b;', 'return b + a;');
-    assert.equal(f.run('lock', '--regenerated', 'add regenerated', 'alpha').stderr, 'warning: gen/alpha/mutation.json is stale: the implementation and checks changed since it was recorded (mutate alpha)\n');
+    assert.equal(otherWarnings(f.run('lock', '--regenerated', 'add regenerated', 'alpha').stderr), 'warning: gen/alpha/mutation.json is stale: the implementation and checks changed since it was recorded (mutate alpha)\n');
     assert.equal(f.run('lock', '--clarification', 'alpha').code, 1, 'other refusals are unchanged');
   } finally {
     f.cleanup();

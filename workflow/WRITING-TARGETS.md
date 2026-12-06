@@ -110,7 +110,7 @@ its own (the `tla` target's `TLA-7`).
 
 | Capability | Provides | Without it, the core |
 |---|---|---|
-| tree | prepares a copy of the project to run a unit's checks in (the `ts` target copies its project files and links its packages) | refuses `mutate` and `compare` (exit 2) |
+| tree | prepares a copy of the project to run a unit's checks in (the `ts` target copies its project files and links its packages); `workspace` lays out the same in a role's view | refuses `mutate` and `compare` (exit 2); a workspace holds `spec/`, `gen/` and `context/` only |
 | mutation | operator names; mechanical mutants of implementation files, never on citations, with stable positions; whether a mutated file is well formed and whether the unit loads | refuses `mutate`; prints no mutation warnings at lock; `lock --selective` rests on red-first and the full check, and says so |
 | comparison | the name of its cases file in `check/`; a job that runs the cases and writes `{ cases: [{ name, ids, out }] }` with canonical outcomes; optionally a bench job | runs cross-checks B and C when it has a tree, and skips A and the bench with a note |
 | commands | commands of its own (`fetch-tools`, `diagram`) | — |
@@ -175,6 +175,11 @@ citation forms, how to run and type-check, its check-library conventions) or
 a **replacement** brief where the role is shaped differently, which must
 restate the same blindness (the `tla` target's model author, property
 writer and model adversary). Its README lists, per role, which it supplies.
+The briefs live in the `briefs/` directory beside the target's module: an
+addendum under the general brief's file name, a replacement under a name of
+its own whose opening paragraph says it **Replaces** the general brief(s),
+by file name in backticks. `workspace` reads them that way to put the
+role's briefs in its view.
 
 ## The interface
 

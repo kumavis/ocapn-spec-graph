@@ -5,7 +5,7 @@ import './host.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readLock } from '../../../workflow/tools/specgraph.ts';
-import { type Fixture, settled } from '../../ts/check/fixture.ts';
+import { type Fixture, otherWarnings, settled } from '../../ts/check/fixture.ts';
 import { makeTlaFixture, needsTlc } from './tla-fixture.ts';
 
 async function withTla(fn: (f: Fixture) => void | Promise<void>): Promise<void> {
@@ -28,7 +28,7 @@ test('tla lifecycle: lock, evidence outside the lock, hand edits, constraints sc
     let r = f.run('lock', 'chan');
     assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /^locked gen\/chan\/ \(5 files, 5 tests passed; full lock\)\n$/);
-    assert.equal(r.stderr, '', 'no warning about mutation or comparison evidence for a tla unit');
+    assert.equal(otherWarnings(r.stderr), '', 'no warning about mutation or comparison evidence for a tla unit');
     const lock = readLock(f.root, 'chan');
     assert.ok(lock !== null && lock !== 'invalid');
     assert.deepEqual(Object.keys(lock.files), ['Chan.tla', 'check/ChanProps.cfg', 'check/ChanProps.end.cfg', 'check/ChanProps.reorder.cfg', 'check/ChanProps.tla']);

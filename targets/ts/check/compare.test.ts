@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import test from 'node:test';
 import { canonical, caseOutcome, thrownOutcome } from '../compare-runner.ts';
 import { filesHash, loadSpec } from '../../../workflow/tools/specgraph.ts';
-import { ALPHA5_FILES, type Fixture, gitCommitAll, gitIn, makeFixture, runIn, settled, workDir } from './fixture.ts';
+import { ALPHA5_FILES, type Fixture, gitCommitAll, gitIn, makeFixture, otherWarnings, runIn, settled, workDir } from './fixture.ts';
 
 test('compare: canonical serialisation of every value kind', () => {
   assert.equal(canonical(1), 1);
@@ -334,7 +334,7 @@ test('compare: cases that differ between the generations are refused (cases() mu
 test('lock (full form) warns when the unit replaces a committed generation and has no current compare.json', async () => {
   await withRepo(async (f, work) => {
     // the generation as committed: nothing replaced, no warning
-    assert.doesNotMatch(f.run('lock', 'alpha').stderr, /compare/);
+    assert.doesNotMatch(otherWarnings(f.run('lock', 'alpha').stderr), /compare/);
     newGeneration(f);
     let r = f.run('lock', 'alpha');
     assert.equal(r.code, 0, r.stdout + r.stderr);
@@ -353,7 +353,7 @@ test('lock (full form) warns when the unit replaces a committed generation and h
     assert.equal(compareJson(f).verdict, 'clean');
     r = f.run('lock', '--regenerated', 'neg regenerated', 'alpha');
     assert.equal(r.code, 0, r.stdout + r.stderr);
-    assert.doesNotMatch(r.stderr, /compare/);
+    assert.doesNotMatch(otherWarnings(r.stderr), /compare/);
     // another implementation than the one compared: the warning returns
     f.edit('gen/alpha/add.ts', 'return a + b;', 'return b + a;');
     assert.match(f.run('lock', '--regenerated', 'add regenerated', 'alpha').stderr, /no compare\.json for the node and implementation as they stand/);
