@@ -124,3 +124,5 @@ Write upgrade note and test a migration	finished	234799	116	9.1
 Tool: init and doctor commands	finished	282077	102	17.0
 Tool: role workspaces and provenance	finished	318663	104	25.1
 Tool: review stamps for records, size warnings	finished	316504	105	15.8
+Rewrite handoff and session notes	finished	244803	67	8.1
+Blind check of the op:flush ordering finding (resumed to completion)	finished	411818	103	168.1

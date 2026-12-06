@@ -110,25 +110,38 @@ check` exits 1 while `ordering` is stale. No unit has `provenance.json`; the
 only mutation results are `gen/syrup/mutation.json` (9 mutants). Suites at the
 last merge (`9c8427f`): workflow 264, targets/ts 101, targets/tla 52, all pass.
 
-**Running as this is written [session]:** the blind model-checking agent,
-finishing its remaining runs on the op:flush ordering question. Its interim
-report is `ocapn/research/pr277-blind-check/REPORT.md`; the final one will
-replace it. Its `work/` directory is outside the repository, path not recorded
-here. Interim result, **unsettled**, none of it re-run by the coordinator:
-- Under PR #277's concurrent-shortening rule the end-to-end guarantee
-  (ORD-E2E-1) is violated on a three-link chain between two vats (`pp3`,
-  31-state trace), reproduced from the PR text without the session-1
-  prototype; established for its "wide" reading and forwarding policy `both`.
-- Separately ("D1"), read literally the PR puts no barrier on resolution to an
-  **object** on another peer, and the guarantee fails in most workloads.
-- Its candidate fix (delay answering the second flush until the Holder's
-  response) holds in all 13 workloads. It differs from the node's working
-  default (answer at once, drop the forwarding, pass the end of the chain);
-  the wait is the kind the PR's authors removed for fear of deadlock on
-  promise cycles [session]. Its run nearest the node's default
-  (`BypassRule=none`) stopped at 7M states without a violation.
-- Whether the violation needs vats that forward queued messages at once (the
-  precedent report's claim) is open: that `pp3` run under hold was not made.
+**The blind check of the op:flush ordering question finished on 2026-12-06.**
+Its final report, models and traces are `ocapn/research/pr277-blind-check/`
+(`README.md` there says what the agent was given and what the coordinator
+re-ran). Every result is for fixed workloads within TLC's bounds; the report
+marks each as run, partial or not run. Three rules were compared:
+- **PR #277 as written: the end-to-end guarantee (ORD-E2E-1) is violated.**
+  With the trigger widened to objects, the concurrent-shortening rule fails on
+  a three-link chain between two vats (`pp3`, 31-state trace) under every
+  reading the agent tried, and on a four-link chain (`pp4`, narrowed; 37
+  states; re-run by the coordinator). Reproduced from the PR text without the
+  session-1 prototype.
+- **Read literally ("D1"), the PR puts no barrier on resolution to an object
+  on another peer**, and the guarantee fails in 10 of 13 workloads. The node
+  already widens the trigger (decision `ordering-flush-trigger`, decided).
+- **The violation needs a vat that forwards queued messages at once.** When
+  every vat holds queued messages until the chain settles, the concurrent
+  case is not reached in `pp2` or `pp3` and the guarantee holds.
+- **The agent's own fix (delay answering the second flush until the Holder's
+  response) is refuted**: it holds in the 13 small workloads but is violated
+  on the narrowed `pp4` (32 states; re-run by the coordinator), and on a
+  promise cycle both vats wait for each other for ever (12-state trace).
+- **The node's working default ("C2" in the report: answer at once, queue
+  everything at the own new promise, pass the end of the chain) held in every
+  completed run**: safety and liveness in 13 workloads under three forwarding
+  policies (`pp3`: 9.8M states) and on the narrowed `pp4` (re-run by the
+  coordinator, 412,259 states under `forward`). The agent was given the rule
+  without its origin.
+- **Not established for the node's default:** liveness on a promise cycle
+  (the state space does not close: flushes keep being exchanged with fresh
+  promise pairs; no mutual wait seen in 2.7M states), `pp4` without the
+  narrowing, and the concurrent case with three or more vats. The base model
+  cannot represent a closed promise cycle (`End` has no visited set).
 
 ## 4. What happened, in order
 
@@ -172,14 +185,15 @@ implementation last.
 re-run typecheck and the three suites on the branch head, build the site, and
 follow `UPGRADING.md` section 5 once in a scratch project.
 
-**B. When the blind check finishes: verify, then the owner (STOP).** Read the
-final `REPORT.md`. On a quiet machine re-run the `pp3` counterexample under
-the PR's rule and the same workload under the candidate fix (its section 9;
-they need its `work/` directory). Put `ordering-flush-concurrent-shortening`
-to the owner with three options side by side: the PR verbatim (violated), the
-node's default (not refuted, not established), the delay (holds in the
-workloads; deadlock on cycles unexamined). Raise D1 too; it bears on
-`e2e-reference-fifo`. No upstream report until the owner has seen this.
+**B. The concurrent-shortening decision (STOP for the owner).** The blind
+check is done (section 3). Put `ordering-flush-concurrent-shortening` to the
+owner: the PR verbatim (violated, found twice independently), the delay
+(refuted), the node's default (held in every completed run; cycle liveness
+open). If the owner takes the node's default, the decision becomes `decided`,
+its "Model-checking results" passage and hole `ordering-0025` cite
+`ocapn/research/pr277-blind-check/` in place of the unsaved prototype, and
+`ordering` is regenerated (step D). No upstream report until the owner says
+so.
 
 **C. Decision-record proposals (STOP for the owner).** The rewrite agents'
 proposals [session] were not applied and are not in the repository: about ten
@@ -308,10 +322,9 @@ the coordinator's mistakes. It was to follow "op:flush lands all the way
 through"; confirm that, the audience and the length before drafting.
 
 - Material: `blog/notes.md` (append only; a section per session) and
-  `blog/agent-usage.tsv` (86 session-1 rows, about 19.9M tokens; 39 session-2
-  rows, about 11.0M by plain sum, about 10.1M counting the two cumulative rows
-  of resumed agents once). Append new rows; the blind check's resumed run is
-  not in yet. Figures are harness-reported, not billed; coordinator usage is
+  `blog/agent-usage.tsv` (86 session-1 rows, about 19.9M tokens; 41 session-2
+  rows, about 11.7M by plain sum; three rows are cumulative figures of resumed
+  agents, so the sum counts some work twice). Append new rows. Figures are harness-reported, not billed; coordinator usage is
   unmeasured.
 - Positioning: the report's last section, summarized in `blog/notes.md`
   (session 2). It advises publishing after the first project is green.
@@ -320,8 +333,8 @@ through"; confirm that, the audience and the length before drafting.
 
 ## 9. What the next agent should watch for
 
-- **The blind check's final report**: keep its own labels (established,
-  provisional); a queued run is not a result.
+- **The blind check's report**: keep its own labels (run, partial, not
+  run); a queued run is not a result.
 - **Flush on**: deadlock needs a promise cycle, which no workload has;
   require the witnesses (a flush happens, a message queues during it, the
   concurrent case is reached); a result under only one of hold and
