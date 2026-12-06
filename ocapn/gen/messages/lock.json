@@ -74,9 +74,11 @@
   "files": {
     "check/adv-MSG-FRAME-4-no-limit-size.test.ts": "1ecfaabe6e91341f4f4d3c30594a9872a1ef51eaadacc9280f67d9cf435ffbf0",
     "check/adv-MSG-FRAME-5-MSG-FRAME-9-queued-chunk-snapshot.test.ts": "0b5234affff44a174048605d2b9b37a4319ca80036b9d2c660bd7f1f1177d7e5",
+    "check/adv-MSG-FRAME-7-MSG-FRAME-9-onop-throw-backlog-linear.test.ts": "130adfd9414f0c6b9ddd8f9a223b0e0d6268bad1d916a977600f75cfbf3d18f7",
     "check/adv-MSG-FRAME-7-MSG-RES-1-large-frame-byte-per-push.test.ts": "5751901d1f076a478331a9dd7a1cf19cad57c770e3c983407c5aa6801adeea56",
     "check/adv-MSG-FRAME-7-buffers-freed.test.ts": "6dd53a4b0e42bde569d0a8592aaa491760d8d0acb64458aacf1e921a2a9488df",
     "check/adv-MSG-FRAME-7-onop-throw-memory.test.ts": "a7f7dac3fc351e2de56d33fed2cc51608fb38e75842d032c2d2e1beb22961f9f",
+    "check/adv-MSG-REC-1-MSG-REC-2-MSG-WALK-3-bytes32-too-short.test.ts": "bf4643ae6986b7e1ae0aa731ba5e0cdc64242f00339fb1a991bc1a8b17bb7e26",
     "check/adv-MSG-REC-1-MSG-REC-2-bytes32-too-long.test.ts": "76bdce1252600507a22717aeb42f39e8d6017db9b72cd38dd4b685569399aaae",
     "check/adv-MSG-SIG-3-validate-before-key-check.test.ts": "61e5bcc85fec24f56711192e0b1420ba181e68ce1b060c5b99edb5717e994580",
     "check/codec.test.ts": "ca8625eb39d109ceb1440029bc9edb7a586c1df9e2c7b1b679c4077408e74fa2",
@@ -108,5 +110,6 @@
   "generation": {
     "patches": 0,
     "changed": []
-  }
+  },
+  "regenerated": "check files added by the adversarial round on the full mutation run of 2026-12-06: adv-MSG-REC-1-MSG-REC-2-MSG-WALK-3-bytes32-too-short.test.ts (hole messages-0014) and adv-MSG-FRAME-7-MSG-FRAME-9-onop-throw-backlog-linear.test.ts (hole messages-0015); no implementation file changed"
 }

@@ -4,7 +4,7 @@ kind: hole
 about: [MSG-FRAME-7, MSG-FRAME-9, NQ-1]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/messages/mutation-2026-12-06/kill-MSG-FRAME-7-MSG-FRAME-9-onop-throw-backlog-linear.test.ts]
 ---
@@ -32,5 +32,8 @@ adversary: 36 to 77 on the four mutants, 8 to 9 on the locked unit.
 
 ## Resolution
 
-Port the killing test into `gen/messages/check/` as an `adv-` check, and
-promote it into the node as a stated property at the node's next revision.
+Resolved (2026-12-06): the killing test is ported without a change to its
+assertions as `gen/messages/check/adv-MSG-FRAME-7-MSG-FRAME-9-onop-throw-backlog-linear.test.ts`,
+test "MSG-FRAME-6, MSG-FRAME-7, MSG-FRAME-9, NQ-1: onOp throwing on every call, then one-byte pushes: push time linear in |S|", and locked with the unit (464 tests pass). It is an `adv-` check,
+written by an agent that saw the code: it is to be promoted into the node as
+a stated property at the node's next revision.

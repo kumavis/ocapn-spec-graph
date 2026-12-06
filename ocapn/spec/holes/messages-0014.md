@@ -4,7 +4,7 @@ kind: hole
 about: [MSG-REC-1, MSG-REC-2]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 blocks: false
 evidence: [spec/holes/evidence/messages/mutation-2026-12-06/kill-MSG-REC-1-MSG-REC-2-bytes32-too-short.test.ts]
 ---
@@ -29,5 +29,8 @@ mutants and passes on the locked unit.
 
 ## Resolution
 
-Port the killing test into `gen/messages/check/` as an `adv-` check, and
-promote it into the node as vectors at the node's next revision.
+Resolved (2026-12-06): the killing test is ported without a change to its
+assertions as `gen/messages/check/adv-MSG-REC-1-MSG-REC-2-MSG-WALK-3-bytes32-too-short.test.ts`,
+test "MSG-REC-1, MSG-REC-2, MSG-WALK-3: 31-byte bytes(32) fields of handoff-give / handoff-receive are BAD_LENGTH on decode", and locked with the unit (464 tests pass). It is an `adv-` check,
+written by an agent that saw the code: it is to be promoted into the node as
+vectors at the node's next revision.
