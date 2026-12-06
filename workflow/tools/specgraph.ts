@@ -52,6 +52,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CheckResult, TargetCommand, UnitView } from './target-api.ts';
 import { type ProjectTargets, type Target, evidenceDirsOf, loadProjectTargets, targetNamed, targetOf } from './targets.ts';
+import { blindSplit, blindSplitReport, workspaceCommand } from './workspace.ts';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -1299,8 +1300,8 @@ export function unitDirOf(root: string, id: string): string {
 /** Evidence written by `mutate` and `compare` into gen/<id>/: records, like lock.json and redfirst.json. */
 export const EVIDENCE_FILES = ['mutation.json', 'compare.json'];
 
-/** Files of gen/<id>/ that are records written by the tool, not code: never hashed into a lock. */
-export const UNIT_RECORDS = ['lock.json', 'redfirst.json', 'recheck.json', ...EVIDENCE_FILES];
+/** Files of gen/<id>/ that are records written by the tool, not code: never hashed into a lock (provenance.json: written by collect, tools/workspace.ts). */
+export const UNIT_RECORDS = ['lock.json', 'redfirst.json', 'recheck.json', 'provenance.json', ...EVIDENCE_FILES];
 
 /** A unit-relative path that is a record or evidence written by the tool (a target's evidence directory), not code: never hashed into a lock. */
 export const isUnitRecord = (root: string, rel: string): boolean => UNIT_RECORDS.includes(rel) || evidenceDirsOf(root).some((d) => rel.startsWith(`${d}/`));
@@ -2772,7 +2773,11 @@ const CORE_USAGE = `usage: specgraph [--root <dir>] [--json] <command>
   holes [--owner] [--all]     open holes by class (--all: resolved too; --owner: what needs the owner)
   upstream-hash <repo>:<path> <a>-<b>
                               sha256 of lines a..b of .upstream/<repo>/<path>, for spec/upstream/ records
-  fetch-upstream [name...]    clone each source of spec/sources.json at its pinned commit into .upstream/<name>/`;
+  fetch-upstream [name...]    clone each source of spec/sources.json at its pinned commit into .upstream/<name>/
+  workspace <role> <unit> --out <dir> [--holes <id,...>]
+                              write into <dir> (outside the project) exactly what the role may read for the unit
+  collect <role> <unit> --from <dir> [--model <id>] [--brief <file>]
+                              copy back from a workspace only what the role writes; record it in gen/<unit>/provenance.json`;
 
 /** The usage text: the core's commands, then the targets'. */
 const usage = (list: readonly Target[]): string => {
@@ -2794,7 +2799,7 @@ function targetCommand(name: string, list: readonly Target[]): TargetCommand | n
 }
 
 /** Options that take a value (`--name <value>` or `--name=<value>`). */
-const VALUE_OPTIONS = ['--accept-errored', '--out', '--uncaptured', '--regenerated'];
+const VALUE_OPTIONS = ['--accept-errored', '--out', '--uncaptured', '--regenerated', '--from', '--model', '--brief', '--holes'];
 
 /** Flags a command accepts (besides the global --root / --json). */
 const COMMAND_FLAGS: Record<string, string[]> = {
@@ -2803,6 +2808,8 @@ const COMMAND_FLAGS: Record<string, string[]> = {
   lock: ['--selective', '--clarification', '--regenerated'],
   redfirst: ['--accept-errored', '--uncaptured'],
   holes: ['--owner', '--all'],
+  workspace: ['--out', '--holes'],
+  collect: ['--from', '--model', '--brief'],
 };
 
 /** The flags a command takes: the core's, or those of a target's command. */
@@ -2996,7 +3003,7 @@ export async function runAsync(argv: string[], cwd: string = process.cwd(), opts
 }
 
 /** Commands that read or run units: they need the project's targets. */
-const NEEDS_TARGETS = ['check', 'lock', 'plan', 'redfirst', 'recheck', 'trace', 'impact', 'mutate', 'compare'];
+const NEEDS_TARGETS = ['check', 'lock', 'plan', 'redfirst', 'recheck', 'trace', 'impact', 'mutate', 'compare', 'workspace', 'collect'];
 
 /** The refusal of a command that needs targets, in a project whose config names none: the graph errors, then why. */
 function refuseNoTargets(cmd: string, spec: Spec): RunResult {
@@ -3046,6 +3053,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   const spec = loadSpec(root);
   if (spec.targetList.length === 0 && NEEDS_TARGETS.includes(cmd)) return refuseNoTargets(cmd, spec);
 
+  if (cmd === 'workspace' || cmd === 'collect') return workspaceCommand(cmd, spec, args, options, { json, cwd });
+
   if (cmd === 'status') {
     if (args.length > 0) return { code: 2, stdout: '', stderr: usage(project) + '\n' };
     const ids = [...spec.nodes.keys()].sort(cmp);
@@ -3060,7 +3069,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
           const n = spec.nodes.get(s.id);
           // Each target may add fields of its own, after `target`.
           const fields = n === undefined ? {} : Object.assign({}, ...spec.targetList.map((t) => t.statusFields?.(n, spec) ?? {}));
-          return { ...s, world: n?.world ?? 'closed', target: n?.target ?? spec.defaultTarget, ...fields, depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0, requirementIds: n?.requirements.map((r) => r.id) ?? [] };
+          return { ...s, world: n?.world ?? 'closed', target: n?.target ?? spec.defaultTarget, ...fields, depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0, requirementIds: n?.requirements.map((r) => r.id) ?? [], blindSplit: fs.existsSync(unitDirOf(root, s.id)) ? blindSplit(root, s.id) : null };
         }),
         constraints: [...spec.constraints.values()].map((c) => ({ id: c.id, scope: c.scope, targets: c.targets, hash: c.hash, requirements: c.requirements.map((r) => r.id) })),
         order: spec.order,
@@ -3338,6 +3347,10 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     if (selective && changes !== null && changes.ids.length > 0 && changes.fraction >= spec.selective.warnChanged) {
       out.push(`warning: ${id}: ${changedFraction(changes)} (warn at ${pct(spec.selective.warnChanged)}, refused above ${pct(spec.selective.maxChanged)}); regenerate it fully`);
     }
+    // Who wrote the files, from which view (gen/<id>/provenance.json): reported, never refused.
+    const split = blindSplitReport(root, id);
+    if (split.line !== null) out.push(split.line);
+    for (const w of split.warnings) err.push(`warning: ${w}`);
     // Evidence of the mutation run and of the comparison with the previous generation: warned, never refused.
     if (ownTarget(spec, id).mutation !== undefined) for (const w of evidenceWarnings(spec, id, !selective && !clarification)) err.push(`warning: ${w}`);
     out.push(...dependantsToRecheck(spec, id));

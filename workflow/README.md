@@ -77,6 +77,8 @@ gen/<id>/redfirst.json  written by the tool during a selective change: the red-f
 gen/<id>/recheck.json   written by a failing recheck: the evidence for a patch with the node unchanged
 gen/<id>/mutation.json  written by the tool: the outcomes of mutation testing and the survivors' classes
 gen/<id>/compare.json   written by the tool: the comparison with the previous generation
+gen/<id>/provenance.json
+                        written by collect: who produced each file of the unit, from which workspace
 .upstream/<name>/       not committed: clones of the pinned sources, written by
                         fetch-upstream, so the tool can verify upstream hashes
 ```
@@ -156,6 +158,32 @@ The blindness rules are the point of the roles: implementer and check writer
 each see only the spec, so a disagreement between them exposes a spec
 ambiguity instead of a shared assumption; no agent reads another agent's
 scratch directory.
+
+The tool makes the views and records the split. `workspace <role> <unit>
+--out <dir>` writes, outside the project, a directory holding exactly what
+the role may read for the unit, laid out like the project so the tool runs
+in it; the role's agent is pointed at that directory and nowhere else.
+`collect <role> <unit> --from <dir>` copies back only what the role writes
+(the implementation, or `check/`), refuses any other change made in the
+workspace, and records in `gen/<id>/provenance.json` who produced each file
+from which view. `lock` and `status --json` report whether every file of
+the unit is covered by that record, from a view that held none of the other
+side's files ("Generated unit layout"). The views, per role:
+
+| Role (brief) | The view holds | It lacks |
+|---|---|---|
+| implementer (`implementer.md`) | the node; each dependency's node cut to its frontmatter, title and `## Contract`, for its dependencies transitively; the constraints in scope for the unit; the decision and upstream records the node links to (their `affects` names the node or one of its requirements, or the node names them in backticks), under `context/`; the implementation files of its dependencies, transitively (present so that the unit compiles and runs against them; the brief still has the role use them through their contracts only); the method, the general brief and the target's addendum or replacement, and the target's README, under `context/`; what the target's tree lays out besides `gen/` | the unit's existing implementation and its checks, every record of the unit, the dependencies' checks, records and requirements, holes, git history |
+| selective implementer (`selective-code.md`) | as the implementer, and the unit's implementation files, and `context/failures.json`: the names and cited IDs of the failing checks of `redfirst.json` (or `recheck.json`) | the unit's checks and `redfirst.json` |
+| check writer (`check-writer.md`), selective check writer (`selective-checks.md`) | as the implementer, and the unit's `check/` | the unit's implementation (an empty slot: the checks are run against it once both are collected) |
+| porter of adversary checks (`port-tests.md`) | as the check writer, without the decision and upstream records, and with the unit's hole evidence directory under `context/` | the unit's implementation |
+| adversaries (`adversary-code.md`, `adversary-checks.md`) | the whole `spec/`, and everything under `gen/` of the unit and its dependencies, records included | git history, other agents' scratch directories |
+| adjudication reviewer (`adjudication-review.md`) | the node, its dependencies' contracts, the constraints in scope, the decision records the node links to, the hole records that touch the unit (or those `--holes` names) with their evidence, and `gen/<id>/mutation.json` | the rest of `gen/`, the coordinator's messages, other hole records |
+
+Where a target replaces a brief, its replacement takes the general brief's
+place in the view (a target brief whose opening paragraph says it
+**Replaces** the general brief's file); an addendum joins it. Which files
+are implementation and which are checks is the protocol's rule (`check/`,
+and the rest outside the records); the views name no target.
 
 The lock is mechanical: the tool decides whether a unit may be locked, so it
 does not matter who runs it. Independence is required of **adjudication**
@@ -853,6 +881,7 @@ gen/<id>/redfirst.json    written by redfirst: evidence for the next selective o
 gen/<id>/recheck.json     written by a failing recheck: evidence for a selective lock with the node unchanged
 gen/<id>/mutation.json    written by mutate: mutant outcomes and the survivors' classes
 gen/<id>/compare.json     written by compare: the comparison with the previous generation
+gen/<id>/provenance.json  written by collect: for each file, the role, model and view that produced it
 gen/<id>/<evidence dir>/  written by the tool for a target that keeps evidence of its runs
 ```
 
@@ -952,6 +981,33 @@ b, c               { expected, findings }: failing checks { name, file, ids } of
 bench              [ { name, sizes, oldCpuUs, newCpuUs, ratio, slowdown } ]
 verdict            clean | differences to rule on
 ```
+
+`provenance.json` records who produced the unit's files (`collect`):
+
+```
+files    { "<unit-relative path>": { sha256, role, model, brief, view, at } }: for each file a
+         collect copied in, its hash then, the role that produced it, the model identifier given
+         (--model; null if none), the sha256 of the brief given (--brief; null if none), the
+         view hash of the workspace it came from, and the time of the collect
+views    { "<view hash>": { role, unit, created, files } }: each view an entry names: the role
+         and unit it was made for, when, and the files it held when it was made
+         ({ "<workspace-relative path>": sha256 }; a symbolic link by its target); the view
+         hash is the sha256 of the sorted lines `<path> NUL <sha256>`
+```
+
+A collect replaces the entries of the files it produced (added or changed in
+the workspace) and drops those of files it removed; a file it carried over
+unchanged keeps its entry; the entries of the other role's files stay. The
+blind split is **recorded** when every implementation and check file of the
+unit has an entry with its current hash, of a role that writes it, whose view
+is present and matches its hash, and whose view held no check file of the
+unit (for an implementing role) or no implementation file of it (for a
+check-writing role). Otherwise `lock` warns, naming the files without
+provenance, the files changed since they were collected, and the views that
+were not blind; it never refuses: a unit generated without workspaces locks
+as before. `status --json` gives the same as `blindSplit` on each node
+(`recorded`, `implFiles`, `checkFiles`, `missing`, `changed`, `unproven`,
+`notBlind`, `invalid`; null for a unit with no `gen/<id>/`).
 
 These files, and a target's evidence directories, are evidence, not code:
 like `lock.json` they are excluded from the lock's file hashes and from
@@ -1222,6 +1278,8 @@ node <workflow>/tools/specgraph.ts --root <project> [--json] <command>
 | `impact <id...>` | blast radius of a decision, upstream record, hole, requirement or node id: requirements, checks and code files |
 | `holes [--owner] [--all]` | open holes by class, with applied and pending units (`--all`: resolved too; `--owner`: what needs the owner) |
 | `fetch-upstream [name...]` | clone the sources in `spec/sources.json` at their pinned commits into `.upstream/<name>/` |
+| `workspace <role> <unit> --out <dir> [--holes <id,...>]` | write into `<dir>` (new or empty, outside the project) exactly what `<role>` may read for the unit ("Roles": `implementer`, `selective-code`, `check-writer`, `selective-checks`, `port-tests`, `adversary-code`, `adversary-checks`, `adjudication-review`), as plain files laid out like the project, with what the unit's target lays out to run its checks (its tree), and the manifest `specgraph-workspace.json` (the files it holds, with their hashes, and the view hash); lists the files. `--holes`: the hole records an adjudication reviewer reads (default: every hole touching the unit) |
+| `collect <role> <unit> --from <dir> [--model <id>] [--brief <file>]` | for a role that writes (implementing or check-writing): refuse, listing them, if files changed in the workspace other than the role's own (`gen/<unit>/` outside `check/`, or `check/`) and the tool's records there; otherwise make the unit's files of that side what the workspace holds (removing those it lacks) and record each file produced in `gen/<unit>/provenance.json` ("Generated unit layout") |
 | `upstream-hash <name>:<path> <a>-<b>` | sha256 of lines a..b of `.upstream/<name>/<path>`, for upstream records |
 
 A target may add commands; each target's README lists its own (the `tla`
@@ -1310,7 +1368,7 @@ what it enforces besides):
   the dependants listed, and their checks run, transitively, after every lock;
 - **hand-edit detection** against `lock.json`, with the records
   (`lock.json`, `redfirst.json`, `recheck.json`, `mutation.json`,
-  `compare.json`) and the targets' evidence directories outside it: `check`
+  `compare.json`, `provenance.json`) and the targets' evidence directories outside it: `check`
   fails (HAND-EDIT) and `status` shows `drift`; and no symlink under a unit;
 - **mutation testing**, for a target with mutation, as far as it is
   mechanical ("Mutation testing": mutants, extras, sample, copies, baseline,
@@ -1320,6 +1378,12 @@ what it enforces besides):
   generations": the old generation from git, the three cross-checks, the
   bench note, the verdict); and the full `lock`'s warning when a committed
   generation is replaced without a clean comparison;
+- **blind views, and their record**, for roles run through `workspace` and
+  `collect`: each view holds only what its role may read ("Roles"); a
+  collect takes back only the role's own side and refuses any other change;
+  `provenance.json` records, for each file, the role, model, brief hash and
+  the files its view held; `lock` and `status --json` report whether the
+  split is recorded (a warning, never a refusal);
 - **impact, trace, plan and hole queries**, and **fetch-upstream**;
 - **process hygiene**: every check run, mutant and comparison runs in a
   process group of its own, which is killed when the run ends or times out,
@@ -1356,10 +1420,15 @@ What is convention, carried by the briefs and the coordinator, not enforced:
   except for the changed lines of a selective patch, does not refuse;
 - the adversarial loop, and the rule that a unit is locked only after a
   round that finds nothing;
-- the blindness between roles (implementer never reads checks, check writer
-  never reads implementation, adversaries write nothing in the project but
+- the blindness between roles beyond what a workspace holds: the tool shows
+  what each view contained and who produced each file from which view, not
+  what an agent read outside its workspace (the project, the git history, the
+  workflow directory, another workspace), nor that a recorded model or brief
+  is the one actually used; and for roles not run through workspaces, all of
+  it (implementer never reads checks, check writer never reads
+  implementation, adversaries write nothing in the project but
   `mutation.json` through `mutate`, the adjudication reviewer sees no
-  coordinator messages), and the same blindness in a target's replacement
+  coordinator messages), with the same blindness in a target's replacement
   briefs;
 - that every ruling is recorded as a hole, and the adjudication review;
 - the promotion of `adv-` checks;

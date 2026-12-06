@@ -320,12 +320,12 @@ shapes a role differently replaces the general brief with its own; its
 | Step | Who (brief) | Then run | Done when |
 |---|---|---|---|
 | 1. Spec | `spec-author.md` | `npm run spec -- status` | no errors; the unit is `missing` (`no gen/<id>/`); commit |
-| 2. Code and checks, in parallel, blind | `implementer.md`, `check-writer.md` | `npm run spec -- check <id>` | `check: 1 unit(s), 0 failed`; every disagreement ruled from the spec and recorded as a hole; commit |
+| 2. Code and checks, in parallel, blind | `implementer.md`, `check-writer.md`, each in its own workspace: `npm run spec -- workspace <role> <id> --out <dir>` (outside the repository), the brief's `<project-root>` filled with `<dir>` | `npm run spec -- collect <role> <id> --from <dir> --model <model> --brief <brief file>` for each, then `npm run spec -- check <id>` | each collect lists only its side's files; `check: 1 unit(s), 0 failed`; every disagreement ruled from the spec and recorded as a hole; commit |
 | 3. Attack | `adversary-code.md`; `adversary-checks.md`, which runs `npm run spec -- mutate <id>` | | each reviewer reports with evidence |
 | 4. Findings | you; `port-tests.md` for accepted checks | `npm run spec -- mutate <id>` again | `verdict: no unclassified survivor and no gap`; commit |
 | 5. Repeat 3–4 with fresh reviewers | | | a round finds nothing |
 | 6. Adjudication | `adjudication-review.md`, given only the hole ids | | each disagreement settled with the owner |
-| 7. Lock | you | `npm run spec -- lock <id>` | `locked gen/<id>/ (… full lock)` with no warning; `status` shows `fresh`; commit |
+| 7. Lock | you | `npm run spec -- lock <id>` | `locked gen/<id>/ (… full lock)` and `blind split: recorded`, with no warning; `status` shows `fresh`; commit |
 
 `mutate` runs only for a target that supports mutation testing; for one that
 does not, it refuses (exit 2), steps 3 and 4 rest on the reviewers'
@@ -586,8 +586,14 @@ designed, with files handed over between them.
 - There is no `init` or import command. Sections 4 and 7 are manual.
 - **Shape.** One repository, one spec root, one owner who rules, and a
   coordinator that can start fresh agents from a brief and hand them files.
-  Blindness between agents is by instruction only (section 9 covers working
-  without agents).
+  Blindness between the agents that write a unit is by construction only as
+  far as their workspaces go: `workspace` gives each a directory holding only
+  what it may read, `collect` takes back only its side, and
+  `gen/<id>/provenance.json` records what each view held and who produced
+  each file. Nothing stops an agent reading outside its workspace (the
+  repository, its history, another workspace) when its tools can reach them,
+  and the model and brief recorded are what the coordinator said. Section 9
+  covers working without agents.
 - **Where units stop.** In a service, a command-line tool or a data
   pipeline, the units are the logic; the entry point (`main`, the script
   that starts the program, the server and its routes), configuration loading
@@ -597,9 +603,11 @@ designed, with files handed over between them.
 - `mutate` runs several copies of a unit's checks at once: checks that use
   fixed file paths or ports collide, so give each run its own temporary
   directory and port.
-- Blindness, the choice of tier, the adversarial loop, survivor
-  classification and decision statuses are convention, not mechanism
-  (README, "Status", lists what is enforced and what is not).
+- Blindness outside the workspaces, the choice of tier, the adversarial
+  loop, survivor classification and decision statuses are convention, not
+  mechanism (README, "Status", lists what is enforced and what is not). The
+  lock reports a blind split it cannot see recorded, but does not refuse it,
+  so a project generated before workspaces existed locks unchanged.
 - The thresholds (`warnPatches` 3, `maxPatches` 5, `warnChanged` 25%,
   `maxChanged` 40%) are guesses, not measurements.
 - **`fresh` is not proof.** Gaps in the tool's gates at this version; the

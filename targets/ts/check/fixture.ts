@@ -94,6 +94,13 @@ export function makeFixture(files: Record<string, string> = {}, opts: { bare?: b
   return f;
 }
 
+/**
+ * A lock's stderr without its blind-split warnings (workflow/tools/workspace.ts): a fixture unit
+ * is written straight into gen/, not through workspace and collect, so every lock warns that it
+ * has no provenance; tests of the other warnings compare the rest.
+ */
+export const otherWarnings = (stderr: string): string => stderr.replace(/^warning: blind split[^\n]*\n/gm, '');
+
 export const ALPHA5_FILES: Record<string, string> = {
   'spec/nodes/alpha.md': ALPHA5_MD,
   'gen/alpha/index.ts': `export { add } from './add.ts';

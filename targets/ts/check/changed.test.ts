@@ -7,7 +7,7 @@ import test from 'node:test';
 import { changedLines, changedMutants, mutantSpan, parseDiffLines, type Mutant } from '../../../workflow/tools/mutate.ts';
 import { implSources, unitMutants } from '../mutants.ts';
 import { readLock } from '../../../workflow/tools/specgraph.ts';
-import { ALPHA5_FILES, type Fixture, gitCommitAll, gitIn, makeFixture, mutateChanged, runIn, settled } from './fixture.ts';
+import { ALPHA5_FILES, type Fixture, gitCommitAll, gitIn, makeFixture, mutateChanged, otherWarnings, runIn, settled } from './fixture.ts';
 
 // ---------------------------------------------------------------------------
 // Changed lines
@@ -250,7 +250,7 @@ test('selective path end to end: plan, checks, redfirst, code, mutate --changed,
     }
     assert.equal(lines[surv.length + 1], 'locked gen/alpha/ (7 files, 6 tests passed; selective patch 1 since the last full lock)');
     assert.ok(lines.includes('  removed gen/alpha/redfirst.json'));
-    assert.equal(r.stderr, '', 'no evidence warning: mutation.json is current, every survivor classified');
+    assert.equal(otherWarnings(r.stderr), '', 'no evidence warning: mutation.json is current, every survivor classified');
     // the records: redfirst.json gone, mutation.json kept; nothing reads as a hand edit
     assert.equal(f.exists('gen/alpha/redfirst.json'), false);
     assert.equal(f.exists('gen/alpha/mutation.json'), true);
@@ -386,7 +386,7 @@ test('lock --selective: all changed-line mutants killed is one line; other lock 
     assert.equal(f.run('redfirst', 'alpha').code, 0);
     const cl = f.run('lock', '--clarification', 'alpha');
     assert.equal(cl.code, 0, cl.stdout + cl.stderr);
-    assert.equal(cl.stderr, 'warning: no gen/alpha/mutation.json: the checks have not been mutation-tested (mutate alpha)\n');
+    assert.equal(otherWarnings(cl.stderr), 'warning: no gen/alpha/mutation.json: the checks have not been mutation-tested (mutate alpha)\n');
   } finally {
     f.cleanup();
   }

@@ -26,6 +26,42 @@ of every target the project uses, its coordinator addendum first: it says
 which steps below differ for that target's units. The steps below name the
 general briefs; for a unit whose target replaces one, spawn the replacement.
 
+## Workspaces for the blind roles
+
+Spawn every role that writes part of a unit (`implementer.md`,
+`check-writer.md`, `selective-code.md`, `selective-checks.md`,
+`port-tests.md`, or a target's replacement of one) in a workspace, and the
+reviewers too when you can:
+
+1. `specgraph workspace <role> <unit> --out <dir>`, with `<dir>` a new
+   directory outside the project (and outside any other agent's scratch
+   directory). It holds exactly what the role may read for the unit
+   (`../README.md`, "Roles"), with the briefs under `context/`. Fill the
+   brief's `<project-root>` with `<dir>`, never with the project, and give
+   the agent no other path but `<workflow>` and its `<scratch-dir>`. Hand
+   over nothing else; what a brief says you hand over (failing check names,
+   old requirement text, test files to port) goes in the brief, or is in
+   the view already (`context/failures.json`, the unit's hole evidence).
+2. When the agent reports, `specgraph collect <role> <unit> --from <dir>
+   --model <model id> --brief <the filled-in brief, saved as a file>`. It
+   takes back only the role's side of the unit and refuses if the agent
+   changed anything else in the workspace; then nothing is collected: find
+   out why before you collect again from a fresh workspace.
+3. The two sides meet only in the project: the check writer's workspace has
+   an empty implementation slot, so it cannot run its checks against the
+   code or wrap the code with faults. Once both are collected you run the
+   unit's checks, and hand the check writer the failing check names with
+   expected and actual output (in a fresh `check-writer` workspace, which
+   holds its checks, if it must change them); the suite's power is measured
+   by `mutate` in step 3.
+
+`lock` then reports `blind split: recorded`, or warns which files have no
+provenance, changed since they were collected, or came from a view that held
+the other side's files. Take a warning as a step done outside the workspaces;
+the lock does not refuse it. The record shows what each workspace held, not
+what an agent read outside it: keep the agents' tools pointed at their
+workspaces.
+
 ## Full generation of a unit
 
 This is also the third tier of a change (full regeneration, below).
@@ -38,7 +74,8 @@ This is also the third tier of a change (full regeneration, below).
 2. **Implementation and checks.** Remove the old `gen/<unit>/` entirely
    (code, checks and lock) — only once every `adv-` test in it is promoted;
    keep any that is not. Spawn `implementer.md` and `check-writer.md` in
-   parallel, blind to each other. When both report, run the unit's check
+   parallel, blind to each other, each in its workspace ("Workspaces", above).
+   When both report, collect both and run the unit's check
    yourself. Adjudicate every disagreement from the spec: a code fault →
    regenerate the code; a misread → the check writer's test is wrong; an
    ambiguity → fix the node (spec reviser) and regenerate what it touched.
