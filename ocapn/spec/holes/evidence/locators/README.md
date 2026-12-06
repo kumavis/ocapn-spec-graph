@@ -1,4 +1,3 @@
-
 # Evidence from the full mutation run of 2026-12-06
 
 `mutation-2026-12-06/` holds the killing test the check adversary wrote for
