@@ -93,7 +93,7 @@ function setPatches(f: Fixture, id: string, n: number | undefined): void {
 
 const betaStatus = (f: Fixture) => JSON.parse(f.run('status', '--json').stdout).nodes.find((n: { id: string }) => n.id === 'beta');
 
-test('selective: a full lock writes patches 0, --selective increments, a full lock resets', async () => {
+test('selective: a full lock writes patches 0, --selective increments, a full lock of regenerated code resets', async () => {
   await withFixture(async (f) => {
     assert.equal(f.run('lock', 'alpha').code, 0);
     let r = f.run('lock', 'beta');
@@ -109,7 +109,11 @@ test('selective: a full lock writes patches 0, --selective increments, a full lo
     assert.equal(s.patches, 1);
     assert.equal(s.status, 'fresh');
     assert.match(f.run('status').stdout, /beta\s+fresh\s+1 selective patch since full lock/);
+    // a full lock that changes no implementation file keeps the count
     assert.equal(f.run('lock', 'beta').code, 0);
+    assert.equal(patchesOf(f, 'beta'), 1);
+    f.edit('gen/beta/main.txt', 'double returns add(x, x)', 'double returns add(x, x), always');
+    assert.equal(f.run('lock', '--regenerated', 'regenerated fully', 'beta').code, 0);
     assert.equal(patchesOf(f, 'beta'), 0);
     assert.doesNotMatch(f.run('status').stdout, /selective patch/);
     s = betaStatus(f);
@@ -184,8 +188,11 @@ test('selective: --selective refuses without a previous lock, and above maxPatch
     assert.equal(r.code, 1);
     assert.match(r.stderr, /refusing to lock beta --selective: it would be selective patch 6 since the last full lock \(maxPatches 5\); regenerate the unit fully and lock it with: lock beta/);
     assert.equal(f.read('gen/beta/lock.json'), before);
-    // the full lock is always allowed and resets
+    // the full lock is always allowed; it resets once the code is regenerated
     assert.equal(f.run('lock', 'beta').code, 0);
+    assert.equal(patchesOf(f, 'beta'), 5);
+    f.edit('gen/beta/main.txt', 'double returns add(x, x)', 'double returns add(x, x), always');
+    assert.equal(f.run('lock', '--regenerated', 'regenerated fully', 'beta').code, 0);
     assert.equal(patchesOf(f, 'beta'), 0);
     assert.equal(f.run('lock', '--frobnicate', 'beta').code, 2);
   });

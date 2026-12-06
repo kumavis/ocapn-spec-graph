@@ -106,7 +106,7 @@ This is also the third tier of a change (full regeneration, below).
    the unit's hole records that carry a ruling or dismissal, and nothing else
    from you. Settle each disagreement it reports with the owner, and record
    the outcome in the hole; a reversed ruling reopens the work it dismissed.
-7. **Lock.** `lock <unit>` (a full lock: the patch counter returns to 0).
+7. **Lock.** `lock <unit>` (a full lock: the patch counter returns to 0, unless the node is unchanged and no implementation file changed since the previous lock, when it is kept).
    Read its warnings: no `mutation.json`, a stale one, unclassified or `gap`
    survivors, or a replaced generation with no comparison mean a step was
    skipped; go back to it rather than committing the lock (a full lock only
@@ -247,7 +247,8 @@ implementation file changed, or without a not-captured `redfirst.json` for
 the node and the check files as they now stand. When
 either refuses for a threshold, take a blind reimplementation; for the
 contract, a full regeneration. A full lock resets the patch counter and the
-changed set; use it only after a blind reimplementation or a full
+changed set (it keeps them when the node is unchanged and no implementation
+file changed); use it only after a blind reimplementation or a full
 regeneration.
 
 ### Blind reimplementation

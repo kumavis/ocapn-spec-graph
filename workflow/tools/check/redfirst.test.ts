@@ -274,7 +274,7 @@ test('lock --selective: the whole path — plan, redfirst, code, mutate --change
     assert.equal(f.run('recheck').code, 0);
     assert.equal(statusOf(f, 'beta').status, 'fresh');
 
-    // a second patch grows generation.changed; a full lock resets it. The first patch is
+    // a second patch grows generation.changed; a full lock of regenerated code resets it. The first patch is
     // committed, as the coordinator commits after each lock: its changed lines are taken against it.
     gitCommitAll(f, 'patch 1');
     f.edit('spec/nodes/alpha.md', 'returns the negation of x.', 'returns the negation of x, and `neg(0)` is 0, not -0.');
@@ -288,7 +288,11 @@ test('lock --selective: the whole path — plan, redfirst, code, mutate --change
     assert.match(r.stdout, /requirements changed since the last full lock: ALPHA-MUL-1, ALPHA-NEG-1 \(2 of 5\)/);
     assert.match(r.stdout, /warning: alpha: 2 of 5 requirements changed since the last full lock, counting this change \(40%\) \(warn at 25%, refused above 40%\); regenerate it fully/);
     assert.deepEqual(lockOf(f).generation, { patches: 2, changed: ['ALPHA-MUL-1', 'ALPHA-NEG-1'] });
+    // a full lock that changes no implementation file keeps it
     assert.equal(f.run('lock', 'alpha').code, 0);
+    assert.deepEqual(lockOf(f).generation, { patches: 2, changed: ['ALPHA-MUL-1', 'ALPHA-NEG-1'] });
+    f.edit('gen/alpha/neg.txt', 'neg returns -x, written 0 - x', 'neg returns -x, written 0 - x, always');
+    assert.equal(f.run('lock', '--regenerated', 'regenerated fully', 'alpha').code, 0);
     assert.deepEqual(lockOf(f).generation, { patches: 0, changed: [] });
   });
 });

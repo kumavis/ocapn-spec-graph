@@ -92,6 +92,65 @@ test('drift: lock --regenerated "<reason>" records the reason, resets the genera
   });
 });
 
+/** Record on alpha's lock one selective patch that changed two requirements. */
+function onePatch(f: Fixture): void {
+  const lock = JSON.parse(f.read('gen/alpha/lock.json'));
+  lock.generation = { patches: 1, changed: ['ALPHA-ADD-1', 'ALPHA-ADD-2'] };
+  f.write('gen/alpha/lock.json', JSON.stringify(lock, null, 2) + '\n');
+}
+const generationOf = (f: Fixture) => JSON.parse(f.read('gen/alpha/lock.json')).generation;
+
+test('drift: lock --regenerated with only check files added keeps the generation (a round of added checks patches no code)', () => {
+  withFixture((f) => {
+    assert.equal(f.run('lock', 'alpha').code, 0);
+    onePatch(f);
+    f.write('gen/alpha/check/adv-add.checks', 'ALPHA-ADD-1: contains add returns\n');
+    const r = f.run('lock', '--regenerated', 'killing tests of a mutation round', 'alpha');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^regenerated under the unchanged node: killing tests of a mutation round\n {2}files replaced since the previous lock: check\/adv-add\.checks \(added\)\nlocked gen\/alpha\/ \(5 files, 4 tests passed; full lock, checks changed under the unchanged node; generation unchanged: 1 selective patch since the last full lock\)\n/);
+    assert.deepEqual(generationOf(f), { patches: 1, changed: ['ALPHA-ADD-1', 'ALPHA-ADD-2'] });
+    assert.equal(JSON.parse(f.read('gen/alpha/lock.json')).regenerated, 'killing tests of a mutation round');
+  });
+});
+
+test('drift: lock --regenerated with an implementation file changed as well resets the generation', () => {
+  withFixture((f) => {
+    assert.equal(f.run('lock', 'alpha').code, 0);
+    onePatch(f);
+    f.write('gen/alpha/check/adv-add.checks', 'ALPHA-ADD-1: contains add returns\n');
+    f.edit('gen/alpha/add.txt', 'add returns a + b', 'add returns a + b, always');
+    const r = f.run('lock', '--regenerated', 'code-fault hole H-1 and its killing test', 'alpha');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /\nlocked gen\/alpha\/ \(5 files, 4 tests passed; full lock, regenerated under the unchanged node\)\n/);
+    assert.deepEqual(generationOf(f), { patches: 0, changed: [] });
+  });
+});
+
+test('lock: a full lock of an unchanged unit with no file changed keeps the generation; an old lock without one still reads as 0', () => {
+  withFixture((f) => {
+    assert.equal(f.run('lock', 'alpha').code, 0);
+    onePatch(f);
+    let r = f.run('lock', 'alpha');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^locked gen\/alpha\/ \(4 files, 3 tests passed; full lock, no file changed under the unchanged node; generation unchanged: 1 selective patch since the last full lock\)\n/);
+    assert.deepEqual(generationOf(f), { patches: 1, changed: ['ALPHA-ADD-1', 'ALPHA-ADD-2'] });
+    r = f.run('lock', '--regenerated', 'nothing to say', 'alpha');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.deepEqual(generationOf(f), { patches: 1, changed: ['ALPHA-ADD-1', 'ALPHA-ADD-2'] });
+    // an old lock (no generation, no per-requirement hashes): the full lock writes generation 0, as before
+    const old = JSON.parse(f.read('gen/alpha/lock.json'));
+    delete old.generation;
+    delete old.requirements;
+    delete old.sections;
+    f.write('gen/alpha/lock.json', JSON.stringify(old, null, 2) + '\n');
+    r = f.run('lock', 'alpha');
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^locked gen\/alpha\/ \(4 files, 3 tests passed; full lock\)\n/);
+    assert.deepEqual(generationOf(f), { patches: 0, changed: [] });
+    assert.ok(JSON.parse(f.read('gen/alpha/lock.json')).requirements !== undefined);
+  });
+});
+
 test('symlinks: a symlink under a unit fails the check, so the unit cannot be locked', () => {
   withFixture((f) => {
     const outside = path.join(f.root, 'outside.txt');

@@ -11,7 +11,8 @@
 //                       fails a locked unit whose files differ from its lock.json
 //   lock [--selective | --clarification] <id>
 //                       write gen/<id>/lock.json (only if `check <id>` passes and no blocking hole is open);
-//                       a full lock resets the generation; --selective (after a captured redfirst and
+//                       a full lock resets the generation (keeps it when, under the unchanged node, no
+//                       implementation file changed); --selective (after a captured redfirst and
 //                       mutate --changed) counts one more selective patch; --clarification (no code
 //                       changed) keeps the generation
 //   plan <id>           for a stale-body unit: what changed since the lock, which checks and code cite
@@ -2769,7 +2770,8 @@ const CORE_USAGE = `usage: specgraph [--root <dir>] [--json] <command>
   lock [--selective | --clarification | --regenerated "<reason>"] <id>
                               write gen/<id>/lock.json if check <id> passes and no blocking hole is open;
                               a full lock resets the generation (with the node unchanged and files
-                              changed, only with --regenerated, whose reason it records); --selective
+                              changed, only with --regenerated, whose reason it records; with the node
+                              unchanged and no implementation file changed, it keeps it); --selective
                               (after a captured redfirst, or a failing recheck, and a complete mutate
                               --changed) adds a patch; --clarification (no implementation file changed,
                               a not-captured redfirst) keeps it; then runs the checks of the locked
@@ -3235,6 +3237,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     let generation: Lock['generation'] = { patches: 0, changed: [] };
     /** The reason recorded in the lock: a full lock replacing files under the unchanged node. */
     let regenerated: string | null = null;
+    /** A full lock under the unchanged node with no implementation file changed keeps the previous generation: what changed instead. */
+    let keptGeneration: 'checks' | 'nothing' | null = null;
     /** Notes printed before the lock is written. */
     const preNotes: string[] = [];
     /** Implementation files changed that cite none of the changed IDs (a selective lock warns about them). */
@@ -3258,6 +3262,12 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
           }
           regenerated = regenReason.trim();
           preNotes.push(`regenerated under the unchanged node: ${regenerated}`, `  files replaced since the previous lock: ${fmtDrift(drift)}`);
+        }
+        // No implementation file differs: the code is the code the previous lock counted the
+        // selective patches of (only checks were added or changed, or nothing was), so the count stands.
+        if (implDrift(root, id, prev).length === 0) {
+          generation = prev.generation;
+          keptGeneration = drift.length > 0 ? 'checks' : 'nothing';
         }
       }
       if (regenReason !== undefined && regenerated === null) preNotes.push('note: --regenerated not recorded: no previous lock, the node changed since it, or no file differs from it');
@@ -3383,9 +3393,13 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     // The red-first and recheck evidence belongs to the change this lock concludes.
     const hadRecords = [redFirstPath(root, id), recheckPath(root, id)].filter((p) => fs.existsSync(p));
     for (const p of hadRecords) fs.rmSync(p, { force: true });
+    const unchanged = `generation unchanged: ${plural(generation.patches, 'selective patch', 'selective patches')} since the last full lock`;
+    const kept = keptGeneration !== null && (generation.patches > 0 || generation.changed.length > 0);
     const kind = selective
       ? `selective patch ${generation.patches} since the last full lock`
-      : clarification ? `clarification; generation unchanged: ${plural(generation.patches, 'selective patch', 'selective patches')} since the last full lock` : regenerated !== null ? 'full lock, regenerated under the unchanged node' : 'full lock';
+      : clarification ? `clarification; ${unchanged}`
+      : kept ? `full lock, ${keptGeneration === 'checks' ? 'checks changed' : 'no file changed'} under the unchanged node; ${unchanged}`
+      : regenerated !== null ? 'full lock, regenerated under the unchanged node' : 'full lock';
     out.push(`locked gen/${id}/ (${Object.keys(files).length} files, ${res.tests.pass} tests passed; ${kind})`);
     if (selective && changes !== null && changes.ids.length > 0) out.push(`  requirements changed since the last full lock: ${generation.changed.join(', ')} (${generation.changed.length} of ${changes.total})`);
     for (const p of hadRecords) out.push(`  removed gen/${id}/${path.basename(p)}`);
