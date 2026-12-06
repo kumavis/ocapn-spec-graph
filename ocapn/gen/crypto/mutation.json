@@ -255,8 +255,8 @@
       "replacement": "(-1n)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "leToBigInt starts from -1n, so it returns v - 2^256 (always negative). Uses: (1) verify's S < L pre-check (sign.ts:69) never fires; node:crypto (OpenSSL) enforces S < L itself (D3), as the recorded run shows: N7-N11 and the oracle test of S + jL for every j and of L, L+1, 2^255, 2^256-1 pass. (2) decodePoint: y = n & (2^255-1) is unchanged (2^256 has no low bits); x0 becomes -2 or -1, so the x = 0 / x0 = 1 rejection never fires and x is always replaced by p - x. That gives -A' instead of A', which has the same order, and the only encodings with x = 0 are y = 1 (identity) and y = p-1 (order 2), false either way. isValidPublicKey (CRYPTO-PKV-1) and verify (CRYPTO-VER-1) results are unchanged."
     },
     {
       "id": "num-f25212a2",
@@ -483,8 +483,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "bytesEqual's length check removed. Its only caller (sign.ts:64) compares the 32-byte key A (length checked at line 82/95) with the 32-byte Z1-Z8 constants, so lengths are always equal; CRYPTO-VER-1 condition 1 unchanged."
     },
     {
       "id": "cond-9e45283e",
@@ -513,8 +513,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "bytesEqual's length check removed. Its only caller (sign.ts:64) compares the 32-byte key A (length checked at line 82/95) with the 32-byte Z1-Z8 constants, so lengths are always equal; CRYPTO-VER-1 condition 1 unchanged."
     },
     {
       "id": "cmp-a065ed8b",
@@ -543,8 +543,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "bytesEqual also compares index 32 (<=) or index -1: both are out of range on both 32-byte arrays, undefined === undefined, so the result is unchanged. CRYPTO-VER-1 condition 1 unchanged."
     },
     {
       "id": "num-7de4b6a6",
@@ -555,8 +555,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "bytesEqual also compares index 32 (<=) or index -1: both are out of range on both 32-byte arrays, undefined === undefined, so the result is unchanged. CRYPTO-VER-1 condition 1 unchanged."
     },
     {
       "id": "num-8f730b65",
@@ -567,8 +567,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "bytesEqual skips byte 0, so verify also rejects keys equal to some Z1-Z8 in bytes 1-31 only (about 2^11 extra encodings). Behaviour differs only if such a key has a signature that verifies (CRYPTO-VER-1). None of those keys is small-order (the small-order points are exactly Z1-Z8 and the 6 non-canonical encodings, already rejected), so a verifying signature needs the discrete log of a point not chosen by key generation: a forgery, or ~2^245 key generations. No feasible caller input distinguishes it; I looked for small-order or known-scalar points among them and found none possible."
     },
     {
       "id": "cmp-90b4f1bd",
@@ -705,8 +705,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "hexToBytes (used only on the unit's own constant hex strings) writes out[out.length] or out[-1]: out-of-range writes to a typed array are ignored. Results unchanged; no requirement affected."
     },
     {
       "id": "cmp-ecc666ac",
@@ -735,8 +735,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "hexToBytes (used only on the unit's own constant hex strings) writes out[out.length] or out[-1]: out-of-range writes to a typed array are ignored. Results unchanged; no requirement affected."
     },
     {
       "id": "num-fef53d0d",
@@ -1441,8 +1441,8 @@
       "replacement": "(-1n)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "mod() returns -1 instead of p-1 when a % p is exactly -1. Every value it returns stays congruent mod p and every later product is taken % p, so the arithmetic is unchanged mod p; isIdentity compares mod(...) === 0n, which is exact for any congruent representative. The only equality tests on raw values (decodePoint lines 54/56) can see -1 only for y = 0 (u = mod(0 - 1)); I traced that case: original and mutant both reach x = sqrt(-1) (the order-4 points Z3/Z4). CRYPTO-PKV-1 results unchanged."
     },
     {
       "id": "num-ab958997",
@@ -1857,8 +1857,8 @@
       "replacement": "+",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "SQRT_M1 exponent (p+1)/4 or p/4 instead of (p-1)/4: p = 1 mod 4, so bigint floor division gives the same integer (2^253 - 5) in all three cases. The constant is identical; no behaviour changes (CRYPTO-PKV-1)."
     },
     {
       "id": "num-15d7c5d3",
@@ -1905,8 +1905,8 @@
       "replacement": "0n",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "SQRT_M1 exponent (p+1)/4 or p/4 instead of (p-1)/4: p = 1 mod 4, so bigint floor division gives the same integer (2^253 - 5) in all three cases. The constant is identical; no behaviour changes (CRYPTO-PKV-1)."
     },
     {
       "id": "num-9c4ed1fb",
@@ -2115,8 +2115,8 @@
       "replacement": "256n",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "x0 read as n >> 256 (always 0) or n >> 254 (0..3) instead of bit 255; y is still masked correctly. Effects: the decoded x may get the wrong sign, giving -A' instead of A' (same order, identity iff A' is), and the x = 0 / x0 = 1 rejection may not fire; the only such encodings are y = 1 (identity) and y = p-1 (order 2), for which isValidPublicKey is false either way. isValidPublicKey (CRYPTO-PKV-1) unchanged; verify does not decode points."
     },
     {
       "id": "num-c7b0c8ad",
@@ -2127,8 +2127,8 @@
       "replacement": "254n",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "x0 read as n >> 256 (always 0) or n >> 254 (0..3) instead of bit 255; y is still masked correctly. Effects: the decoded x may get the wrong sign, giving -A' instead of A' (same order, identity iff A' is), and the x = 0 / x0 = 1 rejection may not fire; the only such encodings are y = 1 (identity) and y = p-1 (order 2), for which isValidPublicKey is false either way. isValidPublicKey (CRYPTO-PKV-1) unchanged; verify does not decode points."
     },
     {
       "id": "arith-d701c393",
@@ -2283,8 +2283,8 @@
       "replacement": ">",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The y >= p rejection in decodePoint is weakened (y > p) or removed. Only the 38 encodings with y in [p, 2^255) reach the changed path (2 for y > p); they then decode as y - p in 0..18. Each of those points is either off the curve, small-order (y = 0, 1) or outside the prime-order subgroup, so isValidPublicKey stays false for all 38 (CRYPTO-PKV-1): the recorded run shows the suite's test of all 40 generated non-canonical encodings passing on these mutants. verify does not use decodePoint (it uses the byte test)."
     },
     {
       "id": "cond-a5aa4b1a",
@@ -2295,8 +2295,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The y >= p rejection in decodePoint is weakened (y > p) or removed. Only the 38 encodings with y in [p, 2^255) reach the changed path (2 for y > p); they then decode as y - p in 0..18. Each of those points is either off the curve, small-order (y = 0, 1) or outside the prime-order subgroup, so isValidPublicKey stays false for all 38 (CRYPTO-PKV-1): the recorded run shows the suite's test of all 40 generated non-canonical encodings passing on these mutants. verify does not use decodePoint (it uses the byte test)."
     },
     {
       "id": "cond-bc784c30",
@@ -2325,8 +2325,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The y >= p rejection in decodePoint is weakened (y > p) or removed. Only the 38 encodings with y in [p, 2^255) reach the changed path (2 for y > p); they then decode as y - p in 0..18. Each of those points is either off the curve, small-order (y = 0, 1) or outside the prime-order subgroup, so isValidPublicKey stays false for all 38 (CRYPTO-PKV-1): the recorded run shows the suite's test of all 40 generated non-canonical encodings passing on these mutants. verify does not use decodePoint (it uses the byte test)."
     },
     {
       "id": "num-6d8f11e0",
@@ -2463,8 +2463,8 @@
       "replacement": "4n",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Exponent (p-4)/8 instead of (p-5)/8: p - 5 = 8(2^252 - 3), and floor((p-4)/8) is the same integer. Identical computation (CRYPTO-PKV-1)."
     },
     {
       "id": "num-72ac0f1e",
@@ -2583,8 +2583,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "decodePoint no longer fails when (y^2-1)/(dy^2+1) is a non-square: it continues with an x that is not on the curve, so isValidPublicKey computes [L] of an off-curve (x, y) with the a = -1 addition law. The result is the identity only by accident (probability ~1/p); there is no structure that makes it hit the identity. Tried: materialized both mutants and compared isValidPublicKey with the original on 9000 keys (y = 0..2999 with both sign bits, and 3000 random keys, about half off the curve): 0 differences. CRYPTO-PKV-1 results unchanged for every input I could construct."
     },
     {
       "id": "cond-d86fdeb9",
@@ -2613,8 +2613,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "decodePoint no longer fails when (y^2-1)/(dy^2+1) is a non-square: it continues with an x that is not on the curve, so isValidPublicKey computes [L] of an off-curve (x, y) with the a = -1 addition law. The result is the identity only by accident (probability ~1/p); there is no structure that makes it hit the identity. Tried: materialized both mutants and compared isValidPublicKey with the original on 9000 keys (y = 0..2999 with both sign bits, and 3000 random keys, about half off the curve): 0 differences. CRYPTO-PKV-1 results unchanged for every input I could construct."
     },
     {
       "id": "cmp-175b3024",
@@ -2643,8 +2643,8 @@
       "replacement": "!==",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The x = 0 / x0 = 1 rejection is removed (cond, guard, x0 === 2n, x === -1n never true) or replaced by a rejection of x = 0 with x0 = 0 (!==, 0n). x = 0 happens only for y = 1 (the identity) and y = p-1 (order 2); with either x0 those points fail isValidPublicKey anyway (not the identity check, or [L]A' = A' != identity since L is odd). So isValidPublicKey (CRYPTO-PKV-1) gives false for the same 4 encodings either way; verify does not decode points."
     },
     {
       "id": "cond-297a5608",
@@ -2673,8 +2673,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The x = 0 / x0 = 1 rejection is removed (cond, guard, x0 === 2n, x === -1n never true) or replaced by a rejection of x = 0 with x0 = 0 (!==, 0n). x = 0 happens only for y = 1 (the identity) and y = p-1 (order 2); with either x0 those points fail isValidPublicKey anyway (not the identity check, or [L]A' = A' != identity since L is odd). So isValidPublicKey (CRYPTO-PKV-1) gives false for the same 4 encodings either way; verify does not decode points."
     },
     {
       "id": "guard-580cc71b",
@@ -2685,8 +2685,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The x = 0 / x0 = 1 rejection is removed (cond, guard, x0 === 2n, x === -1n never true) or replaced by a rejection of x = 0 with x0 = 0 (!==, 0n). x = 0 happens only for y = 1 (the identity) and y = p-1 (order 2); with either x0 those points fail isValidPublicKey anyway (not the identity check, or [L]A' = A' != identity since L is odd). So isValidPublicKey (CRYPTO-PKV-1) gives false for the same 4 encodings either way; verify does not decode points."
     },
     {
       "id": "num-2030b46c",
@@ -2697,8 +2697,8 @@
       "replacement": "1n",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The rejection tests x === 1n instead of x === 0n. No curve point has x = +-1: that needs y^2 = 2/(1-d) mod p, which I computed to be a non-square (independent BigInt script). So the new condition is never true, and the mutant only removes the x = 0 / x0 = 1 rejection; those encodings (identity, order-2 point) fail isValidPublicKey anyway. CRYPTO-PKV-1 unchanged."
     },
     {
       "id": "num-a3d35368",
@@ -2709,8 +2709,8 @@
       "replacement": "2n",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The x = 0 / x0 = 1 rejection is removed (cond, guard, x0 === 2n, x === -1n never true) or replaced by a rejection of x = 0 with x0 = 0 (!==, 0n). x = 0 happens only for y = 1 (the identity) and y = p-1 (order 2); with either x0 those points fail isValidPublicKey anyway (not the identity check, or [L]A' = A' != identity since L is odd). So isValidPublicKey (CRYPTO-PKV-1) gives false for the same 4 encodings either way; verify does not decode points."
     },
     {
       "id": "num-d70ef6cf",
@@ -2721,8 +2721,8 @@
       "replacement": "(-1n)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The x = 0 / x0 = 1 rejection is removed (cond, guard, x0 === 2n, x === -1n never true) or replaced by a rejection of x = 0 with x0 = 0 (!==, 0n). x = 0 happens only for y = 1 (the identity) and y = p-1 (order 2); with either x0 those points fail isValidPublicKey anyway (not the identity check, or [L]A' = A' != identity since L is odd). So isValidPublicKey (CRYPTO-PKV-1) gives false for the same 4 encodings either way; verify does not decode points."
     },
     {
       "id": "num-f32ec25c",
@@ -2733,8 +2733,8 @@
       "replacement": "0n",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The x = 0 / x0 = 1 rejection is removed (cond, guard, x0 === 2n, x === -1n never true) or replaced by a rejection of x = 0 with x0 = 0 (!==, 0n). x = 0 happens only for y = 1 (the identity) and y = p-1 (order 2); with either x0 those points fail isValidPublicKey anyway (not the identity check, or [L]A' = A' != identity since L is odd). So isValidPublicKey (CRYPTO-PKV-1) gives false for the same 4 encodings either way; verify does not decode points."
     },
     {
       "id": "cmp-0b66ac6b",
@@ -2745,8 +2745,8 @@
       "replacement": "===",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The sign choice of x in decodePoint is inverted, ignored, always applied, or uses the wrong bit. The decoded point is then A' or -A' (or x = p, congruent to 0). -A' has the same order as A' and is the identity iff A' is, so the CRYPTO-PKV-1 conditions 2 and 3 give the same result; decoding success (condition 1) does not depend on this line. verify does not decode points."
     },
     {
       "id": "cond-1e4c4e62",
@@ -2757,8 +2757,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The sign choice of x in decodePoint is inverted, ignored, always applied, or uses the wrong bit. The decoded point is then A' or -A' (or x = p, congruent to 0). -A' has the same order as A' and is the identity iff A' is, so the CRYPTO-PKV-1 conditions 2 and 3 give the same result; decoding success (condition 1) does not depend on this line. verify does not decode points."
     },
     {
       "id": "cond-fef8b0b2",
@@ -2769,8 +2769,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The sign choice of x in decodePoint is inverted, ignored, always applied, or uses the wrong bit. The decoded point is then A' or -A' (or x = p, congruent to 0). -A' has the same order as A' and is the identity iff A' is, so the CRYPTO-PKV-1 conditions 2 and 3 give the same result; decoding success (condition 1) does not depend on this line. verify does not decode points."
     },
     {
       "id": "num-44a33e77",
@@ -2781,8 +2781,8 @@
       "replacement": "0n",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The sign choice of x in decodePoint is inverted, ignored, always applied, or uses the wrong bit. The decoded point is then A' or -A' (or x = p, congruent to 0). -A' has the same order as A' and is the identity iff A' is, so the CRYPTO-PKV-1 conditions 2 and 3 give the same result; decoding success (condition 1) does not depend on this line. verify does not decode points."
     },
     {
       "id": "num-e406fd65",
@@ -2793,8 +2793,8 @@
       "replacement": "2n",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The sign choice of x in decodePoint is inverted, ignored, always applied, or uses the wrong bit. The decoded point is then A' or -A' (or x = p, congruent to 0). -A' has the same order as A' and is the identity iff A' is, so the CRYPTO-PKV-1 conditions 2 and 3 give the same result; decoding success (condition 1) does not depend on this line. verify does not decode points."
     },
     {
       "id": "guard-10375e81",
@@ -3219,8 +3219,8 @@
       "replacement": "253n",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "mulByL starts at bit 253: bit 253 of L is 0, so the extra step doubles the identity (still the identity) and adds nothing. Same result; one extra point addition is far inside CRYPTO-PKV-3's cost statement and NQ-1 (fixed-size input)."
     },
     {
       "id": "num-de13428c",
@@ -3803,8 +3803,8 @@
       "replacement": "<",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "sessionId orders by compareBytes(a, b) < 0 (or <= -1) instead of <= 0. compareBytes returns -1, 0 or 1 (syrup contract), so the only changed case is equal IDs, where [a, b] and [b, a] are the same bytes: Q is identical (CRYPTO-SID-1, CRYPTO-SID-2)."
     },
     {
       "id": "cmp-2e6eedd9",
@@ -3869,8 +3869,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "sessionId orders by compareBytes(a, b) < 0 (or <= -1) instead of <= 0. compareBytes returns -1, 0 or 1 (syrup contract), so the only changed case is equal IDs, where [a, b] and [b, a] are the same bytes: Q is identical (CRYPTO-SID-1, CRYPTO-SID-2)."
     },
     {
       "id": "num-c120001b",
@@ -4247,8 +4247,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "unpromised",
+      "note": "Without the constructor guard, `Reflect.construct(PrivateKey, [])` (or `new PrivateKey()` from JavaScript) returns an object with `instanceof PrivateKey === true` instead of throwing TypeError (checked on the materialized mutant). It is still not genuine: its #state is undefined, so sign/signValue/publicKeyOf throw TypeError as CRYPTO-PRIV-1 requires. The contract comment says \"Only keyPairFromSeed and generateKeyPair create instances\", but no requirement states what calling the constructor does; CRYPTO-PRIV-1 says genuine keys satisfy instanceof, not the converse. A caller that uses `instanceof PrivateKey` as a genuineness test would be fooled. Input: `Reflect.construct(PrivateKey, [])` throws TypeError in the original and returns an instance in the mutant."
     },
     {
       "id": "guard-6851d9e4",
@@ -4259,8 +4259,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "unpromised",
+      "note": "Without the constructor guard, `Reflect.construct(PrivateKey, [])` (or `new PrivateKey()` from JavaScript) returns an object with `instanceof PrivateKey === true` instead of throwing TypeError (checked on the materialized mutant). It is still not genuine: its #state is undefined, so sign/signValue/publicKeyOf throw TypeError as CRYPTO-PRIV-1 requires. The contract comment says \"Only keyPairFromSeed and generateKeyPair create instances\", but no requirement states what calling the constructor does; CRYPTO-PRIV-1 says genuine keys satisfy instanceof, not the converse. A caller that uses `instanceof PrivateKey` as a genuineness test would be fooled. Input: `Reflect.construct(PrivateKey, [])` throws TypeError in the original and returns an instance in the mutant."
     },
     {
       "id": "guard-504aaafc",
@@ -4286,8 +4286,8 @@
       "replacement": "(key)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "PrivateKey instances are no longer frozen. D10 says freezing is not pinned (\"the exact util.inspect form, the prototype's shape and freezing are not\"). As returned, the key still has no own properties and no rendering, clone or serialisation shows key material (CRYPTO-PRIV-2 to CRYPTO-PRIV-5); only a caller that adds properties itself could tell."
     },
     {
       "id": "guard-a58931b6",
@@ -4370,8 +4370,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "stateOf reads value.#state unconditionally. For a value without #state (null, {}, a structuredClone, a primitive, a Proxy) reading a private member throws TypeError, and the original throws TypeError from genuineState for the same values. Only the message differs, and messages are not part of the contract (Throws). CRYPTO-PRIV-1, CRYPTO-SIGN-2, CRYPTO-KEY-5 unchanged."
     },
     {
       "id": "cmp-91307413",
@@ -4466,8 +4466,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "spki.slice instead of subarray: the bytes are copied by freshCopy right away, so the stored and returned public key is the same (CRYPTO-KEY-1, CRYPTO-KEY-3, CRYPTO-OUT-1)."
     },
     {
       "id": "call-c4e4dd8f",
@@ -4800,8 +4800,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "systemRandom lets length -1 through its check, but new Uint8Array(-1) then throws RangeError, the class CRYPTO-RAND-1 requires; only the message differs (not part of the contract). Other lengths unchanged."
     },
     {
       "id": "num-aa050b46",
@@ -4881,8 +4881,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "new Uint8Array(length) instead of length === 0 ? 0 : length: the conditional was a no-op (for -0, new Uint8Array(-0) has length 0). Same result (CRYPTO-RAND-1, G12)."
     },
     {
       "id": "num-1a13640c",
@@ -4908,8 +4908,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "new Uint8Array(length) instead of length === 0 ? 0 : length: the conditional was a no-op (for -0, new Uint8Array(-0) has length 0). Same result (CRYPTO-RAND-1, G12)."
     },
     {
       "id": "num-97b03c09",
@@ -5075,8 +5075,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "resolveRandom no longer rejects a non-function random (other than undefined). obtain32 then calls it, and calling a non-callable value throws TypeError before anything else happens (every callable value has typeof \"function\" in Node). So generateKeyPair/generateGiftId still throw TypeError, with no RandomSource called (CRYPTO-RAND-2, CRYPTO-KEY-6, CRYPTO-GIFT-1); only the message differs, which is not part of the contract."
     },
     {
       "id": "guard-d1c55719",
@@ -5087,8 +5087,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "resolveRandom no longer rejects a non-function random (other than undefined). obtain32 then calls it, and calling a non-callable value throws TypeError before anything else happens (every callable value has typeof \"function\" in Node). So generateKeyPair/generateGiftId still throw TypeError, with no RandomSource called (CRYPTO-RAND-2, CRYPTO-KEY-6, CRYPTO-GIFT-1); only the message differs, which is not part of the contract."
     },
     {
       "id": "guard-c4cf9ac1",
@@ -5315,8 +5315,8 @@
       "replacement": "<",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The CRYPTO-VER-2 byte test (y >= p part, or the ec ff..ff part) ignores one byte or drops the A[0] / A[31] constraint, so verify also returns false for a set of canonical keys of density about 2^-240 (bytes 1-30, or 1-29, still all 0xff). It never accepts a key the original rejects. Behaviour differs only for a valid signature under one of those keys: none is small-order, so that needs a forgery or ~2^240 key generations. No feasible input distinguishes it (CRYPTO-VER-1, CRYPTO-VER-2). For the analogous patterns of density 2^-11 and 2^-16 (cmp-f9d657d4, cmp-f371a43f) I found such keys and recorded gaps."
     },
     {
       "id": "cmp-f9d657d4",
@@ -5327,8 +5327,8 @@
       "replacement": ">=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "The middle-bytes test of the CRYPTO-VER-2 byte test is skipped (loop never runs, or the !== 0xff test is false), so middleAllFF is always true and verify returns false for every key with (A[31] & 0x7f) = 0x7f and A[0] >= 0xed (about 1 key in 1700), though these are canonical keys outside the byte test. Violates CRYPTO-VER-1 (true iff the four conditions) and CRYPTO-VER-5 (verify(pk, m, sign(k, m)) is true for every genuine key); CRYPTO-VER-2 says the byte test is exactly the listed keys. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-crypto/kill-CRYPTO-VER-1-CRYPTO-VER-5-canonical-key-patterns.test.ts (key f530ac13...c4eaff from a seed found with node:crypto)."
     },
     {
       "id": "num-71055964",
@@ -5339,8 +5339,8 @@
       "replacement": "29",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The CRYPTO-VER-2 byte test (y >= p part, or the ec ff..ff part) ignores one byte or drops the A[0] / A[31] constraint, so verify also returns false for a set of canonical keys of density about 2^-240 (bytes 1-30, or 1-29, still all 0xff). It never accepts a key the original rejects. Behaviour differs only for a valid signature under one of those keys: none is small-order, so that needs a forgery or ~2^240 key generations. No feasible input distinguishes it (CRYPTO-VER-1, CRYPTO-VER-2). For the analogous patterns of density 2^-11 and 2^-16 (cmp-f9d657d4, cmp-f371a43f) I found such keys and recorded gaps."
     },
     {
       "id": "num-7cfb0f99",
@@ -5351,8 +5351,8 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The CRYPTO-VER-2 byte test (y >= p part, or the ec ff..ff part) ignores one byte or drops the A[0] / A[31] constraint, so verify also returns false for a set of canonical keys of density about 2^-240 (bytes 1-30, or 1-29, still all 0xff). It never accepts a key the original rejects. Behaviour differs only for a valid signature under one of those keys: none is small-order, so that needs a forgery or ~2^240 key generations. No feasible input distinguishes it (CRYPTO-VER-1, CRYPTO-VER-2). For the analogous patterns of density 2^-11 and 2^-16 (cmp-f9d657d4, cmp-f371a43f) I found such keys and recorded gaps."
     },
     {
       "id": "num-cafa1848",
@@ -5416,8 +5416,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "The middle-bytes test of the CRYPTO-VER-2 byte test is skipped (loop never runs, or the !== 0xff test is false), so middleAllFF is always true and verify returns false for every key with (A[31] & 0x7f) = 0x7f and A[0] >= 0xed (about 1 key in 1700), though these are canonical keys outside the byte test. Violates CRYPTO-VER-1 (true iff the four conditions) and CRYPTO-VER-5 (verify(pk, m, sign(k, m)) is true for every genuine key); CRYPTO-VER-2 says the byte test is exactly the listed keys. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-crypto/kill-CRYPTO-VER-1-CRYPTO-VER-5-canonical-key-patterns.test.ts (key f530ac13...c4eaff from a seed found with node:crypto)."
     },
     {
       "id": "cond-85e6ffb6",
@@ -5648,8 +5648,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The CRYPTO-VER-2 byte test (y >= p part, or the ec ff..ff part) ignores one byte or drops the A[0] / A[31] constraint, so verify also returns false for a set of canonical keys of density about 2^-240 (bytes 1-30, or 1-29, still all 0xff). It never accepts a key the original rejects. Behaviour differs only for a valid signature under one of those keys: none is small-order, so that needs a forgery or ~2^240 key generations. No feasible input distinguishes it (CRYPTO-VER-1, CRYPTO-VER-2). For the analogous patterns of density 2^-11 and 2^-16 (cmp-f9d657d4, cmp-f371a43f) I found such keys and recorded gaps."
     },
     {
       "id": "num-88b28d71",
@@ -5677,8 +5677,8 @@
       "replacement": "0xec",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "A[0] >= 0xec instead of >= 0xed adds exactly two encodings to the y >= p test: ec ff{30} 7f (Z2, already rejected by the Z1-Z8 comparison) and ec ff{31} (already rejected by the x = 0 / x0 = 1 test at line 56). verify gives false for both either way (CRYPTO-VER-1, CRYPTO-VER-2)."
     },
     {
       "id": "num-c23e511e",
@@ -5706,8 +5706,8 @@
       "replacement": "30",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The CRYPTO-VER-2 byte test (y >= p part, or the ec ff..ff part) ignores one byte or drops the A[0] / A[31] constraint, so verify also returns false for a set of canonical keys of density about 2^-240 (bytes 1-30, or 1-29, still all 0xff). It never accepts a key the original rejects. Behaviour differs only for a valid signature under one of those keys: none is small-order, so that needs a forgery or ~2^240 key generations. No feasible input distinguishes it (CRYPTO-VER-1, CRYPTO-VER-2). For the analogous patterns of density 2^-11 and 2^-16 (cmp-f9d657d4, cmp-f371a43f) I found such keys and recorded gaps."
     },
     {
       "id": "num-ed077542",
@@ -5767,8 +5767,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The \"01 00..00 80\" part of the CRYPTO-VER-2 byte test is widened: any first/last byte with bytes 1-30 zero (cond), or 01 .. 80 with one middle byte not checked (bounds). verify then also rejects canonical keys of density about 2^-240, none small-order (the 8 small-order keys are already rejected), so distinguishing needs a forgery or ~2^240 key generations. It never accepts a key the original rejects. No feasible input (CRYPTO-VER-1, CRYPTO-VER-2)."
     },
     {
       "id": "cond-7529f907",
@@ -5923,8 +5923,8 @@
       "replacement": "<",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The \"01 00..00 80\" part of the CRYPTO-VER-2 byte test is widened: any first/last byte with bytes 1-30 zero (cond), or 01 .. 80 with one middle byte not checked (bounds). verify then also rejects canonical keys of density about 2^-240, none small-order (the 8 small-order keys are already rejected), so distinguishing needs a forgery or ~2^240 key generations. It never accepts a key the original rejects. No feasible input (CRYPTO-VER-1, CRYPTO-VER-2)."
     },
     {
       "id": "cmp-f371a43f",
@@ -5935,8 +5935,8 @@
       "replacement": ">=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "The zero test of the \"01 00..00 80\" part of the CRYPTO-VER-2 byte test never fails (loop never runs, the !== 0 test is false, or \"if (zeros)\" is always true), so verify returns false for every key 01 .. 80 (1 key in 65536), though such keys are canonical and outside the byte test. Violates CRYPTO-VER-1 and CRYPTO-VER-5 (verify(pk, m, sign(k, m)) is true for every genuine key); CRYPTO-VER-2 lists only 01 00{30} 80. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-crypto/kill-CRYPTO-VER-1-CRYPTO-VER-5-canonical-key-patterns.test.ts (key 017535fb...728a80 from a seed found with node:crypto)."
     },
     {
       "id": "num-21aedc4b",
@@ -5947,8 +5947,8 @@
       "replacement": "29",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The \"01 00..00 80\" part of the CRYPTO-VER-2 byte test is widened: any first/last byte with bytes 1-30 zero (cond), or 01 .. 80 with one middle byte not checked (bounds). verify then also rejects canonical keys of density about 2^-240, none small-order (the 8 small-order keys are already rejected), so distinguishing needs a forgery or ~2^240 key generations. It never accepts a key the original rejects. No feasible input (CRYPTO-VER-1, CRYPTO-VER-2)."
     },
     {
       "id": "num-9714c822",
@@ -5959,8 +5959,8 @@
       "replacement": "2",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The \"01 00..00 80\" part of the CRYPTO-VER-2 byte test is widened: any first/last byte with bytes 1-30 zero (cond), or 01 .. 80 with one middle byte not checked (bounds). verify then also rejects canonical keys of density about 2^-240, none small-order (the 8 small-order keys are already rejected), so distinguishing needs a forgery or ~2^240 key generations. It never accepts a key the original rejects. No feasible input (CRYPTO-VER-1, CRYPTO-VER-2)."
     },
     {
       "id": "num-a628da83",
@@ -6035,8 +6035,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "The zero test of the \"01 00..00 80\" part of the CRYPTO-VER-2 byte test never fails (loop never runs, the !== 0 test is false, or \"if (zeros)\" is always true), so verify returns false for every key 01 .. 80 (1 key in 65536), though such keys are canonical and outside the byte test. Violates CRYPTO-VER-1 and CRYPTO-VER-5 (verify(pk, m, sign(k, m)) is true for every genuine key); CRYPTO-VER-2 lists only 01 00{30} 80. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-crypto/kill-CRYPTO-VER-1-CRYPTO-VER-5-canonical-key-patterns.test.ts (key 017535fb...728a80 from a seed found with node:crypto)."
     },
     {
       "id": "num-59cb2050",
@@ -6079,8 +6079,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "The zero test of the \"01 00..00 80\" part of the CRYPTO-VER-2 byte test never fails (loop never runs, the !== 0 test is false, or \"if (zeros)\" is always true), so verify returns false for every key 01 .. 80 (1 key in 65536), though such keys are canonical and outside the byte test. Violates CRYPTO-VER-1 and CRYPTO-VER-5 (verify(pk, m, sign(k, m)) is true for every genuine key); CRYPTO-VER-2 lists only 01 00{30} 80. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-crypto/kill-CRYPTO-VER-1-CRYPTO-VER-5-canonical-key-patterns.test.ts (key 017535fb...728a80 from a seed found with node:crypto)."
     },
     {
       "id": "cond-27780da4",
@@ -6276,8 +6276,8 @@
       "replacement": "30",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The CRYPTO-VER-2 byte test (y >= p part, or the ec ff..ff part) ignores one byte or drops the A[0] / A[31] constraint, so verify also returns false for a set of canonical keys of density about 2^-240 (bytes 1-30, or 1-29, still all 0xff). It never accepts a key the original rejects. Behaviour differs only for a valid signature under one of those keys: none is small-order, so that needs a forgery or ~2^240 key generations. No feasible input distinguishes it (CRYPTO-VER-1, CRYPTO-VER-2). For the analogous patterns of density 2^-11 and 2^-16 (cmp-f9d657d4, cmp-f371a43f) I found such keys and recorded gaps."
     },
     {
       "id": "num-bf82b15d",
@@ -6318,8 +6318,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "isNonCanonical's final \"return false\" deleted: it then returns undefined, which its only caller (sign.ts:67, if (isNonCanonical(a))) treats as false. No observable change (CRYPTO-VER-1, CRYPTO-VER-2)."
     },
     {
       "id": "cond-3e16ba17",
@@ -6438,8 +6438,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "signature.slice(32, 64), or subarray(32, 65) (the end is clamped to 64 on a 64-byte signature): the same 32 bytes are read. Identical S (CRYPTO-VER-1 condition 2)."
     },
     {
       "id": "cmp-4bd71f5e",
@@ -6450,8 +6450,8 @@
       "replacement": ">",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "verify's own S < L pre-check is weakened (S > L, S >> 8, the low 31 bytes only) or removed. node:crypto (OpenSSL, Node 22) rejects S >= L itself (D3: it \"enforces S < L\"), so the result is still false: the recorded run shows N7-N11 and the oracle test (S + jL for every j with S + jL < 2^256, and L, L+1, 2^255, 2^256-1, for 8 corpus signatures) passing on these mutants. CRYPTO-VER-1 condition 2 is still enforced, by the platform; the pre-check is redundant on the supported runtime."
     },
     {
       "id": "cmp-dfa7f972",
@@ -6480,8 +6480,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "verify's own S < L pre-check is weakened (S > L, S >> 8, the low 31 bytes only) or removed. node:crypto (OpenSSL, Node 22) rejects S >= L itself (D3: it \"enforces S < L\"), so the result is still false: the recorded run shows N7-N11 and the oracle test (S + jL for every j with S + jL < 2^256, and L, L+1, 2^255, 2^256-1, for 8 corpus signatures) passing on these mutants. CRYPTO-VER-1 condition 2 is still enforced, by the platform; the pre-check is redundant on the supported runtime."
     },
     {
       "id": "cond-be306b01",
@@ -6510,8 +6510,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "verify's own S < L pre-check is weakened (S > L, S >> 8, the low 31 bytes only) or removed. node:crypto (OpenSSL, Node 22) rejects S >= L itself (D3: it \"enforces S < L\"), so the result is still false: the recorded run shows N7-N11 and the oracle test (S + jL for every j with S + jL < 2^256, and L, L+1, 2^255, 2^256-1, for 8 corpus signatures) passing on these mutants. CRYPTO-VER-1 condition 2 is still enforced, by the platform; the pre-check is redundant on the supported runtime."
     },
     {
       "id": "num-65ad34b1",
@@ -6522,8 +6522,8 @@
       "replacement": "33",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "verify's own S < L pre-check is weakened (S > L, S >> 8, the low 31 bytes only) or removed. node:crypto (OpenSSL, Node 22) rejects S >= L itself (D3: it \"enforces S < L\"), so the result is still false: the recorded run shows N7-N11 and the oracle test (S + jL for every j with S + jL < 2^256, and L, L+1, 2^255, 2^256-1, for 8 corpus signatures) passing on these mutants. CRYPTO-VER-1 condition 2 is still enforced, by the platform; the pre-check is redundant on the supported runtime."
     },
     {
       "id": "num-cb24df73",
@@ -6552,8 +6552,8 @@
       "replacement": "65",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "signature.slice(32, 64), or subarray(32, 65) (the end is clamped to 64 on a 64-byte signature): the same 32 bytes are read. Identical S (CRYPTO-VER-1 condition 2)."
     },
     {
       "id": "num-e64f4363",
@@ -6564,8 +6564,8 @@
       "replacement": "63",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "verify's own S < L pre-check is weakened (S > L, S >> 8, the low 31 bytes only) or removed. node:crypto (OpenSSL, Node 22) rejects S >= L itself (D3: it \"enforces S < L\"), so the result is still false: the recorded run shows N7-N11 and the oracle test (S + jL for every j with S + jL < 2^256, and L, L+1, 2^255, 2^256-1, for 8 corpus signatures) passing on these mutants. CRYPTO-VER-1 condition 2 is still enforced, by the platform; the pre-check is redundant on the supported runtime."
     },
     {
       "id": "cmp-858c1259",
@@ -6612,8 +6612,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "The catch in verifyChecked no longer returns false (it would return undefined). It is reached only if createPublicKey or crypto.verify throws for a 32-byte key and a 64-byte signature. Tried: 38000 calls of node:crypto createPublicKey + verify on random keys, off-curve and y >= p keys (y = 0..1999 in both ends, 4 top bytes), random, all-zero and S >= L signatures: none threw. No input found that reaches the branch, so CRYPTO-VER-3 (true or false, never a throw) is unchanged in practice."
     },
     {
       "id": "num-1961a1f2",
@@ -6876,8 +6876,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "listOf no longer requires Array.isArray, so any value with length 2 (3, 4) and matching index properties passes as a list: a SyrupRecord or SyrupStruct object that also carries length/0/1 properties is accepted by publicKeyFromSyrup and signatureFromSyrup in any position. The node defines \"a list is a value for which Array.isArray is true\" and requires MALFORMED_STRUCTURE otherwise (CRYPTO-WIRE-2, CRYPTO-WIRE-4). Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-crypto/kill-CRYPTO-WIRE-2-CRYPTO-WIRE-4-list-is-array.test.ts."
     },
     {
       "id": "cond-d2548c8c",
@@ -6906,8 +6906,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "listOf no longer requires Array.isArray, so any value with length 2 (3, 4) and matching index properties passes as a list: a SyrupRecord or SyrupStruct object that also carries length/0/1 properties is accepted by publicKeyFromSyrup and signatureFromSyrup in any position. The node defines \"a list is a value for which Array.isArray is true\" and requires MALFORMED_STRUCTURE otherwise (CRYPTO-WIRE-2, CRYPTO-WIRE-4). Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/adv-crypto/kill-CRYPTO-WIRE-2-CRYPTO-WIRE-4-list-is-array.test.ts."
     },
     {
       "id": "cmp-225074cd",
@@ -7765,8 +7765,8 @@
       "replacement": "'sig-val'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Only the message text of the MALFORMED_STRUCTURE error changes (public-key <-> sig-val); class and code are unchanged. \"message texts are not part of the contract\" (Throws); CRYPTO-WIRE-2 and CRYPTO-WIRE-4 state only the code."
     },
     {
       "id": "num-9a00920e",
@@ -7973,8 +7973,8 @@
       "replacement": "'sig-val'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Only the message text of the MALFORMED_STRUCTURE error changes (public-key <-> sig-val); class and code are unchanged. \"message texts are not part of the contract\" (Throws); CRYPTO-WIRE-2 and CRYPTO-WIRE-4 state only the code."
     },
     {
       "id": "cond-2d6c31c4",
@@ -8073,8 +8073,8 @@
       "replacement": "'sig-val'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Only the message text of the MALFORMED_STRUCTURE error changes (public-key <-> sig-val); class and code are unchanged. \"message texts are not part of the contract\" (Throws); CRYPTO-WIRE-2 and CRYPTO-WIRE-4 state only the code."
     },
     {
       "id": "cond-694319d9",
@@ -8171,8 +8171,8 @@
       "replacement": "'sig-val'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Only the message text of the MALFORMED_STRUCTURE error changes (public-key <-> sig-val); class and code are unchanged. \"message texts are not part of the contract\" (Throws); CRYPTO-WIRE-2 and CRYPTO-WIRE-4 state only the code."
     },
     {
       "id": "num-022364e7",
@@ -8291,8 +8291,8 @@
       "replacement": "'sig-val'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Only the message text of the MALFORMED_STRUCTURE error changes (public-key <-> sig-val); class and code are unchanged. \"message texts are not part of the contract\" (Throws); CRYPTO-WIRE-2 and CRYPTO-WIRE-4 state only the code."
     },
     {
       "id": "guard-6b7ed16f",
@@ -8417,8 +8417,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "signatureToSyrup takes r and s with slice instead of subarray, or subarray(32, 65) (clamped to 64): the same bytes, copied by freshCopy anyway. Identical result (CRYPTO-WIRE-3, CRYPTO-OUT-1)."
     },
     {
       "id": "num-3421c2b1",
@@ -8497,8 +8497,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "signatureToSyrup takes r and s with slice instead of subarray, or subarray(32, 65) (clamped to 64): the same bytes, copied by freshCopy anyway. Identical result (CRYPTO-WIRE-3, CRYPTO-OUT-1)."
     },
     {
       "id": "call-8c745ab3",
@@ -8523,8 +8523,8 @@
       "replacement": "65",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "signatureToSyrup takes r and s with slice instead of subarray, or subarray(32, 65) (clamped to 64): the same bytes, copied by freshCopy anyway. Identical result (CRYPTO-WIRE-3, CRYPTO-OUT-1)."
     },
     {
       "id": "num-2cbe3861",
@@ -8748,8 +8748,8 @@
       "replacement": "'public-key'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Only the message text of the MALFORMED_STRUCTURE error changes (public-key <-> sig-val); class and code are unchanged. \"message texts are not part of the contract\" (Throws); CRYPTO-WIRE-2 and CRYPTO-WIRE-4 state only the code."
     },
     {
       "id": "num-4d02793f",
@@ -8958,8 +8958,8 @@
       "replacement": "'public-key'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Only the message text of the MALFORMED_STRUCTURE error changes (public-key <-> sig-val); class and code are unchanged. \"message texts are not part of the contract\" (Throws); CRYPTO-WIRE-2 and CRYPTO-WIRE-4 state only the code."
     },
     {
       "id": "num-1332478e",
@@ -9078,8 +9078,8 @@
       "replacement": "'public-key'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Only the message text of the MALFORMED_STRUCTURE error changes (public-key <-> sig-val); class and code are unchanged. \"message texts are not part of the contract\" (Throws); CRYPTO-WIRE-2 and CRYPTO-WIRE-4 state only the code."
     },
     {
       "id": "num-a10fc36f",
@@ -9196,8 +9196,8 @@
       "replacement": "'public-key'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Only the message text of the MALFORMED_STRUCTURE error changes (public-key <-> sig-val); class and code are unchanged. \"message texts are not part of the contract\" (Throws); CRYPTO-WIRE-2 and CRYPTO-WIRE-4 state only the code."
     },
     {
       "id": "guard-de720784",
