@@ -70,7 +70,8 @@ This is also the third tier of a change (full regeneration, below).
    (existing node) with the authored inputs: decisions with their rulings,
    upstream records, open holes, and the unit's unpromoted `adv-` tests (hole
    ids and evidence paths), which the node must promote. Review the report;
-   run `status` (no errors). Commit.
+   run `status` (no errors). Then bring the records up to date ("Records
+   behind the node", below): `suspect` lists nothing. Commit.
 2. **Implementation and checks.** Remove the old `gen/<unit>/` entirely
    (code, checks and lock) — only once every `adv-` test in it is promoted;
    keep any that is not. Spawn `implementer.md` and `check-writer.md` in
@@ -157,7 +158,8 @@ decides.
    worded so that the cheapest tier stays open (`WRITING-SPECS.md`, section
    9) — promoting
    the unit's unpromoted `adv-` tests in the same revision — and declare the
-   edit a clarification or a behaviour change. Commit.
+   edit a clarification or a behaviour change. Bring the records the edit
+   left behind up to date ("Records behind the node", below). Commit.
 3. **Plan.** Run `plan <unit>`. On "full regeneration required", take a blind
    reimplementation if the contract is unchanged and the lock has
    per-requirement hashes (the reasons are the patch counter or the changed
@@ -404,6 +406,39 @@ as an `adv-` file. The adjudication reviewer reads the hole records, and
   `upstream-gap`); until the owner rules, record the working default as a
   decision with status `needs-owner`.
 
+## Records behind the node
+
+Decision records, upstream records and holes are not hashed into any lock,
+so a node edit leaves the records about it as they were; `spec/reviews.json`
+holds, per record, the hash of each target it links to as of its last
+review, and `suspect` lists every link whose target has changed since. After
+every node edit (yours, or a spec reviser's) and before the lock:
+
+1. Run `suspect`. Each entry names the record, the link (`affects`, `about`,
+   `applied`, `sources`), the target and the first line of its text now.
+2. For each record listed, read it against the current text of every target
+   it links to. Where it no longer holds, rewrite it: the title, the
+   `## Decision` text, every number and limit it quotes, its `affects`
+   (`WRITING-SPECS.md`, sections 4 and 7). A `decided` record whose choice
+   the edit reverses goes to the owner first. A record replaced by another
+   is `status: superseded` with `superseded-by`; one whose question is gone
+   is deleted or `status: withdrawn`. An open hole whose readings the edit
+   settled is resolved (or applied) as usual.
+3. Stamp each record you read, one at a time:
+   `review <record-id> --by coordinator --reason "<what was checked>"`
+   (several ids at once when the same reason holds for each). Never stamp a
+   record you did not read against its targets: the stamp is the only
+   evidence that it was. Done when `suspect` exits 0.
+
+`status` prints the count of suspect links on every run, with a warning per
+link. None of this changes a unit's state or a lock; it is still done before
+the lock, so that what is committed with the node agrees with it. A project
+adopting the stamps runs `review --baseline --by coordinator --reason
+"<text>"` once: it stamps every link never reviewed as it stands and never
+clears a suspect one. Size warnings in `status` (a node or a requirement
+past `limits` in `spec/config.json`) are a prompt to split
+(`WRITING-SPECS.md`, section 8), not a gate.
+
 ## Decisions
 
 Mark a decision `decided` only once the owner has settled it; the status says
@@ -414,9 +449,11 @@ rule the owner states for many choices is a `decided` record of its own, and
 a choice that two agents applying that rule would make identically is
 `decided` too, naming the rule's record. A
 choice the owner delegated to you is yours, classed by the rules below. When
-a choice changes, rewrite its record; when it goes void, delete it; never
-leave a superseded record standing or append a ruling that contradicts the
-text above it. A choice made by an agent is `convention` only when it is
+a choice changes, rewrite its record; when it goes void, delete it or mark
+it `status: withdrawn`, and when another record now answers it, mark it
+`status: superseded` with `superseded-by`; never leave such a record reading
+as live, mark it in its text, or append a ruling that contradicts the text
+above it. A choice made by an agent is `convention` only when it is
 internal shape or style with no credible alternative; it is `needs-owner`
 otherwise, and always when it departs from or goes beyond an upstream source,
 affects compatibility with other programs (clients, other implementations)

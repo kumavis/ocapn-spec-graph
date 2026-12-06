@@ -74,7 +74,7 @@ Run from the repository root. `ROOT` is your spec root (`.` or a subdirectory su
    npm run --silent spec -- check > $B/check2.txt 2>&1; diff $B/check.txt $B/check2.txt
    git status --short $ROOT/gen   # nothing: no lock was rewritten
    ```
-   Done when every unit has the same status as before; the only differences allowed are `0 drift` in the summary line and `tla` gone from the `constraints:` line (step 5), and the check output is the same with the same test counts (a model check's run times aside). Then commit `workflow/`, `targets/` and `$ROOT/spec/`, naming `{{VERSION}}` in the message.
+   Done when every unit has the same status as before; the only differences allowed are `0 drift` in the summary line, `tla` gone from the `constraints:` line (step 5), and the `reviews:` line and `size:` warnings of section 5, and the check output is the same with the same test counts (a model check's run times aside). Then commit `workflow/`, `targets/` and `$ROOT/spec/`, naming `{{VERSION}}` in the message.
 9. **Brief agents from two files**: the general brief (`workflow/briefs/<role>.md`) and, where the unit's target has one, `targets/<name>/briefs/<role>.md`; for model units the `tla` briefs replace the implementer's, the check writer's and both adversaries' (its `ADOPTING.md`, "Generating and changing a unit").
 
 ## 3. What you can ignore
@@ -100,3 +100,22 @@ Illustration (target `ts`):
 ```
 error: spec/config.json: target 'ts': targets/ts/target.ts failed to load: Cannot find package 'typescript' imported from …/targets/ts/analyze.ts
 ```
+
+## 5. Added after the 2026-12-02 release
+
+Three features landed after the release this note was first written for (commit `d7a1a78`). None changes a node, a generated file, a lock or a unit's status; each adds output that needs no action, and something you may do.
+
+| Feature | What an upgraded project sees | What it may do |
+|---|---|---|
+| `init` and `doctor` (README, "Commands"; `ADOPTING.md`, section 4) | nothing until run | `npm run spec -- doctor`: checks the setup one line each (Node, git, `spec/config.json`, each target module and its packages or runtime, constraints naming a target not configured; differing constraint copies are notes), exit 1 if one fails. `init` sets up a new spec root; an upgraded project does not need it |
+| `workspace` and `collect` (README, "Roles") | every lock prints warnings such as `blind split not recorded: no provenance for <files> (made outside workspace and collect)`, and `status --json` gains a `blindSplit` field per unit: units made before these commands have no `gen/<id>/provenance.json`. A warning, never a refusal | give each blind role a view made by `workspace <role> <unit> --out <dir>` outside the repository, and take its work back with `collect <role> <unit> --from <dir>`: the lock then prints `blind split: recorded` (coordinator brief, "Workspaces for the blind roles") |
+| Review stamps, records that no longer stand, size limits (README, "Authored nodes"; `WRITING-SPECS.md`, section 7) | `status` prints `reviews: N links, 0 suspect, N never reviewed` after the `holes:` line; `warning: … size: …` lines for a node of more than 1400 lines or a requirement of more than 2000 characters; `status --json` gains `limits`, `reviews`, `supersededBy` on each decision and `withdrawn` on each upstream record. Two new commands, `suspect` and `review`; two new decision statuses, `superseded` (with `superseded-by`) and `withdrawn`, and `status: withdrawn` for an upstream record | adopt the stamps once, then review the records each node edit leaves behind (below); mark a void or replaced record with its status instead of text such as "VOID"; set other limits under `"limits"` in `spec/config.json` (`nodeLines`, `requirementChars`) |
+
+Adopting the review stamps, from the repository root:
+
+1. `npm run spec -- suspect`. Done when it prints `reviews: N links, 0 suspect, N never reviewed` and exits 0 (nothing has been stamped, so nothing can be suspect).
+2. Read the records you know to be behind their nodes first (a title left behind by a reversal, a limit quoted differently in the node and in the record, text marked "VOID"): a baseline stamps records as they stand, and one already wrong stays unflagged until its targets change again. Rewrite them, or mark them `superseded` or `withdrawn` (`WRITING-SPECS.md`, section 7); `status` then reports any `sources` or `## Decisions` line that still names one.
+3. `npm run spec -- review --baseline --by coordinator --reason "adopting review stamps"`. Done when it prints `stamped N links never reviewed` and `suspect` prints `0 suspect, 0 never reviewed`. Commit `spec/reviews.json`.
+4. From then on, after each node edit and before the lock: `suspect`, read and rewrite each record listed, `review <record-id> --by <role> --reason "<what was checked>"` (coordinator brief, "Records behind the node"). Done when `suspect` exits 0.
+
+The size warnings are prompts to split a node or a requirement (`WRITING-SPECS.md`, section 8), not gates; if a project's nodes are long by design, raise the limits in `spec/config.json` rather than ignore the lines.

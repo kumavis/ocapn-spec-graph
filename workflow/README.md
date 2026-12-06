@@ -68,8 +68,11 @@ spec/decisions/<id>.md  decision records
 spec/upstream/<id>.md   upstream records: one section of a pinned external document
 spec/sources.json       the pinned upstream repositories (url, commit, use)
 spec/config.json        the targets the project uses ("targets", "defaultTarget"; required
-                        once there is a node), overrides of the tool's thresholds, settings of targets
+                        once there is a node), overrides of the tool's thresholds ("selective")
+                        and size limits ("limits"), settings of targets
 spec/holes/<id>.md      findings; spec/holes/evidence/<unit>/ holds their evidence files
+spec/reviews.json       written by review: per record, the hash of each link's target as of
+                        the record's last review, and who reviewed it and why ("Authored nodes")
 gen/<id>/               the generated unit: its implementation outside check/,
                         its checks in check/ ("Generated unit layout")
 gen/<id>/lock.json      written by the tool
@@ -128,7 +131,8 @@ constraint library) is a directory committed in the repository, outside any
    ```
 
    and likewise `spec:plan`, `spec:redfirst`, `spec:recheck`, `spec:mutate`,
-   `spec:compare`, `spec:trace`, `spec:impact`, `spec:holes` and `spec:fetch`
+   `spec:compare`, `spec:trace`, `spec:impact`, `spec:holes`, `spec:suspect`,
+   `spec:review` and `spec:fetch`
    (`fetch-upstream`). A target may add commands of its own; its README
    names them.
 3. If the spec is derived from external documents, list their repositories
@@ -665,6 +669,9 @@ The inputs are **authored nodes**. They are the only places a human decision
 or an external fact enters the graph, and each carries `affects` edges to what
 was derived from it. `impact <id>` follows those edges. Authored nodes are
 validated but never hashed into a lock: they are not normative for code.
+Instead each of their links carries a **review stamp** ("Review stamps"
+below), so that a record left behind by a change to what it is about is
+flagged instead of silently wrong.
 
 **Decision** (`spec/decisions/<id>.md`) — one choice between legitimate
 alternatives.
@@ -687,8 +694,13 @@ status: decided        # who may change the choice:
                        #              or sets a limit reachable by untrusted input. Stands until
                        #              the owner rules.
                        # open:        no working choice yet
+                       # superseded:  no longer stands: another record answers the question,
+                       #              named in superseded-by
+                       # withdrawn:   no longer stands: the question is gone
 affects: [PRICE-TAX-3, INVOICE-LINE-2]   # requirement IDs; a bare node id means the whole node
+                                         # (may be empty once the record no longer stands)
 sources: [upstream:taxguide-rounding]
+# superseded-by: tax-rounding-per-line   # required with status: superseded: a decision id
 ---
 # Title             (the choice, as a sentence about behaviour)
 ## Decision          (the behaviour chosen, in full, and the reason as consequences)
@@ -720,6 +732,7 @@ section: Rounding                # heading text at the pinned commit
 lines: 120-188
 sha256: <hash of those lines>    # changes when upstream changes; upstream-hash computes it
 affects: [PRICE-TAX-1, PRICE-TAX-3]
+# status: withdrawn              # optional: the record no longer stands (absent: it stands)
 ---
 One-line summary.
 ```
@@ -740,6 +753,73 @@ read the records whose hash no longer matches.
 
 Once a node exists, the node wins over upstream: upstream changes are adopted
 by editing nodes, never by the code following upstream directly.
+
+**Records that no longer stand.** A decision replaced by another record is
+`status: superseded` with `superseded-by: <decision id>`, which must name a
+decision record (a graph error otherwise; a warning when the successor does
+not stand either). A decision whose question is gone is `status: withdrawn`,
+and so is an upstream record that no longer bears on the spec. Such a record
+may keep or empty its `affects`; it counts for no requirement's coverage, has
+no requirements in `impact`, is not listed by `holes --owner`, and its links
+are not checked for review (it describes the past). A link to it from what
+stands is reported as a warning: a standing decision's `sources` naming a
+withdrawn upstream record, or a node's `## Decisions` line naming such a
+record in backticks. The other statuses keep their meaning. Rewriting a
+record in place remains the way to change an answer (`WRITING-SPECS.md`,
+section 7); these statuses are for a record kept beside its successor, or
+kept because its question was asked and closed.
+
+**Review stamps.** For each typed link from a record to another item,
+`spec/reviews.json` holds the hash of the target's normative content as of
+the record's last review:
+
+| Link | Target | What its hash covers (and what does not ripple) |
+|---|---|---|
+| a decision's or an upstream record's `affects`, a hole's `about` | a requirement ID | the requirement's text, as the lock hashes it per requirement: from its bold ID to the next requirement or heading, whitespace normalised; not its position in the node, nor the rest of the node |
+| the same, and a hole's `applied` | a bare node id | the node's hash, as the lock has it: its whole normative text (`## Open questions` aside) |
+| the same | a constraint, or one of its requirements | the constraint's file; the requirement's text |
+| a decision's `sources` | `upstream:<id>` | the upstream record's source, cited lines, their `sha256` and its summary (the text under its frontmatter); not its id, its `section` heading or its own `affects` |
+
+A link whose target's hash differs from its stamp is **suspect**: the target
+changed since someone last read the record against it. A link with no stamp
+is **never reviewed**. Only the links of records that stand are checked: an
+open hole's, those of a decision that is not superseded or withdrawn, and
+those of an upstream record that is not withdrawn; a resolved hole describes
+the past and its links are never suspect. `suspect` lists both kinds;
+`status` prints one summary line, `reviews: N links, S suspect, U never
+reviewed`, and a warning per suspect link (the first ten, then `and N more:
+run suspect`). Neither changes a unit's state or touches a lock: a suspect
+link is about a record, not about generated code.
+
+**Reviewing** a record is reading it against each target it links to,
+rewriting it where it no longer holds (`WRITING-SPECS.md`, section 7), and
+then stamping it: `review <record-id> --by <role> --reason "<text>"` stamps
+that record's links at their targets as they stand and records the role, the
+reason and the time as the record's last review. Several ids may be given;
+there is deliberately no form that reviews every record, since a stamp says
+someone looked. The one exception is adopting the stamps in a project that
+has records already: `review --baseline --by <role> --reason "<text>"` stamps
+every link of a standing record that has **no** stamp yet, never a suspect
+one (and drops the stamps of records that no longer exist). Only the tool
+writes the file, with sorted keys, so that a review reads as a small diff:
+
+```json
+{
+  "version": 1,
+  "records": {
+    "tax-rounding": {
+      "links": { "INVOICE-LINE-2": "<sha256>", "PRICE-TAX-3": "<sha256>", "upstream:taxguide-rounding": "<sha256>" },
+      "review": { "by": "spec-reviser", "reason": "read against the reworded PRICE-TAX-3; still holds", "at": "<ISO time>" },
+      "baseline": { "by": "coordinator", "reason": "adopting review stamps", "at": "<ISO time>" }
+    }
+  }
+}
+```
+
+`review` is the record's last `review <id>`, `baseline` the last baseline
+that stamped one of its links. A record's review replaces its stamps with
+those of its current links, so a link dropped from the record loses its
+stamp.
 
 ## Holes
 
@@ -800,7 +880,12 @@ rule belongs in a constraint; lift it into one once it is settled.
 
 Rules: a resolved hole adds a vector or check that tells the readings apart,
 or records the ruling that it needed none; resolved holes stay, so a
-requirement can be traced to why it exists. `holes` lists the open ones;
+requirement can be traced to why it exists. An open hole's `about` and
+`applied` links carry review stamps like a decision's ("Authored nodes"): a
+requirement it is about, reworded while it is open, makes it suspect, so its
+readings are checked against the new text. A resolved hole describes what
+was found and done at the time: its links are never suspect, and it is not
+rewritten when the requirement changes later. `holes` lists the open ones;
 `--owner` lists only those that need the owner, with the decisions awaiting a
 ruling.
 
@@ -1275,7 +1360,7 @@ node <workflow>/tools/specgraph.ts --root <project> [--json] <command>
 |---|---|
 | `init --target <name>=<module path> [--target ...] [--default <name>]` | set up the spec root: create `spec/nodes`, `spec/constraints`, `spec/decisions` and `gen`; copy the protocol's constraint and each named target's constraint library into `spec/constraints/`; write `spec/config.json` (each module path, given relative to the current directory, written relative to the spec root; `--default`, else the first target named, as `defaultTarget`; other keys kept); add the `spec` script to the nearest `package.json` above the current directory; append `node_modules/` and `.upstream/` to the repository's `.gitignore`; run each target's `init` hook (files at the spec root, ignore lines, notes: `WRITING-TARGETS.md`); print each step, then `status`. A file that exists and differs is reported as `kept`, never overwritten; a module under `node_modules` or one that does not load is refused, before anything is written. Idempotent: a second run prints `init: nothing to do`; without `--target` it redoes the setup of the targets the config names |
 | `doctor` | check the setup, one line each (`ok`, `FAIL`, `note`); exit 1 if one fails: the Node version; git, and the spec root inside a repository; `spec/config.json` present and each target module loading (the loader's error if not); a default target where a node or constraint names none; each target's `doctor` hook (its packages or runtime); a constraint file naming a target the config does not configure; constraint copies that differ from the libraries (a note) |
-| `status [--verbose]` | unit staleness (`missing`, `stale-body`, `stale-dep`, `recheck`, `drift`, `fresh`; `drift`: nothing it was locked against changed, but its files differ from the lock); for a `stale-body` unit, the requirement IDs changed, added and removed and the sections changed; for a `recheck` unit, the constraints changed and the dependencies changed without changing their contract; patch counts and changed-fraction warnings, graph validation, build order, authored records and open holes; `--json` also gives each node's `world` and each unit's `changes`, `staleDeps` and `recheckDeps` |
+| `status [--verbose]` | unit staleness (`missing`, `stale-body`, `stale-dep`, `recheck`, `drift`, `fresh`; `drift`: nothing it was locked against changed, but its files differ from the lock); for a `stale-body` unit, the requirement IDs changed, added and removed and the sections changed; for a `recheck` unit, the constraints changed and the dependencies changed without changing their contract; patch counts and changed-fraction warnings, graph validation, build order, authored records and open holes; the review summary (`reviews: N links, S suspect, U never reviewed`) and a warning per suspect link (ten at most, then `and N more: run suspect`); size warnings: a behaviour node longer than `limits.nodeLines` lines (default 1400) and one of its requirements longer than `limits.requirementChars` characters (default 2000), both set in `spec/config.json`; `--json` also gives each node's `world`, each unit's `changes`, `staleDeps` and `recheckDeps`, the `limits` and the `reviews` counts. An unreadable `spec/reviews.json` is an error |
 | `check [id...] [--allow-unlocked-changes] [--no-tests]` | constraint checks and the unit's checks (default: every unit in `gen/`); a locked unit whose files differ from `lock.json` fails (HAND-EDIT), a unit holding a symlink fails (SYMLINK), and so does a unit in which a declared check never reports a result. `--no-tests`: the constraint checks only, nothing in `check/` is run (what a blind implementer runs). What else a target reports here (bounds, states, traces): its README |
 | `plan <id>` | read-only, for a `stale-body` unit: the changed, added and removed requirement IDs, the checks to regenerate, the code to re-check, whether vector data must be re-extracted, and the verdict (selective path available, or full regeneration required, with the reasons and the dependants to recheck) |
 | `redfirst <id> [--accept-errored "<reason>"] [--uncaptured <REQ-ID>="<reason>" ...]` | after the checks for the changed IDs were regenerated and before any code is: run the unit's checks against the old code, classify each failing check as an assertion failure or errored, write `gen/<id>/redfirst.json` with the check files it ran, print errored checks / unrelated failures / captured / partly captured / not captured (exit 1 on the first two and on partly captured); refuses unless the unit is `stale-body`, its implementation files match the lock and its contract is unchanged (past the thresholds it runs, as evidence for a clarification only). `--accept-errored` counts the errored checks as failing and records the reason; `--uncaptured` records why a changed ID needs no failing check |
@@ -1290,6 +1375,9 @@ node <workflow>/tools/specgraph.ts --root <project> [--json] <command>
 | `impact <id...>` | blast radius of a decision, upstream record, hole, requirement or node id: requirements, checks and code files |
 | `holes [--owner] [--all]` | open holes by class, with applied and pending units (`--all`: resolved too; `--owner`: what needs the owner) |
 | `fetch-upstream [name...]` | clone the sources in `spec/sources.json` at their pinned commits into `.upstream/<name>/` |
+| `suspect [--strict]` | the links of standing records whose target changed since the record's last review (record, field, target, `changed since reviewed`, the first line of the target's text now, and who last reviewed the record and why), then the links never reviewed, by record, then what is not checked (the links of records that no longer stand, links whose target does not exist). Exit 0 when nothing is suspect, 3 when a link is; never-reviewed links alone exit 0, or 4 with `--strict`; 1 when `spec/reviews.json` cannot be read. Writes nothing |
+| `review <record-id>... --by <role> --reason "<text>"` | stamp each named record's links (a decision, upstream record or hole) at their targets' hashes as they stand, replacing its stamps, and record the role, the reason and the time as its last review in `spec/reviews.json`; refuses, stamping nothing, an id that is not a record, or a record with a link whose target does not exist |
+| `review --baseline --by <role> --reason "<text>"` | stamp every link of a standing record that has no stamp yet, never a suspect one, and drop the stamps of records that no longer exist: for adopting the stamps in a project that has records |
 | `workspace <role> <unit> --out <dir> [--holes <id,...>]` | write into `<dir>` (new or empty; inside the project it is refused, and it belongs outside the repository too, where version control does not see it and nothing of the repository lies beside it) exactly what `<role>` may read for the unit ("Roles": `implementer`, `selective-code`, `check-writer`, `selective-checks`, `port-tests`, `adversary-code`, `adversary-checks`, `adjudication-review`), as plain files laid out like the project, with what the unit's target lays out to run its checks (its tree), and the manifest `specgraph-workspace.json` (the files it holds, with their hashes, and the view hash); lists the files. `--holes`: the hole records an adjudication reviewer reads (default: every hole touching the unit) |
 | `collect <role> <unit> --from <dir> [--model <id>] [--brief <file>]` | for a role that writes (implementing or check-writing): refuse, listing them, if files changed in the workspace other than the role's own (`gen/<unit>/` outside `check/`, or `check/`) and the tool's records there; otherwise make the unit's files of that side what the workspace holds (removing those it lacks) and record each file produced in `gen/<unit>/provenance.json` ("Generated unit layout") |
 | `upstream-hash <name>:<path> <a>-<b>` | sha256 of lines a..b of `.upstream/<name>/<path>`, for upstream records |
@@ -1396,6 +1484,12 @@ what it enforces besides):
   `provenance.json` records, for each file, the role, model, brief hash and
   the files its view held; `lock` and `status --json` report whether the
   split is recorded (a warning, never a refusal);
+- **review stamps** on the links of decisions, upstream records and open
+  holes ("Authored nodes"): a link whose target changed since the record's
+  last review is suspect, listed by `suspect` and warned about by `status`;
+  `review` stamps one named record at a time (and `--baseline` only links
+  never stamped); superseded and withdrawn records, their successors and the
+  links to them; size warnings past `limits`;
 - **impact, trace, plan and hole queries**, and **fetch-upstream**;
 - **process hygiene**: every check run, mutant and comparison runs in a
   process group of its own, which is killed when the run ends or times out,
@@ -1417,6 +1511,9 @@ What is convention, carried by the briefs and the coordinator, not enforced:
   files but accepts them), and the narrow adversarial pass before the lock;
 - in a blind reimplementation: that the implementer saw neither the old code
   nor its history (the tool sees only the comparison);
+- that a review stamp means the record was read against its targets and
+  rewritten where it no longer held: the tool records who stamped it and
+  why, not what was read; and that a size warning is acted on;
 - that a reason given with `--accept-errored`, `--uncaptured` or
   `--regenerated` is true (the tool records it, and prints the first two; it
   does not judge them), and so that code locked with `--regenerated` was

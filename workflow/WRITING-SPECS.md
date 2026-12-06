@@ -207,7 +207,9 @@ the status.
 - **`id`**: names the question (`slug-empty-title`), not the answer
   (`slug-empty-is-error`), which misleads after a reversal. When rewriting a
   record whose id states the losing answer, rename it and every mention
-  (`grep -rn <old-id> spec/`): no frontmatter links to a decision.
+  (`grep -rn <old-id> spec/`; the one frontmatter link to a decision is
+  another decision's `superseded-by`), then review the renamed record: its
+  stamps were kept under the old id (section 7).
 - **Title**: the choice, as a sentence about behaviour, numbers with units.
   `holes --owner` shows titles alone; a title naming a topic, or an old
   choice, misleads: reread it whenever the text or a limit changes.
@@ -231,7 +233,8 @@ the status.
   source, affects compatibility with other programs (clients, other
   implementations) or stored data, is security-relevant, or sets a limit
   untrusted input can reach. `open`: no working choice; the behaviour is
-  outside the contract until there is one.
+  outside the contract until there is one. `superseded` (with
+  `superseded-by`) and `withdrawn`: the record no longer stands (section 7).
 
 **Delegated choices.** A choice the owner delegated ("decide it yourself") is
 an agent's choice, classed by the rules above. A rule the owner states for
@@ -363,6 +366,9 @@ one item about the past: it quotes the text it was found against.
   `number`, and the node is closed-world"), never by who ruled.
 - A node that disagrees with a decision is a `contradiction` hole about the
   requirement, open (and blocking the lock) until the node is fixed.
+- **A resolved hole is history.** It says what was found and done at the
+  time, in the requirement text of that time; when the requirement changes
+  later it is not rewritten, and the tool does not flag it (section 7).
 
 ```
 ---
@@ -391,13 +397,40 @@ and their ASCII letters, applied before SLUG-MAP-1, change V2 to
 Decisions, upstream records and holes are never hashed into a lock: correcting
 one costs no regeneration, so correct it as soon as it is wrong.
 
+- **The tool flags a record behind its targets.** Each link of a decision,
+  an upstream record or an open hole (`affects`, `about`, `applied`, a
+  decision's `sources`) is stamped with its target's hash when the record is
+  reviewed; when the target changes (a requirement reworded or reversed, a
+  node edited where the link names the whole node, an upstream record's
+  lines or summary changed), the link is suspect. After every node edit, run
+  `suspect`; for each record it lists, read the record against the current
+  text of each target and bring it up to date: its title, its
+  `## Decision`, every number and limit it quotes, its `affects`; or
+  supersede or withdraw it (below). Then stamp it:
+  `review <record-id> --by <role> --reason "<what was checked>"`. A review
+  is rewriting the record if needed and then stamping it, one record at a
+  time; a stamp without the reading hides exactly the drift it exists to
+  show. `status` prints the count of suspect links on every run; a project
+  adopting the stamps runs `review --baseline` once, which never clears a
+  suspect link.
 - **Supersede in place**: rewrite the record (section 4). Two records on one
   question, both standing, leave the reader to guess which wins. A choice
   that narrows another record is applied there too: that record states the
   exception, and its `affects` loses the requirements now decided elsewhere.
-- **Delete what is void**: when the question no longer exists, delete the
-  record and its line in the node's `## Decisions`; git keeps it. No status
-  means "superseded" or "void", so a record that stays reads as live.
+- **Say in the status what no longer stands, never in the text.** When
+  another record now answers the question (a broader rule, a merged record)
+  and the old one is kept, it is `status: superseded` with
+  `superseded-by: <decision id>`, which must name a decision. When the
+  question no longer exists, delete the record and its line in the node's
+  `## Decisions` (git keeps it), or keep it as `status: withdrawn` when
+  having asked it is worth keeping; an upstream record that no longer bears
+  on the spec is withdrawn the same way. Either may let go of its `affects`.
+  The tool leaves such a record out of coverage, `impact` and
+  `holes --owner`, stops checking its links, and reports a link to it from
+  what stands (a decision's `sources`, a node's `## Decisions` line naming
+  it): point those at the record that stands. A record marked in its text
+  ("VOID", "superseded by", a struck-out title) still reads as live to the
+  tool and to every reader of its title.
 - **One choice per record**: when part of a choice is reversed, split the
   record or cut it to the part that stands.
 - **No statements about the current state of other items.** "The node still
@@ -548,8 +581,14 @@ Invented examples of defects review finds, each followed by its rewrite.
 - [ ] One finding per hole, with readings and a distinguishing input, or
       evidence anyone can re-run; each resolution, rewritten once resolved,
       names the requirement and vector IDs it adds or changes.
-- [ ] No superseded or void record stands; no two records answer one question;
-      a node's `## Decisions` lines repeat no number, status or reason.
+- [ ] No record that no longer holds reads as live: it is rewritten, or
+      `superseded` (naming its successor) or `withdrawn`, never marked in its
+      text; no two standing records answer one question; a node's
+      `## Decisions` lines name only records that stand, and repeat no
+      number, status or reason.
+- [ ] `suspect` lists nothing: each record it listed was read against its
+      targets' current text, rewritten where it no longer held, and then
+      stamped with `review`, with a reason that says what was checked.
 - [ ] The node is not a second implementation, and is split where its parts
       change independently.
 - [ ] The edit touches only what changes; `## Contract` is untouched unless

@@ -128,7 +128,7 @@ test('tla graph: spec/config.json "tla" keys are validated', async () => {
     assert.equal(tlaConfigOf(spec).jar, path.join(f.root, 'tools/x.jar'));
     assert.deepEqual([tlaConfigOf(spec).javaOptions, tlaConfigOf(spec).jobs, tlaConfigOf(spec).workers, spec.selective.maxPatches], [['-Xmx1g'], 2, 1, 4]);
     f.write('spec/config.json', projectConfig({ other: 1 }));
-    assert.ok(errorsOf(f).includes("spec/config.json: unknown key 'other' (expected selective, targets, defaultTarget, tla)"));
+    assert.ok(errorsOf(f).includes("spec/config.json: unknown key 'other' (expected selective, limits, targets, defaultTarget, tla)"));
   });
 });
 

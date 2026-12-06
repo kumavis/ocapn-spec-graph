@@ -84,9 +84,9 @@ test('targets config: two targets may not claim one command or evidence director
 test('targets config: the keys a config may hold, with and without "targets"', () => {
   withFixture((f) => {
     config(f, { other: 1 });
-    assert.ok(errorsOf(f).includes("spec/config.json: unknown key 'other' (expected selective, targets, defaultTarget)"));
+    assert.ok(errorsOf(f).includes("spec/config.json: unknown key 'other' (expected selective, limits, targets, defaultTarget)"));
     config(f, { targets: { text: rel(f) }, defaultTarget: 'text', other: 1 });
-    assert.deepEqual(errorsOf(f), ["spec/config.json: unknown key 'other' (expected selective, targets, defaultTarget)"]);
+    assert.deepEqual(errorsOf(f), ["spec/config.json: unknown key 'other' (expected selective, limits, targets, defaultTarget)"]);
   });
 });
 
