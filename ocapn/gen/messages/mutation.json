@@ -856,8 +856,8 @@
       "replacement": "31",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "MSG-REC-1 / MSG-REC-2: gifterSide is bytes(32), so a 31-byte value must be BAD_LENGTH on decode; the mutant accepts 31..32 bytes. Checks only try 33 bytes for this field. Killed by kill-MSG-REC-1-MSG-REC-2-bytes32-too-short.test.ts."
     },
     {
       "id": "num-a8f41b80",
@@ -922,8 +922,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-1 giftId bytes(0..1024): lower bound 0 -> -1 on decode; byteLength is never negative, so the check is unchanged. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-e0ad0085",
@@ -1494,8 +1494,8 @@
       "replacement": "31",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "MSG-REC-1 / MSG-REC-2: receivingSession is bytes(32), so a 31-byte value must be BAD_LENGTH on decode; the mutant accepts 31..32 bytes. Killed by kill-MSG-REC-1-MSG-REC-2-bytes32-too-short.test.ts."
     },
     {
       "id": "num-b0e96b60",
@@ -2009,8 +2009,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-DEC-2: deleting `default: return undefined` in decDescRow makes the function fall off its end, which also returns undefined; UNKNOWN_DESC is thrown by the caller either way. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-7ddce5bd",
@@ -2117,8 +2117,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-DEC-2: decDescRow is called with name undefined, whose switch reaches default and returns undefined, so UNKNOWN_DESC is thrown exactly as before. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-cb07c602",
@@ -2982,8 +2982,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-2 typed giftId bytes(0..1024): lower bound 0 -> -1; byteLength is never negative, so the check is unchanged. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-c0df5715",
@@ -3246,8 +3246,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ENC-1 typed handoff-receive: the signedGive type check is unreachable for a genuine DescHandoffReceive (signedGive is declared DescSigEnvelope<DescHandoffGive>; Contract: arguments are genuine values of their declared types; the only typed faults checked are ranges, lengths, version and locators). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-9c8c1468",
@@ -3276,8 +3276,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ENC-1 typed handoff-receive: the signedGive type check is unreachable for a genuine DescHandoffReceive (signedGive is declared DescSigEnvelope<DescHandoffGive>; Contract: arguments are genuine values of their declared types; the only typed faults checked are ranges, lengths, version and locators). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "str-93bb15c4",
@@ -3288,8 +3288,8 @@
       "replacement": "'UNKNOWN_DESC'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ENC-1 typed handoff-receive: the signedGive type check is unreachable for a genuine DescHandoffReceive (signedGive is declared DescSigEnvelope<DescHandoffGive>; Contract: arguments are genuine values of their declared types; the only typed faults checked are ranges, lengths, version and locators). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "guard-1a557af0",
@@ -3462,8 +3462,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ENC-1: the else-branch is reached only when `signed` is not a handoff-give; for a top-level envelope a genuine Signable is then a handoff-receive (same as the original), and inside a receive signedGive.signed is declared DescHandoffGive, so a receive there is not a genuine value of the declared type. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-54189a6d",
@@ -3492,8 +3492,8 @@
       "replacement": "'UNKNOWN_DESC'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ENC-1: the else-branch is reached only when `signed` is not a handoff-give; for a top-level envelope a genuine Signable is then a handoff-receive (same as the original), and inside a receive signedGive.signed is declared DescHandoffGive, so a receive there is not a genuine value of the declared type. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "guard-54488c62",
@@ -3594,8 +3594,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ENC-1: the default branch of descToSyrup is unreachable for a genuine Descriptor (its type is one of the seven labels). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "str-ceee89e7",
@@ -3606,8 +3606,8 @@
       "replacement": "'BAD_FIELD_TYPE'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ENC-1: the default branch of descToSyrup is unreachable for a genuine Descriptor (its type is one of the seven labels). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-0ecdbdb3",
@@ -3690,8 +3690,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-2 typed desc(export, answer): for a genuine TargetDesc the condition is always true, so its failure branch is unreachable (a wrong descriptor kind in a typed field is a type error, outside the Contract; the value-level faults it lists do not include it). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-55fec5c0",
@@ -3738,8 +3738,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-2 typed desc(export, answer): for a genuine TargetDesc the condition is always true, so its failure branch is unreachable (a wrong descriptor kind in a typed field is a type error, outside the Contract; the value-level faults it lists do not include it). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "str-0d62c4df",
@@ -3750,8 +3750,8 @@
       "replacement": "'NOT_RECORD'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-2 typed desc(export, answer): for a genuine TargetDesc the condition is always true, so its failure branch is unreachable (a wrong descriptor kind in a typed field is a type error, outside the Contract; the value-level faults it lists do not include it). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-1cd0bc70",
@@ -3816,8 +3816,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-2 typed desc(export) of op:flush: for a genuine DescExport the condition is always true; the failure branch is unreachable within the Contract (typed arguments are genuine values of their declared types). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-33a04a2b",
@@ -3864,8 +3864,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-2 typed desc(export) of op:flush: for a genuine DescExport the condition is always true; the failure branch is unreachable within the Contract (typed arguments are genuine values of their declared types). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "str-f48f8b4f",
@@ -3876,8 +3876,8 @@
       "replacement": "'NOT_RECORD'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-2 typed desc(export) of op:flush: for a genuine DescExport the condition is always true; the failure branch is unreachable within the Contract (typed arguments are genuine values of their declared types). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-0536aa8c",
@@ -3960,8 +3960,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-2 typed desc(import-object, import-promise): for a genuine ImportDesc the condition is always true; the failure branch is unreachable within the Contract. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-9bba60a5",
@@ -4008,8 +4008,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-2 typed desc(import-object, import-promise): for a genuine ImportDesc the condition is always true; the failure branch is unreachable within the Contract. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "str-c062b9c0",
@@ -4020,8 +4020,8 @@
       "replacement": "'NOT_RECORD'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-2 typed desc(import-object, import-promise): for a genuine ImportDesc the condition is always true; the failure branch is unreachable within the Contract. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-8a2923c0",
@@ -4158,8 +4158,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ERR-1: with no cause the error gets an own `cause` property whose value is undefined, so e.cause === undefined still holds, as MSG-ERR-1 states; only `'cause' in e` differs, which no requirement states (the probe saw only that difference)."
     },
     {
       "id": "guard-dd82bab4",
@@ -4206,8 +4206,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ERR-1: withLocator wraps only peerFromSyrup / peerToSyrup, which by the locators contract (Throws, LOC-ERR-3) throw nothing but LocatorError, so the non-LocatorError branch is unreachable. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-94b07a34",
@@ -4272,8 +4272,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ERR-1: withLocator wraps only peerFromSyrup / peerToSyrup, which by the locators contract (Throws, LOC-ERR-3) throw nothing but LocatorError, so the non-LocatorError branch is unreachable. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "guard-bd3fc4eb",
@@ -4302,8 +4302,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ERR-1: withCrypto wraps only publicKeyFromSyrup / signatureFromSyrup (and copyBytes), which by the crypto contract (Throws) throw only CryptoError for any SyrupValue, so the non-CryptoError branch is unreachable. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-b39da412",
@@ -4368,8 +4368,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ERR-1: withCrypto wraps only publicKeyFromSyrup / signatureFromSyrup (and copyBytes), which by the crypto contract (Throws) throw only CryptoError for any SyrupValue, so the non-CryptoError branch is unreachable. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "guard-9f336d47",
@@ -4610,8 +4610,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-2 desc(D): without the isRecord check a non-record has no symbol `label` (lists, structs and scalars of the syrup contract carry none), so labelName gives undefined and the next line throws the same BAD_FIELD_TYPE. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-da1ec6b5",
@@ -4640,8 +4640,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-2 desc(D): without the isRecord check a non-record has no symbol `label` (lists, structs and scalars of the syrup contract carry none), so labelName gives undefined and the next line throws the same BAD_FIELD_TYPE. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "str-c40e5add",
@@ -4706,8 +4706,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-2 desc(D): without the label check every caller compares the undefined name with the labels of D, finds none, and throws the same BAD_FIELD_TYPE (decTarget, decExportField, decImport, decSignedAny, decSignedGiveOnly, decReceive). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "guard-98c4bdc7",
@@ -4718,8 +4718,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-REC-2 desc(D): without the label check every caller compares the undefined name with the labels of D, finds none, and throws the same BAD_FIELD_TYPE (decTarget, decExportField, decImport, decSignedAny, decSignedGiveOnly, decReceive). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "str-b989fe11",
@@ -7233,8 +7233,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-1: the extra loop step writes out[-1] (ignored by a typed array) or out[digits.length] (overwritten by the colon on the next line), so the frame bytes are identical. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-2d2bb8b7",
@@ -7245,8 +7245,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-1: the extra loop step writes out[-1] (ignored by a typed array) or out[digits.length] (overwritten by the colon on the next line), so the frame bytes are identical. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-f62b0722",
@@ -7573,8 +7573,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "EMPTY (the placeholder segment) becomes 1 byte; it is only read below segEnd, which is 0 whenever seg is EMPTY. No requirement states it. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-95fb39c2",
@@ -8270,8 +8270,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Initial bOff / bEnd: they are read only while backlog is non-null, and every assignment of a backlog sets them too, so the initial values are never read. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-b50dc011",
@@ -8282,8 +8282,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Initial bOff / bEnd: they are read only while backlog is non-null, and every assignment of a backlog sets them too, so the initial values are never read. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-96a2290f",
@@ -8294,8 +8294,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Initial bOff / bEnd: they are read only while backlog is non-null, and every assignment of a backlog sets them too, so the initial values are never read. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-e01de376",
@@ -8306,8 +8306,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Initial bOff / bEnd: they are read only while backlog is non-null, and every assignment of a backlog sets them too, so the initial values are never read. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-3f8f9eae",
@@ -8318,8 +8318,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "cursor / segEnd initial and reset values: push assigns both before consume() reads them, and nothing reads them between pushes (pending uses total and delivered). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-689c3964",
@@ -8330,8 +8330,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "cursor / segEnd initial and reset values: push assigns both before consume() reads them, and nothing reads them between pushes (pending uses total and delivered). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "guard-7a70a29c",
@@ -8498,8 +8498,8 @@
       "replacement": ">=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-7: payload buffer growth: reallocating at equality, a 255/257 initial capacity or a growth factor 3 keeps geometric growth capped at the declared length, so time stays linear and buffer memory O(pending); bytes delivered are the same. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-44dd2543",
@@ -8588,8 +8588,8 @@
       "replacement": "257",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-7: payload buffer growth: reallocating at equality, a 255/257 initial capacity or a growth factor 3 keeps geometric growth capped at the declared length, so time stays linear and buffer memory O(pending); bytes delivered are the same. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-761c086f",
@@ -8600,8 +8600,8 @@
       "replacement": "3",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-7: payload buffer growth: reallocating at equality, a 255/257 initial capacity or a growth factor 3 keeps geometric growth capped at the declared length, so time stays linear and buffer memory O(pending); bytes delivered are the same. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-8ccb076b",
@@ -8612,8 +8612,8 @@
       "replacement": "255",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-7: payload buffer growth: reallocating at equality, a 255/257 initial capacity or a growth factor 3 keeps geometric growth capped at the declared length, so time stays linear and buffer memory O(pending); bytes delivered are the same. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-bbccd221",
@@ -8656,8 +8656,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "subarray -> slice: one extra transient copy of bytes that are being copied or decoded anyway, O(bytes) per call, not retained after the call; content identical. MSG-FRAME-7 bounds hold. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-582d5e6b",
@@ -8758,8 +8758,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "subarray -> slice: one extra transient copy of bytes that are being copied or decoded anyway, O(bytes) per call, not retained after the call; content identical. MSG-FRAME-7 bounds hold. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "arith-95b1344f",
@@ -8799,8 +8799,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "appendBacklog is called only inside `if (backlog !== null)` (push), so its backlog === null branches are dead. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-445cfcb6",
@@ -8826,8 +8826,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "appendBacklog is called only inside `if (backlog !== null)` (push), so its backlog === null branches are dead. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-54c84fae",
@@ -8838,8 +8838,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "appendBacklog is called only inside `if (backlog !== null)` (push), so its backlog === null branches are dead. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "arith-7298c637",
@@ -8866,8 +8866,8 @@
       "replacement": "!==",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "MSG-FRAME-7 / NQ-1: the backlog left by an onOp exception is reallocated and copied on every push, so one chunk of n frames followed by pushes that each deliver one frame (onOp always throwing) costs O(n^2) push time instead of O(|S| + calls). Measured ratio 8n/n about 52-66 (original about 8-9). Killed by kill-MSG-FRAME-7-MSG-FRAME-9-onop-throw-backlog-linear.test.ts."
     },
     {
       "id": "cmp-cfc218c4",
@@ -8878,8 +8878,8 @@
       "replacement": ">=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-7: backlog growth at equality or by factor 3 instead of 2 is still geometric: amortised linear time and O(pending) memory. Not distinguished by the probe nor by the onOp-throw timing test (which kills the non-geometric variants)."
     },
     {
       "id": "cmp-d8a7af9a",
@@ -8922,8 +8922,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "MSG-FRAME-7 / NQ-1: the backlog left by an onOp exception is reallocated and copied on every push, so one chunk of n frames followed by pushes that each deliver one frame (onOp always throwing) costs O(n^2) push time instead of O(|S| + calls). Measured ratio 8n/n about 52-66 (original about 8-9). Killed by kill-MSG-FRAME-7-MSG-FRAME-9-onop-throw-backlog-linear.test.ts."
     },
     {
       "id": "num-21861bae",
@@ -8934,8 +8934,8 @@
       "replacement": "3",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-7: backlog growth at equality or by factor 3 instead of 2 is still geometric: amortised linear time and O(pending) memory. Not distinguished by the probe nor by the onOp-throw timing test (which kills the non-geometric variants)."
     },
     {
       "id": "num-78db75a2",
@@ -8946,8 +8946,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "MSG-FRAME-7 / NQ-1: the backlog grows to exactly the needed size (no doubling slack), so each non-empty push after an onOp exception copies the whole undelivered rest: O(n^2) push time over n one-byte pushes that each deliver one frame. Measured ratio about 36-62 (original about 8-9). Killed by kill-MSG-FRAME-7-MSG-FRAME-9-onop-throw-backlog-linear.test.ts."
     },
     {
       "id": "call-1761eaa4",
@@ -8958,8 +8958,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "subarray -> slice: one extra transient copy of bytes that are being copied or decoded anyway, O(bytes) per call, not retained after the call; content identical. MSG-FRAME-7 bounds hold. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-d8c4fab8",
@@ -8985,8 +8985,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "appendBacklog is called only inside `if (backlog !== null)` (push), so its backlog === null branches are dead. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-2051ed5c",
@@ -9059,8 +9059,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "cursor / segEnd initial and reset values: push assigns both before consume() reads them, and nothing reads them between pushes (pending uses total and delivered). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-f783b326",
@@ -9071,8 +9071,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "cursor / segEnd initial and reset values: push assigns both before consume() reads them, and nothing reads them between pushes (pending uses total and delivered). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-63d5d3c4",
@@ -9101,8 +9101,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-4: decode is called with a Uint8Array and options validated at creation, so by the syrup contract (Throws) it throws only SyrupError; the non-SyrupError branch is unreachable. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "guard-71d1280f",
@@ -9131,8 +9131,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-4: decode is called with a Uint8Array and options validated at creation, so by the syrup contract (Throws) it throws only SyrupError; the non-SyrupError branch is unreachable. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-214481bf",
@@ -9170,8 +9170,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "subarray -> slice: one extra transient copy of bytes that are being copied or decoded anyway, O(bytes) per call, not retained after the call; content identical. MSG-FRAME-7 bounds hold. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-e3515c8e",
@@ -9422,8 +9422,8 @@
       "replacement": ">=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-3: firstZero is false whenever digits is 0 (reset with digits in resetFrame and only set after the first digit), so `digits >= 0 && firstZero` equals `digits > 0 && firstZero`. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-e01735f1",
@@ -9488,8 +9488,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-3: firstZero is false whenever digits is 0 (reset with digits in resetFrame and only set after the first digit), so `digits >= 0 && firstZero` equals `digits > 0 && firstZero`. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-a871cd31",
@@ -9896,8 +9896,8 @@
       "replacement": "+",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-4/6: frameEnd of an N = 0 frame is never used: its empty payload always fails decode (SYRUP TRUNCATED, FR5) before E is moved. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-99cbf3cf",
@@ -10034,8 +10034,8 @@
       "replacement": "15",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Changes only the radix of a byte in the FRAME_SYNTAX message text; the Contract says message is not part of the contract and MSG-FRAME-3 fixes only the code. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-678672b9",
@@ -10046,8 +10046,8 @@
       "replacement": "17",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "Changes only the radix of a byte in the FRAME_SYNTAX message text; the Contract says message is not part of the contract and MSG-FRAME-3 fixes only the code. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "arith-76538442",
@@ -10076,8 +10076,8 @@
       "replacement": "!==",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-4/7: disables the whole-payload-in-one-segment fast path (have !== 0 && take === declared, have === -1 and have === 1 && take === declared are impossible since take <= declared - have); the buffered path decodes the same bytes with one O(payload) copy into a buffer of at most the payload length. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-ec1955c7",
@@ -10124,8 +10124,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-4/7: disables the whole-payload-in-one-segment fast path (have !== 0 && take === declared, have === -1 and have === 1 && take === declared are impossible since take <= declared - have); the buffered path decodes the same bytes with one O(payload) copy into a buffer of at most the payload length. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-36895c52",
@@ -10136,8 +10136,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-4/7: disables the whole-payload-in-one-segment fast path (have !== 0 && take === declared, have === -1 and have === 1 && take === declared are impossible since take <= declared - have); the buffered path decodes the same bytes with one O(payload) copy into a buffer of at most the payload length. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-5f4a44f2",
@@ -10148,8 +10148,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-4/7: disables the whole-payload-in-one-segment fast path (have !== 0 && take === declared, have === -1 and have === 1 && take === declared are impossible since take <= declared - have); the buffered path decodes the same bytes with one O(payload) copy into a buffer of at most the payload length. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "call-5def854c",
@@ -10160,8 +10160,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "subarray -> slice: one extra transient copy of bytes that are being copied or decoded anyway, O(bytes) per call, not retained after the call; content identical. MSG-FRAME-7 bounds hold. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-12e348ef",
@@ -10220,8 +10220,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "subarray -> slice: one extra transient copy of bytes that are being copied or decoded anyway, O(bytes) per call, not retained after the call; content identical. MSG-FRAME-7 bounds hold. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-7dcaeffb",
@@ -10232,8 +10232,8 @@
       "replacement": "!==",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "When the payload completes, buf.length === have always (capacity is capped at the declared length and is at least the bytes held), so the alternative branch is unreachable or yields the same bytes. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-3e1209a7",
@@ -10244,8 +10244,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "When the payload completes, buf.length === have always (capacity is capped at the declared length and is at least the bytes held), so the alternative branch is unreachable or yields the same bytes. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-76613149",
@@ -10256,8 +10256,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "When the payload completes, buf.length === have always (capacity is capped at the declared length and is at least the bytes held), so the alternative branch is unreachable or yields the same bytes. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-0b843d9d",
@@ -10268,8 +10268,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "When the payload completes, buf.length === have always (capacity is capped at the declared length and is at least the bytes held), so the alternative branch is unreachable or yields the same bytes. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-a51a10db",
@@ -10280,8 +10280,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "When the payload completes, buf.length === have always (capacity is capped at the declared length and is at least the bytes held), so the alternative branch is unreachable or yields the same bytes. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-5dd00f7f",
@@ -10500,8 +10500,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-5/7: every chunk is first copied into an owned buffer (appendBacklog with backlog null) instead of being read in place: one O(chunk) copy, released when push ends; the chunk is still not retained. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-fad972ef",
@@ -10602,8 +10602,8 @@
       "replacement": "<=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-9: when onOp threw at the very end of the segment the mutant keeps an empty backlog instead of none; the next push copies its chunk once into a new owned buffer. Same deliveries, pending and errors, linear time. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-d36007c0",
@@ -10650,8 +10650,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-9: when onOp threw at the very end of the segment the mutant keeps an empty backlog instead of none; the next push copies its chunk once into a new owned buffer. Same deliveries, pending and errors, linear time. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-48a67070",
@@ -10662,8 +10662,8 @@
       "replacement": ">=",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-7: compacting the backlog also when the examined front equals the rest is still amortised linear (the rest at least halves between compactions). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-8357c0cb",
@@ -10702,8 +10702,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "gap",
+      "note": "MSG-FRAME-7 / NQ-1: after every onOp exception the whole undelivered rest of the segment is copied (instead of sharing it until the examined front exceeds the rest), so n deliveries that each throw cost O(n^2) push time. Measured ratio about 61-77 (original about 8-9). Killed by kill-MSG-FRAME-7-MSG-FRAME-9-onop-throw-backlog-linear.test.ts."
     },
     {
       "id": "call-23a3eaa4",
@@ -10714,8 +10714,8 @@
       "replacement": "slice",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "subarray -> slice: one extra transient copy of bytes that are being copied or decoded anyway, O(bytes) per call, not retained after the call; content identical. MSG-FRAME-7 bounds hold. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-39e4be86",
@@ -10769,8 +10769,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-FRAME-8: outside an onOp call only MessageErrors can reach this catch (decode errors are wrapped, opFromSyrup and the header checks throw MessageError; TypeErrors are thrown before the try), so storing every error is the same. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-d27d5158",
@@ -10817,8 +10817,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "cursor / segEnd initial and reset values: push assigns both before consume() reads them, and nothing reads them between pushes (pending uses total and delivered). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-23d850e4",
@@ -10829,8 +10829,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "cursor / segEnd initial and reset values: push assigns both before consume() reads them, and nothing reads them between pushes (pending uses total and delivered). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-9ec1476f",
@@ -10841,8 +10841,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "cursor / segEnd initial and reset values: push assigns both before consume() reads them, and nothing reads them between pushes (pending uses total and delivered). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-a9edbe68",
@@ -10853,8 +10853,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "cursor / segEnd initial and reset values: push assigns both before consume() reads them, and nothing reads them between pushes (pending uses total and delivered). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "call-e1de10bd",
@@ -10865,8 +10865,8 @@
       "replacement": "({\n    push,\n    get pending(): number {\n      return total - delivered;\n    },\n  })",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "unpromised",
+      "note": "The FrameDecoder object is no longer frozen. MSG-TYPE-1 freezes only typed ops/descriptors; no requirement says the decoder object returned by createFrameDecoder is frozen, yet in an object-capability codebase a caller may hand the decoder to other code and rely on it being tamper-proof. Input: Object.isFrozen(createFrameDecoder(() => {})) is true on the original, false on the mutant; `d.push = f` then replaces push."
     },
     {
       "id": "guard-389a884e",
@@ -13198,8 +13198,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-DEC-1: deleting `default: return undefined` in decOpRow makes it fall off its end, which returns undefined too; UNKNOWN_OP is thrown by the caller. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-16caccf6",
@@ -13318,8 +13318,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-DEC-1: decOpRow with name undefined reaches default and returns undefined, so UNKNOWN_OP is thrown as before. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-cbd13785",
@@ -13931,8 +13931,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ENC-1: the default branch of opToSyrup is unreachable for a genuine Op (its type is one of the ten labels). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "str-d43d7243",
@@ -13943,8 +13943,8 @@
       "replacement": "'BAD_FIELD_TYPE'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ENC-1: the default branch of opToSyrup is unreachable for a genuine Op (its type is one of the ten labels). Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-fab1b014",
@@ -14207,8 +14207,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-OPT-1: -0 is kept as -0 instead of 0. Only maxDepth admits 0 (the other options start at 1, where -0 is a RangeError either way); -0 compares like 0 in the depth check and syrup decode treats -0 as 0 itself, so no output differs. Probe tried maxDepth -0 on walks and on frame decoders."
     },
     {
       "id": "guard-c9b0dbfa",
@@ -14237,8 +14237,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-OPT-1: -0 is kept as -0 instead of 0. Only maxDepth admits 0 (the other options start at 1, where -0 is a RangeError either way); -0 compares like 0 in the depth check and syrup decode treats -0 as 0 itself, so no output differs. Probe tried maxDepth -0 on walks and on frame decoders."
     },
     {
       "id": "num-52cc25c0",
@@ -14339,8 +14339,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ENC-3 / MSG-SIG-2 / MSG-SIG-4: removes an `unreachable` type-narrowing guard: opFromSyrup(opToSyrup(start-session)) always has that type, and descFromSyrup of an envelope over `signed` always holds that type. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-d8cb99d4",
@@ -14369,8 +14369,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ENC-3 / MSG-SIG-2 / MSG-SIG-4: removes an `unreachable` type-narrowing guard: opFromSyrup(opToSyrup(start-session)) always has that type, and descFromSyrup of an envelope over `signed` always holds that type. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "guard-9ca1a1c1",
@@ -14463,8 +14463,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-SIG-3: the catch around verifyValue is unreachable for a validated op: key and signature have the right lengths and myLocationRecord of a validated locator always encodes (locators fields are bounded, well-formed strings), and by the crypto contract verifyValue then throws only what encode throws. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-85596d84",
@@ -14493,8 +14493,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ENC-3 / MSG-SIG-2 / MSG-SIG-4: removes an `unreachable` type-narrowing guard: opFromSyrup(opToSyrup(start-session)) always has that type, and descFromSyrup of an envelope over `signed` always holds that type. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "guard-7c66b1c9",
@@ -14505,8 +14505,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-ENC-3 / MSG-SIG-2 / MSG-SIG-4: removes an `unreachable` type-narrowing guard: opFromSyrup(opToSyrup(start-session)) always has that type, and descFromSyrup of an envelope over `signed` always holds that type. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "guard-62ac6309",
@@ -14793,8 +14793,8 @@
       "replacement": "false",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-WALK-2: isOccurrence is only called on containers; a list or struct has no symbol label, so labelName gives undefined and the result is false either way. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-cf4ac194",
@@ -14823,8 +14823,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-WALK-2: isOccurrence is only called on containers; a list or struct has no symbol label, so labelName gives undefined and the result is false either way. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cmp-b69278be",
@@ -15051,8 +15051,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-WALK-1: the non-container fall-through of childCount / childAt is unreachable: both are called only on lists, structs and records, which are handled first. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "guard-efccb3f6",
@@ -15117,8 +15117,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-WALK-1: the non-container fall-through of childCount / childAt is unreachable: both are called only on lists, structs and records, which are handled first. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-2a25b875",
@@ -15129,8 +15129,8 @@
       "replacement": "1",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-WALK-1: the non-container fall-through of childCount / childAt is unreachable: both are called only on lists, structs and records, which are handled first. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-f68fcd76",
@@ -15141,8 +15141,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-WALK-1: the non-container fall-through of childCount / childAt is unreachable: both are called only on lists, structs and records, which are handled first. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-50437aa8",
@@ -15536,8 +15536,8 @@
       "replacement": "true",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-WALK-1: the non-container fall-through of childCount / childAt is unreachable: both are called only on lists, structs and records, which are handled first. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "cond-e7ea1e18",
@@ -15656,8 +15656,8 @@
       "replacement": "",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-WALK-1: the non-container fall-through of childCount / childAt is unreachable: both are called only on lists, structs and records, which are handled first. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "str-c6d1a52a",
@@ -15668,8 +15668,8 @@
       "replacement": "'TOO_DEEP'",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-WALK-1: the non-container fall-through of childCount / childAt is unreachable: both are called only on lists, structs and records, which are handled first. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-0730b6d0",
@@ -16416,8 +16416,8 @@
       "replacement": "(-1)",
       "outcome": "survived",
       "killedBy": [],
-      "class": null,
-      "note": ""
+      "class": "equivalent",
+      "note": "MSG-WALK-5: the extra j = -1 step sets a non-index property \"-1\" on the local entries array, which the syrup struct() helper does not carry into the new struct (SYRUP-HELP-3: a new entries array); rebuilt structs are identical. Probe (all ops/descriptors encode+decode, every field replaced by ~40 wrong Syrup values, typed value faults, walks, framing at every split, limits, onOp throws) found no difference."
     },
     {
       "id": "num-4bccfe2a",
