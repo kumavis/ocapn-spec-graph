@@ -1,7 +1,7 @@
 {
   "implHash": "26508b7814c104a539c2bddbcbfa4577e6660d46d87036401ef2f6c08cf54db7",
-  "checkHash": "9b63d511147d9add02bbcad938200b2992c26c9275d4d4a3c863b610a9719de5",
-  "baselineMs": 9078,
+  "checkHash": "67ab5918610f83dff498f92f52569fc62fb8f6eb662b6c81eec7de25b34cd7e1",
+  "baselineMs": 8712,
   "operators": {
     "cmp": 143,
     "num": 394,
@@ -3713,11 +3713,11 @@
       "replacement": "65",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
         "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-DEF-1: lengths are UTF-8 bytes; key order is UTF-8 byte order, not JS string order"
+        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
       ],
       "class": null,
       "note": ""
@@ -3731,11 +3731,11 @@
       "replacement": "63",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
+        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
       ],
       "class": null,
       "note": ""
@@ -3749,11 +3749,11 @@
       "replacement": "1025",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
         "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-DEF-1: lengths are UTF-8 bytes; key order is UTF-8 byte order, not JS string order"
+        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
       ],
       "class": null,
       "note": ""
@@ -3767,11 +3767,11 @@
       "replacement": "1023",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
+        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
       ],
       "class": null,
       "note": ""
@@ -3821,11 +3821,11 @@
       "replacement": "63",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
         "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder",
-        "LOC-RT-2, LOC-SYR-4, LOC-SYR-6, LOC-ERR-3: byte-mutated encodings that decode give the reference outcome and re-encode identically"
+        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
       ],
       "class": null,
       "note": ""
@@ -3839,11 +3839,11 @@
       "replacement": "65",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
         "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-CTOR-3: sturdyRef copies exactly the view; accepts a Buffer and returns a plain copy; validates peer then swiss",
-        "LOC-DEF-1: lengths are UTF-8 bytes; key order is UTF-8 byte order, not JS string order"
+        "LOC-CTOR-3: sturdyRef copies exactly the view; accepts a Buffer and returns a plain copy; validates peer then swiss"
       ],
       "class": null,
       "note": ""
@@ -3857,11 +3857,11 @@
       "replacement": "1023",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
         "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder",
-        "LOC-RT-2, LOC-SYR-4, LOC-SYR-6, LOC-ERR-3: byte-mutated encodings that decode give the reference outcome and re-encode identically"
+        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
       ],
       "class": null,
       "note": ""
@@ -3875,11 +3875,11 @@
       "replacement": "1025",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
         "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-DEF-1: lengths are UTF-8 bytes; key order is UTF-8 byte order, not JS string order",
-        "LOC-LIM-1: LOCATOR_LIMITS is frozen and has exactly the fixed values"
+        "LOC-DEF-1: lengths are UTF-8 bytes; key order is UTF-8 byte order, not JS string order"
       ],
       "class": null,
       "note": ""
@@ -5869,11 +5869,11 @@
       "replacement": "1",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
+        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
       ],
       "class": null,
       "note": ""
@@ -5887,11 +5887,11 @@
       "replacement": "(-1)",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
         "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-CTOR-3: sturdyRef copies exactly the view; accepts a Buffer and returns a plain copy; validates peer then swiss"
+        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
       ],
       "class": null,
       "note": ""
@@ -5905,11 +5905,11 @@
       "replacement": ">",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
+        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions"
       ],
       "class": null,
       "note": ""
@@ -5923,11 +5923,11 @@
       "replacement": "<=",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
+        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
       ],
       "class": null,
       "note": ""
@@ -5941,11 +5941,11 @@
       "replacement": "1",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-CTOR-2: permuting hint entries never changes any result",
-        "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
+        "LOC-CTOR-2: permuting hint entries never changes any result"
       ],
       "class": null,
       "note": ""
@@ -5959,11 +5959,11 @@
       "replacement": "(-1)",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
+        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
       ],
       "class": null,
       "note": ""
@@ -5977,11 +5977,11 @@
       "replacement": "-=",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
         "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-CTOR-3: sturdyRef copies exactly the view; accepts a Buffer and returns a plain copy; validates peer then swiss"
+        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
       ],
       "class": null,
       "note": ""
@@ -5995,11 +5995,11 @@
       "replacement": ">",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-CTOR-2: permuting hint entries never changes any result",
-        "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
+        "LOC-CTOR-2: permuting hint entries never changes any result"
       ],
       "class": null,
       "note": ""
@@ -6029,11 +6029,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
+        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions"
       ],
       "class": null,
       "note": ""
@@ -6081,11 +6081,11 @@
       "replacement": "0",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
         "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-CTOR-3: sturdyRef copies exactly the view; accepts a Buffer and returns a plain copy; validates peer then swiss"
+        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
       ],
       "class": null,
       "note": ""
@@ -6135,11 +6135,11 @@
       "replacement": "-=",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
         "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
         "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-URIP-7: the transport is UD(PD(Traw, false)) validated by LOC-VAL-1",
-        "LOC-VAL-1: transports: well-formed, no \".\", at most 64 UTF-8 bytes; every other code point allowed, case kept"
+        "LOC-URIP-7: the transport is UD(PD(Traw, false)) validated by LOC-VAL-1"
       ],
       "class": null,
       "note": ""
@@ -6153,11 +6153,11 @@
       "replacement": ">",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-CTOR-2: permuting hint entries never changes any result",
-        "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
+        "LOC-CTOR-2: permuting hint entries never changes any result"
       ],
       "class": null,
       "note": ""
@@ -6186,10 +6186,10 @@
       "outcome": "killed",
       "killedBy": [
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -6203,11 +6203,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
         "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder",
-        "LOC-RT-2, LOC-SYR-4, LOC-SYR-6, LOC-ERR-3: byte-mutated encodings that decode give the reference outcome and re-encode identically"
+        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
       ],
       "class": null,
       "note": ""
@@ -6235,11 +6235,11 @@
       "replacement": "1",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
         "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
         "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-URIP-7: the transport is UD(PD(Traw, false)) validated by LOC-VAL-1",
-        "LOC-VAL-1: transports: well-formed, no \".\", at most 64 UTF-8 bytes; every other code point allowed, case kept"
+        "LOC-URIP-7: the transport is UD(PD(Traw, false)) validated by LOC-VAL-1"
       ],
       "class": null,
       "note": ""
@@ -6253,11 +6253,11 @@
       "replacement": "3",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
         "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder",
-        "LOC-RT-2, LOC-SYR-4, LOC-SYR-6, LOC-ERR-3: byte-mutated encodings that decode give the reference outcome and re-encode identically"
+        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
       ],
       "class": null,
       "note": ""
@@ -6269,10 +6269,12 @@
       "op": "num",
       "original": "0x800",
       "replacement": "0x7ff",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: U+07FF is 2 UTF-8 bytes but the mutant counts it as 3, so a transport of 32 x U+07FF (64 bytes, valid) throws BAD_TRANSPORT, and designators of 512 x U+07FF, hint keys of 32 and hint values of 512 are rejected likewise; the vectors only use U+00E9/U+00F6 and U+0800 or above at the limits. Killed by kill-LOC-DEF-1-LOC-VAL-1-LOC-VAL-2-LOC-VAL-3-LOC-VAL-4-utf8-edges.test.ts, test 1."
+      "outcome": "killed",
+      "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit"
+      ],
+      "class": null,
+      "note": ""
     },
     {
       "id": "cmp-56a0828a",
@@ -6283,11 +6285,11 @@
       "replacement": ">",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
         "LOC-URIF-5, LOC-URIF-1: formatted swiss segments equal an RFC 4648 base64url encoder, and PE uses upper-case hex",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-DEF-1: lengths are UTF-8 bytes; key order is UTF-8 byte order, not JS string order"
+        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
       ],
       "class": null,
       "note": ""
@@ -6319,11 +6321,11 @@
       "replacement": "<",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
         "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder",
-        "LOC-RT-2, LOC-SYR-4, LOC-SYR-6, LOC-ERR-3: byte-mutated encodings that decode give the reference outcome and re-encode identically"
+        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
       ],
       "class": null,
       "note": ""
@@ -6338,10 +6340,10 @@
       "outcome": "killed",
       "killedBy": [
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
+        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
       ],
       "class": null,
       "note": ""
@@ -6373,11 +6375,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
+        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
       ],
       "class": null,
       "note": ""
@@ -6391,11 +6393,11 @@
       "replacement": "0xd801",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
         "LOC-URIF-5, LOC-URIF-1: formatted swiss segments equal an RFC 4648 base64url encoder, and PE uses upper-case hex",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-DEF-1: lengths are UTF-8 bytes; key order is UTF-8 byte order, not JS string order"
+        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
       ],
       "class": null,
       "note": ""
@@ -6423,11 +6425,11 @@
       "replacement": "0xdbfe",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
         "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder",
-        "LOC-RT-2, LOC-SYR-4, LOC-SYR-6, LOC-ERR-3: byte-mutated encodings that decode give the reference outcome and re-encode identically"
+        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
       ],
       "class": null,
       "note": ""
@@ -6477,11 +6479,11 @@
       "replacement": "-",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
         "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder",
-        "LOC-RT-2, LOC-SYR-4, LOC-SYR-6, LOC-ERR-3: byte-mutated encodings that decode give the reference outcome and re-encode identically"
+        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
       ],
       "class": null,
       "note": ""
@@ -6579,11 +6581,11 @@
       "replacement": "2",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
         "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder",
-        "LOC-RT-2, LOC-SYR-4, LOC-SYR-6, LOC-ERR-3: byte-mutated encodings that decode give the reference outcome and re-encode identically"
+        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
       ],
       "class": null,
       "note": ""
@@ -6697,11 +6699,11 @@
       "replacement": "<",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
+        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
       ],
       "class": null,
       "note": ""
@@ -6733,11 +6735,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
         "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
         "LOC-ID-2: peerKey is the hint-free URI of transport and designator",
-        "LOC-SYR-4: peerFromSyrup check order and outcomes beyond the vectors",
-        "LOC-VAL-1: transports: well-formed, no \".\", at most 64 UTF-8 bytes; every other code point allowed, case kept"
+        "LOC-SYR-4: peerFromSyrup check order and outcomes beyond the vectors"
       ],
       "class": null,
       "note": ""
@@ -6769,11 +6771,11 @@
       "replacement": "",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
         "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
         "LOC-ID-2: peerKey is the hint-free URI of transport and designator",
-        "LOC-SYR-4: peerFromSyrup check order and outcomes beyond the vectors",
-        "LOC-VAL-1: transports: well-formed, no \".\", at most 64 UTF-8 bytes; every other code point allowed, case kept"
+        "LOC-SYR-4: peerFromSyrup check order and outcomes beyond the vectors"
       ],
       "class": null,
       "note": ""
@@ -6833,10 +6835,12 @@
       "op": "num",
       "original": "0xdfff",
       "replacement": "0xe000",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4 (well-formed): the mutant treats a high surrogate followed by U+E000 as a surrogate pair, so the ill-formed designator U+D800 U+E000 is accepted instead of BAD_DESIGNATOR (likewise BAD_TRANSPORT and BAD_HINT for the other fields). Killed by kill-LOC-DEF-1-LOC-VAL-1-LOC-VAL-2-LOC-VAL-3-LOC-VAL-4-utf8-edges.test.ts, test 2."
+      "outcome": "killed",
+      "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed"
+      ],
+      "class": null,
+      "note": ""
     },
     {
       "id": "arith-343ee568",
@@ -7125,11 +7129,11 @@
       "replacement": ">=",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-CTOR-2: permuting hint entries never changes any result",
         "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
+        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
       ],
       "class": null,
       "note": ""
@@ -7143,11 +7147,11 @@
       "replacement": "<",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
-        "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS"
+        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused"
       ],
       "class": null,
       "note": ""
@@ -7161,11 +7165,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
         "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-CTOR-3: sturdyRef copies exactly the view; accepts a Buffer and returns a plain copy; validates peer then swiss"
+        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
       ],
       "class": null,
       "note": ""
@@ -7179,11 +7183,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
-        "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS"
+        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused"
       ],
       "class": null,
       "note": ""
@@ -7197,11 +7201,11 @@
       "replacement": "",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
         "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-CTOR-3: sturdyRef copies exactly the view; accepts a Buffer and returns a plain copy; validates peer then swiss"
+        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
       ],
       "class": null,
       "note": ""
@@ -7215,11 +7219,11 @@
       "replacement": "",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
-        "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS"
+        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused"
       ],
       "class": null,
       "note": ""
@@ -7431,11 +7435,11 @@
       "replacement": "",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -7467,11 +7471,11 @@
       "replacement": "<=",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIF-5, LOC-URIF-1: formatted swiss segments equal an RFC 4648 base64url encoder, and PE uses upper-case hex"
+        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
       ],
       "class": null,
       "note": ""
@@ -7485,11 +7489,11 @@
       "replacement": ">=",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
         "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
+        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
       ],
       "class": null,
       "note": ""
@@ -7897,11 +7901,11 @@
       "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -7987,11 +7991,11 @@
       "replacement": "0x2d",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -8077,11 +8081,11 @@
       "replacement": "0x2f",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -8605,11 +8609,11 @@
       "replacement": "0",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -8737,11 +8741,11 @@
       "replacement": ">",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -8767,11 +8771,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -8923,11 +8927,11 @@
       "replacement": "0x24",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -8941,11 +8945,11 @@
       "replacement": "0x26",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -8959,11 +8963,11 @@
       "replacement": "",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -8995,11 +8999,11 @@
       "replacement": "<=",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -9013,11 +9017,11 @@
       "replacement": "(-1)",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -9058,11 +9062,11 @@
       "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -9076,11 +9080,11 @@
       "replacement": "<=",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -9094,11 +9098,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -9148,11 +9152,11 @@
       "replacement": "1",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -9208,11 +9212,11 @@
       "replacement": "",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -9450,11 +9454,11 @@
       "replacement": "-",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -9468,11 +9472,11 @@
       "replacement": "<=",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -9486,11 +9490,11 @@
       "replacement": "<",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -9522,11 +9526,11 @@
       "replacement": ">=",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -9540,11 +9544,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -9576,11 +9580,11 @@
       "replacement": "",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -9594,11 +9598,11 @@
       "replacement": "11",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -9612,11 +9616,11 @@
       "replacement": "0x40",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -9648,11 +9652,11 @@
       "replacement": "0x45",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10047,11 +10051,11 @@
       "replacement": "(-1)",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
+        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
       ],
       "class": null,
       "note": ""
@@ -10065,11 +10069,11 @@
       "replacement": "1",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
+        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
       ],
       "class": null,
       "note": ""
@@ -10083,11 +10087,11 @@
       "replacement": "<=",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10119,11 +10123,11 @@
       "replacement": "(-1)",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
+        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
       ],
       "class": null,
       "note": ""
@@ -10137,11 +10141,11 @@
       "replacement": "1",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
+        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
       ],
       "class": null,
       "note": ""
@@ -10155,11 +10159,11 @@
       "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -10173,11 +10177,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10209,11 +10213,11 @@
       "replacement": "0x24",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10227,11 +10231,11 @@
       "replacement": "0x26",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10257,11 +10261,11 @@
       "replacement": "-",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10287,11 +10291,11 @@
       "replacement": ">",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10317,11 +10321,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10335,11 +10339,11 @@
       "replacement": "0",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10377,11 +10381,11 @@
       "replacement": "2",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10419,11 +10423,11 @@
       "replacement": "-",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10449,11 +10453,11 @@
       "replacement": ">",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10491,11 +10495,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10550,11 +10554,11 @@
       "replacement": "3",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10586,11 +10590,11 @@
       "replacement": "3",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10622,11 +10626,11 @@
       "replacement": ">",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10658,11 +10662,11 @@
       "replacement": ">",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10694,11 +10698,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10819,11 +10823,11 @@
       "replacement": "5",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10867,11 +10871,11 @@
       "replacement": "3",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -10885,11 +10889,11 @@
       "replacement": "1",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -11059,11 +11063,11 @@
       "replacement": "1",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
+        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
       ],
       "class": null,
       "note": ""
@@ -11095,11 +11099,11 @@
       "replacement": "",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11177,11 +11181,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11234,11 +11238,11 @@
       "replacement": ">",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11279,11 +11283,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11371,11 +11375,11 @@
       "replacement": "<=",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11389,11 +11393,11 @@
       "replacement": "9",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11407,11 +11411,11 @@
       "replacement": "(-1)",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11472,11 +11476,11 @@
       "replacement": ">=",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11490,11 +11494,11 @@
       "replacement": "<=",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11556,11 +11560,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11664,11 +11668,11 @@
       "replacement": "===",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11700,11 +11704,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11754,11 +11758,11 @@
       "replacement": "subarray",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11772,11 +11776,11 @@
       "replacement": "7",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11790,11 +11794,11 @@
       "replacement": "9",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
+        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
       ],
       "class": null,
       "note": ""
@@ -11808,11 +11812,11 @@
       "replacement": "===",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11844,11 +11848,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11880,11 +11884,11 @@
       "replacement": "0",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11898,11 +11902,11 @@
       "replacement": "2",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -11952,11 +11956,11 @@
       "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
+        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
       ],
       "class": null,
       "note": ""
@@ -11970,11 +11974,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-16, LOC-URIF-5, LOC-URIP-11: every swiss segment of up to 3 characters is accepted iff it is canonical unpadded base64url"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -12006,11 +12010,11 @@
       "replacement": "0",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-16, LOC-URIF-5, LOC-URIP-11: every swiss segment of up to 3 characters is accepted iff it is canonical unpadded base64url"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -12042,11 +12046,11 @@
       "replacement": "2",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-16, LOC-URIF-5, LOC-URIP-11: every swiss segment of up to 3 characters is accepted iff it is canonical unpadded base64url"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -12114,11 +12118,11 @@
       "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -12132,11 +12136,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-16, LOC-URIF-5, LOC-URIP-11: every swiss segment of up to 3 characters is accepted iff it is canonical unpadded base64url"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -12168,11 +12172,11 @@
       "replacement": "2",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-16, LOC-URIF-5, LOC-URIP-11: every swiss segment of up to 3 characters is accepted iff it is canonical unpadded base64url"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -12186,11 +12190,11 @@
       "replacement": "0",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-16, LOC-URIF-5, LOC-URIP-11: every swiss segment of up to 3 characters is accepted iff it is canonical unpadded base64url"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -12258,11 +12262,11 @@
       "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
+        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
       ],
       "class": null,
       "note": ""
@@ -12294,11 +12298,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
+        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
       ],
       "class": null,
       "note": ""
@@ -12312,11 +12316,11 @@
       "replacement": "2",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
+        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
       ],
       "class": null,
       "note": ""
@@ -12366,11 +12370,11 @@
       "replacement": "0",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
+        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
       ],
       "class": null,
       "note": ""
@@ -12402,11 +12406,11 @@
       "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -12438,11 +12442,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
+        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
       ],
       "class": null,
       "note": ""
@@ -12456,11 +12460,11 @@
       "replacement": "2",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
+        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
       ],
       "class": null,
       "note": ""
@@ -12474,11 +12478,11 @@
       "replacement": "0",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
+        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
       ],
       "class": null,
       "note": ""
@@ -12510,11 +12514,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -12564,11 +12568,11 @@
       "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -12600,11 +12604,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -12690,11 +12694,11 @@
       "replacement": "subarray",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -12708,11 +12712,11 @@
       "replacement": "1",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
+        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
       ],
       "class": null,
       "note": ""
@@ -12744,11 +12748,11 @@
       "replacement": "-",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -12762,11 +12766,11 @@
       "replacement": "subarray",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -12780,11 +12784,11 @@
       "replacement": "0",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -12798,11 +12802,11 @@
       "replacement": "2",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
-        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
+        "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes"
       ],
       "class": null,
       "note": ""
@@ -12816,11 +12820,11 @@
       "replacement": "===",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS",
-        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
+        "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query"
       ],
       "class": null,
       "note": ""
@@ -12852,11 +12856,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
+        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
       ],
       "class": null,
       "note": ""
@@ -13122,11 +13126,11 @@
       "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
         "LOC-URIP-5, LOC-URIP-13: code units above U+00FF are BAD_CHAR in the authority and the query",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form"
+        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
       ],
       "class": null,
       "note": ""
@@ -13158,11 +13162,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-RT-3, LOC-RT-4, LOC-URIF-4, LOC-URIF-2, LOC-URIF-3: random valid locators round-trip through the URI form",
         "LOC-TYPE-1, LOC-TYPE-2, LOC-TYPE-3: results of every returning function on random inputs are new and frozen, with owned bytes",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-16, LOC-URIF-5, LOC-URIP-11: every swiss segment of up to 3 characters is accepted iff it is canonical unpadded base64url"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -14069,11 +14073,11 @@
       "replacement": "===",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
-        "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS"
+        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused"
       ],
       "class": null,
       "note": ""
@@ -14087,11 +14091,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions"
       ],
       "class": null,
       "note": ""
@@ -14105,11 +14109,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
-        "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS"
+        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused"
       ],
       "class": null,
       "note": ""
@@ -14123,11 +14127,11 @@
       "replacement": "",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions"
       ],
       "class": null,
       "note": ""
@@ -14141,11 +14145,11 @@
       "replacement": "2",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
-        "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS"
+        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused"
       ],
       "class": null,
       "note": ""
@@ -14159,11 +14163,11 @@
       "replacement": "0",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
-        "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS"
+        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused"
       ],
       "class": null,
       "note": ""
@@ -14177,11 +14181,11 @@
       "replacement": "'BAD_DESIGNATOR'",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-7, LOC-URIP-13: UD agrees with a fatal, BOM-keeping TextDecoder on random byte strings"
+        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions"
       ],
       "class": null,
       "note": ""
@@ -14195,11 +14199,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-1, LOC-URIP-14: a non-ASCII uri of at most maxUriLength code units is not URI_TOO_LONG",
-        "LOC-URIP-16, LOC-URIP-11: every code unit outside the alphabet (ASCII, U+0080-U+01FF, and higher ones) in a swiss segment is BAD_SWISS"
+        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused"
       ],
       "class": null,
       "note": ""
@@ -14213,11 +14217,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
+        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions"
       ],
       "class": null,
       "note": ""
@@ -14231,11 +14235,11 @@
       "replacement": "",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
+        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions"
       ],
       "class": null,
       "note": ""
@@ -14249,11 +14253,11 @@
       "replacement": "'BAD_HINT'",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point"
+        "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions"
       ],
       "class": null,
       "note": ""
@@ -14267,11 +14271,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-CTOR-2: permuting hint entries never changes any result",
-        "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order"
+        "LOC-CTOR-2: permuting hint entries never changes any result"
       ],
       "class": null,
       "note": ""
@@ -14285,11 +14289,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-CTOR-3: sturdyRef copies exactly the view; accepts a Buffer and returns a plain copy; validates peer then swiss"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -14303,11 +14307,11 @@
       "replacement": "",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-CTOR-3: sturdyRef copies exactly the view; accepts a Buffer and returns a plain copy; validates peer then swiss"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -14321,11 +14325,11 @@
       "replacement": "'TOO_MANY_HINTS'",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-CTOR-3: sturdyRef copies exactly the view; accepts a Buffer and returns a plain copy; validates peer then swiss"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -14339,11 +14343,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-DEF-1: lengths are UTF-8 bytes; key order is UTF-8 byte order, not JS string order"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -14357,11 +14361,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-CTOR-2: permuting hint entries never changes any result",
-        "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order"
+        "LOC-CTOR-2: permuting hint entries never changes any result"
       ],
       "class": null,
       "note": ""
@@ -14375,11 +14379,11 @@
       "replacement": "",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-DEF-1: lengths are UTF-8 bytes; key order is UTF-8 byte order, not JS string order"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -14393,11 +14397,11 @@
       "replacement": "'TOO_MANY_HINTS'",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-SYR-4, LOC-SYR-6, LOC-SYR-5, LOC-ERR-3: mutated Syrup values give the reference outcome in both fromSyrup functions",
-        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)",
-        "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-DEF-1: lengths are UTF-8 bytes; key order is UTF-8 byte order, not JS string order"
+        "LOC-URIP-14, LOC-URIP-15, LOC-ERR-3, LOC-RT-4: mutated URIs give the reference outcome (same code or same value)"
       ],
       "class": null,
       "note": ""
@@ -14411,11 +14415,11 @@
       "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
+        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused"
       ],
       "class": null,
       "note": ""
@@ -14429,11 +14433,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-CTOR-3: sturdyRef copies exactly the view; accepts a Buffer and returns a plain copy; validates peer then swiss",
-        "LOC-DEF-1: lengths are UTF-8 bytes; key order is UTF-8 byte order, not JS string order",
-        "LOC-ID-2: peerKey is the hint-free URI of transport and designator"
+        "LOC-CTOR-3: sturdyRef copies exactly the view; accepts a Buffer and returns a plain copy; validates peer then swiss"
       ],
       "class": null,
       "note": ""
@@ -14447,11 +14451,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
+        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
       ],
       "class": null,
       "note": ""
@@ -14465,11 +14469,11 @@
       "replacement": "",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
+        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
       ],
       "class": null,
       "note": ""
@@ -14501,11 +14505,11 @@
       "replacement": "<",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-CTOR-2: permuting hint entries never changes any result"
+        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
       ],
       "class": null,
       "note": ""
@@ -14537,11 +14541,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-CTOR-2: permuting hint entries never changes any result"
+        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
       ],
       "class": null,
       "note": ""
@@ -14591,11 +14595,11 @@
       "replacement": "1",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-CTOR-2: permuting hint entries never changes any result",
-        "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-RT-1, LOC-RT-2, LOC-SYR-3, LOC-SYR-1, LOC-SYR-2: random valid locators round-trip through Syrup, bytes match the hand-written encoder"
+        "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order"
       ],
       "class": null,
       "note": ""
@@ -14609,11 +14613,11 @@
       "replacement": "(-1)",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-CTOR-2: permuting hint entries never changes any result"
+        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
       ],
       "class": null,
       "note": ""
@@ -14627,11 +14631,11 @@
       "replacement": "2",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-CTOR-2: permuting hint entries never changes any result"
+        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
       ],
       "class": null,
       "note": ""
@@ -14645,11 +14649,11 @@
       "replacement": "0",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-VAL-8, LOC-VAL-7, LOC-VAL-5, LOC-ERR-3: possibly-invalid typed locators give the reference outcome at every entry point",
-        "LOC-DEF-1: lengths are UTF-8 bytes; key order is UTF-8 byte order, not JS string order",
-        "LOC-ID-2: peerKey is the hint-free URI of transport and designator",
-        "LOC-VAL-4: hint values: well-formed, at most 1024 UTF-8 bytes; the empty value is valid"
+        "LOC-DEF-1: lengths are UTF-8 bytes; key order is UTF-8 byte order, not JS string order"
       ],
       "class": null,
       "note": ""
@@ -14681,11 +14685,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
         "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-CTOR-2: permuting hint entries never changes any result",
-        "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order"
+        "LOC-CTOR-2: permuting hint entries never changes any result"
       ],
       "class": null,
       "note": ""
@@ -14861,11 +14865,11 @@
       "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
+        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
       ],
       "class": null,
       "note": ""
@@ -14879,11 +14883,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "NQ-1, LOC-LIM-2: sturdyRefFromSyrup is linear in swiss byte array size"
+        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
       ],
       "class": null,
       "note": ""
@@ -15023,11 +15027,11 @@
       "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
-        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates"
+        "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused"
       ],
       "class": null,
       "note": ""
@@ -15041,11 +15045,11 @@
       "replacement": "true",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: a high surrogate followed by U+E000 is not well-formed",
         "LOC-TYPE-1, LOC-TYPE-3, LOC-CTOR-1, LOC-CTOR-3: frozen results passed back in are never returned or reused",
-        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-VAL-5, LOC-URIP-13, LOC-SYR-4: hint keys \"A\" and \"a\" are not duplicates",
-        "LOC-DEF-1, LOC-TYPE-3: hints come out in UTF-8 byte order of keys, not JS string order"
+        "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD"
       ],
       "class": null,
       "note": ""
@@ -15059,11 +15063,11 @@
       "replacement": "false",
       "outcome": "killed",
       "killedBy": [
+        "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4, LOC-URIP-7, LOC-URIP-10: U+07FF is 2 UTF-8 bytes at every byte limit",
         "LOC-DEF-1, LOC-VAL-1, LOC-VAL-2, LOC-VAL-3, LOC-VAL-4: 3-byte characters at the byte limits",
         "LOC-DEF-1, LOC-VAL-2: a low surrogate followed by a low surrogate is not well-formed",
         "LOC-URIP-9, LOC-URIP-10, LOC-URIP-13, LOC-RT-3: %EF%BF%BD decodes to U+FFFD",
-        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer",
-        "LOC-URIF-5, LOC-URIF-1: formatted swiss segments equal an RFC 4648 base64url encoder, and PE uses upper-case hex"
+        "LOC-ID-3, LOC-ID-1, LOC-ID-2: peerKey equal exactly when samePeer"
       ],
       "class": null,
       "note": ""
