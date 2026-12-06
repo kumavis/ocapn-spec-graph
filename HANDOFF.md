@@ -1,280 +1,334 @@
 # Handoff
 
-Written 2026-11-27 by the coordinating agent at the end of a long session, for
-whoever picks this up next (agent or person). Read this, then
-`workflow/README.md` (the method), then `ocapn/research/owner-decisions-flush.md`.
+Rewritten 2026-12-06 at the end of the second session (2026-12-01 to 12-06),
+for whoever picks this up next, agent or person. It replaces the handoff of
+2026-11-27 (in git at `77614d6`). Read this, then `workflow/README.md` (the
+method), `workflow/WRITING-SPECS.md` (how spec text is written) and
+`reports/Spec graph precedents and recommendations.md`.
+
+Provenance: facts marked **[session]** come from the coordinating agent's
+session (what the owner said, what is running) and are not in the repository.
+Everything else was checked against the repository at `404af80`. The writer of
+this document ran only `npm run spec:status` in `ocapn/`, fetched the site and
+read files and history; test counts are those the coordinator recorded in
+commit messages.
 
 ## 1. What this project is
 
-The product is `workflow/`: a **spec-graph driven development** method and tool.
-The spec is a graph of nodes; generated code is never fixed by hand; a spec
-change invalidates and regenerates only what it touches; findings flow back into
-the spec as hole records. `ocapn/` is one project that uses it: an
-implementation of OCapN/CapTP from the draft specifications, in TypeScript, plus
-a TLA+ model of message ordering. Keep the two cleanly separate: `workflow/`
-must stay project-agnostic (a guard test enforces it).
+The product is `workflow/`: **spec-graph driven development**, a protocol and a
+tool. The spec is a linked graph of items (behaviour nodes with requirements,
+constraints, decisions, upstream records, holes), with links from every
+requirement to the code and checks that realise it. The owner [session]: "the
+intention is to edit the spec and treat that as the primary product, and the
+code as a downstream build result, but with the negotiation that its
+inefficient to throw the code away unless the spec has diverged dramatically.
+the spec text should be exacting and contain all needed information." Code is
+kept by default; the tool's three change tiers decide what a change costs.
 
-The owner is kumavis. The agent's role so far: project manager and quality
-control. Individual tasks go to subagents (Opus-class, general-purpose), each
-with a role brief from `workflow/briefs/`. The coordinator writes the briefs'
-fill-ins, verifies every result itself, rules on findings, and commits.
+Three parts, kept separate:
+- `workflow/` — the protocol and the tool's core; names no implementation
+  language or formalism (guard tests enforce it). Published for agents at
+  https://kumavis.github.io/ocapn-spec-graph/ (served version `d7a1a78`,
+  checked 2026-12-06); `ADOPTING.md` is the one document an agent is given.
+- `targets/ts`, `targets/tla` — the reference targets (TypeScript checked by
+  `node:test`; TLA+ checked by TLC), each with code, tests, documents, briefs
+  and constraints; published beside the protocol. The owner [session]: "TLA+
+  is a limited spec-derived target".
+- `ocapn/` — the first project: OCapN wire formats in TypeScript (`syrup`,
+  `crypto`, `locators`, `messages`) and a TLA+ model of message ordering
+  (`ordering`). TypeScript and TLA+ are its choices, not the protocol's.
+
+The owner is kumavis. The coordinator's role [session]: "project manager and
+quality control master. use opus 5.5 subagents for individual tasks."
 
 ## 2. Where everything is
 
-- `workflow/README.md` — the method. `workflow/briefs/` — one brief per role
-  (spec-author, spec-reviser, implementer, check-writer, selective-checks,
-  selective-code, model-author, property-writer, adversary-code,
-  adversary-checks, adversary-model, adjudication-review, port-tests,
-  coordinator). `workflow/constraints/` — constraint library.
-  `workflow/tools/` — the tool (`specgraph.ts`, `mutate.ts`, `compare.ts`,
-  `targets.ts`, `tla.ts`, `spacetime.ts`) and its tests (`tools/check/`).
-- `ocapn/spec/` — nodes, constraints, decisions, upstream records, holes,
-  `sources.json` (pinned upstream commits, including PR #277 as `ocapn-pr277`).
-- `ocapn/gen/<unit>/` — generated code or model, `check/`, `lock.json`,
-  evidence (`traces/` with JSON traces and SVG space-time diagrams for the
-  TLA+ unit; `compare.json` for `messages`).
-- `ocapn/research/` — `op-flush.md` (protocol research), `flush-design.md`
-  (design input, unchecked, written for a parking rule that was later dropped),
-  `owner-decisions-flush.md` (the owner's decisions in their own words),
-  `flush-prototype/` (evidence for hole `ordering-0025`), `reviews/` (adversarial
-  reviewers' witness properties), `prior-tla-attempt.md` (post-mortem of the
-  owner's earlier attempt — coordinator only).
-- `blog/notes.md`, `blog/agent-usage.tsv` — material for the write-up (section 8).
+- `workflow/` — `README.md` (the method; "Commands" and "Status" say what the
+  tool enforces and what is convention), `ADOPTING.md`, `WRITING-SPECS.md`,
+  `WRITING-TARGETS.md`, `UPGRADING.md` (for projects on the 2026-12-01
+  version; its section 5 covers work not yet on `main`); `briefs/` (eleven
+  general briefs); `constraints/traceability.md`; `tools/` (`specgraph.ts`,
+  `target-api.ts`, `targets.ts`, `mutate.ts`, `compare.ts`, `init.ts`,
+  `workspace.ts`, `reviews.ts`, `limits.ts`, `site.ts`; tests in
+  `tools/check/`); `examples/text-target/` (the core's tests run on it).
+- `targets/<name>/` — `target.ts`, `README.md`, `ADOPTING.md`, `briefs/`
+  (addenda; `tla`'s `model-author.md`, `property-writer.md` and
+  `adversary-model.md` replace general briefs), `constraints/`, `check/`.
+- `ocapn/spec/` — `nodes/` (5), `constraints/` (copies), `decisions/` (98),
+  `upstream/` (110), `holes/` (101), `sources.json`, `config.json` (both
+  targets, `defaultTarget: ts`). `ocapn/gen/<unit>/` — code or model,
+  `check/`, `lock.json`, evidence.
+- `ocapn/research/` — `op-flush.md`, `flush-design.md` (for a dropped rule),
+  `owner-decisions-flush.md` (owner's words), `flush-prototype/`, `reviews/`,
+  `prior-tla-attempt.md` (coordinator only), `pr277-blind-check/`.
+- `design/` — separation design and its two stage records. `reports/`,
+  `research_notes/` — the precedent report and its threads. `blog/` —
+  write-up material. `GENERIC_CLAUDE_WORKFLOW.md` is unrelated.
 
-Commands (from `ocapn/`): `npm run spec:status`, `spec:plan -- <unit>`,
-`spec:redfirst -- <unit>`, `spec:lock -- [--selective|--clarification] <unit>`,
-`spec:recheck`, `spec:mutate -- <unit> [--changed --ref <sha>]`,
-`spec:compare -- <unit> --ref <sha>`, `spec:holes`, `spec:fetch-upstream`,
-`spec:fetch-tools` (downloads TLC into `.tools/`; needs Java), `npm run check`.
-Tool tests (from `workflow/`): `npx tsc --noEmit -p . && node --test "tools/check/**/*.test.ts"`
-(285 tests, about two minutes; quoted glob is required on Node 22).
+Commands (Node 22.18+). Root: `npm install`, `npm run typecheck`, `npm test`
+(every workspace, including `ocapn`'s 2,282 generated checks). Per suite: `npm
+test` in `workflow/` (needs no `targets/`), `targets/ts/`, `targets/tla/`
+(Java for its TLC tests). From `ocapn/`: `npm run spec:status`, `spec:plan --
+<unit>`, `spec:redfirst -- <unit>`, `spec:lock -- [--selective |
+--clarification | --regenerated "<why>"] <unit>`, `spec:recheck`, `spec:mutate
+-- <unit> [--changed --ref <sha>]`, `spec:compare -- <unit> --ref <sha>`,
+`spec:holes [-- --owner]`, `spec:fetch-upstream`, `spec:fetch-tools` (TLC into
+`.tools/`), `npm run check`. No script yet for `init`, `doctor`, `workspace`,
+`collect`, `suspect`, `review`: `node ../workflow/tools/specgraph.ts --root .
+<command>`. Site: `cd workflow && npm run site -- --base-url <url/>`.
 
-Reference clones used in the session lived outside the repo and may be gone in a
-new environment: the OCapN drafts (pinned commit
-`d05fd192be530b448e6d80c14714b9ff16644c4e`; PR #277 head `054a400`), Endo
-(`endojs/endo` master `04974c80`), the Python test suite, and
-`kumavis/ocapn-tla-plus`. `spec:fetch-upstream` restores the hash-checked ones
-into `ocapn/.upstream/`.
+`spec:fetch-upstream` restores the four pinned sources into `ocapn/.upstream/`
+(OCapN drafts `d05fd19`, PR #277 head `054a400`, Syrup `931fa52`, test suite
+`31f0b80`); without them `status` reports upstream records "not checked".
 
 ## 3. State right now
 
-`spec:status`: **4 fresh, 1 stale-body**. Tool tests 285/285. Project check
-passes for the four fresh units.
+`main` is at `35cfbe1` (the `d7a1a78` release plus the first project's record
+changes); Pages deploys from `main` on pushes touching `workflow/**`,
+`targets/**` or `pages.yml`. The working branch `claude/tender-noether-okosm9`
+is at `404af80`, ahead of `main` by: `init` and `doctor`; `workspace` and
+`collect` (`provenance.json`, the lock's blind-split report); review stamps
+(`suspect`, `review`, `spec/reviews.json`), `superseded`/`withdrawn` statuses,
+size warnings; the usage rows. `ocapn/` is identical on both.
+
+`spec:status`, run 2026-12-06 in a worktree without upstream clones:
 
 | Unit | Target | State |
 |---|---|---|
-| syrup | ts | fresh; 568 checks; one selective patch (string length cap) |
+| syrup | ts | fresh; 568 checks; one selective patch |
 | crypto | ts | fresh; 275 checks |
 | locators | ts | fresh; 977 checks |
-| messages | ts | fresh; 462 checks; includes `op:flush` wire record (PR #277 shape); blind reimplementation, comparison with previous generation clean |
-| ordering | tla | **stale**: locked model is the pinned draft with no ordering fix (196 checks, nine workloads, end-to-end guarantee violated in six). The node has since been revised to add `op:flush` (**unreviewed**); model and checks are **not** regenerated |
+| messages | ts | fresh; 462 checks; has the `op:flush` wire record |
+| ordering | tla | **stale-body**: the locked model is the pinned draft without flush (196 checks); the node carries the session-1 `op:flush` revision, unreviewed; 45 of 93 requirements changed (48%, past the 40% refusal: full regeneration) |
 
-Decisions: 98 (63 decided by the owner, 33 conventions, 2 awaiting the owner).
-Holes: 10 open, none blocking, 91 resolved. 25 upstream records show "changed"
-(hole `shared-0010`: CapTP records still pinned to an older commit).
+Decisions 98 (63 decided, 33 convention, 2 needs-owner). Upstream records 110
+(`c300d75` recorded 0 changed with the clones present). Holes 9 open, none
+blocking, 92 resolved. Reviews: 1,030 links, all never reviewed (no
+`spec/reviews.json` yet). Size warnings: node `syrup` (1,414 lines),
+requirements `ORD-WL-1` (6,295 characters), `MSG-REC-1`, `MSG-REC-2`. `npm run
+check` exits 1 while `ordering` is stale. No unit has `provenance.json`; the
+only mutation results are `gen/syrup/mutation.json` (9 mutants). Suites at the
+last merge (`9c8427f`): workflow 264, targets/ts 101, targets/tla 52, all pass.
+
+**Running as this is written [session]:** the blind model-checking agent,
+finishing its remaining runs on the op:flush ordering question. Its interim
+report is `ocapn/research/pr277-blind-check/REPORT.md`; the final one will
+replace it. Its `work/` directory is outside the repository, path not recorded
+here. Interim result, **unsettled**, none of it re-run by the coordinator:
+- Under PR #277's concurrent-shortening rule the end-to-end guarantee
+  (ORD-E2E-1) is violated on a three-link chain between two vats (`pp3`,
+  31-state trace), reproduced from the PR text without the session-1
+  prototype; established for its "wide" reading and forwarding policy `both`.
+- Separately ("D1"), read literally the PR puts no barrier on resolution to an
+  **object** on another peer, and the guarantee fails in most workloads.
+- Its candidate fix (delay answering the second flush until the Holder's
+  response) holds in all 13 workloads. It differs from the node's working
+  default (answer at once, drop the forwarding, pass the end of the chain);
+  the wait is the kind the PR's authors removed for fear of deadlock on
+  promise cycles [session]. Its run nearest the node's default
+  (`BypassRule=none`) stopped at 7M states without a violation.
+- Whether the violation needs vats that forward queued messages at once (the
+  precedent report's claim) is open: that `pp3` run under hold was not made.
 
 ## 4. What happened, in order
 
-1. Method and tool built on four TypeScript units (syrup, crypto, locators,
-   messages), each through spec author → blind implementer and blind check
-   writer → adversarial code and check review → holes → lock, two to three
-   generations each.
-2. Workflow separated from the OCapN project; repo moved to
-   `kumavis/ocapn-spec-graph`.
-3. Tool grew the change tiers: per-requirement hashes, `plan`, `redfirst`,
-   selective and clarification locks, `recheck`, `mutate`, `compare`, the
-   selective lock's mutation gate. First real selective patch: syrup string cap.
-   That run exposed two tool faults (a crashed test counted as red; a dependant
-   left "fresh" while its test failed), both fixed.
-4. TLA+ added as a second target (TLC, expected-violation checks, traces,
-   space-time diagrams). `ordering` node authored for the pinned draft with no
-   fix. Generation 1: 55/55 on first contact between blind model and blind
-   properties. Adversarial review: counterexamples are real draft behaviour; 13
-   of 23 mutants survived. Node revised; owner ruled on gifts; generation 2:
-   142/142; second review: 20 of 69 survived (6 equivalent); node revised again
-   and patched through the selective path (196 checks).
-5. `op:flush`: research, design document, owner decisions, wire record landed in
-   `messages` (first use of blind reimplementation + `compare`, clean).
-6. `op:flush` added to the `ordering` node. The reviser's scratch prototype
-   found the end-to-end guarantee **violated under PR #277's own
-   concurrent-shortening rule**. The owner asked to commit the decisions and
-   revisit the impact later. That is where the session stopped.
+Session 1 (2026-11-26/27): method and tool built on the four TypeScript units;
+TLA+ added as a second target; `ordering` through two generations and a
+selective patch; `op:flush` wire record in `messages` (first `compare`,
+clean); `op:flush` added to the `ordering` node, whose reviser found the PR
+#277 problem. Session 2, from `git log --reverse 77614d6..HEAD`:
+1. Repository reviewed by four agents. For adopting the method elsewhere from
+   one document on GitHub Pages: site and `pages.yml` (`7189abb`),
+   `ADOPTING.md` (`8997158`). `WRITING-SPECS.md` (`69e06e5`); documents made
+   project-agnostic (`6d0344c`); the guide revised against the 55 files its
+   search had flagged (`1a71243`).
+2. Precedent research: survey, six threads, a report with ten recommendations
+   (`9ea0cd8`..`2ff1075`). The owner: "make it so".
+3. Records (`c300d75`..`01e9f14`): 25 upstream records re-pinned (they had
+   quoted a newer draft than their pin; hole `shared-0010` resolved); all 98
+   decision records rewritten to the guide, text only; views regenerated.
+4. Ten gate holes closed, each with a regression test (`212779c`); for the
+   dependant gap the owner judged "tests are sufficient": every lock runs its
+   dependants' checks.
+5. Protocol and targets separated: design (`27ade4b`); documents (`16e1544`,
+   `eced64e`); code in ten steps (`4858299`..`966fe48`), each checked against a
+   byte-identical `ocapn` baseline; documents corrected and `UPGRADING.md`
+   proven on a migrated project (`021fe89`).
+6. The blind check was started, then paused by the owner (`c0ed006`); the
+   owner then asked to finish the tooling and leave `ocapn` work for later.
+7. Release to `main` (`d7a1a78`, 2026-12-02); "dont resume until instructed";
+   four days later, "continue": `main` merged back and pushed (`35cfbe1`),
+   `init`/`doctor` (`a41adb5`), `workspace`/`collect` (`0ff21ac`), review
+   stamps and size warnings (`9c8427f`), usage rows (`404af80`).
 
 ## 5. What is next
 
-Do these in order. Stop for the owner where marked.
+In order; stop for the owner where marked. The owner's priority [session]:
+protocol documents and libraries first, target documents next, `ocapn`
+implementation last.
 
-**A. Bring the owner the impact of the PR #277 finding (STOP for the owner).**
-Read hole `ordering-0025`, decision `ordering-flush-concurrent-shortening`
-(needs-owner) and the reviser's variant table. The claim: on a chain of three
-promise-to-promise shortenings between two vats, the PR's rule ("continue to
-forward the Holder's messages to the second Shortener until the flush response;
-then pass that reference even if a shorter one is available") lets a later
-message overtake an earlier one. One of five variants holds in all twelve
-workloads (no forwarding after confirming; pass the shortest reference at
-confirmation) and is the node's working default. This is **one agent's
-prototype and its own reading of the PR's sentences**. Do not present it as
-established, and do not suggest reporting it upstream, until step C has
-confirmed it. The owner must decide: accept the departure, or keep the PR
-verbatim and record the violation as expected.
+**A. Release the branch's tool work (STOP for the owner).** Ask whether
+`init`/`doctor`, `workspace`/`collect` and review stamps go to `main`. First
+re-run typecheck and the three suites on the branch head, build the site, and
+follow `UPGRADING.md` section 5 once in a scratch project.
 
-**B. Full regeneration of `ordering` from the revised node** (the tool requires
-it: Contract changed, 48% of requirements changed). Remove the old model and
-checks first (history keeps them), then run `model-author.md` and
-`property-writer.md` in parallel, blind to each other, to git history, to
-`ocapn/research/` and to all scratch directories. Expect two configurations per
-workload family: flush off (must reproduce today's nine state counts: 609, 143,
-364, 2068, 22204, 176355, 537, 13866, 17904, and today's verdicts) and flush on
-(end-to-end guarantee passes in all twelve workloads). Largest run reported:
-about 412k states.
+**B. When the blind check finishes: verify, then the owner (STOP).** Read the
+final `REPORT.md`. On a quiet machine re-run the `pp3` counterexample under
+the PR's rule and the same workload under the candidate fix (its section 9;
+they need its `work/` directory). Put `ordering-flush-concurrent-shortening`
+to the owner with three options side by side: the PR verbatim (violated), the
+node's default (not refuted, not established), the delay (holds in the
+workloads; deadlock on cycles unexamined). Raise D1 too; it bears on
+`e2e-reference-fifo`. No upstream report until the owner has seen this.
 
-**C. Adversarial review aimed at the finding** (`adversary-model.md`). Ask it
-to: reproduce the PR-verbatim counterexample independently from the PR text
-(not from the reviser's prototype); check each step against PR #277 at
-`054a400`; judge whether the reviser read "forward" and "prevent any other
-messages" correctly; attack the working default (does it lose liveness, does it
-break with hold versus forward-at-once, with mixed flush settings, with a
-promise cycle); run fault injection. Only after this is the upstream question
-ripe. Then lock.
+**C. Decision-record proposals (STOP for the owner).** The rewrite agents'
+proposals [session] were not applied and are not in the repository: about ten
+`decided` records that should be `needs-owner` (delegated "PM judgment" on
+limits or interop: `syrup-limits`, `syrup-limit-defaults`, `locator-limits`,
+`locator-uri-grammar`, `query-plus-is-space`, `swiss-uri-percent-encoding`,
+`all-query-params-are-hints`, part of `reject-small-order-keys`); seven
+`decided` only by "another implementation does the same"; about twenty ids
+naming the answer (four name one that later lost:
+`designator-any-nonempty-string`, `nonempty-hint-keys`, `nonempty-swiss-num`,
+`swiss-uri-percent-encoding`); five void or duplicate records
+(`crypto-version-strings`, `follow-nov-2026-drafts`, `no-test-suite-profile`,
+`no-legacy-shape-decoding`, `empty-gift-id-allowed`), which can now be marked
+`withdrawn` or `superseded`; about a dozen node choices with no record (whether
+`new-answer-pos` may be 0; the resolver label check; the owner's rule that the
+drafts win over another implementation); `endo-pass-style-runtime` against
+NODEPS-1; `regenerate-from-spec` against the owner's keep-the-code statement.
+Afterwards baseline the stamps (`UPGRADING.md` section 5) and commit
+`spec/reviews.json`.
 
-**D. Flush in the TypeScript runtime.** There is no session/runtime layer yet;
-`messages` only encodes and decodes. The runtime (passable values on
-`@endo/pass-style` and `@endo/eventual-send`, netlayer, session, bootstrap,
-handoffs, flush) is not started. It would be the unit the `ordering` model's
-`models:` frontmatter points at, and is what "op:flush lands all the way
-through" finally means. Ask the owner how far "all the way through" goes before
-the blog post is due.
+**D. Regenerate `ordering` fully** once B is decided. Consider splitting the
+node first (routing, handoff, flush): 1,354 lines, `ORD-WL-1` alone 6,295
+characters. Remove the old model and checks (history keeps them). Run the
+model author and property writer through `workspace implementer ordering` and
+`workspace check-writer ordering` (the `tla` replacement briefs are picked up;
+not yet used on a real unit), blind to each other, to git history and to
+`ocapn/research/`. Flush off must reproduce the nine state counts (609, 143,
+364, 2068, 22204, 176355, 537, 13866, 17904) and verdicts.
 
-**E. Housekeeping, any time:**
-- Record the `messages` implementer's five reported node silences as
-  clarification holes (signing throwing a syrup error; verify "never throws";
-  typed values outside their types; `null` options; retention through an
-  error's stack trace).
-- Add `ORD-FL-2`, `ORD-FL-3` to `affects` of `spec/upstream/captp-pr277-op-flush.md`.
-- Run `spec:mutate` on `messages` (its lock warned there are no results) and on
-  the other units in full (only samples were run).
-- Open holes: `syrup-0026`, `locators-0015`, `locators-0016`, `messages-0011`,
-  `shared-0010`.
-- `adv-` tests in the TypeScript units still need promoting into their nodes.
+**E. Adversarial review of the new model** (`adversary-model.md`): liveness of
+the chosen rule, hold versus forward-at-once, mixed flush settings, promise
+cycles, fault injection. Then lock and `spec:recheck`.
+
+**F. Evidence, on a quiet machine:** full `spec:mutate` on the four TypeScript
+units (30–60 minutes each; commit `mutation.json`); promote the 22 `adv-` files.
+
+**G. Housekeeping:**
+- Documents still overclaim (report, "stop claiming"): `workflow/README.md`
+  "Roles" says a disagreement "exposes a spec ambiguity", near line 536 that
+  mutation testing "found real gaps"; check the root `README.md` against the
+  owner's keep-the-code framing.
+- `spec/upstream/captp-pr277-op-flush.md`: add `ORD-FL-2`, `ORD-FL-3` to
+  `affects`. Nine upstream records duplicate a `captp-d05-*` record.
+- The `messages` implementer's five node silences are still not holes
+  (signing throwing a syrup error; verify "never throws"; typed values outside
+  their types; `null` options; retention through an error's stack).
+- Open holes: `syrup-0026`, `locators-0015`, `-0016`, `messages-0011`,
+  `ordering-0001`, `-0003`, `-0005`, `-0022`, `-0025`.
+
+**H. Later, ask first:** the TypeScript runtime layer (not started); model and
+code tied by traces (report, recommendation 8); measurement (10). Of the ten,
+1, 2 and 6 are done (2 and 6 on the branch only), 7 and 9 in part, the rest not.
 
 ## 6. Waiting on the owner
 
-1. PR #277 concurrent shortening: accept the node's departure or keep the PR
-   verbatim (`ordering-flush-concurrent-shortening`, hole `ordering-0025`).
-2. Wording of the end-to-end reference FIFO guarantee, which goes beyond the
-   pinned draft (`e2e-reference-fifo`).
-3. Not blocking: draft silences modelled as nondeterminism (`ordering-0003`,
-   `-0005`, `-0022`); whether to add the all-promise chain as a workload with a
-   bigger TLC budget (about 4.7M states); mixed flush settings across sessions;
-   promise cycles and `break`.
-4. Possible upstream reports once confirmed: PR #277 does not cover resolution
-   to an **object** (it does cover two vats); `confirm-desc` "MUST be a
-   `desc:import`" names no existing label; the confirmation's descriptor is
-   unspecified; behaviour when `to-desc` is not a resolver; the finding in A.
+1. Whether the branch's tool work goes to `main` (A).
+2. `ordering-flush-concurrent-shortening` (hole `ordering-0025`), after B;
+   `e2e-reference-fifo` (the guarantee's wording goes beyond the pinned draft).
+3. The decision-record proposals (C).
+4. Two possible interop faults nobody has verified [session]: Syrup struct key
+   order against another implementation; peer-locator field order against a
+   third.
+5. Not blocking: draft silences modelled as nondeterminism (`ordering-0003`,
+   `-0005`, `-0022`); the all-promise chain workload (about 4.7M states);
+   mixed flush settings; promise cycles and `break`; what "lands all the way
+   through" means for the write-up; upstream reports once confirmed (PR #277
+   covers resolution to a promise, not an object; `confirm-desc` names no
+   existing label; `to-desc` that is not a resolver; the result in B).
 
-## 7. Rules of the road (learned the hard way)
+## 7. Rules of the road
 
 **The owner**
-- Writes short. **Restate your reading of an instruction before applying a spec
-  change.** Four misreadings happened this session (see `blog/notes.md`); the
-  last one made a state space infinite.
-- Only what the owner actually said is a `decided` record. Your own choices are
-  `convention`; anything that departs from upstream, affects interop, security,
-  or a limit reachable by untrusted input is `needs-owner`.
-- Never treat a subagent's report as the owner's approval.
-- Wants incremental commits. No pull requests unless asked.
-- "Thrown away" means the generated code affected by a spec change, not the
-  whole build.
+- Writes short. Restate your reading, its scope and its order in one line
+  before spending. Session 1 had four misreadings; session 2 read "make it so"
+  as all ten recommendations (eight agents) and put the documents after the
+  code, when the owner wanted the published documents first.
+- When a rule you set costs the owner time, offer the cheaper option (session
+  2 held the documents back for the tool while the owner waited on them).
+- Only what the owner said is `decided`; your choices are `convention`;
+  upstream departures, interop, security and limits reachable by untrusted
+  input are `needs-owner`. Records state the choice and its reason as
+  consequences, never who chose it.
+- A subagent's report is never the owner's approval. No pull requests unless
+  asked; incremental commits; `main` only on the owner's word, each time.
 
 **Separation of agents**
-- Implementer and check writer (model author and property writer) never see
-  each other's output. Move finished agents' scratch directories out of reach
-  (they were renamed to dot-directories) before starting the next blind agent.
-- Agents that write or check the `ordering` model must not read
-  `ocapn/research/prior-tla-attempt.md`, `ocapn/research/flush-prototype/`,
-  `ocapn/research/reviews/` (property writers), or `kumavis/ocapn-tla-plus`.
-  The owner asked explicitly that the new model not be shaped by the old one.
-- A fix proposal may not change baseline semantics: flush off must be exactly
-  the pinned-draft model. One candidate protocol at a time.
+- Blind roles go through `workspace` (outside the repository) and `collect`.
+  Otherwise give the agent a prepared directory outside the repository and
+  tell it to read nothing else. A view records what it held, not what the
+  agent read beyond it.
+- Agents writing or checking the `ordering` model must not read
+  `ocapn/research/` or `kumavis/ocapn-tla-plus`. Flush off must be exactly the
+  pinned-draft model; one candidate protocol at a time.
 
 **Verification**
-- Re-run every agent's claimed result yourself before locking or calling it
-  done. Label unverified commits as WIP.
-- Check claims taken from a research summary against the primary text before
-  repeating them to the owner (the PR #277 two-vat claim was wrong as first
-  relayed).
-- A model result is within bounds and for fixed workloads. Say so every time.
-- Absolute claims in spec prose ("never", "nothing else") are the commonest
-  defect; reviewers find them.
+- Re-run every agent's claimed result before merging, locking or calling it
+  done; label unverified commits WIP.
+- Check summaries and old handoffs against the primary text before repeating
+  them: session 2's briefs carried a backwards description of the
+  upstream-record drift and a wrong first name for a paper's author, both
+  caught by the agents that read the sources.
+- A model result holds for fixed workloads within bounds; say so every time.
+  Absolute claims in spec prose ("never") are the commonest defect.
 
-**Mechanics**
-- Child processes: everything goes through the tool's supervisor (process
-  groups). Check for leftover `node --test` and `java` after agents finish.
-- `mutate --changed` and `lock --selective` compare against the commit that
-  holds the last locked generation. If a stop hook forces a WIP commit of the
-  patched code, pass `--ref <that earlier commit>`; note it down first.
-- Any node edit sends dependants to `recheck`; run `spec:recheck` after locks.
-- `mutate` and `compare` refuse TLA+ units; a TLA+ selective lock has no
-  mutation gate.
-- Adding a member to an exported type changes the Contract section and forces
-  the reimplementation tier even for a small change.
+**Mechanics** [session, except what a file shows]
+- Each task goes to an Opus subagent in its own worktree (`isolation:
+  "worktree"`, under the git-ignored `.claude/worktrees/`); code agents commit
+  per step on their branch. The coordinator merges into the main checkout,
+  re-runs typecheck, the three suites, `spec:status` and each unit's `check`
+  (TLC for `ordering`), then commits and pushes.
+- Do not rewrite subagents' commit trailers; their briefs prescribe their own.
+- A stop hook commits and pushes uncommitted files when the coordinator's turn
+  ends; label such snapshots WIP, and if one lands between a lock and a
+  selective change, pass `mutate --changed --ref <the commit holding the lock>`.
+- Four cores: TLC, suites and mutation contend; a mutation timeout counts as a
+  kill. Check for leftover `node --test` and `java` processes.
+- `mutate` and `compare` refuse `tla` units; a `tla` selective lock has no
+  mutation gate. A member added to an exported type changes the Contract and
+  forces the reimplementation tier.
 
-## 8. The blog post
+## 8. The write-up
 
-The owner wants a post on the development experience of working with the spec
-graph: what went well, what did not, suggestions for improvement and further
-exploration, and, where possible, summaries of token usage per kind of task.
-**It is due after `op:flush` lands all the way through** (confirm with the owner
-what that means; see 5.D). Until then, keep taking notes.
+The owner wants a post on the experience: what went well and what did not,
+suggestions, further exploration, token usage per kind of task, candid about
+the coordinator's mistakes. It was to follow "op:flush lands all the way
+through"; confirm that, the audience and the length before drafting.
 
-- Material: `blog/notes.md` (themed notes plus a dated log; append, do not
-  rewrite) and `blog/agent-usage.tsv` (per-agent tokens, tool calls, minutes).
-- Refreshing the usage file: it was extracted from the session transcript's
-  task-notification entries (`<summary>`, `<subagent_tokens>`, `<tool_uses>`,
-  `<duration_ms>`). A new session has a new transcript: append its rows rather
-  than regenerating, or the earlier rows are lost. At handoff: 86 runs, about
-  19.9 million subagent tokens by plain sum.
-- Caveats to state in the post: the figure is what the harness reports, not
-  billed cost; a resumed agent reports a cumulative figure again, so a plain sum
-  double-counts; the coordinator's own usage is not included and no figure for
-  it is available.
-- Be honest about the coordinator's mistakes and about what is unreviewed. The
-  owner asked for what did not go well as much as what did.
-- Things worth measuring for the post that are not yet measured: cost of the
-  flush change per artifact and per tier; how many requirements, model lines and
-  check lines changed; whether the expected-violation checks flipped to passing
-  for the right reason; what the adversary found; how the selective tier's cost
-  compares with full regeneration as a function of requirements changed.
-- The owner found the space-time diagrams the most useful artifact of the
-  earlier attempt; include one or two (render SVGs from `gen/ordering/traces/`).
-- Ask the owner about audience and length before drafting. Write prose, not a
-  changelog.
+- Material: `blog/notes.md` (append only; a section per session) and
+  `blog/agent-usage.tsv` (86 session-1 rows, about 19.9M tokens; 39 session-2
+  rows, about 11.0M by plain sum, about 10.1M counting the two cumulative rows
+  of resumed agents once). Append new rows; the blind check's resumed run is
+  not in yet. Figures are harness-reported, not billed; coordinator usage is
+  unmeasured.
+- Positioning: the report's last section, summarized in `blog/notes.md`
+  (session 2). It advises publishing after the first project is green.
+- The owner found space-time diagrams the most useful artifact of the earlier
+  TLA+ attempt; render one or two from `ocapn/gen/ordering/traces/`.
 
 ## 9. What the next agent should watch for
 
-- **Whether the PR #277 finding survives independent reproduction.** If the
-  blind model with the PR-verbatim rule does not reproduce it, the reviser
-  misread the PR, and the node's "departure" is wrong.
-- **Vacuity with flush on.** A guarantee that passes because no flush ever
-  happens, or because the model can no longer shorten, proves nothing. The node
-  asks for witnesses (a flush happens; a message is queued at the Holder during
-  a flush; the confirmation arrives behind an earlier pipelined message; a
-  second flush arrives while the first is outstanding). Check they are found.
-- **Liveness of the working default.** It has no waits by the reviser's account;
-  have the adversary look for a flush that never completes and for starvation.
-- **Hold versus forward-at-once** (hole `ordering-0022`): Endo holds queued
-  messages until a promise chain settles; the model allows both. A flush result
-  that holds under only one is not a result.
-- **State-space growth.** Largest workload is about 412k states with flush on;
-  the all-promise chain is 4.7M and was left out. If a run exceeds a few
-  minutes, restrict the workload and say what is excluded; do not weaken rules.
-- **Node size.** The ordering node is 1,354 lines. A contract detailed enough
-  for two blind agents approaches a model in prose. If the next revision grows
-  it again, consider splitting the node (routing; handoff; flush) so changes
-  have a smaller blast radius. That is the point of the graph.
-- **Tool gaps showing up as method gaps**: no mutation or comparison for TLA+;
-  thresholds (25% warn, 40% refuse, 3 and 5 patches) are guesses; additive
-  Contract changes force the expensive tier.
-- **Environment**: Java and network access to GitHub releases are needed for
-  TLC; codeberg.org and erights.org were unreachable; GitHub issue APIs were not
-  available for `ocapn/ocapn` (public pages only).
+- **The blind check's final report**: keep its own labels (established,
+  provisional); a queued run is not a result.
+- **Flush on**: deadlock needs a promise cycle, which no workload has;
+  require the witnesses (a flush happens, a message queues during it, the
+  concurrent case is reached); a result under only one of hold and
+  forward-at-once (`ordering-0022`) is not a result.
+- **State-space growth**: `pp3` runs reach 4–7M states; restrict workloads
+  and say what is excluded rather than weaken rules.
+- **Documents behind the tool**: where a document and the tool disagree, the
+  tool and its tests are the reference.
+- **Environment** (session 1): Java and GitHub releases for TLC; codeberg.org
+  and erights.org unreachable; no GitHub issue API for `ocapn/ocapn`.
