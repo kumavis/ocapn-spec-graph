@@ -85,3 +85,42 @@ Selective checks: messages op:flush	finished	280628	39	13.4
 Implementer: messages blind reimplementation	finished	271056	60	15.0
 Selective checks: messages op:flush	finished	289088	8	1.5
 Spec reviser: ordering node adds op:flush	finished	498581	111	59.6
+Session 2 review: workflow tool and docs	finished	275264	50	6.3
+Session 2 review: verify mechanical repo state	finished	110133	28	8.3
+Session 2 review: audit spec graph bookkeeping	finished	237287	96	11.5
+Session 2 review: ordering and flush readiness	finished	217893	76	44.8
+Build Pages site generator	finished	144944	35	5.9
+Write agent-facing adoption doc	finished	271886	149	17.0
+Write spec-text writing guide	finished	371631	156	22.1
+Audit workflow docs for agnosticism	finished	301328	119	12.0
+Audit workflow docs for agnosticism (resumed; cumulative)	finished	354736	67	4.0
+Revise writing guide against the flagged records	finished	422173	149	21.2
+Research: first-pass precedent survey	finished	217105	99	9.1
+Deep research: this project	finished	180306	25	4.2
+Deep research: LLM-era spec-driven tools	finished	230147	67	9.1
+Deep research: spec-graph and selective regeneration work	finished	146965	30	5.6
+Deep research: traceability tooling	finished	189755	50	6.8
+Deep research: independence as evidence	finished	158453	28	4.4
+Deep research: formal models and model-driven engineering	finished	173347	49	6.0
+Deep research: report writer	finished	235278	14	4.8
+Tool: close ten gate holes	finished	397458	115	25.8
+Design: protocol and target separation	finished	303352	65	10.9
+Rewrite decision records: syrup, crypto, shared (32)	finished	348784	100	14.3
+Rewrite decision records: locators group (26)	finished	312935	117	14.7
+Rewrite decision records: messages (20)	finished	297732	112	11.8
+Rewrite decision records: ordering (20)	finished	266138	69	11.8
+Re-pin 25 upstream records	finished	190478	47	6.3
+Blind check of the op:flush ordering finding (paused, incomplete)	paused	275554	93	83.7
+Code separation stage 1 (steps 1-4, step 5 WIP; paused)	paused	513897	131	54.0
+Code separation stage 1 (resumed; cumulative)	finished	543177	21	16.1
+Documents split: protocol README and target READMEs	finished	254367	62	11.3
+Documents split: adoption and writing guides	finished	209277	68	12.4
+Documents split: briefs, constraints, site	finished	284415	122	14.9
+Documents split: consistency pass	finished	303429	91	7.4
+Code separation stage 2	finished	673370	319	61.7
+Correct protocol documents to the separated tool	finished	227125	106	9.2
+Correct target documents to the separated tool	finished	172270	75	10.9
+Write upgrade note and test a migration	finished	234799	116	9.1
+Tool: init and doctor commands	finished	282077	102	17.0
+Tool: role workspaces and provenance	finished	318663	104	25.1
+Tool: review stamps for records, size warnings	finished	316504	105	15.8
