@@ -405,7 +405,34 @@ npm run spec -- plan <id>
 
 Done when `status` shows the unit `stale-body` with the changed requirement
 IDs and `plan` gives its verdict, `selective path available` or
-`full regeneration required` with reasons. Choose the tier by the README,
+`full regeneration required` with reasons.
+
+The edit can leave records behind it: a decision whose `affects` names a
+reworded requirement still describes the old wording. Run:
+
+```sh
+npm run spec -- suspect
+```
+
+It lists each link from a decision, upstream record or open hole whose
+target changed since the record was last reviewed (exit 3), with the target's
+text now. Read each record against that text, rewrite it where it no longer
+holds (or mark it `superseded` or `withdrawn`: writing guide, section 7), and
+stamp it:
+
+```sh
+npm run spec -- review <record-id> --by coordinator --reason "<what was checked>"
+```
+
+Done when `suspect` exits 0. Nothing here changes a unit's state or a lock,
+and `status` only warns; do it before the lock all the same, so that the
+records committed with the node agree with it. In a project that had records
+before review stamps existed, run once
+`npm run spec -- review --baseline --by coordinator --reason "adopting review stamps"`
+first: it stamps every link that has none as it stands, so that later edits
+show up, and never clears a suspect link.
+
+Choose the tier by the README,
 "Changing a requirement" (including "When this path does not apply"), and
 the coordinator brief:
 
@@ -664,7 +691,21 @@ designed, with files handed over between them.
   lock reports a blind split it cannot see recorded, but does not refuse it,
   so a project generated before workspaces existed locks unchanged.
 - The thresholds (`warnPatches` 3, `maxPatches` 5, `warnChanged` 25%,
-  `maxChanged` 40%) are guesses, not measurements.
+  `maxChanged` 40%) are guesses, not measurements. The size limits
+  (`limits` in `spec/config.json`: a node of more than 1400 lines, a
+  requirement of more than 2000 characters) are set from one project's
+  nodes so that only its largest node and its longest few requirements
+  warn; they are well above the writing guide's advice to split a node past
+  a few hundred lines, and only warn.
+- **Review stamps say that a record was stamped, not that it was read.**
+  `suspect` finds every record whose target changed since its last review,
+  and `review` stamps one named record at a time with a role and a reason;
+  whether the reviewer read the record against its targets is convention.
+  A link to a whole node (`affects: [<node id>]`, a hole's `applied`) turns
+  suspect on any edit of that node, so prefer requirement IDs. `--baseline`
+  stamps what has never been reviewed as it stands: records that were
+  already behind their targets when it ran stay behind, unflagged, until
+  their targets change again; read them once by hand after adopting.
 - **`fresh` is not proof.** Gaps in the tool's gates at this version; the
   coordinator covers them by hand (each target's `ADOPTING.md` lists the
   gaps of its own checks):

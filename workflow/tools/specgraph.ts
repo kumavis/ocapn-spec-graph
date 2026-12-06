@@ -33,6 +33,9 @@
 //   trace <REQ-ID|path[:line]>
 //   impact <id...>      blast radius of a decision / upstream / hole / requirement / node id
 //   holes [--owner] [--all]
+//   suspect [--strict]  links of authored records whose target changed since the record's review (tools/reviews.ts)
+//   review <record-id>... | --baseline  --by <role> --reason <text>
+//                       stamp a record's links in spec/reviews.json
 //   upstream-hash <repo>:<path> <a>-<b>
 //   <command> ...       the commands the project's targets add
 //
@@ -41,7 +44,8 @@
 // project names the modules of its targets in spec/config.json (tools/targets.ts loads them).
 //
 // spec/decisions, spec/upstream and spec/holes are validated but never hashed
-// into a lock: they are not normative for code.
+// into a lock: they are not normative for code. Review stamps (spec/reviews.json,
+// tools/reviews.ts) say when one has fallen behind what it is linked to.
 //
 // Zero runtime dependencies. Runs directly under Node 22 type stripping.
 
@@ -54,6 +58,8 @@ import type { CheckResult, TargetCommand, UnitView } from './target-api.ts';
 import { type ProjectTargets, type Target, evidenceDirsOf, loadProjectTargets, targetNamed, targetOf } from './targets.ts';
 import { setupCommand } from './init.ts';
 import { blindSplit, blindSplitReport, workspaceCommand } from './workspace.ts';
+import { type Limits, loadLimits, sizeWarnings } from './limits.ts';
+import { isStanding, reviewCommand, reviewStatus, standingIssues } from './reviews.ts';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -63,7 +69,8 @@ const ID_RE = new RegExp(`^${ID_SRC}$`);
 const ID_LIST_RE = new RegExp(`^(${ID_SRC}(?:\\s*,\\s*${ID_SRC})*)(.*)$`);
 const REQUIRED_SECTIONS = ['Contract', 'Requirements', 'Vectors', 'Decisions', 'Open questions'];
 const DEFAULT_ROOT = process.cwd();
-const DECISION_STATUSES = ['decided', 'convention', 'needs-owner', 'open'];
+/** The last two are records that no longer stand (tools/reviews.ts): `superseded` names its successor in `superseded-by`. */
+const DECISION_STATUSES = ['decided', 'convention', 'needs-owner', 'open', 'superseded', 'withdrawn'];
 const HOLE_FOUND_BY = ['spec-author', 'tool-builder', 'implementer', 'checker', 'adversary-code', 'adversary-checks', 'differential'];
 /** In the order of the method's table of hole classes. */
 export const HOLE_CLASSES = ['contradiction', 'clarification', 'outside-contract', 'decision', 'upstream-gap', 'code-fault', 'check-gap'];
@@ -159,6 +166,8 @@ export interface DecisionRecord {
   status: string;
   affects: string[];
   sources: string[];
+  /** `superseded-by:`, the decision that replaces a `superseded` one ('' otherwise). */
+  supersededBy: string;
 }
 
 /** One section of a pinned upstream document (spec/upstream/<id>.md). */
@@ -171,6 +180,8 @@ export interface UpstreamRecord {
   lines: { from: number; to: number } | null;
   sha256: string;
   affects: string[];
+  /** `status: withdrawn`: the record no longer stands (the only status an upstream record takes; absent, it stands). */
+  withdrawn: boolean;
   /** ok: hash matches the clone; upstream-changed: it does not (or the cited text is gone); unchecked: no clone / invalid record. */
   check: 'ok' | 'upstream-changed' | 'unchecked';
   actual: string;
@@ -221,6 +232,8 @@ export interface Spec {
   sources: Map<string, UpstreamSource> | null;
   /** Thresholds, from spec/config.json over the defaults. */
   selective: SelectiveThresholds;
+  /** Size limits status warns past (spec/config.json "limits" over the defaults; tools/limits.ts). */
+  limits: Limits;
   /** The targets the project uses (spec/config.json "targets"; none when it names none). */
   targetList: readonly Target[];
   /** The target of a node without `target:` (null: the config declares targets but no default). */
@@ -896,14 +909,19 @@ export function loadSpec(root: string): Spec {
       });
 
   for (const r of recordDocs('decisions', 'decision')) {
+    const status = r.oneOf('status', DECISION_STATUSES);
+    const gone = status === 'superseded' || status === 'withdrawn';
     const rec: DecisionRecord = {
       id: r.d.id,
       file: r.d.file,
       title: r.title,
-      status: r.oneOf('status', DECISION_STATUSES),
-      affects: r.list('affects', true),
+      status,
+      // A record that no longer stands may have let go of its requirements.
+      affects: r.list('affects', !gone),
       sources: r.list('sources', false),
+      supersededBy: r.str('superseded-by', status === 'superseded'),
     };
+    if (rec.supersededBy !== '' && status !== 'superseded') r.err(`'superseded-by' is set, but the status is '${status}' (only a superseded record names a successor)`);
     r.needSection('Decision');
     r.needSection('Alternatives');
     if (rec.status === 'needs-owner' || rec.status === 'open') {
@@ -934,11 +952,13 @@ export function loadSpec(root: string): Spec {
       section: r.str('section', true),
       lines,
       sha256: hash,
-      affects: r.list('affects', true),
+      affects: [],
+      withdrawn: r.d.fm.has('status') && r.oneOf('status', ['withdrawn']) === 'withdrawn',
       check: 'unchecked',
       actual: '',
       detail: '',
     };
+    rec.affects = r.list('affects', !rec.withdrawn);
     if (!r.d.dup) upstream.set(rec.id, rec);
   }
 
@@ -1017,6 +1037,7 @@ export function loadSpec(root: string): Spec {
   }
   // The project's targets: errors of loading them, after the config's own (loadSelective).
   const selective = loadSelective(root, errors, project);
+  const limits = loadLimits(root, errors);
   errors.push(...project.errors);
   const targetConfig = loadTargetConfigs(root, errors, tlist);
 
@@ -1030,7 +1051,7 @@ export function loadSpec(root: string): Spec {
   // Upstream hashes, against the clones under .upstream/ when present.
   const noClone = new Set<string>();
   for (const u of upstream.values()) {
-    if (u.lines === null || u.source === '' || !/^[0-9a-f]{64}$/.test(u.sha256)) continue;
+    if (u.withdrawn || u.lines === null || u.source === '' || !/^[0-9a-f]{64}$/.test(u.sha256)) continue;
     const colon = u.source.indexOf(':');
     const repo = u.source.slice(0, colon);
     const cloneDir = path.join(root, '.upstream', repo);
@@ -1062,9 +1083,14 @@ export function loadSpec(root: string): Spec {
     }
   }
 
-  // Coverage: every behaviour requirement should trace to a decision or an upstream record.
+  // Records that no longer stand: their successors resolve, and live links to them are reported.
+  const standing = standingIssues({ root, nodes, decisions, upstream });
+  errors.push(...standing.errors);
+  warnings.push(...standing.warnings);
+
+  // Coverage: every behaviour requirement should trace to a decision or an upstream record that stands.
   const covered = new Set<string>();
-  for (const rec of [...decisions.values(), ...upstream.values()]) {
+  for (const rec of [...decisions.values(), ...upstream.values()].filter(isStanding)) {
     for (const x of rec.affects) {
       const n = nodes.get(x) ?? constraints.get(x);
       if (n) for (const r of n.requirements) covered.add(r.id);
@@ -1135,7 +1161,7 @@ export function loadSpec(root: string): Spec {
     }
   }
 
-  return { root, nodes, constraints, requirements, decisions, upstream, holes, sources, selective, targetList: tlist, defaultTarget: project.defaultTarget, targetConfig, uncovered, errors, warnings, notes, order, units };
+  return { root, nodes, constraints, requirements, decisions, upstream, holes, sources, selective, limits, targetList: tlist, defaultTarget: project.defaultTarget, targetConfig, uncovered, errors, warnings, notes, order, units };
 }
 
 const SOURCE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -1205,7 +1231,7 @@ export function loadSelective(root: string, errors: Issue[], project: ProjectTar
     return out;
   }
   // The keys: selective, targets, defaultTarget, and the name of each target with settings of its own.
-  const keys = ['selective', 'targets', 'defaultTarget', ...project.list.filter((t) => t.loadConfig !== undefined).map((t) => t.name)];
+  const keys = ['selective', 'limits', 'targets', 'defaultTarget', ...project.list.filter((t) => t.loadConfig !== undefined).map((t) => t.name)];
   for (const k of Object.keys(v)) if (!keys.includes(k)) errors.push({ file, line: 0, message: `unknown key '${k}' (expected ${keys.join(', ')})` });
   const sel = v['selective'];
   if (sel === undefined) return out;
@@ -2271,8 +2297,9 @@ export function impact(spec: Spec, args: string[]): Impact {
     const dec = spec.decisions.get(arg);
     const up = spec.upstream.get(arg);
     const hole = spec.holes.get(arg);
-    if (dec) [kind, refs] = ['decision', dec.affects];
-    else if (up) [kind, refs] = ['upstream', up.affects];
+    // A record that no longer stands drives nothing: it is named, with no requirements.
+    if (dec) [kind, refs] = isStanding(dec) ? ['decision', dec.affects] : [`decision, ${dec.status}${dec.supersededBy !== '' ? ` by ${dec.supersededBy}` : ''}`, []];
+    else if (up) [kind, refs] = isStanding(up) ? ['upstream', up.affects] : ['upstream, withdrawn', []];
     else if (hole) [kind, refs] = ['hole', hole.about];
     else if (spec.requirements.has(arg)) [kind, refs] = ['requirement', [arg]];
     else if (spec.nodes.has(arg)) [kind, refs] = ['node', [arg]];
@@ -2776,6 +2803,12 @@ const CORE_USAGE = `usage: specgraph [--root <dir>] [--json] <command>
   trace <REQ-ID | path[:line]>
   impact <id...>              blast radius of a decision / upstream / hole / requirement / node id
   holes [--owner] [--all]     open holes by class (--all: resolved too; --owner: what needs the owner)
+  suspect [--strict]          links from decisions, upstream records and holes whose target changed since the
+                              record was reviewed (exit 3), and links never reviewed (exit 4 with --strict alone)
+  review <record-id>... --by <role> --reason "<text>"
+                              stamp the record's links at their targets as they stand, in spec/reviews.json
+  review --baseline --by <role> --reason "<text>"
+                              stamp every link never reviewed (never a suspect one): adopting the stamps
   upstream-hash <repo>:<path> <a>-<b>
                               sha256 of lines a..b of .upstream/<repo>/<path>, for spec/upstream/ records
   fetch-upstream [name...]    clone each source of spec/sources.json at its pinned commit into .upstream/<name>/
@@ -2804,7 +2837,7 @@ function targetCommand(name: string, list: readonly Target[]): TargetCommand | n
 }
 
 /** Options that take a value (`--name <value>` or `--name=<value>`). */
-const VALUE_OPTIONS = ['--accept-errored', '--out', '--uncaptured', '--regenerated', '--from', '--model', '--brief', '--holes'];
+const VALUE_OPTIONS = ['--accept-errored', '--out', '--uncaptured', '--regenerated', '--from', '--model', '--brief', '--holes', '--by', '--reason'];
 
 /** Flags a command accepts (besides the global --root / --json). */
 const COMMAND_FLAGS: Record<string, string[]> = {
@@ -2815,6 +2848,8 @@ const COMMAND_FLAGS: Record<string, string[]> = {
   holes: ['--owner', '--all'],
   workspace: ['--out', '--holes'],
   collect: ['--from', '--model', '--brief'],
+  suspect: ['--strict'],
+  review: ['--by', '--reason', '--baseline'],
 };
 
 /** The flags a command takes: the core's, or those of a target's command. */
@@ -3061,6 +3096,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   if (spec.targetList.length === 0 && NEEDS_TARGETS.includes(cmd)) return refuseNoTargets(cmd, spec);
 
   if (cmd === 'workspace' || cmd === 'collect') return workspaceCommand(cmd, spec, args, options, { json, cwd });
+  if (cmd === 'suspect' || cmd === 'review') return reviewCommand(cmd, spec, args, flags, options, json); // tools/reviews.ts
 
   if (cmd === 'status') {
     if (args.length > 0) return { code: 2, stdout: '', stderr: usage(project) + '\n' };
@@ -3069,7 +3105,10 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       const n = spec.nodes.get(id);
       return n ? [unitStatus(spec, n)] : [];
     });
-    const warnings = [...spec.warnings, ...unitWarnings(spec, statuses)];
+    // Records behind their targets, and nodes past the size limits: warnings only (tools/reviews.ts, tools/limits.ts).
+    const reviews = reviewStatus(spec);
+    const errors = 'error' in reviews ? [...spec.errors, reviews.error] : spec.errors;
+    const warnings = [...spec.warnings, ...unitWarnings(spec, statuses), ...('error' in reviews ? [] : reviews.warnings), ...sizeWarnings(spec)];
     if (json) {
       out.push(JSON.stringify({
         nodes: statuses.map((s) => {
@@ -3086,12 +3125,14 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         holes: [...spec.holes.values()],
         sources: spec.sources === null ? null : [...spec.sources.values()],
         selective: spec.selective,
+        limits: spec.limits,
+        reviews: 'error' in reviews ? null : reviews.json,
         uncovered: Object.fromEntries(spec.uncovered),
-        errors: spec.errors,
+        errors,
         warnings,
         notes: spec.notes,
       }, null, 2));
-      return done(spec.errors.length > 0 ? 1 : 0);
+      return done(errors.length > 0 ? 1 : 0);
     }
     const cons = [...spec.constraints.values()];
     out.push(`constraints: ${cons.length} (${cons.map((c) => `${c.id}: ${c.requirements.map((r) => r.id).join(' ')}`).join('; ')})`);
@@ -3121,6 +3162,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     out.push(`decisions: ${decs.length}${decs.length > 0 ? ` (${countBy(decs.map((d) => d.status), DECISION_STATUSES)})` : ''}`);
     out.push(`upstream records: ${ups.length}${ups.length > 0 ? ` (${changed} changed${unchecked > 0 ? `, ${unchecked} not checked` : ''})` : ''}`);
     out.push(`holes: ${openHoles.length} open${openHoles.length > 0 ? ` (${countBy(openHoles.map((h) => h.class), HOLE_CLASSES)}), ${openHoles.filter((h) => h.blocks).length} blocking` : ''}; ${spec.holes.size - openHoles.length} resolved`);
+    if (!('error' in reviews)) out.push(reviews.line);
     for (const n of spec.notes) out.push(`note: ${n}`);
     out.push(`build order: ${spec.order.length > 0 ? spec.order.join(' -> ') : '(none)'}`);
     const stale = new Set(statuses.filter((s) => s.status === 'missing' || s.status === 'stale-body').map((s) => s.id));
@@ -3137,9 +3179,9 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       const ids = node ? (spec.uncovered.get(node.id) ?? []) : [];
       if (flags.has('--verbose') && ids.length > 0 && w.message.includes('have no decision or upstream record')) out.push(`  ${ids.join(' ')}`);
     }
-    for (const e of spec.errors) out.push(fmtIssue('error', e));
-    if (spec.errors.length > 0) out.push(`graph invalid: ${spec.errors.length} error(s)`);
-    return done(spec.errors.length > 0 ? 1 : 0);
+    for (const e of errors) out.push(fmtIssue('error', e));
+    if (errors.length > 0) out.push(`graph invalid: ${errors.length} error(s)`);
+    return done(errors.length > 0 ? 1 : 0);
   }
 
   if (cmd === 'check') {

@@ -18,7 +18,8 @@
 > decisions, upstream records and the pinned upstream sources, holes). **May
 > not read** `gen/` (it implements the previous spec) or other agents' scratch
 > directories. **May edit** only `<node-file>` and the hole records it
-> resolves, applies or promotes.
+> resolves, applies or promotes, and **may stamp** with `review` the records
+> it read against the revised node and found still holding.
 
 Project: a spec-driven project at `<project-root>` built with the
 spec-graph workflow. Read `<workflow>/README.md` fully (method, node format,
@@ -83,6 +84,20 @@ Inputs to apply:
    asserts something the node should not promise is not promoted: report
    it.
 
+Records behind the node: once the node is written, run
+`node <workflow>/tools/specgraph.ts --root <project-root> suspect`. It lists
+every link from a decision, upstream record or open hole whose target (a
+requirement, your node, an upstream record) changed since the record was last
+reviewed. Read each listed record against the current text of each target.
+If it still holds as written (its title, its choice, every number it quotes,
+its `affects`), stamp it:
+`node <workflow>/tools/specgraph.ts --root <project-root> review <record-id> --by spec-reviser --reason "<what you checked>"`,
+one record at a time. If it does not, do not stamp it: report it with the
+sentence or field that no longer holds and the rewrite you propose (or that
+it is superseded or withdrawn, `WRITING-SPECS.md`, section 7); the
+coordinator rewrites and stamps it before the lock. A hole you resolve needs
+no stamp.
+
 Verification: every literal in a new or changed vector (computed amounts,
 encoded output, hashes, dates, error codes, counts) must be produced or checked by code you ran,
 in scratch scripts under `<scratch-dir>`, using `<reference-tools>` and Node's
@@ -101,8 +116,10 @@ a requirement a property check can test.
 Report: the new `## Contract` declarations verbatim; each contract change as a
 bullet; requirement IDs changed / added / withdrawn; vector IDs added /
 retired; holes resolved, applied and promoted; `adv-` tests not promoted,
-with the reason; line count before and after; the records reported under
-item 2; anything unresolved or needing the owner.
+with the reason; line count before and after, and any size warning `status`
+prints for the node; the records reported under item 2; the records
+`suspect` listed, each stamped or reported with its proposed rewrite;
+anything unresolved or needing the owner.
 
 Target addendum (read with this brief; it says in which form the unit's
 target writes a contract, and changes neither what you may read and edit nor

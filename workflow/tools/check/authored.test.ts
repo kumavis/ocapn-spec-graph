@@ -148,7 +148,7 @@ test('authored: status prints one compact block of record counts', () => {
     },
     (f) => {
       const r = f.run('status');
-      assert.match(r.stdout, /summary: .*\ndecisions: 3 \(1 decided, 1 needs-owner, 1 open\)\nupstream records: 1 \(0 changed, 1 not checked\)\nholes: 2 open \(1 clarification, 1 code-fault\), 1 blocking; 1 resolved\nnote: upstream hashes not checked for up: no clone in \.upstream\//);
+      assert.match(r.stdout, /summary: .*\ndecisions: 3 \(1 decided, 1 needs-owner, 1 open\)\nupstream records: 1 \(0 changed, 1 not checked\)\nholes: 2 open \(1 clarification, 1 code-fault\), 1 blocking; 1 resolved\nreviews: 7 links, 0 suspect, 7 never reviewed\nnote: upstream hashes not checked for up: no clone in \.upstream\//);
       assert.match(r.stdout, /alpha .*\n.*note: cannot be locked while blocking hole\(s\) are open: h2/);
       const s = JSON.parse(f.run('status', '--json').stdout);
       assert.equal(s.decisions.length, 3);
