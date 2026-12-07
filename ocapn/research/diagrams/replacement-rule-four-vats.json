@@ -1,9 +1,9 @@
 {
-  "source": "ocapn/research/pr277-four-party/REPLACEMENT-RUN.md (a hand construction from the proposed replacement text, 20 rows; not a model-checker trace)",
+  "source": "ocapn/research/pr277-four-party/REPLACEMENT-RUN.md (a hand construction from the proposed replacement text, 20 rows, checked in REPLACEMENT-REVIEW.md; not a model-checker trace)",
   "title": "The same four vats under the replacement rule: z stays ahead of w",
   "subtitle": [
     "The scenario of the PR 277 diagram, with the same order of events as far as the rule allows. A sends z and then w on P1; they must reach c2 in that order, and do.",
-    "Built by hand from the proposed replacement text. Magenta marks what differs from PR 277's rule."
+    "Built by hand from the proposed replacement text and checked row by row by a second agent. Magenta marks what differs from PR 277's rule."
   ],
   "chain": {
     "boxes": [
