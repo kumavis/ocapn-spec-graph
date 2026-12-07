@@ -30,7 +30,7 @@ under 6 000 distinct states.
 
 ## Resolution
 
-Resolved by the `op:flush` revision (2026-11-27). The node has a constant
+Resolved by adding `op:flush` to the node. The node has a constant
 `Flush`, and ORD-E2E-1 is now stated for each setting, so no requirement
 promises what the rules cannot meet:
 
@@ -38,7 +38,7 @@ promises what the rules cannot meet:
   `ordering-flush-gating`, `ordering-flush-trigger`,
   `ordering-flush-concurrent-shortening`, `ordering-flush-mechanics`) meet
   ORD-E2E-1 in all twelve workloads. It is an ordinary passing check there,
-  in a scratch prototype and in the checks the node asks for.
+  in an unsaved prototype of the model and in the checks the node asks for.
 - `Flush = FALSE` (the pinned draft as it is): what remains is by design.
   ORD-E2E-1 is expected to be violated in `bounce`, `bounce3`, `handoff`,
   `chain`, `handoffp`, `bouncep`, `pingpong`, `pingpong3` and `bounceq`
@@ -48,5 +48,5 @@ promises what the rules cannot meet:
   same reorderings are what a deployment gets on any path where a Shortener
   has flush disabled toward its Holder (decision `ordering-flush-gating`).
 
-The working default for concurrent shortening departs from PR #277 and
-awaits the owner (hole `ordering-0025`).
+The rule for concurrent shortening departs from PR #277 (decision
+`ordering-flush-concurrent-shortening`; hole `ordering-0025`).

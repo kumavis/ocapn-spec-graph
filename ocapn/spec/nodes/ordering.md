@@ -36,8 +36,7 @@ before it hands a listener a reference on another path (decisions
 `op-flush-pr277`, `ordering-flush-gating`, `ordering-flush-trigger`), and
 ORD-E2E-1 holds in every workload. One rule departs from PR #277, its
 concurrent-shortening paragraph, which the checks found to reorder messages
-(decision `ordering-flush-concurrent-shortening`, needs-owner; hole
-`ordering-0025`). The model abstracts the TypeScript CapTP session runtime,
+(decision `ordering-flush-concurrent-shortening`; hole `ordering-0025`). The model abstracts the TypeScript CapTP session runtime,
 which does not exist yet; `models` is empty until it does.
 
 Citations: `CapTP:n` is a line of `draft-specifications/CapTP
@@ -1295,11 +1294,11 @@ ORD-FLG-3): in V11 after step 6, no step appends to `chan[<<"B","A">>]` a
 - **D14: A vat flushes before handing a listener any reference on another
   path, objects and the Holder's own references included (decided:
   `ordering-flush-trigger`).** ORD-FL-1; ORD-FLG-2.
-- **D15: Concurrent shortening: confirm a second flush at once, no parking
-  (decided, PR #277's rule); but no forwarding of the Holder's messages to
-  the second Shortener after the confirmation, and `End` of the committed
-  target passed (needs-owner: `ordering-flush-concurrent-shortening`).**
-  ORD-FL-4, ORD-FL-5, ORD-FLG-3; hole `ordering-0025`.
+- **D15: Concurrent shortening: confirm a second flush at once, no parking,
+  no forwarding of the Holder's messages to the second Shortener after the
+  confirmation, and `End` of the committed target passed
+  (`ordering-flush-concurrent-shortening`).** ORD-FL-4, ORD-FL-5,
+  ORD-FLG-3; holes `ordering-0025`, `ordering-0028`.
 - **D16: The Holder's flush is a turn; it may hold its new promise; the
   confirmation is `desc:import-object`; the workloads `pingpong`,
   `pingpong3`, `bounceq` (convention: `ordering-flush-mechanics`).**
@@ -1332,21 +1331,21 @@ ORD-FLG-3): in V11 after step 6, no step appends to `chan[<<"B","A">>]` a
   own question; a gift handed on a second time; two senders on one target;
   Scenario C (Q2); `break` and `op:abort` (Q3); a promise cycle (Q8). They
   need more vats or messages, or mechanisms ORD-OMIT-1 leaves out.
-- **Q7 (ORD-FL-4, ORD-FL-5, ORD-FLG-3):** the owner's ruling on decision
-  `ordering-flush-concurrent-shortening`: keep the working default, or PR
-  #277's rule verbatim (ORD-E2E-1 and ORD-FLG-3 then expected violations in
-  `pingpong3`); and whether to take hole `ordering-0025`'s counterexample to
-  PR #277.
 - **Q8: A promise cycle** (two promises resolved to each other) is not a
-  workload. With flush on, and with it off, the cycle closes on a chain of
-  one vat's own cells, on which `End` does not terminate. Modelling it
-  needs a rule for a detected local cycle (a `break`, Q3). The working
-  default has no wait anywhere (no step is enabled only after another vat's
-  flush completes), so it adds no deadlock; ORD-DONE-2 holds in every
-  workload with both settings.
+  workload (hole `ordering-0028`). With flush on, and with it off, the cycle
+  closes on a chain of one vat's own cells, on which `End` does not
+  terminate, so the model cannot represent the closed cycle. Modelling it
+  needs a rule for a detected local cycle (a `break`, Q3) and a bound. In a
+  separate model of the two-vat cycle (hole `ordering-0028`), explored up to
+  the step that closes it: under the rule of ORD-FL-5 and ORD-FL-4 the
+  state space does not close (vats that listen on the exchanged promises
+  keep exchanging flushes with fresh promise pairs) and no mutual wait was
+  seen, so its liveness there is not established; under the alternative
+  that delays the answer to a second Shortener, both vats wait for each
+  other's confirmation for ever.
 - **Q9: The all-promise three-shortening chain** of hole `ordering-0025`
   (`pingpong3` with `y2`'s result a promise of B's whose turn returns `a2`)
-  holds every flush guarantee under the working default, but has 4 686 906
+  holds every flush guarantee under ORD-FL-4 and ORD-FL-5, but has 4 686 906
   distinct states (6 min 24 s with three TLC workers). It is not a workload;
   adding it needs a longer TLC budget.
 - **Q10 (ORD-E2E-1, decision `ordering-flush-gating`):** whether to model

@@ -30,9 +30,10 @@ Known gaps and divergences in the upstream documents are surveyed in
 | `messages` | [spec/nodes/messages.md](spec/nodes/messages.md) | syrup, locators, crypto | fresh, 464 tests |
 | `ordering` | [spec/nodes/ordering.md](spec/nodes/ordering.md) | — | stale: a TLA+ model of message ordering; its locked model passes 196 TLC checks, and its node has since been revised to add `op:flush`, so it awaits regeneration |
 
-As reported by `npm run spec:status` on 2026-12-06: four units fresh and one
-stale; 98 decisions (63 decided, 33 convention, 2 needs-owner); 110 upstream
-records, all matching their pinned sources; 11 open holes, none blocking, 103
+As reported by `npm run spec:status` on 2026-12-07: four units fresh and one
+stale; 98 decisions (64 decided, 33 convention, 1 needs-owner); 110 upstream
+records, all matching their pinned sources when last checked against the
+clones on 2026-12-06; 11 open holes, none blocking, 104
 resolved. The four TypeScript units' tests pass; `npm run check` as a whole
 exits 1 until `ordering` is regenerated. Build order: ordering, then
 syrup → crypto → locators → messages.

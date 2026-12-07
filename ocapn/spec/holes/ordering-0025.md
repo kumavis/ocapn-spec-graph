@@ -4,8 +4,8 @@ kind: hole
 about: [ORD-FL-4, ORD-FL-5, ORD-E2E-1, ORD-FLG-3, ORD-WL-1]
 found-by: spec-author
 class: decision
-status: open
-evidence: []
+status: resolved
+evidence: [research/pr277-blind-check/traces/wide_pp3_e2e.txt, research/pr277-blind-check/traces/rs_route_forward_pp4_e2e.txt, research/pr277-blind-check/REPORT.md]
 ---
 # PR #277's concurrent-shortening rule reorders messages on a chain of three shortenings
 
@@ -15,11 +15,10 @@ Holder's response "MUST continue to forward any messages from the Holder to
 the second Shortener until the first Shortener receives the flush response
 from the Holder", then "MUST pass the reference to the second Shortener,
 even if it has access to an even shorter promise", and "MUST still prevent
-any other messages from being sent through to the second Shortener". The
-owner chose this rule (decision `ordering-flush-concurrent-shortening`).
+any other messages from being sent through to the second Shortener".
 
-**Reading modelled** (the spec reviser's scratch prototype, every other rule
-as in the node). A vat `v` with an outstanding flush to Holder `u`, committed
+**Reading modelled** (in an unsaved prototype of the node's model, every
+other rule as in the node). A vat `v` with an outstanding flush to Holder `u`, committed
 to its remote cell `tgt`, that has answered an `op:flush` for `tgt` (ORD-FL-3:
 `tgt` is diverted to `v`'s new promise) routes every `deliver` it receives
 *from `u`* whose target's chain passes through `tgt` to `tgt`'s committed
@@ -88,10 +87,26 @@ steps).
 
 ## Resolution
 
-Proposed, needs the owner. The node's working default is the last row
-(ORD-FL-4, ORD-FL-5; decision `ordering-flush-concurrent-shortening`,
-needs-owner), with ORD-FLG-3 (a Holder sends nothing on the old path after
-its confirmation) as a guarantee and `pingpong3` as the workload that tells
-the rules apart. The owner may instead keep PR #277's rule verbatim (then
-ORD-E2E-1 and ORD-FLG-3 are expected violations in `pingpong3`), or take the
-counterexample upstream to PR #277.
+Resolved by decision `ordering-flush-concurrent-shortening` (status
+`decided`): the last row of the table above. A Shortener with a flush
+outstanding confirms a second `op:flush` at once (ORD-FL-5, by ORD-FL-2 and
+ORD-FL-3), routes every later message on the diverted cell, its own
+Holder's included, into its new promise's queue (ORD-FL-5, ORD-REF-3), and
+at its own confirmation passes `End` of its committed target (ORD-FL-4).
+The requirements carrying it are ORD-FL-4, ORD-FL-5 and the guarantee
+ORD-FLG-3 (a Holder sends nothing on the old path after its confirmation),
+with ORD-E2E-1 an ordinary passing check in every workload of ORD-WL-1 with
+`Flush = TRUE`; the witnesses are ORD-SCN-25 to ORD-SCN-27, the vector V11
+and the excluded step N4; `pingpong3` is the workload of ORD-WL-1 that
+tells PR #277's rule apart from this one. No requirement changed in
+resolving it.
+
+The counterexample above is reproduced by a saved independent model,
+`research/pr277-blind-check/`: PR #277's rule violates ORD-E2E-1 on its
+workload `pp3` (the all-promise chain's shape, `y2` sent to a second object
+of B; run `wide_pp3_e2e`, 31-state trace) and on `pp4` narrowed by
+`Restrict` (run `rs_route_forward_pp4_e2e`, 37-state trace), while the
+decided rule holds there (`c2_both_pp3_all`, 9 764 154 distinct states;
+`rs_none_forward_pp4_all`, 412 259). The results on `pingpong3` itself come
+from the unsaved prototype only. This rule's liveness on a promise cycle is
+not established: hole `ordering-0028`.

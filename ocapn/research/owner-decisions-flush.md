@@ -63,7 +63,33 @@ interpretations, not the owner's words.
    forwarding the Holder's messages to the second Shortener until the first
    confirmation arrives, then pass on that reference "even if it has access to
    an even shorter promise"). Owner: "ok".
-   **In force: PR #277's rule as amended by `7db1e2f`; no parking.**
+   ~~In force: PR #277's rule as amended by `7db1e2f`; no parking.~~
+   Superseded by the 2026-12-07 entry below.
+   - **2026-12-07.** Shown three rules for the concurrent case: PR #277's
+     paragraph as written (keep forwarding the Holder's messages to the second
+     Shortener until the Holder's flush response, then pass the second
+     Shortener's reference); the delayed answer (as the PR, but the first
+     Shortener holds back its confirmation of the second flush until its own
+     Holder's response arrives); and the node's rule (confirm the second flush
+     at once, no forwarding after that turn, the confirmation passes `End` of
+     the committed target). Shown with them the results of the independent
+     model saved at `pr277-blind-check/` (rules PR, FIX and C2 there; C2 is the
+     node's rule): PR violates end-to-end reference FIFO on its `pp3` (31
+     states) under every reading tried with vats that forward at once, and on
+     `pp4` narrowed by `Restrict` (37 states); FIX holds in 13 small
+     workloads, is violated on narrowed `pp4` (32 states), and on a promise
+     cycle both vats wait for each other for ever (12 states); C2 holds every
+     guarantee checked (end-to-end FIFO, no deadlock, every message delivered,
+     every flush completed) in 13 workloads × 3 forwarding policies (`pp3`
+     under both: 9,764,154 states) and on narrowed `pp4` under forward and
+     both (2,763,912 states), with liveness on a promise cycle not established
+     (the state space does not close), `pp4` unrestricted and three or more
+     vats untested; the violation under PR needs a vat that forwards queued
+     messages at once; the coordinator re-ran three of the `pp4` runs with
+     matching verdicts.
+     Owner: "lets try the "default" in TLA+".
+     **In force: the node's rule (decision
+     `ordering-flush-concurrent-shortening`, decided).**
 
 ## Coordinator rulings (conventions, not owner decisions)
 
