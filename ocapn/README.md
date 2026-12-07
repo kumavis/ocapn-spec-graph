@@ -28,15 +28,19 @@ Known gaps and divergences in the upstream documents are surveyed in
 | `crypto` | [spec/nodes/crypto.md](spec/nodes/crypto.md) | syrup | fresh, 279 tests |
 | `locators` | [spec/nodes/locators.md](spec/nodes/locators.md) | syrup | fresh, 979 tests |
 | `messages` | [spec/nodes/messages.md](spec/nodes/messages.md) | syrup, locators, crypto | fresh, 464 tests |
-| `ordering` | [spec/nodes/ordering.md](spec/nodes/ordering.md) | — | stale: a TLA+ model of message ordering; its locked model passes 196 TLC checks, and its node has since been revised to add `op:flush`, so it awaits regeneration |
+| `ordering` | [spec/nodes/ordering.md](spec/nodes/ordering.md) | — | fresh, 622 TLC checks: a TLA+ model of message ordering in 12 workloads, with `op:flush` off (the pinned draft) and on |
 
-As reported by `npm run spec:status` on 2026-12-07: four units fresh and one
-stale; 98 decisions (64 decided, 33 convention, 1 needs-owner); 110 upstream
-records, all matching their pinned sources when last checked against the
-clones on 2026-12-06; 11 open holes, none blocking, 104
-resolved. The four TypeScript units' tests pass; `npm run check` as a whole
-exits 1 until `ordering` is regenerated. Build order: ordering, then
-syrup → crypto → locators → messages.
+As reported by `npm run spec:status` on 2026-12-07: all five units fresh; 98
+decisions (64 decided, 33 convention, 1 needs-owner); 110 upstream records,
+all matching their pinned sources on 2026-12-06; 13 open holes, none
+blocking, 108 resolved. Build order: ordering, then syrup → crypto →
+locators → messages.
+
+The `ordering` model checks the end-to-end ordering guarantee: with
+`op:flush` on it holds in all 12 workloads under the concurrent-shortening
+rule of decision `ordering-flush-concurrent-shortening`, which departs from
+CapTP pull request 277; with `op:flush` off it is violated, as expected, in
+the nine workloads whose reference changes path.
 
 Each TypeScript unit has a full mutation record (`gen/<unit>/mutation.json`):
 every mechanical mutant run, every survivor classified, and the checks that
