@@ -6,7 +6,7 @@ d=$1; cfg=$2; mod=$3; shift 3
 mkdir -p "$W/logs" "$W/meta"
 log="$W/logs/${d//\//_}__${cfg%.cfg}.log"
 start=$(date +%s)
-( cd "$W/$d" && timeout ${TMO:-600} java -XX:+UseParallelGC -cp "$W/../tools/tla2tools-v1.7.4.jar" tlc2.TLC -workers 2 \
+( cd "$W/$d" && timeout ${TMO:-600} java -XX:+UseParallelGC -cp "$W/../tools/tla2tools-v1.7.4.jar" tlc2.TLC -workers ${WK:-2} \
     -metadir "$W/meta/${d//\//_}_${cfg%.cfg}" -config "$cfg" "$@" "$mod" ) > "$log" 2>&1
 rc=$?
 rm -rf "$W/meta/${d//\//_}_${cfg%.cfg}"

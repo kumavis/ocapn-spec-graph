@@ -165,6 +165,78 @@ WL == LET St == <<"start">>
                      y |-> P("B", Obj("a"),   T("x"), TRUE,  Ans("x")),
                      z |-> P("A", Ans("x"),   S("x"), FALSE, None),
                      v |-> P("B", Ans("y"),   S("y"), FALSE, None)]],
+  \* ---- more than two vats (added for the four-vat question) ----------------
+  \* abcd: P1 = B's answer for x -> P2 = C's answer for y -> P3 = D's answer
+  \* for y2 -> object d2 on D.  Holder of P1 is A (Shortener B); Holder of P2
+  \* is B (Shortener C).  z, w sent by A on A's question for x.
+  abcd |-> [vats |-> {"A", "B", "C", "D"},
+            home |-> [bob |-> "B", carol |-> "C", dave |-> "D", d2 |-> "D"],
+            holds |-> [A |-> {"bob"}, B |-> {"carol"}, C |-> {"dave"}, D |-> {}],
+            prog |-> [x  |-> P("A", Obj("bob"),   St,      TRUE,  Ans("y")),
+                      y  |-> P("B", Obj("carol"), T("x"),  TRUE,  Ans("y2")),
+                      y2 |-> P("C", Obj("dave"),  T("y"),  TRUE,  Obj("d2")),
+                      z  |-> P("A", Ans("x"),     S("x"),  FALSE, None),
+                      w  |-> P("A", Ans("x"),     S("z"),  FALSE, None)]],
+  \* (a) abcb: three vats, chain returns: P1 on B -> P2 on C -> P3 on B ->
+  \* object c2 on C (A a pure Holder)
+  abcb |-> [vats |-> {"A", "B", "C"},
+            home |-> [bob |-> "B", carol |-> "C", b2 |-> "B", c2 |-> "C"],
+            holds |-> [A |-> {"bob"}, B |-> {"carol", "c2"}, C |-> {"b2"}],
+            prog |-> [x  |-> P("A", Obj("bob"),   St,      TRUE,  Ans("y")),
+                      y  |-> P("B", Obj("carol"), T("x"),  TRUE,  Ans("y2")),
+                      y2 |-> P("C", Obj("b2"),    T("y"),  TRUE,  Obj("c2")),
+                      z  |-> P("A", Ans("x"),     S("x"),  FALSE, None),
+                      w  |-> P("A", Ans("x"),     S("z"),  FALSE, None)]],
+  \* (b) abcdc: abcd with P3 on D resolving to P4 = C's answer for y3 -> c2 on C
+  abcdc |-> [vats |-> {"A", "B", "C", "D"},
+            home |-> [bob |-> "B", carol |-> "C", dave |-> "D", c2 |-> "C"],
+            holds |-> [A |-> {"bob"}, B |-> {"carol"}, C |-> {"dave"}, D |-> {"c2"}],
+            prog |-> [x  |-> P("A", Obj("bob"),   St,      TRUE,  Ans("y")),
+                      y  |-> P("B", Obj("carol"), T("x"),  TRUE,  Ans("y2")),
+                      y2 |-> P("C", Obj("dave"),  T("y"),  TRUE,  Ans("y3")),
+                      y3 |-> P("D", Obj("c2"),    T("y2"), TRUE,  Obj("c2")),
+                      z  |-> P("A", Ans("x"),     S("x"),  FALSE, None),
+                      w  |-> P("A", Ans("x"),     S("z"),  FALSE, None)]],
+  \* abcda: abcd with P3 on D resolving to P4 = A's answer for y3 -> a2 on A
+  abcda |-> [vats |-> {"A", "B", "C", "D"},
+            home |-> [bob |-> "B", carol |-> "C", dave |-> "D", a2 |-> "A"],
+            holds |-> [A |-> {"bob"}, B |-> {"carol"}, C |-> {"dave"}, D |-> {"a2"}],
+            prog |-> [x  |-> P("A", Obj("bob"),   St,      TRUE,  Ans("y")),
+                      y  |-> P("B", Obj("carol"), T("x"),  TRUE,  Ans("y2")),
+                      y2 |-> P("C", Obj("dave"),  T("y"),  TRUE,  Ans("y3")),
+                      y3 |-> P("D", Obj("a2"),    T("y2"), TRUE,  Obj("a2")),
+                      z  |-> P("A", Ans("x"),     S("x"),  FALSE, None),
+                      w  |-> P("A", Ans("x"),     S("z"),  FALSE, None)]],
+  \* abcde: five vats, no vat returns: P1 on B -> P2 on C -> P3 on D -> P4 on E
+  \* -> object e2 on E
+  abcde |-> [vats |-> {"A", "B", "C", "D", "E"},
+            home |-> [bob |-> "B", carol |-> "C", dave |-> "D", ed |-> "E", e2 |-> "E"],
+            holds |-> [A |-> {"bob"}, B |-> {"carol"}, C |-> {"dave"}, D |-> {"ed"}, E |-> {}],
+            prog |-> [x  |-> P("A", Obj("bob"),   St,      TRUE,  Ans("y")),
+                      y  |-> P("B", Obj("carol"), T("x"),  TRUE,  Ans("y2")),
+                      y2 |-> P("C", Obj("dave"),  T("y"),  TRUE,  Ans("y3")),
+                      y3 |-> P("D", Obj("ed"),    T("y2"), TRUE,  Obj("e2")),
+                      z  |-> P("A", Ans("x"),     S("x"),  FALSE, None),
+                      w  |-> P("A", Ans("x"),     S("z"),  FALSE, None)]],
+  \* (b') abcdb: abcd with P3 on D resolving to P4 = B's answer for y3 -> b2 on B
+  abcdb |-> [vats |-> {"A", "B", "C", "D"},
+            home |-> [bob |-> "B", carol |-> "C", dave |-> "D", b2 |-> "B"],
+            holds |-> [A |-> {"bob"}, B |-> {"carol"}, C |-> {"dave"}, D |-> {"b2"}],
+            prog |-> [x  |-> P("A", Obj("bob"),   St,      TRUE,  Ans("y")),
+                      y  |-> P("B", Obj("carol"), T("x"),  TRUE,  Ans("y2")),
+                      y2 |-> P("C", Obj("dave"),  T("y"),  TRUE,  Ans("y3")),
+                      y3 |-> P("D", Obj("b2"),    T("y2"), TRUE,  Obj("b2")),
+                      z  |-> P("A", Ans("x"),     S("x"),  FALSE, None),
+                      w  |-> P("A", Ans("x"),     S("z"),  FALSE, None)]],
+  \* (c) babc: P1 on B -> P2 on A -> P3 on B -> object c1 on C (C only hosts it)
+  babc |-> [vats |-> {"A", "B", "C"},
+            home |-> [bob |-> "B", a1 |-> "A", b1 |-> "B", c1 |-> "C"],
+            holds |-> [A |-> {"bob", "b1"}, B |-> {"a1", "c1"}, C |-> {}],
+            prog |-> [x  |-> P("A", Obj("bob"), St,      TRUE,  Ans("y")),
+                      y  |-> P("B", Obj("a1"),  T("x"),  TRUE,  Ans("y2")),
+                      y2 |-> P("A", Obj("b1"),  T("y"),  TRUE,  Obj("c1")),
+                      z  |-> P("A", Ans("x"),   S("x"),  FALSE, None),
+                      w  |-> P("A", Ans("x"),   S("z"),  FALSE, None)]],
   \* pp2 with three messages on the reference under test
   pp2w |-> [vats |-> {"A", "B"}, home |-> [bob |-> "B", a1 |-> "A", b1 |-> "B"],
            holds |-> [A |-> {"bob", "b1"}, B |-> {"a1"}],
@@ -655,7 +727,9 @@ OrdDeliverConfirm(S, v, it) ==
       rec  == S.flushes[id]
       u    == rec.holder
       nr   == it.nr
-      useSnap == rec.by \/ PassRule = "recorded"
+      \* PassRule = "endall" (a variant against PR:444-445): pass End even in the
+      \* concurrent case
+      useSnap == IF PassRule = "endall" THEN FALSE ELSE (rec.by \/ PassRule = "recorded")
       e    == IF useSnap THEN rec.tgt ELSE End(S.cells, rec.tgt)
       ce   == IF useSnap THEN rec.snap ELSE S.cells[e]
       g    == <<"g", nr>>

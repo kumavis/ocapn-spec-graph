@@ -563,6 +563,18 @@ NoConcurrentFlushS ==
      /\ cells[flushes[id].tgt].k = "fwd"
      /\ IsNewProm(cells[flushes[id].tgt].to)
 
+\* WITNESS: the concurrent case at vat v (as NoConcurrentFlushS, restricted to
+\* flushes that v sent)
+NoConcurrentAt(v) ==
+  ~\E id \in DOMAIN flushes :
+     /\ id[2] = v
+     /\ ~flushes[id].done
+     /\ cells[flushes[id].tgt].k = "fwd"
+     /\ IsNewProm(cells[flushes[id].tgt].to)
+NoConcurrentAtB == NoConcurrentAt("B")
+NoConcurrentAtA == NoConcurrentAt("A")
+NoConcurrentAtC == NoConcurrentAt("C")
+
 \* a Receive step from Holder u at Shortener v of a workload "deliver" while
 \* v's flush to u is outstanding
 RecvFromHolderDuringFlush(diverted) ==

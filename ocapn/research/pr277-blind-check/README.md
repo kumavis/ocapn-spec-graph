@@ -65,3 +65,23 @@ again 31 states (2,111,531 distinct states, 2026-12-07). A chain of two
 promises does not violate the guarantee once the flush trigger covers
 objects (`pp2`, report section 4), so three chained shortenings are the
 fewest among the workloads tried; no search over other workloads was made.
+
+## More than two vats (added 2026-12-07)
+
+The agent was asked whether the concurrent-shortening failure needs two
+vats that alternate roles. `REPORT.md` section 11 has the workloads, every
+run and a walked trace; `results3.txt` the raw lines. All runs use the
+narrowing `Restrict`.
+
+- With two shortenings on four vats (`abcd`: B shortens A's path to C while
+  C shortens B's path to D) the pull request's rule holds: 1,133,464 states,
+  and 7,452,355 with both forwarding policies and deferral.
+- With three shortenings it is violated on three vats (25 states), on four
+  (29 to 34 states) and on five vats with every vat distinct in every
+  shortening (`abcde`, 32 states, one worker: a shortest run;
+  `traces/abcde_route_e2e_shortest.txt`).
+- The node's rule (C2) holds, completed, on `abcd`, `abcb` and `babc`; on
+  the four larger workloads its runs stopped at a 20-minute limit with no
+  violation (3.3 to 5.2 million states).
+
+None of these runs has been re-run by the coordinator.

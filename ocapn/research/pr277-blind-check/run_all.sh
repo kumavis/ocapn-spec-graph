@@ -109,3 +109,22 @@ p4nodef) # pp4 unrestricted, forward, no deferral
   TMO=1500 run2 p4_delay_forward_nodef_all pp4 all Scope=wide BypassRule=delay Policy=forward DeferRemote=FALSE
   TMO=1500 run2 p4_none_forward_nodef_all pp4 all Scope=wide BypassRule=none Policy=forward DeferRemote=FALSE ;;
 esac; done
+# ---- more than two vats (results3.txt) ----
+run3() { local n=$1; shift; ./gen.py "$n" "$@" >/dev/null && TMO=${TMO:-1200} ./tlc.sh flush "$n.cfg" OrderingProps | tee -a results3.txt; }
+for s in "$@"; do case $s in
+mv_pr) # PR rule on the multi-vat workloads (Restrict, forward, no deferral)
+  run3 ab_route_fwd_nodef_wB abcd wit:NoConcurrentAtB Scope=wide Policy=forward DeferRemote=FALSE
+  for P in NoConcurrentAtB NoDivertDuringFlush; do run3 ab_route_fwd_nodef_rs_$P abcd wit:$P Scope=wide Policy=forward DeferRemote=FALSE Restrict=TRUE; done
+  run3 ab_route_fwd_nodef_rs_e2e abcd e2e Scope=wide Policy=forward DeferRemote=FALSE Restrict=TRUE
+  run3 ab_endall_fwd_nodef_rs_e2e abcd e2e Scope=wide Policy=forward DeferRemote=FALSE Restrict=TRUE PassRule=endall
+  for w in abcb babc abcdc abcdb abcda abcde; do
+    run3 v_${w}_rs_ws $w wit:NoConcurrentFlushS Scope=wide Policy=forward DeferRemote=FALSE Restrict=TRUE
+    run3 v_${w}_rs_e2e $w e2e Scope=wide Policy=forward DeferRemote=FALSE Restrict=TRUE; done
+  WK=1 run3 v_abcde_rs_e2e_w1 abcde e2e Scope=wide Policy=forward DeferRemote=FALSE Restrict=TRUE ;;
+mv_more)
+  run3 ab_route_both_rs_e2e abcd e2e Scope=wide Policy=both Restrict=TRUE
+  for w in abcd abcde abcda abcdc abcdb abcb babc; do
+    run3 c2_${w}_rs_all $w all Scope=wide BypassRule=none Policy=forward DeferRemote=FALSE Restrict=TRUE; done
+  for w in abcd abcde; do run3 c2_${w}_both_rs_all $w all Scope=wide BypassRule=none Policy=both Restrict=TRUE; done
+  run3 ab_route_fwd_nodef_e2e abcd e2e Scope=wide Policy=forward DeferRemote=FALSE ;;
+esac; done

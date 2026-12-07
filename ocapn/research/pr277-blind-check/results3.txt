@@ -1,0 +1,27 @@
+flush/ab_route_fwd_nodef_wB.cfg | rc=12 | cap=1200 | distinct=420 | 2s | Error: Invariant NoConcurrentAtB is violated. | trace_states=8
+flush/ab_route_fwd_nodef_rs_e2e.cfg | rc=0 | cap=1200 | distinct=1133464 | 136s | Model checking completed. No error has been found. | trace_states=0
+flush/ab_route_fwd_nodef_rs_NoConcurrentAtB.cfg | rc=12 | cap=1200 | distinct=84 | 1s | Error: Invariant NoConcurrentAtB is violated. | trace_states=8
+flush/ab_route_fwd_nodef_rs_NoDivertDuringFlush.cfg | rc=13 | cap=1200 | distinct=174 | 1s | Error: Action property NoDivertDuringFlush is violated. | trace_states=10
+flush/ab_endall_fwd_nodef_rs_e2e.cfg | rc=12 | cap=1200 | distinct=106235 | 11s | Error: Invariant E2EFifo is violated. | trace_states=30
+flush/v_abcb_rs_ws.cfg | rc=12 | cap=1200 | distinct=166 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/v_abcb_rs_e2e.cfg | rc=12 | cap=1200 | distinct=24376 | 4s | Error: Invariant E2EFifo is violated. | trace_states=25
+flush/v_babc_rs_ws.cfg | rc=12 | cap=1200 | distinct=196 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=10
+flush/v_babc_rs_e2e.cfg | rc=12 | cap=1200 | distinct=11270 | 3s | Error: Invariant E2EFifo is violated. | trace_states=34
+flush/v_abcdc_rs_ws.cfg | rc=12 | cap=1200 | distinct=96 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=8
+flush/v_abcdc_rs_e2e.cfg | rc=12 | cap=1200 | distinct=299079 | 32s | Error: Invariant E2EFifo is violated. | trace_states=29
+flush/v_abcdb_rs_ws.cfg | rc=12 | cap=1200 | distinct=85 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=8
+flush/v_abcdb_rs_e2e.cfg | rc=12 | cap=1200 | distinct=2956753 | 377s | Error: Invariant E2EFifo is violated. | trace_states=34
+flush/v_abcda_rs_ws.cfg | rc=12 | cap=1200 | distinct=89 | 1s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=8
+flush/v_abcda_rs_e2e.cfg | rc=12 | cap=1200 | distinct=1756167 | 253s | Error: Invariant E2EFifo is violated. | trace_states=32
+flush/v_abcde_rs_ws.cfg | rc=12 | cap=1200 | distinct=88 | 2s | Error: Invariant NoConcurrentFlushS is violated. | trace_states=9
+flush/v_abcde_rs_e2e.cfg | rc=12 | cap=1200 | distinct=1751010 | 215s | Error: Invariant E2EFifo is violated. | trace_states=32
+flush/v_abcde_rs_e2e_w1.cfg | rc=12 | cap=1200 | distinct=1623224 | 366s | Error: Invariant E2EFifo is violated. | trace_states=32
+flush/ab_route_both_rs_e2e.cfg | rc=0 | cap=1200 | distinct=7452355 | 1131s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_abcd_rs_all.cfg | rc=0 | cap=1200 | distinct=782396 | 308s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_abcde_rs_all.cfg | rc=124 | cap=1200 | distinct=Progress(39) at 2026-12-07 16:46:25: 13,006,441 states generated (870,616 s/min), 3,301,833 distinct states found (219,702 ds/min), 607,002 states left on queue. | 1201s |  | trace_states=0
+flush/c2_abcda_rs_all.cfg | rc=124 | cap=1200 | distinct=Progress(40) at 2026-12-07 17:06:25: 19,541,176 states generated (953,927 s/min), 5,161,124 distinct states found (253,631 ds/min), 845,855 states left on queue. | 1202s |  | trace_states=0
+flush/c2_abcdc_rs_all.cfg | rc=124 | cap=1200 | distinct=Progress(47) at 2026-12-07 17:26:26: 18,429,801 states generated (836,048 s/min), 4,794,468 distinct states found (212,957 ds/min), 519,064 states left on queue. | 1201s |  | trace_states=0
+flush/c2_abcdb_rs_all.cfg | rc=124 | cap=1200 | distinct=Progress(41) at 2026-12-07 17:46:27: 19,816,318 states generated (951,480 s/min), 5,124,309 distinct states found (242,295 ds/min), 736,837 states left on queue. | 1201s |  | trace_states=0
+flush/c2_abcb_rs_all.cfg | rc=0 | cap=1200 | distinct=186830 | 38s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_babc_rs_all.cfg | rc=0 | cap=1200 | distinct=12827 | 5s | Model checking completed. No error has been found. | trace_states=0
+flush/c2_abcd_both_rs_all.cfg | rc=143 | cap=1200 | distinct=Progress(19) at 2026-12-07 17:48:12: 50,347 states generated (50,347 s/min), 17,713 distinct states found (17,713 ds/min), 5,898 states left on queue. | 12s |  | trace_states=0

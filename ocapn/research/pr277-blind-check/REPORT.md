@@ -22,6 +22,8 @@ Scope=wide, i.e. a flush also when a promise is fulfilled with an *object* on an
 
 ## 0. Bottom line
 
+**Added (third session, section 11):** the concurrent-shortening failure is not a two-vat artefact. Under the PR's rule it occurs on five distinct vats (`abcde`, shortest trace 32 states, Restrict, completed). The owner's four-vat `abcd` holds (Restrict, completed), because no shortening follows the second Shortener.
+
 1. **The PR as written does not keep end-to-end reference FIFO (ORD-E2E-1).** Established.
    - D1, scope (PR:429-430): violated in 10 of 13 workloads under the literal scope.
    - D2, the concurrent case (PR:440-448): with the scope widened, violated in pp3 (31 states)
@@ -655,7 +657,191 @@ All statements are within the workloads and bounds run (section 4).
 - Logs and TLC metadata were deleted to keep `work/` small. The cited traces are in
   `traces/`.
 
-## 10. Every run
+## 11. Concurrent shortening on more than two vats
+
+Question from the owner: does the PR's concurrent-shortening failure need two vats that
+alternate roles (as in `wide_pp3_e2e`), or does it also arise when the roles are on distinct
+vats ("B facilitating an A–C shortening while C facilitates a B–D shortening")?
+
+All runs use Scope=wide.
+- "PR" = BypassRule=route.
+- "C2" = BypassRule=none with PassRule=end.
+- "Restrict" is the pp4 narrowing: every answer request and withdraw carries a resolve-me
+  resolver, and no vat listens by choice (ORD-LSN-1 off; ORD-LSN-3 listens remain).
+- The witnesses below show that, under Restrict, the concurrent case and the forwarding of
+  PR:442-444 are both still reached.
+- Unless stated otherwise the runs use Policy=forward, DeferRemote=FALSE and 2 TLC workers.
+
+### 11.1 Workloads (added to `WL` in `work/flush/Ordering.tla`)
+
+In every workload A sends `x` to bob on B asking for an answer, then `z` and `w` on A's
+question for `x`. That question is the reference under test.
+
+| name | vats | chain of resolutions | shortenings (Holder, Shortener, Terminator) |
+|---|---|---|---|
+| `abcd` (the owner's) | A B C D | P1 = B's ans x → P2 = C's ans y → P3 = D's ans y2 → object d2 on D | (A,B,C), (B,C,D) |
+| `abcb` (a) | A B C | P1 (B) → P2 (C) → P3 = B's ans y2 → object c2 on C | (A,B,C), (B,C,B) |
+| `abcdc` (b) | A B C D | P1 (B) → P2 (C) → P3 (D) → P4 = C's ans y3 → object c2 on C | (A,B,C), (B,C,D), (C,D,C) |
+| `abcdb` (b') | A B C D | … P3 (D) → P4 = B's ans y3 → object b2 on B | (A,B,C), (B,C,D), (C,D,B) |
+| `babc` (c) | A B C | P1 (B) → P2 = A's ans y → P3 = B's ans y2 → object c1 on C | (A,B,A), (B,A,B) |
+| `abcda` | A B C D | … P3 (D) → P4 = A's ans y3 → object a2 on A | (A,B,C), (B,C,D), (C,D,A) |
+| `abcde` | A B C D E | … P3 (D) → P4 = E's ans y3 → object e2 on E | (A,B,C), (B,C,D), (C,D,E): **every vat distinct in every shortening** |
+
+Programs (the `P(from, on, after, answer, result)` records):
+- `abcd`: x = P(A, bob, start, T, Ans(y)); y = P(B, carol, turn x, T, Ans(y2));
+  y2 = P(C, dave, turn y, T, Obj(d2)); z = P(A, Ans(x), sent x); w = P(A, Ans(x), sent z).
+- The others follow the same pattern; see the module.
+
+### 11.2 Every run
+
+| rule | switches (beyond Scope=wide) | workload | status | distinct states | verdict |
+|---|---|---|---|---|---|
+| PR | forward, no defer | abcd | run | 420 | witness: **concurrent case at B reached** (`NoConcurrentAtB` violated, 8 states) |
+| PR | forward, no defer, Restrict | abcd | run | 84 / 174 | witnesses: concurrent case at B (8 states); B forwards a Holder message to C (`NoDivertDuringFlush`, 10 states) |
+| PR | forward, no defer, Restrict | abcd | **run** | 1,133,464 | **ORD-E2E-1 holds** |
+| PR | both, defer allowed, Restrict | abcd | **run** | 7,452,355 (1,131 s) | **ORD-E2E-1 holds** |
+| PR | forward, no defer, unrestricted | abcd | not run | — | — (flush-off alone passed 2.4M states in 10 min: too large) |
+| PR, PassRule=endall (B passes the shortest reference even in the concurrent case, against PR:444-445) | forward, no defer, Restrict | abcd | run | 106,235 | **violated**, 30 states |
+| PR | forward, no defer, Restrict | abcb | run | 24,376 | violated, 25 states (concurrent case: 10 states) |
+| PR | forward, no defer, Restrict | babc | run | 11,270 | violated, 34 states (concurrent: 10) |
+| PR | forward, no defer, Restrict | abcdc | run | 299,079 | violated, 29 states (concurrent: 8) |
+| PR | forward, no defer, Restrict | abcdb | run | 2,956,753 | violated, 34 states (concurrent: 8) |
+| PR | forward, no defer, Restrict | abcda | run | 1,756,167 | violated, 32 states (concurrent: 8) |
+| PR | forward, no defer, Restrict | abcde | run | 1,751,010 | **violated**, 32 states (concurrent: 9) |
+| PR | the same, **1 worker** | abcde | run | 1,623,224 (366 s) | violated, 32 states (shortest; walked in 11.4) |
+| C2 | forward, no defer, Restrict, `all` (E2E + deadlock + DoneDelivered + DoneNotified + FlushDone) | abcd | **run** | 782,396 (308 s) | **holds** |
+| C2 | the same | abcb | run | 186,830 | holds |
+| C2 | the same | babc | run | 12,827 | holds |
+| C2 | the same | abcde | **partial** (20-min cap) | 3,301,833+ | no error found |
+| C2 | the same | abcda | partial | 5,161,124+ | no error found |
+| C2 | the same | abcdc | partial | 4,794,468+ | no error found |
+| C2 | the same | abcdb | partial | 5,124,309+ | no error found |
+| C2 | both, Restrict | abcd, abcde | not run (stopped at start to save time) | — | — |
+
+Witness runs for each variant (`NoConcurrentFlushS`, the concurrent case reached at some vat)
+are violated at 8-10 states in every workload. All run.
+
+
+### 11.3 Why the owner's `abcd` is safe under the PR's rule, and what breaks it
+
+**The model agrees with the owner's hand reading** for `abcd` (Restrict, forward and both;
+completed).
+- After the concurrent case at B, B forwards A's messages to C (PR:442-444).
+- On A's response, B passes the reference to C's P2, not the shorter one (PR:444-445). It
+  does so by handoff, and the deposit goes on B→C behind everything B forwarded.
+- So all of A's messages, early or late, pass through C. C sends them on in arrival order on
+  the single session C→D, because nothing shortens the path *after* C: D's promise resolves
+  to D's own object, so D sends no flush.
+- B's answer to C does precede the forwarded w on B→C, so w arrives at C after C's barrier.
+  But C has nothing shorter to send w to, and w follows z on C→D.
+
+**`PassRule=end` does not change this in my model.** In the concurrent case PR:444-445
+overrides it: "end" applies only outside the concurrent case.
+
+**Dropping the PR:444-445 clause does break it.** With the variant `PassRule=endall`, B
+passes its own new promise to A, which later resolves to D's P3. `abcd` is then violated (30
+states, `traces/abcd_endall_e2e.txt`): w goes A→B→D (handoff from C to B) while z goes
+B→C→D.
+
+**What breaks `abcd`: a third shortening after the second Shortener.** It doesn't matter
+where its Terminator sits (back on C, on B, on A, or a fifth vat E).
+- Then C (the second Shortener of the B-level case) is itself a first Shortener, in the
+  concurrent case with D, and two leaks compose:
+  - B answers C, then forwards w past C's barrier, so w is parked at C's new promise.
+  - C answers D, then forwards z past D's barrier, so D passes the shorter reference.
+- The parked w is released along the shorter path while z is still behind it (walk in 11.4).
+- Every variant with a third shortening is violated: `abcdc`, `abcdb`, `abcda` and `abcde`.
+  So are the three-vat variants `abcb` and `babc`, whose second shortening returns to a vat
+  already on the chain.
+- The two-vat `pp3` counterexample has this same structure with only two vats playing every
+  part.
+
+### 11.4 Walked trace: the PR's rule fails on five distinct vats (`traces/abcde_route_e2e_shortest.txt`)
+
+`abcde`, PR rule, Scope=wide, Policy=forward, DeferRemote=FALSE, Restrict. One TLC worker, so
+this is a shortest counterexample: 32 states, 1,623,224 distinct states, 366 s. Notation:
+`qV[m]` = vat V's question for m; `npV` = V's new promise from the flush it handled as Holder;
+`nrV` = its resolver. Three shortenings, each with three distinct vats:
+
+| shortening | Holder | Shortener | Terminator |
+|---|---|---|---|
+| P1 (B's answer x) → P2 (C's answer y) | A | B | C |
+| P2 → P3 (D's answer y2) | B | C | D |
+| P3 → P4 (E's answer y3) | C | D | E |
+
+- **Steps 2-6:** A sends x, then z and w on `q_x` (A's question for x). B receives x and z; z
+  queues on P1.
+- **Step 7:** bob's turn sends y to carol and resolves P1 to `qB[y]`, a promise on C. Under
+  Policy=forward B routes the queued z on to C (PR:433-434, "continue to forward"). B sends A
+  an op:flush targeting A's resolver (PR:429-431).
+- **Step 9:** carol's turn sends y2 to dave and resolves P2 to `qC[y2]` (on D). C flushes B,
+  the Holder of P2 (PR:429-431).
+- **Step 12:** B runs C's flush as Holder: `qB[y] → npB` (PR:452-455). B's own flush to A is
+  outstanding with the same target, so this is **the concurrent case at B** (PR:440-442). B
+  sends its response to C at once (PR:457-458).
+- **Step 13:** w arrives at B from A, B's Holder. B "MUST continue to forward any messages
+  from the Holder to the second Shortener" (PR:442-444), so w goes B→C to C's answer y,
+  **behind B's response of step 12**.
+- **Step 14:** dave's turn sends y3 to ed (on E) and resolves P3 to `qD[y3]` (on E). D flushes
+  C (PR:429-431).
+- **Step 17:** C runs D's flush as Holder: `qC[y2] → npC`. C's own flush to B is outstanding
+  with that target, so this is **the concurrent case at C**. C responds to D at once
+  (PR:457-458).
+- **Step 19:** z arrives at C from B, C's Holder. C forwards it to D's answer y2 (PR:442-444),
+  **behind C's response of step 17** on session C→D.
+- **Steps 20-21:** C runs B's response. It "MUST pass the reference to the second Shortener"
+  (PR:444-445): it hands B D's answer y2 (deposit on C→D, give to B; PR:436-438). C's flush to
+  B is now done.
+- **Step 22:** w arrives at C from B (sent at step 13, after B's response). C's flush is done,
+  so w is not forwarded; it routes `ans_y → qC[y2] → npC` and **queues at C's new promise**
+  (PR:447-448, 453-455).
+- **Step 23:** D runs C's response of step 17, which reached D before z. D is not in the
+  concurrent case, so it passes its shorter promise, E's answer y3, by handoff (PR:436-438):
+  deposit on D→E, give to C.
+- **Steps 24-28:** C withdraws at E. `npC` resolves to the withdrawn answer, and the queued w is
+  pipelined C→E (PR:460-462).
+- **Steps 29-32:** E's deposit turn resolves the withdrawn answer, and **w is delivered to e2
+  while z is still on session C→D** (sent at step 19, not yet received by D). ORD-E2E-1 is
+  violated.
+
+**Why it takes two levels.** At each concurrent level the first Shortener answers the second
+Shortener at once and only then forwards the Holder's messages (PR:442-444 with PR:457-458), so
+those messages miss the second Shortener's barrier:
+- At **B** this sends w past C's barrier, so w becomes an ordinary message at C and is parked
+  in C's new promise.
+- At **C** this sends z past D's barrier, so D passes its shorter reference (E) before z
+  reaches D.
+- The parked w then takes the short path C→E while z still has to go C→D→E.
+
+PR:444-445's "pass the second Shortener's reference" protects only the Holder of the
+*first* Shortener. Here it makes B's later traffic go via D, but it does nothing for the message
+parked at C.
+
+### 11.5 What is established about "only when two vats alternate roles, or also on distinct vats?"
+
+- **Established (completed runs, Restrict):** the PR's rule fails with all roles on distinct
+  vats. In `abcde` every shortening has three distinct vats and no vat appears twice along the
+  chain (shortest counterexample: 32 states, one worker). It also fails on four vats
+  (`abcda`, `abcdb`, `abcdc`) and on three (`abcb`, `babc`).
+- **Established (completed runs, Restrict):** the owner's exact `abcd` holds under the PR's
+  rule, under forward without deferral (1,133,464 states) and under both with deferral
+  (7,452,355 states). The concurrent case at B and the forwarding to C are both reached.
+  - The protection is PR:444-445 plus the absence of any shortening beyond C.
+  - Without PR:444-445, `abcd` fails (30 states).
+  - Not checked: `abcd` without Restrict (too large for the cap).
+- **What the failure needs, in every counterexample found:** two nested concurrent cases,
+  i.e. three successive shortenings in which each Shortener is in the concurrent case with the
+  next. With two shortenings (`abcd`, and pp2 on two vats) the PR's rule held in every run.
+  This "needs" is an observation from these workloads, not a proof.
+- **C2 on these workloads:**
+  - holds, completed, on `abcd`, `abcb` and `babc`;
+  - **partial** (3.3M-5.2M states, no error) on `abcde`, `abcda`, `abcdc` and `abcdb`;
+  - under Policy=both: not run.
+
+Re-run: `./run_all.sh mv_pr` and `./run_all.sh mv_more` from `work/` (results in
+`results3.txt`; cap 20 minutes, `TMO=1200`). The one-worker run is in `mv_pr` (`WK=1`).
+
+## 12. Every run (sessions 1 and 2; session 3 runs are listed in 11.2)
 
 Notes on these tables:
 - `fixm_both_pp3` in `results.txt` (stopped at 374 s) is superseded by the completed run in
