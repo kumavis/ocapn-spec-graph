@@ -18,6 +18,8 @@ in that case as it does when the Holder and Terminator are separate peers.
 In that case the Shortener of the prior shortening also plays the role of Holder for the further shortening.
 **Note**: A peer may hold several of these roles at once, for different promises. Each rule below applies
 to every role the peer holds.
+**Note**: In the concurrent case described below, the reference a Shortener passes may be a promise it
+hosts itself. No Terminator is involved in that step.
 
 ## Promise shortening from the Shortener's perspective
 
@@ -25,21 +27,28 @@ When a Shortener becomes aware that a promise it is sharing to a Holder has been
 or an object on another peer (which could be the Holder), and it would notify the listener's resolver for
 the Shortener's promise with that reference, the Shortener instead sends the Holder an
 [`op:flush`](#opflush) message targeting that resolver. If the promise was fulfilled with a promise, the
-Shortener MAY instead leave the listener waiting until that promise settles. A promise fulfilled with a
+Shortener MAY instead leave the listener waiting until that promise settles, which it learns as any
+holder of a promise does, by listening on it. This paragraph then applies to what the promise settled
+to. A promise fulfilled with a
 promise or an object hosted by the Shortener itself keeps the Holder's path through the Shortener and does
 not require an [`op:flush`](#opflush).
 
-While waiting for a response to the [`op:flush`](#opflush) message, the Shortener MUST continue to forward
-any [promise pipelining](#promise-pipelining) messages received from the Holder to the promise being
-shortened, as it does any other message sent to that promise.
+While waiting for a response to the [`op:flush`](#opflush) message, the Shortener MUST continue to handle
+any [promise pipelining](#promise-pipelining) messages received from the Holder for the promise being
+shortened exactly as it handles any other message sent to that promise. It sends them on toward what the
+promise was fulfilled with, unless it has itself answered an [`op:flush`](#opflush) for that reference: they
+then wait at its new local promise (see **Important** below).
 
 The response from the Holder will contain a reference to a new resolver. When the Shortener handles the
 response, it fulfills the new resolver, in the same step and without waiting for anything else, with the
-reference at the current end of its chain. This is the shorter reference the [`op:flush`](#opflush) was
-sent for, unless that reference has itself been resolved since (see below). If the Holder and the peer
-hosting that reference are not the same peer, this will involve a
-[Third Party Handoff](#third-party-handoffs). The Shortener does not send another [`op:flush`](#opflush)
-for this fulfillment.
+reference at the current end of its chain. The end of the chain is found by starting from the promise
+being shortened and following what each promise was fulfilled with, for as long as that is a promise the
+Shortener hosts that has itself been fulfilled. It is the first reference reached that is a promise the
+Shortener hosts and that is still unresolved, an object the Shortener hosts, or a reference on another
+peer. This is the shorter reference the [`op:flush`](#opflush) was sent for, unless the Shortener has
+answered an [`op:flush`](#opflush) for that reference since (see below). If the reference is hosted by
+neither the Holder nor the Shortener, this will involve a [Third Party Handoff](#third-party-handoffs).
+The Shortener does not send another [`op:flush`](#opflush) for this fulfillment.
 
 **Important**: It is possible that while waiting for a response to the [`op:flush`](#opflush) message it
 sent to the Holder, the Shortener receives an [`op:flush`](#opflush) message of its own, from a second
@@ -55,14 +64,15 @@ and handles that message as any Holder does (see below). In particular:
 - When the response from its own Holder arrives, the first Shortener fulfills the Holder's new resolver
   with the reference at the current end of its chain. If its new local promise is still unresolved, that
   is the new local promise. The Holder then keeps sending through the first Shortener, and its messages
-  wait there in the order they arrive. If the new local promise has been fulfilled since, it is the
-  reference that promise was fulfilled with. The first Shortener MUST NOT pass the second Shortener's
+  wait there in the order they arrive. If the new local promise has been fulfilled since, the end of the
+  chain is found from what that promise was fulfilled with, as above. The first Shortener MUST NOT pass the second Shortener's
   promise, nor any reference that lies beyond a promise at which messages it has received may still be
   waiting.
 
 When the first Shortener's new local promise is later fulfilled with a reference the Holder would reach by
-a different path, and the Holder listens on it, that promise is shortened toward the Holder like any
-other, by a further [`op:flush`](#opflush).
+a different path, that promise is shortened toward the Holder like any other, by a further
+[`op:flush`](#opflush), provided the Holder listens on it. A Holder that does not listen keeps its path
+through the first Shortener. Message order is the same either way.
 
 ## Promise shortening from the Holder's perspective
 
