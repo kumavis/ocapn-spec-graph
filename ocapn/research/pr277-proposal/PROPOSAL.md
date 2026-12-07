@@ -48,7 +48,7 @@ Two models are cited:
 3. Separately, the trigger (PR:429-430) covers fulfilment with a *promise* only. With an object on another peer no flush is sent and order is lost. **[model]** 9 states with two vats, 14 with three.
 4. Proposed rule: flush on every path change, objects included. Every peer answers every `op:flush` at once. After its answer, a peer sends nothing more toward the flushed promise, in any role. When its own Holder's response arrives, a Shortener passes the current end of its chain, which may be its own new local promise.
 5. Evidence for the proposed rule: it holds in every run completed. That is 12 workloads of the project model, and 13 workloads × 3 forwarding policies plus a narrowed four-link chain in the independent model. **[model]**
-6. Not established: liveness on a promise cycle; the proposed rule on the largest multi-vat workloads (three completed without a violation, four stopped at a time limit without one); `break`, `abort` and partitions.
+6. Not established: liveness on a promise cycle; the proposed rule on three of the multi-vat workloads (four completed without a violation, three stopped at a time limit without one); `break`, `abort` and partitions.
 
 ---
 
@@ -710,7 +710,7 @@ second Shortener.
    - Whether the unbounded exchange is acceptable, and how a cycle should end, is open.
 2. **Concurrent shortening with three or more vats: model-checked in part.** **[model]** (independent model, REPORT.md §11; all with the `Restrict` narrowing, `Policy=forward`, no deferral.)
    - The pull request's rule: holds on four vats with two shortenings (`abcd`: 1,133,464 states; with `Policy=both` and deferral 7,452,355). It is violated with three shortenings on three vats (`abcb`, 25 states; `babc`, 34), on four (`abcdc`, 29; `abcdb`, 34; `abcda`, 32) and on five distinct vats (`abcde`, 32 states, shortest).
-   - The proposed rule (C2): holds, completed, on `abcd` (782,396 states), `abcb` (186,830) and `babc` (12,827). On `abcdc`, `abcdb`, `abcda` and `abcde` the runs stopped at a 20-minute limit with no violation (3.3 to 5.2 million states each).
+   - The proposed rule (C2): holds, completed, on `abcd` (782,396 states), `abcb` (186,830) and `babc` (12,827). On `abcdc`, the workload of the four-vat diagrams, a run without the limit completed: 25,449,904 states, depth 84, no violation (`../pr277-blind-check/results4-c2-abcdc.txt`). On `abcdb`, `abcda` and `abcde` the runs stopped at a 20-minute limit with no violation (3.3 to 5.2 million states each).
    - Not run: these workloads without the narrowing, and C2 under `Policy=both`.
    - The four-vat runs built by hand (`../pr277-four-party/`) are the workload `abcdc`; the two under the proposed text were checked row by row by a second agent.
 3. **The four-link chain** `pp4` is model-checked under C2 only with the `Restrict` narrowing, or with `Policy=hold`. Unrestricted under `forward` or `both` it was not run (REPORT.md §4.6).
@@ -759,8 +759,8 @@ the mutual wait on a cycle.
 the flushed promise in any role (messages it relays for its own Holder included: they wait at its new local promise);
 when its own Holder's response arrives, it passes the current end of its chain, which may be that local promise.
 This held in every run that completed (12 workloads in one model; 13 × 3 forwarding policies, a narrowed four-link
-chain and three multi-vat workloads in an independent one); four larger multi-vat runs hit a time limit with no
-violation.
+chain and four multi-vat workloads in an independent one, the largest 25 million states); three other multi-vat
+runs hit a time limit with no violation.
 
 **Limits:** bounded model checks of fixed workloads, not proofs. Liveness on a promise cycle is not established
 (flushes keep being exchanged); break, abort and partitions are not modelled. I have replacement text, the models, the traces and diagrams (the four-vat run; the

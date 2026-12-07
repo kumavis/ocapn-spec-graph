@@ -1,0 +1,29 @@
+# Coordinator's run, 2026-12-07: flush/c2_abcdc_rs_all.cfg with flush/Ordering.tla and flush/OrderingProps.tla,
+# TLC 2.19, 4 workers, no time limit reached. Progress lines other than the last are removed; temporary paths shortened.
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 76 and seed -877461103813266886 with 4 workers on 4 cores with 10012MB heap and 64MB offheap memory [pid: 17050] (Linux 6.18.44-fc-v1300 amd64, Ubuntu 21.0.13.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file OrderingProps.tla
+Parsing file Ordering.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module Ordering
+Semantic processing of module OrderingProps
+Starting... (2026-12-07 19:26:24)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-07 19:26:24.
+Checkpointing of run ./meta2/26-12-07-19-26-24
+Checkpointing completed at (2026-12-07 19:56:28)
+Checkpointing of run ./meta2/26-12-07-19-26-24
+Checkpointing completed at (2026-12-07 20:26:37)
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 9.7E-5
+  based on the actual fingerprints:  val = 9.7E-6
+95463481 states generated, 25449904 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 84.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 7 and the 95th percentile is 3).
+Finished in 01h 06min at (2026-12-07 20:32:34)
+exit 0

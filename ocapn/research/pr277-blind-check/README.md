@@ -84,4 +84,11 @@ narrowing `Restrict`.
   the four larger workloads its runs stopped at a 20-minute limit with no
   violation (3.3 to 5.2 million states).
 
-None of these runs has been re-run by the coordinator.
+The coordinator ran one of the four to completion afterwards: C2 on `abcdc`,
+the workload of the four-vat diagrams (`flush/c2_abcdc_rs_all.cfg`, four
+workers, 66 minutes). It holds: 25,449,904 distinct states, depth 84, every
+invariant and both temporal properties, no deadlock
+(`results4-c2-abcdc.txt`). An earlier attempt with two workers stopped at a
+110-minute limit at 22.0 million states. `abcdb`, `abcda` and `abcde` are
+not completed. None of the agent's other runs has been re-run by the
+coordinator.
