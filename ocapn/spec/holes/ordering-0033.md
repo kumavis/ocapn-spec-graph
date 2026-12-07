@@ -42,4 +42,6 @@ has one type in all message kinds. Either `to` is a `Desc` in `"fulfill"` and
 changes the Contract's wire-message table, the definition of "fulfill with",
 ORD-RECV-2, ORD-FL-1 to ORD-FL-4, the label test of ORD-HIST-1, ORD-SCN-24
 and ORD-TYPE-1, and with them the model and the properties `FieldTypes` and
-`NoConfirmBehindZ`.
+`NoConfirmBehindZ`. Because the Contract changes, that revision is followed
+by a regeneration of the model and the properties, not by a clarification
+lock.

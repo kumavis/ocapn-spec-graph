@@ -770,7 +770,7 @@ taking the step; a flush's *Holder* is its listener's vat.
   ORD-FL-3 diverted it (ORD-FL-5), to `v`'s own new promise (pending:
   `import-promise`) or to what that promise has resolved to since.
 - **ORD-FL-5** *Concurrent shortening* (decision
-  `ordering-flush-concurrent-shortening`, needs-owner; hole
+  `ordering-flush-concurrent-shortening`; hole
   `ordering-0025`). A vat with an outstanding flush that receives an
   `op:flush` handles it by ORD-FL-2 and ORD-FL-3 like any other: it confirms
   in that turn and parks nothing. There is no rule of its own: after the

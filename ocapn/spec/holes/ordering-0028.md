@@ -3,7 +3,7 @@ id: ordering-0028
 kind: hole
 about: [ORD-FL-5, ORD-DONE-2, ORD-DONE-3, ORD-WL-1]
 found-by: checker
-class: check-gap
+class: decision
 status: open
 evidence: [research/pr277-blind-check/traces/cyc_none_both_flush5.txt, research/pr277-blind-check/traces/cyc_none_both_cellgrowth.txt, research/pr277-blind-check/traces/cyc_delay_both_mutualwait.txt, research/pr277-blind-check/traces/cyc_off_fwdcycle.txt]
 ---
@@ -63,3 +63,11 @@ for example by breaking the promise, which ORD-OMIT-1 now leaves out) and a
 bound that closes the state space (a limit on flushes per promise, or no
 listening by choice on a Shortener's new promise), then check ORD-DONE-2
 and ORD-DONE-3 there with `Flush = TRUE`.
+
+The class is `decision` (adjudication review, 2026-12-07): a check cannot
+be added for this without choices that belong to the owner. ORD-WL-1 fixes
+the workloads exactly, so a promise-cycle workload is a change of the node;
+`End` follows `"fwd"` cells without stopping on a loop, so the node needs a
+rule for a vat that finds a loop of its own cells; breaking the promise is
+what ORD-OMIT-1 leaves out; and the bound that closes the state space is a
+choice between a limit on flushes per promise and no listening by choice.

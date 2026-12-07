@@ -94,7 +94,10 @@ ORD-FL-3), routes every later message on the diverted cell, its own
 Holder's included, into its new promise's queue (ORD-FL-5, ORD-REF-3), and
 at its own confirmation passes `End` of its committed target (ORD-FL-4).
 The requirements carrying it are ORD-FL-4, ORD-FL-5 and the guarantee
-ORD-FLG-3 (a Holder sends nothing on the old path after its confirmation),
+ORD-FLG-3 (no `deliver` addressed as the flushed reference sits behind a
+Holder's confirmation on its session; that this says less than "a Holder
+sends nothing on the old path after its confirmation" is hole
+`ordering-0029`),
 with ORD-E2E-1 an ordinary passing check in every workload of ORD-WL-1 with
 `Flush = TRUE`; the witnesses are ORD-SCN-25 to ORD-SCN-27, the vector V11
 and the excluded step N4; `pingpong3` is the workload of ORD-WL-1 that
@@ -107,6 +110,11 @@ workload `pp3` (the all-promise chain's shape, `y2` sent to a second object
 of B; run `wide_pp3_e2e`, 31-state trace) and on `pp4` narrowed by
 `Restrict` (run `rs_route_forward_pp4_e2e`, 37-state trace), while the
 decided rule holds there (`c2_both_pp3_all`, 9 764 154 distinct states;
-`rs_none_forward_pp4_all`, 412 259). The results on `pingpong3` itself come
-from the unsaved prototype only. This rule's liveness on a promise cycle is
+`rs_none_forward_pp4_all`, 412 259). In ORD-WL-1's own workloads the
+difference is reproduced from the generated model
+(`spec/holes/evidence/ordering/adv-2026-12-07/`, made by
+`variants/mkpr.py`): with PR #277's rule in place of ORD-FL-4 and ORD-FL-5,
+ORD-FLG-3 is violated in `pingpong` (10 states, the step N4) and in
+`pingpong3` (13 states), and ORD-E2E-1 is violated in `pingpong3` (25
+states, 209 468 distinct states; `traces/pr277_pingpong3_E2EFifo.txt`). This rule's liveness on a promise cycle is
 not established: hole `ordering-0028`.

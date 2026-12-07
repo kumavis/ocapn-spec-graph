@@ -164,8 +164,27 @@ with `y2` sent to `bob` rather than to `b1`.
 
 Of these, the saved model confirms the first and last rows on its `pp3`,
 the all-promise chain's shape, and this rule's row on the nine shared
-workloads. The results on `pingpong`, `pingpong3` and `bounceq`, and the
-second to fourth rows, rest on the prototype alone.
+workloads.
+
+**Saved and re-runnable: variants of the generated model.** The directory
+`spec/holes/evidence/ordering/adv-2026-12-07/` holds the model adversary's
+variants of the unit's own model (generation 3), made by `variants/mkpr.py`
+from `gen/ordering/Ordering.tla`, with the traces TLC found against the
+unit's properties and `Flush = TRUE`. They reproduce all four rejected rows
+in ORD-WL-1's workloads:
+
+| Forward the Holder's messages to the second Shortener? | At the confirmation, pass | Result in `pingpong` | Result in `pingpong3` |
+|---|---|---|---|
+| yes, until the flush response (PR #277) | the committed target (PR #277) | ORD-FLG-3 violated, 10 states (the step N4); ORD-E2E-1 holds | ORD-FLG-3 violated, 13 states; ORD-E2E-1 violated, 25 states, 209 468 distinct states (`traces/pr277_pingpong3_E2EFifo.txt`) |
+| yes, until the flush response | `End` of the committed target | every property holds | ORD-E2E-1 violated, 25 states |
+| yes, also after the flush response | the committed target | every property holds | ORD-E2E-1 violated, 29 states |
+| no | the committed target | ORD-E2E-1 violated, 23 states (`traces/nofwd_passCommitted_pingpong_E2EFifo.txt`) | ORD-E2E-1 violated, 25 states |
+
+In `bounceq` the concurrent case does not arise and no variant differs from
+this rule. This rule's own row is the unit's check: every guarantee holds in
+the twelve workloads of ORD-WL-1 with `Flush = TRUE` (`pingpong3`: 412 431
+distinct states). The prototype's step counts differ from these because it
+was a different model.
 
 ### What would reopen the choice
 

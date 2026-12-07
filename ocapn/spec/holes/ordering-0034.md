@@ -14,7 +14,7 @@ reading. The model adversary examined each against the node.
 
 | Requirement | What the text leaves open | Reading taken | Ruling |
 |---|---|---|---|
-| ORD-LSN-2 | "If `e = t`, `t` is a pending promise" says nothing for a cell of another kind | the model adds the listener when `t` is pending or remote, and the step is disabled for any other kind | No workload reaches either case: `ListenTargetsPromise` (`witnesses/extra4.tla.part`) holds in `chain`, `bouncep`, `pingpong` and `localchain` with `Flush = TRUE` and in `handoff` and `twolisten` with `Flush = FALSE`. A disabled step would show as a deadlock, and none occurs. The node should say that the other kinds do not arise. |
+| ORD-LSN-2 | "If `e = t`, `t` is a pending promise" says nothing for a cell of another kind | the model adds the listener when `t` is pending or remote, and the step is disabled for any other kind | No workload reaches either case: `ListenTargetsPromise` (`witnesses/extra4.tla.part`) holds in `chain`, `bouncep`, `pingpong` and `localchain` with `Flush = TRUE` and in `handoff` and `twolisten` with `Flush = FALSE`. A disabled step would show as a deadlock, and none occurs. ORD-LSN-2 already says that `t` is a pending promise when `e = t`; the model's branch for a remote `t` is dead. |
 | ORD-FL-4 | `u` is given twice: in `c = <<"imp", v, u, r2>>` and in `<<u, r>> = cells[fl].lis` | `u` from the listener, `r2` from `c`, no check that they agree | The confirmation can come only from the listener's vat, so the two always agree. |
 | ORD-FL-1, ORD-RES-2 | whether a vat may defer instead of flushing | for a remote cell that is not a promise the vat always flushes; for a remote promise it may flush or defer | ORD-RES-2 allows a defer only for a promise: the only reading. |
 | ORD-HIST-1 | when `N(m)` is computed; the labels of wire messages other than `"deliver"` beyond their first word | from `sent` when the record is appended; the author's own wording | `sent` only grows, so `N(m)` does not change; the rest of a label is outside the Contract. |
@@ -31,6 +31,7 @@ which scans `history` in every state: `pingpong3` with `Flush = TRUE` took
 ## Resolution
 
 Resolved (2026-12-07): every reading taken stands. At the node's next
-revision ORD-LSN-2 states that a `"listen"` reaches only a pending or remote
-promise in these workloads, ORD-FL-4 names `u` once, and ORD-DLV-2 and
+revision ORD-LSN-2 states that when `e = t` no kind of `t` other than
+`"pending"` arises, a remote cell included (the adjudication review
+corrected an earlier wording of this line), ORD-FL-4 names `u` once, and ORD-DLV-2 and
 ORD-TYPE-1 state what the two stricter properties assume.
