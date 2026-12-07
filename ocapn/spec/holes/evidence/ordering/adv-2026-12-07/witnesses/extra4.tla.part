@@ -1,0 +1,8 @@
+
+\* priority 5 (M, ORD-LSN-2): a listen in flight never addresses a cell that is
+\* not a pending or resolved promise at its receiver (so the model's extra
+\* "remote" case and its disabled "other kinds" case are unreachable)
+ListenTargetsPromise ==
+  \A p \in Pairs : \A i \in 1..Len(chan[p]) :
+    (chan[p][i].op = "listen" /\ chan[p][i].to.t = "export")
+      => cells[chan[p][i].to.pos].k \in {"pending", "fwd"}

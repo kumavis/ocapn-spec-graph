@@ -1,0 +1,12 @@
+
+\* A-attack, ORD-E2E-1 with Flush = TRUE: the state the guarantee is about,
+\* a later message on a reference sent by a path other than the earlier one's
+\* and other than a Holder's new promise, and delivered.
+\* check: ORD-E2E-1
+NoShortenedDelivery ==
+  ~\E v \in Vats : \E i, j \in 1..Len(sent[v]) :
+     /\ i < j
+     /\ sent[v][i].ref = sent[v][j].ref
+     /\ sent[v][i].via # sent[v][j].via
+     /\ sent[v][j].via[1] # "fp"
+     /\ \E o \in Objects : InSeq(sent[v][j].msg, delivered[o])

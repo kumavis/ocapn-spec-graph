@@ -1,0 +1,15 @@
+
+\* D-attack, ORD-FLG-3 strengthened: once a Holder h has created its new
+\* promise fp (in the turn that puts its confirmation on h -> s), no later step
+\* appends to a session from h a "deliver" addressed by the descriptor of the
+\* diverted cell, whether or not the confirmation is still on the wire.
+\* check: ORD-FLG-3
+HolderNeverResendsOldPath ==
+  [][\A fp \in CellsTagged("fp") :
+       LET h == fp[2]
+           f == cells[fp[3]].for
+           D == IF f[1] = "imp" THEN [t |-> "export", pos |-> f[4]]
+                                ELSE [t |-> "answer", pos |-> f[3]]
+       IN \A s \in Vats \ {h} :
+            \A k \in (Len(chan[<<h, s>>]) + 1)..Len(chan'[<<h, s>>]) :
+              ~(chan'[<<h, s>>][k].op = "deliver" /\ chan'[<<h, s>>][k].to = D)]_vars

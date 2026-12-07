@@ -1,0 +1,35 @@
+---------------------------------------------------------------------------
+(* ADVERSARY proposals                                                     *)
+---------------------------------------------------------------------------
+
+\* ORD-SCN-26, stronger: a message sent by the Holder of a vat's outstanding
+\* flush waits in that vat's own new promise fp (V11 step 6: B's fp_B queues
+\* A's z while B's flush to A is outstanding)
+\* check: ORD-SCN-26
+NoHolderMsgAtShortenersFp ==
+  ~\E c \in CellsTagged("fp"), fl \in CellsTagged("fl") :
+     /\ cells[fl].k = "flush"
+     /\ fl[2] = c[2]
+     /\ cells[c].k = "pending"
+     /\ \E i \in 1..Len(cells[c].q) : Prog[cells[c].q[i].msg].from = cells[fl].lis[1]
+
+\* ORD-SCN-25, stronger: the fp of a vat was created while that vat's flush
+\* was outstanding (the flush cell's resolver cc exists, the flush is still
+\* "flush", and the Holder's new promise's resolver was confirmed: its
+\* confirmation is on the wire or received)
+\* check: ORD-SCN-25
+FpAfterOwnFlush(c, fl) ==
+  /\ cells[fl].k = "flush"
+  /\ c[2] = fl[2]
+  /\ \E p \in Pairs : p[1] = c[2] /\ \E i \in 1..Len(chan[p]) :
+       chan[p][i].op = "fulfill" /\ chan[p][i].val = [t |-> "import-object", pos |-> <<"res", c[2], c>>]
+NoConfirmWhileOwnFlush == ~\E c \in CellsTagged("fp"), fl \in CellsTagged("fl") : FpAfterOwnFlush(c, fl)
+
+\* priority 3: with Flush = TRUE, a promise's queue forwarded at once onto an
+\* unresolved remote promise (ORD-PROM-5's forward option) in pingpong3:
+\* a "deliver" of z addressed to an answer position other than x's on A->B or B->A
+\* check: ORD-PROM-5
+NoZPipelinedOnward ==
+  ~\E p \in Pairs : \E i \in 1..Len(chan[p]) :
+     /\ chan[p][i].op = "deliver" /\ chan[p][i].msg = "z"
+     /\ chan[p][i].to.t = "answer" /\ chan[p][i].to.pos # <<"m", "x">>

@@ -1,0 +1,521 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 94 and seed -4174357863778271113 with 2 workers on 4 cores with 3040MB heap and 64MB offheap memory [pid: 25467] (Linux 6.18.44-fc-v1300 amd64, Ubuntu 21.0.13.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file <scratch>/typing/OrderingProps.tla
+Parsing file <scratch>/typing/Ordering.tla
+Parsing file /tmp/Naturals.tla
+Parsing file /tmp/Sequences.tla
+Parsing file /tmp/FiniteSets.tla
+Parsing file /tmp/TLC.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module Ordering
+Semantic processing of module OrderingProps
+Starting... (2026-12-07 15:43:18)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-07 15:43:18.
+Error: Evaluating invariant HistoryWellFormed failed.
+Attempted to apply the operator overridden by the Java method
+public static tlc2.value.impl.IntValue tlc2.module.FiniteSets.Cardinality(tlc2.value.impl.Value),
+but it produced the following error:
+Attempted to compare record:
+[t |-> "answer", pos |-> <<"m", "y">>]
+with non-record
+<<"res", "A", <<"q", "A", <<"m", "x">>>>>>
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ runq = [A |-> <<>>, B |-> <<>>]
+/\ history = <<>>
+/\ deposits = [A |-> {}, B |-> {}]
+/\ delivered = [a |-> <<>>, bob |-> <<>>]
+/\ cells = ( <<"obj", "a">> :> [k |-> "obj", vat |-> "A"] @@
+  <<"obj", "bob">> :> [k |-> "obj", vat |-> "B"] @@
+  <<"imp", "A", "B", <<"obj", "bob">>>> :>
+      [ to |-> [t |-> "export", pos |-> <<"obj", "bob">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> FALSE,
+        vat |-> "A",
+        peer |-> "B",
+        listened |-> FALSE ] @@
+  <<"imp", "B", "A", <<"obj", "a">>>> :>
+      [ to |-> [t |-> "export", pos |-> <<"obj", "a">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> FALSE,
+        vat |-> "B",
+        peer |-> "A",
+        listened |-> FALSE ] )
+/\ chan = (<<"A", "B">> :> <<>> @@ <<"B", "A">> :> <<>>)
+/\ withdrawals = [A |-> {}, B |-> {}]
+/\ sent = [A |-> <<>>, B |-> <<>>]
+
+State 2: <AppSend line 568, col 3 to line 572, col 75 of module Ordering>
+/\ runq = [A |-> <<>>, B |-> <<>>]
+/\ history = << [ msg |->
+         << "A",
+            "B",
+            [ to |-> [t |-> "export", pos |-> <<"obj", "bob">>],
+              msg |-> "x",
+              op |-> "deliver",
+              ans |-> <<"m", "x">>,
+              rm |-> <<"res", "A", <<"q", "A", <<"m", "x">>>>>> ] >>,
+     type |-> "send",
+     flow |-> "A:bob",
+     peer |-> "B",
+     proc |-> "A",
+     label |-> "op:deliver x on A:bob",
+     seq |-> 1 ] >>
+/\ deposits = [A |-> {}, B |-> {}]
+/\ delivered = [a |-> <<>>, bob |-> <<>>]
+/\ cells = ( <<"obj", "a">> :> [k |-> "obj", vat |-> "A"] @@
+  <<"obj", "bob">> :> [k |-> "obj", vat |-> "B"] @@
+  <<"q", "A", <<"m", "x">>>> :>
+      [ to |-> [t |-> "answer", pos |-> <<"m", "x">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> TRUE,
+        vat |-> "A",
+        peer |-> "B",
+        listened |-> TRUE ] @@
+  <<"res", "A", <<"q", "A", <<"m", "x">>>>>> :>
+      [k |-> "res", for |-> <<"q", "A", <<"m", "x">>>>, vat |-> "A"] @@
+  <<"imp", "A", "B", <<"obj", "bob">>>> :>
+      [ to |-> [t |-> "export", pos |-> <<"obj", "bob">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> FALSE,
+        vat |-> "A",
+        peer |-> "B",
+        listened |-> FALSE ] @@
+  <<"imp", "B", "A", <<"obj", "a">>>> :>
+      [ to |-> [t |-> "export", pos |-> <<"obj", "a">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> FALSE,
+        vat |-> "B",
+        peer |-> "A",
+        listened |-> FALSE ] )
+/\ chan = ( <<"A", "B">> :>
+      << [ to |-> [t |-> "export", pos |-> <<"obj", "bob">>],
+           msg |-> "x",
+           op |-> "deliver",
+           ans |-> <<"m", "x">>,
+           rm |-> <<"res", "A", <<"q", "A", <<"m", "x">>>>>> ] >> @@
+  <<"B", "A">> :> <<>> )
+/\ withdrawals = [A |-> {}, B |-> {}]
+/\ sent = [ A |->
+      << [ msg |-> "x",
+           ref |-> <<"imp", "A", "B", <<"obj", "bob">>>>,
+           via |-> <<"imp", "A", "B", <<"obj", "bob">>>> ] >>,
+  B |-> <<>> ]
+
+State 3: <Receive line 576, col 3 to line 581, col 41 of module Ordering>
+/\ runq = [ A |-> <<>>,
+  B |->
+      << [ msg |-> "x",
+           k |-> "app",
+           ans |-> <<"ans", "B", "A", <<"m", "x">>>>,
+           obj |-> <<"obj", "bob">> ] >> ]
+/\ history = << [ msg |->
+         << "A",
+            "B",
+            [ to |-> [t |-> "export", pos |-> <<"obj", "bob">>],
+              msg |-> "x",
+              op |-> "deliver",
+              ans |-> <<"m", "x">>,
+              rm |-> <<"res", "A", <<"q", "A", <<"m", "x">>>>>> ] >>,
+     type |-> "send",
+     flow |-> "A:bob",
+     peer |-> "B",
+     proc |-> "A",
+     label |-> "op:deliver x on A:bob",
+     seq |-> 1 ],
+   [ msg |->
+         << "A",
+            "B",
+            [ to |-> [t |-> "export", pos |-> <<"obj", "bob">>],
+              msg |-> "x",
+              op |-> "deliver",
+              ans |-> <<"m", "x">>,
+              rm |-> <<"res", "A", <<"q", "A", <<"m", "x">>>>>> ] >>,
+     type |-> "deliver",
+     flow |-> "A:bob",
+     peer |-> "A",
+     proc |-> "B",
+     label |-> "op:deliver x on A:bob",
+     seq |-> 1 ],
+   [ msg |-> <<>>,
+     type |-> "local",
+     flow |-> "A:bob",
+     peer |-> "B",
+     proc |-> "B",
+     label |-> "route x",
+     seq |-> 1 ] >>
+/\ deposits = [A |-> {}, B |-> {}]
+/\ delivered = [a |-> <<>>, bob |-> <<>>]
+/\ cells = ( <<"obj", "a">> :> [k |-> "obj", vat |-> "A"] @@
+  <<"obj", "bob">> :> [k |-> "obj", vat |-> "B"] @@
+  <<"q", "A", <<"m", "x">>>> :>
+      [ to |-> [t |-> "answer", pos |-> <<"m", "x">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> TRUE,
+        vat |-> "A",
+        peer |-> "B",
+        listened |-> TRUE ] @@
+  <<"res", "A", <<"q", "A", <<"m", "x">>>>>> :>
+      [k |-> "res", for |-> <<"q", "A", <<"m", "x">>>>, vat |-> "A"] @@
+  <<"ans", "B", "A", <<"m", "x">>>> :>
+      [ q |-> <<>>,
+        k |-> "pending",
+        ls |-> {<<"A", <<"res", "A", <<"q", "A", <<"m", "x">>>>>>>>},
+        vat |-> "B" ] @@
+  <<"imp", "A", "B", <<"obj", "bob">>>> :>
+      [ to |-> [t |-> "export", pos |-> <<"obj", "bob">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> FALSE,
+        vat |-> "A",
+        peer |-> "B",
+        listened |-> FALSE ] @@
+  <<"imp", "B", "A", <<"obj", "a">>>> :>
+      [ to |-> [t |-> "export", pos |-> <<"obj", "a">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> FALSE,
+        vat |-> "B",
+        peer |-> "A",
+        listened |-> FALSE ] )
+/\ chan = (<<"A", "B">> :> <<>> @@ <<"B", "A">> :> <<>>)
+/\ withdrawals = [A |-> {}, B |-> {}]
+/\ sent = [ A |->
+      << [ msg |-> "x",
+           ref |-> <<"imp", "A", "B", <<"obj", "bob">>>>,
+           via |-> <<"imp", "A", "B", <<"obj", "bob">>>> ] >>,
+  B |-> <<>> ]
+
+State 4: <Deliver line 585, col 3 to line 588, col 41 of module Ordering>
+/\ runq = [A |-> <<>>, B |-> <<>>]
+/\ history = << [ msg |->
+         << "A",
+            "B",
+            [ to |-> [t |-> "export", pos |-> <<"obj", "bob">>],
+              msg |-> "x",
+              op |-> "deliver",
+              ans |-> <<"m", "x">>,
+              rm |-> <<"res", "A", <<"q", "A", <<"m", "x">>>>>> ] >>,
+     type |-> "send",
+     flow |-> "A:bob",
+     peer |-> "B",
+     proc |-> "A",
+     label |-> "op:deliver x on A:bob",
+     seq |-> 1 ],
+   [ msg |->
+         << "A",
+            "B",
+            [ to |-> [t |-> "export", pos |-> <<"obj", "bob">>],
+              msg |-> "x",
+              op |-> "deliver",
+              ans |-> <<"m", "x">>,
+              rm |-> <<"res", "A", <<"q", "A", <<"m", "x">>>>>> ] >>,
+     type |-> "deliver",
+     flow |-> "A:bob",
+     peer |-> "A",
+     proc |-> "B",
+     label |-> "op:deliver x on A:bob",
+     seq |-> 1 ],
+   [ msg |-> <<>>,
+     type |-> "local",
+     flow |-> "A:bob",
+     peer |-> "B",
+     proc |-> "B",
+     label |-> "route x",
+     seq |-> 1 ],
+   [ msg |-> <<>>,
+     type |-> "local",
+     flow |-> "A:bob",
+     peer |-> "B",
+     proc |-> "B",
+     label |-> "deliver x to bob",
+     seq |-> 1,
+     final |-> TRUE ],
+   [ msg |->
+         << "B",
+            "A",
+            [ to |-> [t |-> "export", pos |-> <<"obj", "a">>],
+              msg |-> "y",
+              op |-> "deliver",
+              ans |-> <<"m", "y">>,
+              rm |-> <<"none">> ] >>,
+     type |-> "send",
+     flow |-> "B:a",
+     peer |-> "A",
+     proc |-> "B",
+     label |-> "op:deliver y on B:a",
+     seq |-> 1 ],
+   [ msg |->
+         << "B",
+            "A",
+            [ to |-> <<"res", "A", <<"q", "A", <<"m", "x">>>>>>,
+              op |-> "flush",
+              confirm |->
+                  << "res",
+                     "B",
+                     << "fl",
+                        "B",
+                        "A",
+                        <<"res", "A", <<"q", "A", <<"m", "x">>>>>> >> >> ] >>,
+     type |-> "send",
+     peer |-> "A",
+     proc |-> "B",
+     label |-> "op:flush" ] >>
+/\ deposits = [A |-> {}, B |-> {}]
+/\ delivered = [a |-> <<>>, bob |-> <<"x">>]
+/\ cells = ( <<"obj", "a">> :> [k |-> "obj", vat |-> "A"] @@
+  <<"obj", "bob">> :> [k |-> "obj", vat |-> "B"] @@
+  <<"q", "A", <<"m", "x">>>> :>
+      [ to |-> [t |-> "answer", pos |-> <<"m", "x">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> TRUE,
+        vat |-> "A",
+        peer |-> "B",
+        listened |-> TRUE ] @@
+  <<"q", "B", <<"m", "y">>>> :>
+      [ to |-> [t |-> "answer", pos |-> <<"m", "y">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> TRUE,
+        vat |-> "B",
+        peer |-> "A",
+        listened |-> FALSE ] @@
+  <<"res", "A", <<"q", "A", <<"m", "x">>>>>> :>
+      [k |-> "res", for |-> <<"q", "A", <<"m", "x">>>>, vat |-> "A"] @@
+  << "res",
+     "B",
+     <<"fl", "B", "A", <<"res", "A", <<"q", "A", <<"m", "x">>>>>>>> >> :>
+      [ k |-> "res",
+        for |-> <<"fl", "B", "A", <<"res", "A", <<"q", "A", <<"m", "x">>>>>>>>,
+        vat |-> "B" ] @@
+  <<"ans", "B", "A", <<"m", "x">>>> :>
+      [to |-> <<"q", "B", <<"m", "y">>>>, k |-> "fwd", vat |-> "B"] @@
+  <<"fl", "B", "A", <<"res", "A", <<"q", "A", <<"m", "x">>>>>>>> :>
+      [ k |-> "flush",
+        vat |-> "B",
+        tgt |-> <<"q", "B", <<"m", "y">>>>,
+        lis |-> <<"A", <<"res", "A", <<"q", "A", <<"m", "x">>>>>>>> ] @@
+  <<"imp", "A", "B", <<"obj", "bob">>>> :>
+      [ to |-> [t |-> "export", pos |-> <<"obj", "bob">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> FALSE,
+        vat |-> "A",
+        peer |-> "B",
+        listened |-> FALSE ] @@
+  <<"imp", "B", "A", <<"obj", "a">>>> :>
+      [ to |-> [t |-> "export", pos |-> <<"obj", "a">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> FALSE,
+        vat |-> "B",
+        peer |-> "A",
+        listened |-> FALSE ] )
+/\ chan = ( <<"A", "B">> :> <<>> @@
+  <<"B", "A">> :>
+      << [ to |-> [t |-> "export", pos |-> <<"obj", "a">>],
+           msg |-> "y",
+           op |-> "deliver",
+           ans |-> <<"m", "y">>,
+           rm |-> <<"none">> ],
+         [ to |-> <<"res", "A", <<"q", "A", <<"m", "x">>>>>>,
+           op |-> "flush",
+           confirm |->
+               << "res",
+                  "B",
+                  << "fl",
+                     "B",
+                     "A",
+                     <<"res", "A", <<"q", "A", <<"m", "x">>>>>> >> >> ] >> )
+/\ withdrawals = [A |-> {}, B |-> {}]
+/\ sent = [ A |->
+      << [ msg |-> "x",
+           ref |-> <<"imp", "A", "B", <<"obj", "bob">>>>,
+           via |-> <<"imp", "A", "B", <<"obj", "bob">>>> ] >>,
+  B |->
+      << [ msg |-> "y",
+           ref |-> <<"imp", "B", "A", <<"obj", "a">>>>,
+           via |-> <<"imp", "B", "A", <<"obj", "a">>>> ] >> ]
+
+State 5: <Next line 606, col 12 to line 606, col 58 of module Ordering>
+/\ runq = [A |-> <<>>, B |-> <<>>]
+/\ history = << [ msg |->
+         << "A",
+            "B",
+            [ to |-> [t |-> "export", pos |-> <<"obj", "bob">>],
+              msg |-> "x",
+              op |-> "deliver",
+              ans |-> <<"m", "x">>,
+              rm |-> <<"res", "A", <<"q", "A", <<"m", "x">>>>>> ] >>,
+     type |-> "send",
+     flow |-> "A:bob",
+     peer |-> "B",
+     proc |-> "A",
+     label |-> "op:deliver x on A:bob",
+     seq |-> 1 ],
+   [ msg |->
+         << "A",
+            "B",
+            [ to |-> [t |-> "export", pos |-> <<"obj", "bob">>],
+              msg |-> "x",
+              op |-> "deliver",
+              ans |-> <<"m", "x">>,
+              rm |-> <<"res", "A", <<"q", "A", <<"m", "x">>>>>> ] >>,
+     type |-> "deliver",
+     flow |-> "A:bob",
+     peer |-> "A",
+     proc |-> "B",
+     label |-> "op:deliver x on A:bob",
+     seq |-> 1 ],
+   [ msg |-> <<>>,
+     type |-> "local",
+     flow |-> "A:bob",
+     peer |-> "B",
+     proc |-> "B",
+     label |-> "route x",
+     seq |-> 1 ],
+   [ msg |-> <<>>,
+     type |-> "local",
+     flow |-> "A:bob",
+     peer |-> "B",
+     proc |-> "B",
+     label |-> "deliver x to bob",
+     seq |-> 1,
+     final |-> TRUE ],
+   [ msg |->
+         << "B",
+            "A",
+            [ to |-> [t |-> "export", pos |-> <<"obj", "a">>],
+              msg |-> "y",
+              op |-> "deliver",
+              ans |-> <<"m", "y">>,
+              rm |-> <<"none">> ] >>,
+     type |-> "send",
+     flow |-> "B:a",
+     peer |-> "A",
+     proc |-> "B",
+     label |-> "op:deliver y on B:a",
+     seq |-> 1 ],
+   [ msg |->
+         << "B",
+            "A",
+            [ to |-> <<"res", "A", <<"q", "A", <<"m", "x">>>>>>,
+              op |-> "flush",
+              confirm |->
+                  << "res",
+                     "B",
+                     << "fl",
+                        "B",
+                        "A",
+                        <<"res", "A", <<"q", "A", <<"m", "x">>>>>> >> >> ] >>,
+     type |-> "send",
+     peer |-> "A",
+     proc |-> "B",
+     label |-> "op:flush" ],
+   [ msg |->
+         << "B",
+            "A",
+            [ to |-> [t |-> "answer", pos |-> <<"m", "y">>],
+              op |-> "listen",
+              rm |-> <<"res", "B", <<"q", "B", <<"m", "y">>>>>> ] >>,
+     type |-> "send",
+     peer |-> "A",
+     proc |-> "B",
+     label |-> "op:listen" ] >>
+/\ deposits = [A |-> {}, B |-> {}]
+/\ delivered = [a |-> <<>>, bob |-> <<"x">>]
+/\ cells = ( <<"obj", "a">> :> [k |-> "obj", vat |-> "A"] @@
+  <<"obj", "bob">> :> [k |-> "obj", vat |-> "B"] @@
+  <<"q", "A", <<"m", "x">>>> :>
+      [ to |-> [t |-> "answer", pos |-> <<"m", "x">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> TRUE,
+        vat |-> "A",
+        peer |-> "B",
+        listened |-> TRUE ] @@
+  <<"q", "B", <<"m", "y">>>> :>
+      [ to |-> [t |-> "answer", pos |-> <<"m", "y">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> TRUE,
+        vat |-> "B",
+        peer |-> "A",
+        listened |-> TRUE ] @@
+  <<"res", "A", <<"q", "A", <<"m", "x">>>>>> :>
+      [k |-> "res", for |-> <<"q", "A", <<"m", "x">>>>, vat |-> "A"] @@
+  <<"res", "B", <<"q", "B", <<"m", "y">>>>>> :>
+      [k |-> "res", for |-> <<"q", "B", <<"m", "y">>>>, vat |-> "B"] @@
+  << "res",
+     "B",
+     <<"fl", "B", "A", <<"res", "A", <<"q", "A", <<"m", "x">>>>>>>> >> :>
+      [ k |-> "res",
+        for |-> <<"fl", "B", "A", <<"res", "A", <<"q", "A", <<"m", "x">>>>>>>>,
+        vat |-> "B" ] @@
+  <<"ans", "B", "A", <<"m", "x">>>> :>
+      [to |-> <<"q", "B", <<"m", "y">>>>, k |-> "fwd", vat |-> "B"] @@
+  <<"fl", "B", "A", <<"res", "A", <<"q", "A", <<"m", "x">>>>>>>> :>
+      [ k |-> "flush",
+        vat |-> "B",
+        tgt |-> <<"q", "B", <<"m", "y">>>>,
+        lis |-> <<"A", <<"res", "A", <<"q", "A", <<"m", "x">>>>>>>> ] @@
+  <<"imp", "A", "B", <<"obj", "bob">>>> :>
+      [ to |-> [t |-> "export", pos |-> <<"obj", "bob">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> FALSE,
+        vat |-> "A",
+        peer |-> "B",
+        listened |-> FALSE ] @@
+  <<"imp", "B", "A", <<"obj", "a">>>> :>
+      [ to |-> [t |-> "export", pos |-> <<"obj", "a">>],
+        k |-> "remote",
+        ls |-> {},
+        isProm |-> FALSE,
+        vat |-> "B",
+        peer |-> "A",
+        listened |-> FALSE ] )
+/\ chan = ( <<"A", "B">> :> <<>> @@
+  <<"B", "A">> :>
+      << [ to |-> [t |-> "export", pos |-> <<"obj", "a">>],
+           msg |-> "y",
+           op |-> "deliver",
+           ans |-> <<"m", "y">>,
+           rm |-> <<"none">> ],
+         [ to |-> <<"res", "A", <<"q", "A", <<"m", "x">>>>>>,
+           op |-> "flush",
+           confirm |->
+               << "res",
+                  "B",
+                  << "fl",
+                     "B",
+                     "A",
+                     <<"res", "A", <<"q", "A", <<"m", "x">>>>>> >> >> ],
+         [ to |-> [t |-> "answer", pos |-> <<"m", "y">>],
+           op |-> "listen",
+           rm |-> <<"res", "B", <<"q", "B", <<"m", "y">>>>>> ] >> )
+/\ withdrawals = [A |-> {}, B |-> {}]
+/\ sent = [ A |->
+      << [ msg |-> "x",
+           ref |-> <<"imp", "A", "B", <<"obj", "bob">>>>,
+           via |-> <<"imp", "A", "B", <<"obj", "bob">>>> ] >>,
+  B |->
+      << [ msg |-> "y",
+           ref |-> <<"imp", "B", "A", <<"obj", "a">>>>,
+           via |-> <<"imp", "B", "A", <<"obj", "a">>>> ] >> ]
+
+237 states generated, 135 distinct states found, 69 states left on queue.
+The depth of the complete state graph search is 7.
+The average outdegree of the complete state graph is 2 (minimum is 0, the maximum 7 and the 95th percentile is 6).
+Finished in 01s at (2026-12-07 15:43:19)
