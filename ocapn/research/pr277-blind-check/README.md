@@ -43,3 +43,11 @@ Three runs, on 2026-12-06, from this directory's files:
 
 The verdicts and trace lengths match the report. Nothing else in the report
 has been re-run by anyone but the agent.
+
+## Diagram
+
+`traces/wide_pp3_e2e.svg` is the 31-state counterexample for the pull
+request's rule (the report's section 5.2) as a space-time diagram: one
+lifeline per vat, one arrow per wire message, `z` and `w` highlighted.
+`node diagram.ts traces/<trace>.txt "<title>" > traces/<trace>.svg` draws any
+trace of `traces/` the same way, with the renderer of the tla target.
