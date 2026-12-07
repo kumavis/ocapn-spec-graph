@@ -58,7 +58,8 @@
     "f2": "#7b4fa8",
     "f3": "#9a6700",
     "setup": "#9aa4ad",
-    "wire": "#59636e"
+    "wire": "#59636e",
+    "repair": "#bf3989"
   },
   "legend": [
     [
@@ -90,6 +91,12 @@
       "setup",
       1.2,
       "messages that build the chain"
+    ],
+    [
+      "repair",
+      4,
+      "the wait that keeps the order (not in this run)",
+      true
     ]
   ],
   "arrows": [
@@ -424,7 +431,27 @@
     }
   ],
   "footer": [
-    "Built by hand from PR 277's text and checked row by row by a second agent (ocapn/research/pr277-four-party/). It is not a model-checker trace. The run is permitted, not forced: at the end w and z arrive at C on different sessions.",
+    "At the end w and z arrive at C on different sessions.",
     "It depends on reading the PR literally at step 12: a vat answers an op:flush at once, also while its own flush is outstanding. C's handoff of P3 to B (step 14; never received) is left out of the drawing."
-  ]
+  ],
+  "waits": [
+    {
+      "vat": "C",
+      "from": 13,
+      "to": 18,
+      "colour": "repair",
+      "label": "z waits",
+      "label_step": 16.1
+    }
+  ],
+  "callout": {
+    "colour": "repair",
+    "title": "Where the wait belongs",
+    "lines": [
+      "Having answered D at step 12, C sends nothing more on the old path.",
+      "z waits at C, in C's new promise, from step 13 until \"P3 is now P4\"",
+      "arrives (step 18). c2 then receives z, two steps before w reaches C.",
+      "Steps 21 and 22 do not happen. No vat waits for another vat's flush."
+    ]
+  }
 }

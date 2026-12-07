@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1495" height="964" viewBox="0 0 1495 964" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1495" height="1021" viewBox="0 0 1495 1021" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
 <style>.halo{paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round}</style>
-<rect width="1495" height="964" fill="#ffffff"/>
+<rect width="1495" height="1021" fill="#ffffff"/>
 <defs>
 <marker id="h-z" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#0b6fb3"/></marker>
 <marker id="h-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#d9480f"/></marker>
@@ -9,6 +9,7 @@
 <marker id="h-f3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#9a6700"/></marker>
 <marker id="h-setup" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#9aa4ad"/></marker>
 <marker id="h-wire" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#59636e"/></marker>
+<marker id="h-repair" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#bf3989"/></marker>
 </defs>
 <text x="24.0" y="34.0" font-size="19" fill="#1f2328" text-anchor="start" font-weight="600">PR 277, concurrent shortening on four vats: w overtakes z</text>
 <text x="24.0" y="56.0" font-size="13" fill="#59636e" text-anchor="start" font-weight="normal">A sends z and then w on the same reference, P1. They must reach their object, c2, in that order. In this run, built by hand from PR 277&#x27;s text, w arrives first.</text>
@@ -55,6 +56,8 @@
 <text x="682.3" y="186.0" font-size="12" fill="#59636e" text-anchor="start" font-weight="normal">flush P3</text>
 <line x1="748.6999999999999" y1="182" x2="782.6999999999999" y2="182" stroke="#9aa4ad" stroke-width="1.2"/>
 <text x="790.7" y="186.0" font-size="12" fill="#59636e" text-anchor="start" font-weight="normal">messages that build the chain</text>
+<line x1="989.3999999999999" y1="182" x2="1023.3999999999999" y2="182" stroke="#bf3989" stroke-width="4" stroke-dasharray="6 4"/>
+<text x="1031.4" y="186.0" font-size="12" fill="#59636e" text-anchor="start" font-weight="normal">the wait that keeps the order (not in this run)</text>
 <rect x="249.1" y="210" width="101.8" height="28" rx="6" fill="#f6f8fa" stroke="#8c959f"/>
 <text x="300.0" y="229.0" font-size="13" fill="#1f2328" text-anchor="middle" font-weight="600">vat A: sender</text>
 <line x1="300" y1="238" x2="300" y2="876" stroke="#8c959f" stroke-width="1.4"/>
@@ -118,6 +121,10 @@
 <text x="278.0" y="418.0" font-size="12" fill="#d9480f" text-anchor="end" font-weight="normal">A sends w on P1: queued at A</text>
 <text x="278.0" y="580.0" font-size="12" fill="#d9480f" text-anchor="end" font-weight="normal">w waits at A</text>
 <text x="278.0" y="769.0" font-size="13" fill="#d9480f" text-anchor="end" font-weight="700">P1 is now P2: w can go</text>
+<line x1="759" y1="603" x2="759" y2="738" stroke="#bf3989" stroke-width="4" stroke-dasharray="5 4"/>
+<circle cx="759" cy="603" r="4.5" fill="#bf3989"/>
+<circle cx="759" cy="738" r="6" fill="#ffffff" stroke="#bf3989" stroke-width="3"/>
+<text x="769.0" y="690.7" font-size="12.5" fill="#bf3989" text-anchor="start" font-weight="700" class="halo">z waits</text>
 <line x1="300" y1="279" x2="525" y2="306" stroke="#9aa4ad" stroke-width="1.2" marker-end="url(#h-setup)"/>
 <circle cx="300" cy="279" r="2.8" fill="#9aa4ad"/>
 <line x1="525" y1="306" x2="750" y2="333" stroke="#9aa4ad" stroke-width="1.2" marker-end="url(#h-setup)"/>
@@ -232,6 +239,13 @@
 <text x="1043.0" y="803.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">w follows P2, P3, P4 without leaving C and reaches c2.</text>
 <text x="1043.0" y="819.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">z is still on its way to D and back (steps 21, 22).</text>
 <text x="1043.0" y="835.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="600">A sent z before w; c2 gets w first.</text>
-<text x="24.0" y="930.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">Built by hand from PR 277&#x27;s text and checked row by row by a second agent (ocapn/research/pr277-four-party/). It is not a model-checker trace. The run is permitted, not forced: at the end w and z arrive at C on different sessions.</text>
-<text x="24.0" y="946.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">It depends on reading the PR literally at step 12: a vat answers an op:flush at once, also while its own flush is outstanding. C&#x27;s handoff of P3 to B (step 14; never received) is left out of the drawing.</text>
+<rect x="1015" y="865" width="464" height="94" rx="6" fill="#ffffff" stroke="#bf3989" stroke-width="1.6"/>
+<line x1="1029" y1="882" x2="1055" y2="882" stroke="#bf3989" stroke-width="4" stroke-dasharray="5 4"/>
+<text x="1063.0" y="886.0" font-size="12.5" fill="#bf3989" text-anchor="start" font-weight="700">Where the wait belongs</text>
+<text x="1029.0" y="905.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">Having answered D at step 12, C sends nothing more on the old path.</text>
+<text x="1029.0" y="921.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">z waits at C, in C&#x27;s new promise, from step 13 until &quot;P3 is now P4&quot;</text>
+<text x="1029.0" y="937.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">arrives (step 18). c2 then receives z, two steps before w reaches C.</text>
+<text x="1029.0" y="953.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">Steps 21 and 22 do not happen. No vat waits for another vat&#x27;s flush.</text>
+<text x="24.0" y="987.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">At the end w and z arrive at C on different sessions.</text>
+<text x="24.0" y="1003.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">It depends on reading the PR literally at step 12: a vat answers an op:flush at once, also while its own flush is outstanding. C&#x27;s handoff of P3 to B (step 14; never received) is left out of the drawing.</text>
 </svg>

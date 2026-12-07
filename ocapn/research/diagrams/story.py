@@ -19,7 +19,10 @@ the receipt. Scenario keys:
   bars:   [{vat, from, to, colour, labels: [[step, text, bold?], ...]}]
             a message waiting at a vat, drawn beside its lifeline
   dots:   [{vat, step, colour, label}]                          local events
+  waits:  [{vat, from, to, colour, label, label_step}]         a wait that is not in the run, drawn
+            dashed on the other side of the lifeline (an annotation: what a different rule would do)
   notes:  [{n, vat, step, lines: [...], bold_last?}]
+  callout: {colour, title, lines: [...]}                        a boxed remark under the notes
   end_note: string                   under the arrows still on the wire
 """
 import json
@@ -89,8 +92,9 @@ if sc.get('chain'):
 
 ly = HEAD - 8
 lx = 24
-for key, wt, label in sc['legend']:
-    dash = ' stroke-dasharray="6 4"' if key == 'wire' else ''
+for entry in sc['legend']:
+    key, wt, label = entry[:3]
+    dash = ' stroke-dasharray="6 4"' if key == 'wire' or (len(entry) > 3 and entry[3]) else ''
     add(f'<line x1="{lx}" y1="{ly}" x2="{lx + 34}" y2="{ly}" stroke="{COL.get(key, DIM)}" stroke-width="{wt}"{dash}/>')
     text(lx + 42, ly + 4, label, 12, DIM)
     lx += 58 + 6.3 * len(label)
@@ -115,6 +119,13 @@ for b in sc.get('bars', []):
     for lab in b['labels']:
         text(bx - 13, y(lab[0]) + 4, lab[1], 13 if len(lab) > 2 and lab[2] else 12, col, anchor='end',
              weight='700' if len(lab) > 2 and lab[2] else 'normal')
+
+for wt_ in sc.get('waits', []):
+    wx, col = X[wt_['vat']] + 9, COL[wt_['colour']]
+    add(f'<line x1="{wx}" y1="{y(wt_["from"])}" x2="{wx}" y2="{y(wt_["to"])}" stroke="{col}" stroke-width="4" stroke-dasharray="5 4"/>')
+    add(f'<circle cx="{wx}" cy="{y(wt_["from"])}" r="4.5" fill="{col}"/>')
+    add(f'<circle cx="{wx}" cy="{y(wt_["to"])}" r="6" fill="#ffffff" stroke="{col}" stroke-width="3"/>')
+    text(wx + 10, y(wt_.get('label_step', (wt_['from'] + wt_['to']) / 2)) + 4, wt_['label'], 12.5, col, weight='700', halo=True)
 
 labels = []
 for a in sc['arrows']:
@@ -155,7 +166,23 @@ for n in sc['notes']:
         text(NOTE_X + 18, ny + 2 + i * 16, line, 12.5, FG,
              weight='600' if n.get('bold_last') and i == len(n['lines']) - 1 else 'normal')
 
+if sc.get('callout'):
+    c = sc['callout']
+    col = COL[c['colour']]
+    cy0 = bottom + 14
+    ch = 30 + 16 * len(c['lines'])
+    add(f'<rect x="{NOTE_X - 10}" y="{cy0}" width="{W - NOTE_X - 6}" height="{ch}" rx="6" fill="#ffffff" stroke="{col}" stroke-width="1.6"/>')
+    add(f'<line x1="{NOTE_X + 4}" y1="{cy0 + 17}" x2="{NOTE_X + 30}" y2="{cy0 + 17}" stroke="{col}" stroke-width="4" stroke-dasharray="5 4"/>')
+    text(NOTE_X + 38, cy0 + 21, c['title'], 12.5, col, weight='700')
+    for i, line in enumerate(c['lines']):
+        text(NOTE_X + 4, cy0 + 40 + i * 16, line, 12.5, FG)
+    H = max(H, cy0 + ch + 62)                 # the footer goes below the callout
+
 for i, line in enumerate(sc['footer'] if isinstance(sc['footer'], list) else [sc['footer']]):
     text(24, H - 34 + i * 16, line, 11.5, DIM)
 add('</svg>')
+# The height is known only now: set it in the header and the background.
+out[0] = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
+          'font-family="ui-sans-serif, system-ui, -apple-system, \'Segoe UI\', Helvetica, Arial, sans-serif">')
+out[2] = f'<rect width="{W}" height="{H}" fill="#ffffff"/>'
 print('\n'.join(out))
