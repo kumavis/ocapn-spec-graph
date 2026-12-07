@@ -18,10 +18,11 @@ the receipt. Scenario keys:
             at (0..1 along the arrow, where the label sits), dy}]
   bars:   [{vat, from, to, colour, labels: [[step, text, bold?], ...]}]
             a message waiting at a vat, drawn beside its lifeline
-  dots:   [{vat, step, colour, label}]                          local events
-  waits:  [{vat, from, to, colour, label, label_step}]         a wait that is not in the run, drawn
-            dashed on the other side of the lifeline (an annotation: what a different rule would do)
-  notes:  [{n, vat, step, lines: [...], bold_last?}]
+  dots:   [{vat, step, colour, label, side?, dx?, bold?}]       local events
+  waits:  [{vat, from, to, colour, label, label_step, solid?}]  a wait drawn on the other side of the
+            lifeline: dashed for one that is not in the run (an annotation: what a different rule
+            would do), solid for one that is
+  notes:  [{n, vat, step, lines: [...], bold_last?, new?}]     new: its badges take the colour `new`
   callout: {colour, title, lines: [...]}                        a boxed remark under the notes
   end_note: string                   under the arrows still on the wire
 """
@@ -122,9 +123,10 @@ for b in sc.get('bars', []):
 
 for wt_ in sc.get('waits', []):
     wx, col = X[wt_['vat']] + 9, COL[wt_['colour']]
-    add(f'<line x1="{wx}" y1="{y(wt_["from"])}" x2="{wx}" y2="{y(wt_["to"])}" stroke="{col}" stroke-width="4" stroke-dasharray="5 4"/>')
+    wdash = '' if wt_.get('solid') else ' stroke-dasharray="5 4"'
+    add(f'<line x1="{wx}" y1="{y(wt_["from"])}" x2="{wx}" y2="{y(wt_["to"])}" stroke="{col}" stroke-width="4"{wdash}/>')
     add(f'<circle cx="{wx}" cy="{y(wt_["from"])}" r="4.5" fill="{col}"/>')
-    add(f'<circle cx="{wx}" cy="{y(wt_["to"])}" r="6" fill="#ffffff" stroke="{col}" stroke-width="3"/>')
+    add(f'<circle cx="{wx}" cy="{y(wt_["to"])}" r="6" fill="{col if wt_.get("solid") else "#ffffff"}" stroke="{col}" stroke-width="3"/>')
     text(wx + 10, y(wt_.get('label_step', (wt_['from'] + wt_['to']) / 2)) + 4, wt_['label'], 12.5, col, weight='700', halo=True)
 
 labels = []
@@ -147,7 +149,8 @@ for d in sc.get('dots', []):
     col = COL[d['colour']]
     add(f'<circle cx="{X[d["vat"]]}" cy="{y(d["step"])}" r="5.5" fill="{col}"/>')
     side = d.get('side', 'right')
-    text(X[d['vat']] + (12 if side == 'right' else -12), y(d['step']) + 4, d['label'], 12.5, col,
+    off = d.get('dx', 12)
+    text(X[d['vat']] + (off if side == 'right' else -off), y(d['step']) + 4, d['label'], 12.5, col,
          anchor='start' if side == 'right' else 'end', weight='700' if d.get('bold') else '600', halo=True)
 for lxp, lyp, label, col, wt in labels:
     text(lxp, lyp, label, 12.5 if wt > 3 else 11.5, col, anchor='middle', weight='700' if wt > 3 else '600', halo=True)
@@ -160,7 +163,7 @@ for n in sc['notes']:
     ny = max(y(n['step']), bottom + 2)
     bottom = ny + 2 + len(n['lines']) * 16
     for cx_, cy_ in [(X[n['vat']] + 13, y(n['step']) - 11), (NOTE_X, ny - 2)]:
-        add(f'<circle cx="{cx_}" cy="{cy_}" r="9.5" fill="{FG}"/>')
+        add(f'<circle cx="{cx_}" cy="{cy_}" r="9.5" fill="{COL["new"] if n.get("new") else FG}"/>')
         text(cx_, cy_ + 4, str(n['n']), 11.5, '#ffffff', anchor='middle', weight='700')
     for i, line in enumerate(n['lines']):
         text(NOTE_X + 18, ny + 2 + i * 16, line, 12.5, FG,
@@ -172,7 +175,8 @@ if sc.get('callout'):
     cy0 = bottom + 14
     ch = 30 + 16 * len(c['lines'])
     add(f'<rect x="{NOTE_X - 10}" y="{cy0}" width="{W - NOTE_X - 6}" height="{ch}" rx="6" fill="#ffffff" stroke="{col}" stroke-width="1.6"/>')
-    add(f'<line x1="{NOTE_X + 4}" y1="{cy0 + 17}" x2="{NOTE_X + 30}" y2="{cy0 + 17}" stroke="{col}" stroke-width="4" stroke-dasharray="5 4"/>')
+    cdash = '' if c.get('solid') else ' stroke-dasharray="5 4"'
+    add(f'<line x1="{NOTE_X + 4}" y1="{cy0 + 17}" x2="{NOTE_X + 30}" y2="{cy0 + 17}" stroke="{col}" stroke-width="4"{cdash}/>')
     text(NOTE_X + 38, cy0 + 21, c['title'], 12.5, col, weight='700')
     for i, line in enumerate(c['lines']):
         text(NOTE_X + 4, cy0 + 40 + i * 16, line, 12.5, FG)

@@ -1,0 +1,244 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1495" height="988" viewBox="0 0 1495 988" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<style>.halo{paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round}</style>
+<rect width="1495" height="988" fill="#ffffff"/>
+<defs>
+<marker id="h-z" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#0b6fb3"/></marker>
+<marker id="h-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#d9480f"/></marker>
+<marker id="h-f1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#1b7f5c"/></marker>
+<marker id="h-f2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#7b4fa8"/></marker>
+<marker id="h-f3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#9a6700"/></marker>
+<marker id="h-setup" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#9aa4ad"/></marker>
+<marker id="h-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#bf3989"/></marker>
+</defs>
+<text x="24.0" y="34.0" font-size="19" fill="#1f2328" text-anchor="start" font-weight="600">The same four vats under the replacement rule: z stays ahead of w</text>
+<text x="24.0" y="56.0" font-size="13" fill="#59636e" text-anchor="start" font-weight="normal">The scenario of the PR 277 diagram, with the same order of events as far as the rule allows. A sends z and then w on P1; they must reach c2 in that order, and do.</text>
+<text x="24.0" y="73.0" font-size="13" fill="#59636e" text-anchor="start" font-weight="normal">Built by hand from the proposed replacement text. Magenta marks what differs from PR 277&#x27;s rule.</text>
+<text x="24.0" y="117.0" font-size="13" fill="#1f2328" text-anchor="start" font-weight="600">The chain:</text>
+<rect x="110" y="92" width="158" height="40" rx="6" fill="#f6f8fa" stroke="#8c959f"/>
+<text x="122.0" y="117.0" font-size="15" fill="#1f2328" text-anchor="start" font-weight="700">P1</text>
+<text x="150.0" y="109.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">answer of x</text>
+<text x="150.0" y="124.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">on B</text>
+<line x1="270" y1="112" x2="294" y2="112" stroke="#1f2328" stroke-width="1.4"/>
+<path d="M294,108 l8,4 l-8,4 z" fill="#1f2328"/>
+<rect x="304" y="92" width="158" height="40" rx="6" fill="#f6f8fa" stroke="#8c959f"/>
+<text x="316.0" y="117.0" font-size="15" fill="#1f2328" text-anchor="start" font-weight="700">P2</text>
+<text x="344.0" y="109.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">answer of y1</text>
+<text x="344.0" y="124.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">on C</text>
+<line x1="464" y1="112" x2="488" y2="112" stroke="#1f2328" stroke-width="1.4"/>
+<path d="M488,108 l8,4 l-8,4 z" fill="#1f2328"/>
+<rect x="498" y="92" width="158" height="40" rx="6" fill="#f6f8fa" stroke="#8c959f"/>
+<text x="510.0" y="117.0" font-size="15" fill="#1f2328" text-anchor="start" font-weight="700">P3</text>
+<text x="538.0" y="109.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">answer of y2</text>
+<text x="538.0" y="124.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">on D</text>
+<line x1="658" y1="112" x2="682" y2="112" stroke="#1f2328" stroke-width="1.4"/>
+<path d="M682,108 l8,4 l-8,4 z" fill="#1f2328"/>
+<rect x="692" y="92" width="158" height="40" rx="6" fill="#f6f8fa" stroke="#8c959f"/>
+<text x="704.0" y="117.0" font-size="15" fill="#1f2328" text-anchor="start" font-weight="700">P4</text>
+<text x="732.0" y="109.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">answer of y3</text>
+<text x="732.0" y="124.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">on C</text>
+<line x1="852" y1="112" x2="876" y2="112" stroke="#1f2328" stroke-width="1.4"/>
+<path d="M876,108 l8,4 l-8,4 z" fill="#1f2328"/>
+<rect x="886" y="92" width="158" height="40" rx="6" fill="#f6f8fa" stroke="#8c959f"/>
+<text x="898.0" y="117.0" font-size="15" fill="#1f2328" text-anchor="start" font-weight="700">c2</text>
+<text x="926.0" y="109.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">an object</text>
+<text x="926.0" y="124.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">on C</text>
+<text x="110.0" y="152.0" font-size="12" fill="#59636e" text-anchor="start" font-weight="normal">Each promise resolves to the next one, on another vat, so its host sends a flush to the vat holding it: B flushes A (P1), C flushes B (P2), D flushes C (P3).</text>
+<line x1="24" y1="182" x2="58" y2="182" stroke="#0b6fb3" stroke-width="3.2"/>
+<text x="66.0" y="186.0" font-size="12" fill="#59636e" text-anchor="start" font-weight="normal">z (sent first)</text>
+<line x1="170.2" y1="182" x2="204.2" y2="182" stroke="#d9480f" stroke-width="3.2"/>
+<text x="212.2" y="186.0" font-size="12" fill="#59636e" text-anchor="start" font-weight="normal">w (sent second)</text>
+<line x1="322.7" y1="182" x2="356.7" y2="182" stroke="#1b7f5c" stroke-width="1.8"/>
+<text x="364.7" y="186.0" font-size="12" fill="#59636e" text-anchor="start" font-weight="normal">flush P1</text>
+<line x1="431.1" y1="182" x2="465.1" y2="182" stroke="#7b4fa8" stroke-width="1.8"/>
+<text x="473.1" y="186.0" font-size="12" fill="#59636e" text-anchor="start" font-weight="normal">flush P2</text>
+<line x1="539.5" y1="182" x2="573.5" y2="182" stroke="#9a6700" stroke-width="1.8"/>
+<text x="581.5" y="186.0" font-size="12" fill="#59636e" text-anchor="start" font-weight="normal">flush P3</text>
+<line x1="647.9" y1="182" x2="681.9" y2="182" stroke="#9aa4ad" stroke-width="1.2"/>
+<text x="689.9" y="186.0" font-size="12" fill="#59636e" text-anchor="start" font-weight="normal">messages that build the chain</text>
+<line x1="888.5999999999999" y1="182" x2="922.5999999999999" y2="182" stroke="#bf3989" stroke-width="4"/>
+<text x="930.6" y="186.0" font-size="12" fill="#59636e" text-anchor="start" font-weight="normal">differs from PR 277&#x27;s rule</text>
+<rect x="249.1" y="210" width="101.8" height="28" rx="6" fill="#f6f8fa" stroke="#8c959f"/>
+<text x="300.0" y="229.0" font-size="13" fill="#1f2328" text-anchor="middle" font-weight="600">vat A: sender</text>
+<line x1="300" y1="238" x2="300" y2="822" stroke="#8c959f" stroke-width="1.4"/>
+<rect x="467.5" y="210" width="115.0" height="28" rx="6" fill="#f6f8fa" stroke="#8c959f"/>
+<text x="525.0" y="229.0" font-size="13" fill="#1f2328" text-anchor="middle" font-weight="600">vat B: hosts P1</text>
+<line x1="525" y1="238" x2="525" y2="822" stroke="#8c959f" stroke-width="1.4"/>
+<rect x="666.1" y="210" width="167.79999999999998" height="28" rx="6" fill="#f6f8fa" stroke="#8c959f"/>
+<text x="750.0" y="229.0" font-size="13" fill="#1f2328" text-anchor="middle" font-weight="600">vat C: hosts P2, P4, c2</text>
+<line x1="750" y1="238" x2="750" y2="822" stroke="#8c959f" stroke-width="1.4"/>
+<rect x="917.5" y="210" width="115.0" height="28" rx="6" fill="#f6f8fa" stroke="#8c959f"/>
+<text x="975.0" y="229.0" font-size="13" fill="#1f2328" text-anchor="middle" font-weight="600">vat D: hosts P3</text>
+<line x1="975" y1="238" x2="975" y2="822" stroke="#8c959f" stroke-width="1.4"/>
+<text x="24.0" y="229.0" font-size="11" fill="#59636e" text-anchor="start" font-weight="normal">step</text>
+<line x1="56" y1="279" x2="999" y2="279" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="283.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">1</text>
+<line x1="56" y1="306" x2="999" y2="306" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="310.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">2</text>
+<line x1="56" y1="333" x2="999" y2="333" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="337.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">3</text>
+<line x1="56" y1="360" x2="999" y2="360" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="364.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">4</text>
+<line x1="56" y1="387" x2="999" y2="387" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="391.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">5</text>
+<line x1="56" y1="414" x2="999" y2="414" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="418.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">6</text>
+<line x1="56" y1="441" x2="999" y2="441" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="445.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">7</text>
+<line x1="56" y1="468" x2="999" y2="468" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="472.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">8</text>
+<line x1="56" y1="495" x2="999" y2="495" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="499.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">9</text>
+<line x1="56" y1="522" x2="999" y2="522" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="526.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">10</text>
+<line x1="56" y1="549" x2="999" y2="549" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="553.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">11</text>
+<line x1="56" y1="576" x2="999" y2="576" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="580.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">12</text>
+<line x1="56" y1="603" x2="999" y2="603" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="607.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">13</text>
+<line x1="56" y1="630" x2="999" y2="630" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="634.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">14</text>
+<line x1="56" y1="657" x2="999" y2="657" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="661.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">15</text>
+<line x1="56" y1="684" x2="999" y2="684" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="688.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">16</text>
+<line x1="56" y1="711" x2="999" y2="711" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="715.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">17</text>
+<line x1="56" y1="738" x2="999" y2="738" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="742.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">18</text>
+<line x1="56" y1="765" x2="999" y2="765" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="769.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">19</text>
+<line x1="56" y1="792" x2="999" y2="792" stroke="#eaeef2" stroke-width="1"/>
+<text x="44.0" y="796.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="normal">20</text>
+<line x1="291" y1="414" x2="291" y2="684" stroke="#d9480f" stroke-width="3.2"/>
+<circle cx="291" cy="414" r="4.5" fill="#d9480f"/>
+<circle cx="291" cy="684" r="6" fill="#d9480f"/>
+<text x="278.0" y="418.0" font-size="12" fill="#d9480f" text-anchor="end" font-weight="normal">A sends w on P1: queued at A</text>
+<text x="278.0" y="553.0" font-size="12" fill="#d9480f" text-anchor="end" font-weight="normal">w waits at A</text>
+<text x="278.0" y="688.0" font-size="13" fill="#d9480f" text-anchor="end" font-weight="700">P1 is now B&#x27;s promise: w can go</text>
+<line x1="759" y1="603" x2="759" y2="765" stroke="#bf3989" stroke-width="4"/>
+<circle cx="759" cy="603" r="4.5" fill="#bf3989"/>
+<circle cx="759" cy="765" r="6" fill="#bf3989" stroke="#bf3989" stroke-width="3"/>
+<text x="769.0" y="704.2" font-size="12.5" fill="#bf3989" text-anchor="start" font-weight="700" class="halo">z waits at C</text>
+<line x1="300" y1="279" x2="525" y2="306" stroke="#9aa4ad" stroke-width="1.2" marker-end="url(#h-setup)"/>
+<circle cx="300" cy="279" r="2.8" fill="#9aa4ad"/>
+<line x1="525" y1="306" x2="750" y2="333" stroke="#9aa4ad" stroke-width="1.2" marker-end="url(#h-setup)"/>
+<circle cx="525" cy="306" r="2.8" fill="#9aa4ad"/>
+<line x1="750" y1="333" x2="975" y2="441" stroke="#9aa4ad" stroke-width="1.2" marker-end="url(#h-setup)"/>
+<circle cx="750" cy="333" r="2.8" fill="#9aa4ad"/>
+<line x1="975" y1="441" x2="750" y2="549" stroke="#9aa4ad" stroke-width="1.2" marker-end="url(#h-setup)"/>
+<circle cx="975" cy="441" r="2.8" fill="#9aa4ad"/>
+<line x1="525" y1="306" x2="300" y2="387" stroke="#1b7f5c" stroke-width="1.8" marker-end="url(#h-f1)"/>
+<circle cx="525" cy="306" r="3.1" fill="#1b7f5c"/>
+<line x1="300" y1="387" x2="525" y2="522" stroke="#1b7f5c" stroke-width="1.8" marker-end="url(#h-f1)"/>
+<circle cx="300" cy="387" r="3.1" fill="#1b7f5c"/>
+<line x1="525" y1="522" x2="300" y2="684" stroke="#bf3989" stroke-width="2.6" marker-end="url(#h-new)"/>
+<circle cx="525" cy="522" r="3.5" fill="#bf3989"/>
+<line x1="750" y1="333" x2="525" y2="495" stroke="#7b4fa8" stroke-width="1.8" marker-end="url(#h-f2)"/>
+<circle cx="750" cy="333" r="3.1" fill="#7b4fa8"/>
+<line x1="525" y1="495" x2="750" y2="630" stroke="#7b4fa8" stroke-width="1.8" marker-end="url(#h-f2)"/>
+<circle cx="525" cy="495" r="3.1" fill="#7b4fa8"/>
+<line x1="750" y1="630" x2="525" y2="711" stroke="#bf3989" stroke-width="2.6" marker-end="url(#h-new)"/>
+<circle cx="750" cy="630" r="3.5" fill="#bf3989"/>
+<line x1="975" y1="441" x2="750" y2="576" stroke="#9a6700" stroke-width="1.8" marker-end="url(#h-f3)"/>
+<circle cx="975" cy="441" r="3.1" fill="#9a6700"/>
+<line x1="750" y1="576" x2="975" y2="657" stroke="#9a6700" stroke-width="1.8" marker-end="url(#h-f3)"/>
+<circle cx="750" cy="576" r="3.1" fill="#9a6700"/>
+<line x1="975" y1="657" x2="750" y2="765" stroke="#9a6700" stroke-width="1.8" marker-end="url(#h-f3)"/>
+<circle cx="975" cy="657" r="3.1" fill="#9a6700"/>
+<line x1="300" y1="360" x2="525" y2="468" stroke="#0b6fb3" stroke-width="3.2" marker-end="url(#h-z)"/>
+<circle cx="300" cy="360" r="3.8" fill="#0b6fb3"/>
+<line x1="525" y1="468" x2="750" y2="603" stroke="#0b6fb3" stroke-width="3.2" marker-end="url(#h-z)"/>
+<circle cx="525" cy="468" r="3.8" fill="#0b6fb3"/>
+<line x1="300" y1="684" x2="525" y2="738" stroke="#d9480f" stroke-width="3.2" marker-end="url(#h-w)"/>
+<circle cx="300" cy="684" r="3.8" fill="#d9480f"/>
+<line x1="525" y1="738" x2="750" y2="792" stroke="#d9480f" stroke-width="3.2" marker-end="url(#h-w)"/>
+<circle cx="525" cy="738" r="3.8" fill="#d9480f"/>
+<circle cx="750" cy="765" r="5.5" fill="#0b6fb3"/>
+<text x="776.0" y="769.0" font-size="12.5" fill="#0b6fb3" text-anchor="start" font-weight="700" class="halo">c2 receives z</text>
+<circle cx="750" cy="792" r="5.5" fill="#d9480f"/>
+<text x="776.0" y="796.0" font-size="12.5" fill="#d9480f" text-anchor="start" font-weight="700" class="halo">c2 receives w</text>
+<text x="412.5" y="287.5" font-size="11.5" fill="#9aa4ad" text-anchor="middle" font-weight="600" class="halo">x</text>
+<text x="637.5" y="314.5" font-size="11.5" fill="#9aa4ad" text-anchor="middle" font-weight="600" class="halo">y1</text>
+<text x="817.5" y="360.4" font-size="11.5" fill="#9aa4ad" text-anchor="middle" font-weight="600" class="halo">y2</text>
+<text x="907.5" y="467.4" font-size="11.5" fill="#9aa4ad" text-anchor="middle" font-weight="600" class="halo">y3</text>
+<text x="423.8" y="336.4" font-size="11.5" fill="#1b7f5c" text-anchor="middle" font-weight="600" class="halo">flush P1</text>
+<text x="412.5" y="448.5" font-size="11.5" fill="#1b7f5c" text-anchor="middle" font-weight="600" class="halo">P1 flushed</text>
+<text x="412.5" y="595.0" font-size="11.5" fill="#bf3989" text-anchor="middle" font-weight="600" class="halo">P1 is now B&#x27;s new promise</text>
+<text x="648.8" y="399.9" font-size="11.5" fill="#7b4fa8" text-anchor="middle" font-weight="600" class="halo">flush P2</text>
+<text x="619.5" y="568.7" font-size="11.5" fill="#7b4fa8" text-anchor="middle" font-weight="600" class="halo">P2 flushed</text>
+<text x="637.5" y="662.5" font-size="11.5" fill="#bf3989" text-anchor="middle" font-weight="600" class="halo">P2 is now C&#x27;s new promise</text>
+<text x="840.0" y="538.0" font-size="11.5" fill="#9a6700" text-anchor="middle" font-weight="600" class="halo">flush P3</text>
+<text x="862.5" y="610.5" font-size="11.5" fill="#9a6700" text-anchor="middle" font-weight="600" class="halo">P3 flushed</text>
+<text x="907.5" y="683.4" font-size="11.5" fill="#9a6700" text-anchor="middle" font-weight="600" class="halo">P3 is now P4</text>
+<text x="412.5" y="406.0" font-size="12.5" fill="#0b6fb3" text-anchor="middle" font-weight="700" class="halo">z, sent on P1</text>
+<text x="648.8" y="534.2" font-size="12.5" fill="#0b6fb3" text-anchor="middle" font-weight="700" class="halo">z, forwarded to P2</text>
+<text x="401.2" y="700.3" font-size="12.5" fill="#d9480f" text-anchor="middle" font-weight="700" class="halo">w, through B</text>
+<text x="592.5" y="746.2" font-size="12.5" fill="#d9480f" text-anchor="middle" font-weight="700" class="halo">w, through C</text>
+<circle cx="313" cy="349" r="9.5" fill="#1f2328"/>
+<text x="313.0" y="353.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+<circle cx="1025" cy="358" r="9.5" fill="#1f2328"/>
+<text x="1025.0" y="362.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+<text x="1043.0" y="362.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">A sends z on P1. P1 is hosted by B, so z goes to B.</text>
+<circle cx="313" cy="376" r="9.5" fill="#1f2328"/>
+<text x="313.0" y="380.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">2</text>
+<circle cx="1025" cy="385" r="9.5" fill="#1f2328"/>
+<text x="1025.0" y="389.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">2</text>
+<text x="1043.0" y="389.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">A answers &quot;flush P1&quot; and switches to a new promise.</text>
+<text x="1043.0" y="405.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">Its later sends on P1 wait there: w is queued (step 6).</text>
+<circle cx="538" cy="457" r="9.5" fill="#1f2328"/>
+<text x="538.0" y="461.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">3</text>
+<circle cx="1025" cy="466" r="9.5" fill="#1f2328"/>
+<text x="1025.0" y="470.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">3</text>
+<text x="1043.0" y="470.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">B forwards z along the chain: P1 resolved to P2, on C.</text>
+<text x="1043.0" y="486.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">B has not answered a flush for P2 yet (it does at step 9).</text>
+<circle cx="538" cy="511" r="9.5" fill="#bf3989"/>
+<text x="538.0" y="515.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">4</text>
+<circle cx="1025" cy="520" r="9.5" fill="#bf3989"/>
+<text x="1025.0" y="524.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">4</text>
+<text x="1043.0" y="524.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">B has answered C&#x27;s flush, so its chain for P1 now ends at</text>
+<text x="1043.0" y="540.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">its own new promise. B passes that to A, not P2:</text>
+<text x="1043.0" y="556.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="600">no handoff. A will keep sending through B.</text>
+<circle cx="763" cy="565" r="9.5" fill="#1f2328"/>
+<text x="763.0" y="569.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">5</text>
+<circle cx="1025" cy="574" r="9.5" fill="#1f2328"/>
+<text x="1025.0" y="578.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">5</text>
+<text x="1043.0" y="578.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">The concurrent case, as before: C is still waiting for B&#x27;s</text>
+<text x="1043.0" y="594.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">answer to &quot;flush P2&quot; when it handles D&#x27;s &quot;flush P3&quot;.</text>
+<text x="1043.0" y="610.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">It answers at once.</text>
+<circle cx="763" cy="592" r="9.5" fill="#bf3989"/>
+<text x="763.0" y="596.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">6</text>
+<circle cx="1025" cy="626" r="9.5" fill="#bf3989"/>
+<text x="1025.0" y="630.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">6</text>
+<text x="1043.0" y="630.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">z reaches C. Having answered D, C sends nothing more on</text>
+<text x="1043.0" y="646.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="600">the old path. z waits at C&#x27;s new promise.</text>
+<circle cx="763" cy="619" r="9.5" fill="#bf3989"/>
+<text x="763.0" y="623.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">7</text>
+<circle cx="1025" cy="662" r="9.5" fill="#bf3989"/>
+<text x="1025.0" y="666.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">7</text>
+<text x="1043.0" y="666.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">B&#x27;s answer arrives. C&#x27;s chain for P2 ends at its own new</text>
+<text x="1043.0" y="682.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="600">promise, where z is waiting. C passes that to B, not P3.</text>
+<circle cx="538" cy="727" r="9.5" fill="#bf3989"/>
+<text x="538.0" y="731.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">8</text>
+<circle cx="1025" cy="736" r="9.5" fill="#bf3989"/>
+<text x="1025.0" y="740.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">8</text>
+<text x="1043.0" y="740.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">w follows z&#x27;s wires: A&#x27;s promise is now B&#x27;s (step 16),</text>
+<text x="1043.0" y="756.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">B&#x27;s is now C&#x27;s (step 17). w cannot pass z on the way.</text>
+<circle cx="763" cy="754" r="9.5" fill="#1f2328"/>
+<text x="763.0" y="758.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">9</text>
+<circle cx="1025" cy="772" r="9.5" fill="#1f2328"/>
+<text x="1025.0" y="776.0" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="700">9</text>
+<text x="1043.0" y="776.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">&quot;P3 is now P4&quot; arrives: C&#x27;s new promise resolves to P4,</text>
+<text x="1043.0" y="792.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">which is c2. z is delivered, then w.</text>
+<text x="1043.0" y="808.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="600">A sent z before w; c2 gets z first.</text>
+<rect x="1015" y="838" width="464" height="126" rx="6" fill="#ffffff" stroke="#bf3989" stroke-width="1.6"/>
+<line x1="1029" y1="855" x2="1055" y2="855" stroke="#bf3989" stroke-width="4"/>
+<text x="1063.0" y="859.0" font-size="12.5" fill="#bf3989" text-anchor="start" font-weight="700">What the replacement rule changes</text>
+<text x="1029.0" y="878.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">After answering a flush, a vat sends nothing more on the old path:</text>
+<text x="1029.0" y="894.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">messages it is relaying wait at its new promise too (step 13).</text>
+<text x="1029.0" y="910.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">A Shortener passes the end of its chain when its Holder answers,</text>
+<text x="1029.0" y="926.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">which may be its own new promise (steps 10, 14).</text>
+<text x="1029.0" y="942.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">No vat waits for another vat&#x27;s flush. The cost: A is not shortened</text>
+<text x="1029.0" y="958.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">in this run. It reaches c2 through B and C until a later flush.</text>
+<text x="24.0" y="858.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">Steps 1 to 9 are the steps of the PR 277 diagram. From step 10 the two runs differ.</text>
+</svg>

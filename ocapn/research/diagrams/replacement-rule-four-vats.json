@@ -1,0 +1,445 @@
+{
+  "source": "ocapn/research/pr277-four-party/REPLACEMENT-RUN.md (a hand construction from the proposed replacement text, 20 rows; not a model-checker trace)",
+  "title": "The same four vats under the replacement rule: z stays ahead of w",
+  "subtitle": [
+    "The scenario of the PR 277 diagram, with the same order of events as far as the rule allows. A sends z and then w on P1; they must reach c2 in that order, and do.",
+    "Built by hand from the proposed replacement text. Magenta marks what differs from PR 277's rule."
+  ],
+  "chain": {
+    "boxes": [
+      [
+        "P1",
+        "answer of x",
+        "on B"
+      ],
+      [
+        "P2",
+        "answer of y1",
+        "on C"
+      ],
+      [
+        "P3",
+        "answer of y2",
+        "on D"
+      ],
+      [
+        "P4",
+        "answer of y3",
+        "on C"
+      ],
+      [
+        "c2",
+        "an object",
+        "on C"
+      ]
+    ],
+    "note": [
+      "Each promise resolves to the next one, on another vat, so its host sends a flush to the vat holding it: B flushes A (P1), C flushes B (P2), D flushes C (P3)."
+    ]
+  },
+  "vats": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "roles": {
+    "A": "sender",
+    "B": "hosts P1",
+    "C": "hosts P2, P4, c2",
+    "D": "hosts P3"
+  },
+  "first": 1,
+  "last": 20,
+  "colours": {
+    "z": "#0b6fb3",
+    "w": "#d9480f",
+    "f1": "#1b7f5c",
+    "f2": "#7b4fa8",
+    "f3": "#9a6700",
+    "setup": "#9aa4ad",
+    "new": "#bf3989"
+  },
+  "legend": [
+    [
+      "z",
+      3.2,
+      "z (sent first)"
+    ],
+    [
+      "w",
+      3.2,
+      "w (sent second)"
+    ],
+    [
+      "f1",
+      1.8,
+      "flush P1"
+    ],
+    [
+      "f2",
+      1.8,
+      "flush P2"
+    ],
+    [
+      "f3",
+      1.8,
+      "flush P3"
+    ],
+    [
+      "setup",
+      1.2,
+      "messages that build the chain"
+    ],
+    [
+      "new",
+      4,
+      "differs from PR 277's rule"
+    ]
+  ],
+  "arrows": [
+    {
+      "from": "A",
+      "to": "B",
+      "sent": 1,
+      "received": 2,
+      "label": "x",
+      "colour": "setup",
+      "weight": 1.2,
+      "at": 0.5,
+      "dy": -5
+    },
+    {
+      "from": "B",
+      "to": "C",
+      "sent": 2,
+      "received": 3,
+      "label": "y1",
+      "colour": "setup",
+      "weight": 1.2,
+      "at": 0.5,
+      "dy": -5
+    },
+    {
+      "from": "C",
+      "to": "D",
+      "sent": 3,
+      "received": 7,
+      "label": "y2",
+      "colour": "setup",
+      "weight": 1.2,
+      "at": 0.3,
+      "dy": -5
+    },
+    {
+      "from": "D",
+      "to": "C",
+      "sent": 7,
+      "received": 11,
+      "label": "y3",
+      "colour": "setup",
+      "weight": 1.2,
+      "at": 0.3,
+      "dy": -6
+    },
+    {
+      "from": "B",
+      "to": "A",
+      "sent": 2,
+      "received": 5,
+      "label": "flush P1",
+      "colour": "f1",
+      "at": 0.45,
+      "dy": -6
+    },
+    {
+      "from": "A",
+      "to": "B",
+      "sent": 5,
+      "received": 10,
+      "label": "P1 flushed",
+      "colour": "f1",
+      "at": 0.5,
+      "dy": -6
+    },
+    {
+      "from": "B",
+      "to": "A",
+      "sent": 10,
+      "received": 16,
+      "label": "P1 is now B's new promise",
+      "colour": "new",
+      "weight": 2.6,
+      "at": 0.5,
+      "dy": -8
+    },
+    {
+      "from": "C",
+      "to": "B",
+      "sent": 3,
+      "received": 9,
+      "label": "flush P2",
+      "colour": "f2",
+      "at": 0.45,
+      "dy": -6
+    },
+    {
+      "from": "B",
+      "to": "C",
+      "sent": 9,
+      "received": 14,
+      "label": "P2 flushed",
+      "colour": "f2",
+      "at": 0.42,
+      "dy": 17
+    },
+    {
+      "from": "C",
+      "to": "B",
+      "sent": 14,
+      "received": 17,
+      "label": "P2 is now C's new promise",
+      "colour": "new",
+      "weight": 2.6,
+      "at": 0.5,
+      "dy": -8
+    },
+    {
+      "from": "D",
+      "to": "C",
+      "sent": 7,
+      "received": 12,
+      "label": "flush P3",
+      "colour": "f3",
+      "at": 0.6,
+      "dy": 16
+    },
+    {
+      "from": "C",
+      "to": "D",
+      "sent": 12,
+      "received": 15,
+      "label": "P3 flushed",
+      "colour": "f3",
+      "at": 0.5,
+      "dy": -6
+    },
+    {
+      "from": "D",
+      "to": "C",
+      "sent": 15,
+      "received": 19,
+      "label": "P3 is now P4",
+      "colour": "f3",
+      "at": 0.3,
+      "dy": -6
+    },
+    {
+      "from": "A",
+      "to": "B",
+      "sent": 4,
+      "received": 8,
+      "label": "z, sent on P1",
+      "colour": "z",
+      "weight": 3.2,
+      "at": 0.5,
+      "dy": -8
+    },
+    {
+      "from": "B",
+      "to": "C",
+      "sent": 8,
+      "received": 13,
+      "label": "z, forwarded to P2",
+      "colour": "z",
+      "weight": 3.2,
+      "at": 0.55,
+      "dy": -8
+    },
+    {
+      "from": "A",
+      "to": "B",
+      "sent": 16,
+      "received": 18,
+      "label": "w, through B",
+      "colour": "w",
+      "weight": 3.2,
+      "at": 0.45,
+      "dy": -8
+    },
+    {
+      "from": "B",
+      "to": "C",
+      "sent": 18,
+      "received": 20,
+      "label": "w, through C",
+      "colour": "w",
+      "weight": 3.2,
+      "at": 0.3,
+      "dy": -8
+    }
+  ],
+  "bars": [
+    {
+      "vat": "A",
+      "from": 6,
+      "to": 16,
+      "colour": "w",
+      "labels": [
+        [
+          6,
+          "A sends w on P1: queued at A"
+        ],
+        [
+          11,
+          "w waits at A"
+        ],
+        [
+          16,
+          "P1 is now B's promise: w can go",
+          true
+        ]
+      ]
+    }
+  ],
+  "waits": [
+    {
+      "vat": "C",
+      "from": 13,
+      "to": 19,
+      "colour": "new",
+      "label": "z waits at C",
+      "label_step": 16.6,
+      "solid": true
+    }
+  ],
+  "dots": [
+    {
+      "vat": "C",
+      "step": 19,
+      "colour": "z",
+      "label": "c2 receives z",
+      "bold": true,
+      "side": "right",
+      "dx": 26
+    },
+    {
+      "vat": "C",
+      "step": 20,
+      "colour": "w",
+      "label": "c2 receives w",
+      "bold": true,
+      "side": "right",
+      "dx": 26
+    }
+  ],
+  "notes": [
+    {
+      "n": 1,
+      "vat": "A",
+      "step": 4,
+      "lines": [
+        "A sends z on P1. P1 is hosted by B, so z goes to B."
+      ]
+    },
+    {
+      "n": 2,
+      "vat": "A",
+      "step": 5,
+      "lines": [
+        "A answers \"flush P1\" and switches to a new promise.",
+        "Its later sends on P1 wait there: w is queued (step 6)."
+      ]
+    },
+    {
+      "n": 3,
+      "vat": "B",
+      "step": 8,
+      "lines": [
+        "B forwards z along the chain: P1 resolved to P2, on C.",
+        "B has not answered a flush for P2 yet (it does at step 9)."
+      ]
+    },
+    {
+      "n": 4,
+      "vat": "B",
+      "step": 10,
+      "new": true,
+      "lines": [
+        "B has answered C's flush, so its chain for P1 now ends at",
+        "its own new promise. B passes that to A, not P2:",
+        "no handoff. A will keep sending through B."
+      ],
+      "bold_last": true
+    },
+    {
+      "n": 5,
+      "vat": "C",
+      "step": 12,
+      "lines": [
+        "The concurrent case, as before: C is still waiting for B's",
+        "answer to \"flush P2\" when it handles D's \"flush P3\".",
+        "It answers at once."
+      ]
+    },
+    {
+      "n": 6,
+      "vat": "C",
+      "step": 13,
+      "new": true,
+      "lines": [
+        "z reaches C. Having answered D, C sends nothing more on",
+        "the old path. z waits at C's new promise."
+      ],
+      "bold_last": true
+    },
+    {
+      "n": 7,
+      "vat": "C",
+      "step": 14,
+      "new": true,
+      "lines": [
+        "B's answer arrives. C's chain for P2 ends at its own new",
+        "promise, where z is waiting. C passes that to B, not P3."
+      ],
+      "bold_last": true
+    },
+    {
+      "n": 8,
+      "vat": "B",
+      "step": 18,
+      "new": true,
+      "lines": [
+        "w follows z's wires: A's promise is now B's (step 16),",
+        "B's is now C's (step 17). w cannot pass z on the way."
+      ]
+    },
+    {
+      "n": 9,
+      "vat": "C",
+      "step": 19,
+      "lines": [
+        "\"P3 is now P4\" arrives: C's new promise resolves to P4,",
+        "which is c2. z is delivered, then w.",
+        "A sent z before w; c2 gets z first."
+      ],
+      "bold_last": true
+    }
+  ],
+  "callout": {
+    "colour": "new",
+    "solid": true,
+    "title": "What the replacement rule changes",
+    "lines": [
+      "After answering a flush, a vat sends nothing more on the old path:",
+      "messages it is relaying wait at its new promise too (step 13).",
+      "A Shortener passes the end of its chain when its Holder answers,",
+      "which may be its own new promise (steps 10, 14).",
+      "No vat waits for another vat's flush. The cost: A is not shortened",
+      "in this run. It reaches c2 through B and C until a later flush."
+    ]
+  },
+  "footer": [
+    "Steps 1 to 9 are the steps of the PR 277 diagram. From step 10 the two runs differ."
+  ]
+}
