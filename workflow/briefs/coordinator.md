@@ -88,8 +88,10 @@ This is also the third tier of a change (full regeneration, below).
    ("Comparisons", below). Commit, `compare.json` included.
 3. **Adversarial review.** Spawn `adversary-code.md` and `adversary-checks.md`
    in parallel, fresh agents. Tell the check adversary how many parallel jobs
-   `mutate` may use (`--jobs`) and its sample size, so that it fits its
-   budget; it runs `mutate` itself, which writes only
+   `mutate` may use (`--jobs`) and its sample: "all" in the first round of a
+   generation of the unit's code, and a sample sized to its budget in the
+   rounds after it, whose new evidence is the semantic mutants (the method,
+   "Running a project"); it runs `mutate` itself, which writes only
    `gen/<unit>/mutation.json`.
 4. **Findings.** Adjudicate each (below) and record it as a hole, dismissed
    ones included. Spawn `port-tests.md` for the accepted tests (they become
@@ -98,9 +100,18 @@ This is also the third tier of a change (full regeneration, below).
    `selective-code.md` where the selective path applies); fix spec defects in
    the node. Once the unit has a lock, code regenerated or tests added under
    its unchanged node are locked with `lock --regenerated "<reason>" <unit>`
-   (the reason names the hole); a plain full lock refuses them. Re-run `mutate <unit>` yourself once the `adv-` tests are in:
-   the check hash changed, so the outcomes are run again, and a gap whose
-   test kills it is no longer a survivor. Commit.
+   (the reason names the hole); a plain full lock refuses them. Before the
+   `adv-` tests go in, note every survivor of the round (`mutate <unit>
+   --list` shows them while the record is current), copy the check
+   adversary's `--extra` file into `spec/holes/evidence/<unit>/`, and commit
+   `mutation.json`: that commit is the record of the round. Once the tests
+   are in, the check hash has changed and every outcome is stale. If no
+   implementation file and no existing test changed, run `mutate <unit>
+   --only <every survivor's id>` yourself (with `--extra <that file>` when
+   a survivor is a semantic mutant): a mutant the
+   unchanged tests killed is still killed, and a gap whose test kills it is
+   no longer a survivor. Otherwise run every mutant again (`mutate <unit>`;
+   the method, "Mutation testing", "After gap-closing checks"). Commit.
 5. **Repeat 3–4** with fresh reviewers until a round finds nothing.
 6. **Adjudication review.** Spawn `adjudication-review.md` with the ids of
    the unit's hole records that carry a ruling or dismissal, and nothing else
@@ -117,7 +128,10 @@ README says), or replace roles (its briefs say which). Its units take the same s
 addendum says what changes, such as which steps have no `compare` or no
 mutation gate, and how a finding becomes a check.
 
-Units are generated in the build order `status` prints. When a unit's
+Units are generated in the build order `status` prints. Which unit comes
+next is chosen by the method's "Running a project": a thin slice of the
+project's riskiest behaviour, end to end, before more evidence for units
+already locked. When a unit's
 `## Contract` changed, the unit itself takes a full generation; once it is
 locked, run `recheck` for its dependants (`plan` names them; `status` shows
 them `stale-dep`). A dependant that passes is done: only its lock's
@@ -405,7 +419,9 @@ as an `adv-` file. The adjudication reviewer reads the hole records, and
 - Resolving a hole adds a vector or a check that tells the readings apart.
   Choices between legitimate behaviours go to the owner (`decision`,
   `upstream-gap`); until the owner rules, record the working default as a
-  decision with status `needs-owner`.
+  decision with status `needs-owner`. One that stops a unit from being
+  generated or locked goes to the owner at once ("Sessions, the owner and
+  the method", step 4).
 
 ## Records behind the node
 
@@ -463,8 +479,71 @@ security-relevant, or sets a limit reachable by untrusted input. A unit marked
 `world: open` needs a decision record affecting its node. `holes --owner`
 lists what awaits the owner; keep it short and current.
 
+## Sessions, the owner and the method
+
+The method's "Running a project" states these rules and why; here is where
+each applies.
+
+1. **Start of a session.** Read the last session report
+   (`git log -1 --grep='^Session report:'`), then run `status`,
+   `holes --owner` and `npm run progress`.
+2. **Choosing the work.** Before you spawn anything that deepens the
+   evidence for a locked unit (another adversarial round, another full
+   mutation run, more checks), check that a thin slice of the project's
+   riskiest behaviour works end to end as units of its own; if it does not,
+   the next unit belongs to that slice, even with few requirements. Run the
+   full adversarial round, every mechanical mutant included, once per
+   generation of a unit's code; for a change, spawn the roles and run the
+   steps of its row in the method's cost table, and no more.
+3. **A gap in the method.** When the tool, a brief or the method fails you
+   (a wrong refusal, a missing command, a step that does not fit), ask
+   whether it stops a unit from being locked, or makes a gate or a report
+   say something false. If it does, fix it now, in a commit of its own. If
+   not, work around it, put a line `Method gap: <what failed, how, what was
+   done instead>` in the message of the current step's commit, and carry on
+   with the project; it waits for a time the owner chooses for method work.
+4. **A decision that blocks.** When a decision or hole that needs the owner
+   first stops a unit from being generated or locked, put it to the owner
+   then, on its own, not in a list: the question in one sentence; each
+   option with its evidence (a vector, a failing check, a quoted upstream
+   text) and its cost (the requirements, units and tier it changes); your
+   recommendation. Every report to the owner starts its open items with the
+   blocking ones, each with how long it has blocked (the date of the commit
+   that added the record, `git log --diff-filter=A`). If the owner adopts an
+   answer on trial, rewrite the record as `decided`, with each alternative's
+   `## Alternatives` entry saying what observation would reopen the choice
+   in its favour, and say in the commit message that it is on trial, who
+   ruled and when.
+5. **Before the session ends, leave every unit fresh.** Lock what can be
+   locked. A node revision that waits for the owner is either finished on a
+   working default (a `needs-owner` decision, then the tier as usual), or
+   taken out of the node: its proposed text goes into the `## Resolution` of
+   an open hole of class `decision` or `upstream-gap`, named in the node's
+   `## Open questions`, and the node and `gen/<unit>/` go back to the
+   locked commit (`git checkout <commit> -- <files>`). Done when `status`
+   shows every unit `fresh` and `check` passes; a unit you cannot bring back
+   goes in the report with its reason.
+6. **The session report.** Give it to the owner, in this order:
+   - first line: the product behaviour added, as the requirements newly
+     locked in units that implement product behaviour, by unit, and the
+     value of `npm run progress` before and after ("Product: 6 requirements
+     of `invoice` locked; progress 41 of 120 scenarios, was 35"); when none
+     was added, say so in those words ("No product behaviour added; progress
+     41 of 120 scenarios");
+   - each unit not fresh, since when (the commit that made it so) and why;
+   - what waits for the owner, blocking items first, each since when;
+   - roughly where the session's agent effort went: the product, evidence
+     about existing units, the method and the tool;
+   - the `Method gap:` lines of the session's commits.
+
+   Commit it as the message of the session's last commit, with the subject
+   `Session report: <its first line>` (`git commit --allow-empty` when
+   nothing else is to be committed): that is where the next session reads
+   it.
+
 ## Committing
 
 Commit after each completed step, with a message naming the unit, the step,
-and the hole and decision ids it touched. Never commit `gen/` changes that
-`check` rejects.
+and the hole and decision ids it touched, and a `Method gap:` line for each
+gap in the method met in the step ("Sessions, the owner and the method").
+Never commit `gen/` changes that `check` rejects.

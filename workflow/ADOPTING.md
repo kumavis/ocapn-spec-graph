@@ -354,11 +354,24 @@ owner's choices.
 
 ## 5. The first unit, from scratch
 
+**Ask the owner** first how progress will be measured from outside the
+project's own checks: a conformance suite the project does not own,
+interoperation with another implementation, a scenario a user can run
+(README, "Running a project"). Add it as a package script that runs it and
+prints its value, `npm pkg set scripts.progress="<command>"`; while there is
+none, `npm pkg set scripts.progress="echo no outside measure yet"`, and
+getting one is early work. Done when `npm run progress` prints a value or
+that line. Every report of progress gives that value.
+
 **Ask the owner** what the first unit is for, and record the answer, stated
 as behaviour rather than quoted, in a decision record with status `decided`
 (README, "Authored nodes"). Nodes and records are written by the writing
 guide, and reviewed with its checklist. Prefer a unit with no dependencies
-and a contract of a few declarations. Then run a full generation
+and a contract of a few declarations, on the way to the project's riskiest
+behaviour (the one whose fault would cost most, often behaviour over time or
+between parties): the units after it complete a thin slice of that
+behaviour, working end to end with few requirements, before the evidence
+for any locked unit is deepened. Then run a full generation
 (`briefs/coordinator.md`, "Full generation of a unit"; read it and the README
 completely first, and the unit's target's `README.md` and `ADOPTING.md`).
 Each step spawns a fresh agent from a brief, with the placeholders filled in
@@ -376,7 +389,7 @@ shapes a role differently replaces the general brief with its own; its
 | 1. Spec | `spec-author.md` | `npm run spec -- status` | no errors; the unit is `missing` (`no gen/<id>/`); commit |
 | 2. Code and checks, in parallel, blind | `implementer.md`, `check-writer.md`, each in its own workspace: `npm run spec -- workspace <role> <id> --out <dir>` (outside the repository), the brief's `<project-root>` filled with `<dir>` | `npm run spec -- collect <role> <id> --from <dir> --model <model> --brief <brief file>` for each, then `npm run spec -- check <id>` | each collect lists only its side's files; `check: 1 unit(s), 0 failed`; every disagreement ruled from the spec and recorded as a hole; commit |
 | 3. Attack | `adversary-code.md`; `adversary-checks.md`, which runs `npm run spec -- mutate <id>` | | each reviewer reports with evidence |
-| 4. Findings | you; `port-tests.md` for accepted checks | `npm run spec -- mutate <id>` again | `verdict: no unclassified survivor and no gap`; commit |
+| 4. Findings | you; `port-tests.md` for accepted checks | `npm run spec -- mutate <id> --only <the round's survivors>`, the round's `mutation.json` committed first (README, "Mutation testing", "After gap-closing checks") | `verdict: no unclassified survivor and no gap`; commit |
 | 5. Repeat 3–4 with fresh reviewers | | | a round finds nothing |
 | 6. Adjudication | `adjudication-review.md`, given only the hole ids | | each disagreement settled with the owner |
 | 7. Lock | you | `npm run spec -- lock <id>` | `locked gen/<id>/ (… full lock)` and `blind split: recorded`, with no warning; `status` shows `fresh`; commit |
@@ -505,7 +518,10 @@ target's, and its `ADOPTING.md` says how (section "An existing project").
 **7.2 Choose the first unit** with the owner: a leaf module that uses
 nothing else from the repository, has a narrow surface and tests, uses
 nothing its target forbids (the target's `ADOPTING.md`), and meets the
-constraints that will cover it.
+constraints that will cover it. Name the outside measure of progress first
+(section 5), and choose the leaves on the way to a thin slice of the
+project's riskiest behaviour, migrated end to end, before deepening the
+evidence for the units already locked.
 
 **7.3 Pin the existing code** (*workaround*: there is no way to cite code in
 the same repository other than as a pinned upstream source). Commit, then
@@ -595,7 +611,8 @@ when the existing test suite passes unchanged.
 **7.9 Retire the old module.** Point its callers at the unit directly;
 delete the old module, and its tests once each case is a vector. Upstream
 records still cite the pinned commit. Done when the existing tests pass and
-`status` shows `(0 changed)` and `fresh`. Then take the next leaf.
+`status` shows `(0 changed)` and `fresh`. Then take the next leaf on the way
+to that slice (7.2).
 
 A module that depends on code not yet migrated has no workaround: migrate
 that code first, or agree a contract that takes it as a parameter.
@@ -633,7 +650,23 @@ The tool enforces hashes, gates and checks. These rules it cannot enforce:
 - **Stop and ask the owner** for `needs-owner` decisions that block
   progress, holes of class `decision` or `upstream-gap`, rulings the
   adjudication reviewer disputes, constraint changes, and a tool or target
-  upgrade that changes units' status.
+  upgrade that changes units' status. One that stops a unit from being
+  generated or locked goes to the owner when it first blocks, on its own,
+  with the options, the evidence and cost of each, and your recommendation,
+  never inside a batch of other questions.
+- **The project before the method.** A gap in the tool, a brief or the
+  method is fixed at once only if it stops a unit from being locked or
+  makes a gate or a report say something false; otherwise work around it,
+  write a `Method gap:` line in the commit message, and carry on.
+- **Behaviour first.** A thin slice of the riskiest behaviour works end to
+  end before the evidence for locked units is deepened; the full adversarial
+  round is run once per generation of a unit's code, and a change gets its
+  tier's roles and steps and no more (README, "Running a project", the cost
+  table).
+- **End each session with a report** whose first line is the product
+  behaviour added and the value of `npm run progress`, or that none was
+  added, and leave every unit `fresh` (coordinator brief, "Sessions, the
+  owner and the method").
 
 ## 9. Without subagents
 

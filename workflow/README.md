@@ -728,7 +728,9 @@ record, the record is rewritten to state the ruled choice in full, with the
 losing choice among the alternatives, and the status changes; who ruled and
 when belong in the commit message. A new ruling is applied by rewriting,
 never appended; when reading an older record with a `Ruling` line appended
-at the end, that line overrides the Decision text above it.
+at the end, that line overrides the Decision text above it. An answer the
+owner adopts on trial is `decided` like any other ruling ("Running a
+project").
 
 **Upstream** (`spec/upstream/<id>.md`) — one section of a pinned external
 document.
@@ -897,7 +899,9 @@ readings are checked against the new text. A resolved hole describes what
 was found and done at the time: its links are never suspect, and it is not
 rewritten when the requirement changes later. `holes` lists the open ones;
 `--owner` lists only those that need the owner, with the decisions awaiting a
-ruling.
+ruling. One that stops a unit from being generated or locked is put to the
+owner when it first blocks, and a node revision waiting for it is kept out
+of the node or finished on a working default ("Running a project").
 
 ## Behaviour node format
 
@@ -1189,7 +1193,9 @@ as a promised behaviour. A finding counts only with mechanical evidence:
 
 A check that asserts behaviour no requirement states is not a finding against
 the code; it is a spec gap. The loop repeats with fresh reviewers until a
-round finds nothing; then the adjudication review, then the lock.
+round finds nothing; then the adjudication review, then the lock. This full
+round is run once per generation of a unit's code; a change to a locked unit
+gets the pass its tier names instead ("Running a project").
 
 ### Mutation testing
 
@@ -1264,6 +1270,108 @@ must be **promoted** at the node's next revision: the spec author or reviser
 states what it checks as a vector or a property in the node, so that the next
 full generation of the checks derives it from the spec alone. A full
 generation may drop a unit's `adv-` checks only once they are promoted.
+
+**After gap-closing checks.** An added `adv-` check file changes the check
+hash, so every outcome in `mutation.json` goes stale and `mutate <unit>`
+would run every mutant again. While the implementation files and the
+existing check files are unchanged, a mutant they killed is still killed, so
+less is enough: commit the round's `mutation.json` before the `adv-` files
+are added (that commit is the record of the full run), then run
+`mutate <unit> --only <ids>` with every survivor that record lists, whatever
+its class (the classes of those that survive again are carried over), and
+the `--extra` file for the semantic ones among them. The record is then
+current, so the lock's warnings (missing, stale, unclassified, gap) are true
+of it; its report counts the other mutants as not run, and the full run's
+counts and score are read from the commit. When an implementation file or an
+existing check file changed, every mutant is run again: machine time,
+minutes to an hour per unit, not agent time. How often a full round is run
+at all is in "Running a project".
+
+## Running a project
+
+These rules are the coordinator's, across units and sessions; the tool
+enforces none of them (steps: coordinator brief, "Sessions, the owner and the
+method").
+
+**The project before the method.** A defect or gap in the tool, a brief or
+this protocol, met while working on a project, is written down and the
+project's work continues; it is fixed at once only if it stops a unit from
+being locked or makes a gate or a report say something false, and the rest
+waits for a time the owner chooses for method work. It is written as a line
+`Method gap: <what failed, how, what was done instead>` in the message of the
+commit of the step where it was met (`git log --grep='^Method gap:'` lists
+them). Reason: on the project the method was developed with, the tool was
+fixed each time a use showed a gap, and over one long session grew to more
+than twice the size of the product while no product behaviour was added.
+
+**Evidence in proportion to risk, behaviour first.** Before the evidence for
+locked units is deepened, a thin slice of the project's riskiest behaviour
+(often behaviour over time, or between parties) works end to end as units of
+its own, even with few requirements. The full adversarial round (both
+reviewers; every mechanical mutant, where the target offers mutation) is done
+once per generation of a unit's code (a full generation or regeneration, a
+blind reimplementation); a change to a locked unit gets what its tier requires
+(below) and no more; after gap-closing `adv-` checks are added, only the
+round's survivors are run again ("Mutation testing"). Reason: evidence about
+the units that exist says nothing about behaviour no unit has; on the project
+the method was developed with, leaf units had about five lines of checks per
+line of code and two full mutation rounds while its riskiest behaviour had no
+unit.
+
+**A decision that blocks does not wait in a batch.** A decision or hole that
+needs the owner and stops a unit from being generated or locked is put to the
+owner when it first blocks, on its own, with the options, the evidence for
+each, what each costs and the coordinator's recommendation; every report to
+the owner lists the blocking items first, with how long each has blocked. An
+answer the owner adopts on trial is `decided`; its record's `## Alternatives`
+says for each alternative what observation would reopen the choice in its
+favour, and the commit message says it is on trial. Reason: on the project the
+method was developed with, one decision put to the owner inside long batches
+of other questions kept a unit stale, and the project's check failing, for ten
+days.
+
+**An outside measure of progress.** A project names a measure its own checks
+do not supply (a conformance suite it does not own, interoperation with
+another implementation, a scenario a user can run) as the package script
+`progress`, which runs it and prints its value; until there is one, `progress`
+prints `no outside measure yet`, and getting one is early work. Reason: checks
+written from the project's own spec show that the code agrees with the spec,
+not that the product works with anything outside it.
+
+**A report with a fixed first line.** At the end of each working session the
+coordinator reports first the product behaviour added: requirements newly
+locked in units that implement product behaviour (checks added to locked units
+do not count) and the value of `progress`, or in plain words that none was
+added. Then the units not fresh, since when and why; what waits for the owner,
+blocking items first, since when; and roughly where the agent effort went (the
+product, evidence about existing units, the method and the tool). The report
+is the message of the session's last commit, where the next session reads it.
+Reason: checks can stay green and evidence grow through a session that adds
+nothing a user can run.
+
+**Fresh is the resting state.** No unit is left other than `fresh` between
+sessions unless the session report names it, with the commit that made it so
+and the reason. A node revision that waits for the owner is finished, its
+requirements following a working default recorded as a `needs-owner` decision
+so that the unit is generated and locked; or it is kept out of the node, as
+the proposed `## Resolution` of an open hole of class `decision` or
+`upstream-gap` (which does not block) named in the node's `## Open questions`
+(which no hash covers). Either way `status` shows the unit fresh and `check`
+passes while the question is open. Reason: a half-changed unit costs every
+later session the work of finding out its state, and a failing project check
+reports nothing else.
+
+**What each kind of change costs**, summarised from "Changing a requirement"
+and "Full generation of a unit, step by step". The node edit that starts a
+change is the coordinator's or a spec reviser's; every lock is followed by
+`recheck`.
+
+| Change | Roles spawned | Tool steps |
+|---|---|---|
+| Full generation, or full regeneration | spec author or reviser; implementer and check writer, blind; both adversaries, each round until one finds nothing; porter of adversary checks; adjudication reviewer | `suspect`, `review`, `workspace`, `collect`, `check`, `compare` (when a generation is committed and the target compares), `mutate` (every mutant), `mutate --only` (the survivors, after porting), `lock` |
+| Blind reimplementation | selective check writer; implementer; both adversaries, not narrowed; porter; adjudication reviewer | `plan`, `suspect`, `review`, `workspace`, `collect`, `check --allow-unlocked-changes`, `compare`, `mutate`, `lock` |
+| Selective patch | selective check writer; selective implementer; both adversaries, narrowed to the changed requirements; porter if a check is accepted; adjudication reviewer of the new rulings | `plan`, `suspect`, `review`, `redfirst` (captured), `check --allow-unlocked-changes`, `mutate --changed`, `lock --selective` |
+| Clarification | selective check writer; both adversaries, narrowed; adjudication reviewer of the new rulings | `plan`, `suspect`, `review`, `redfirst` (not captured), `lock --clarification` |
 
 ## Targets
 
@@ -1539,6 +1647,9 @@ What is convention, carried by the briefs and the coordinator, not enforced:
   except for the changed lines of a selective patch, does not refuse;
 - the adversarial loop, and the rule that a unit is locked only after a
   round that finds nothing;
+- the rules of "Running a project": which method gaps are fixed at once, the
+  order of units and the depth of evidence, when the owner is asked, the
+  outside measure, the session report, and that units are left fresh;
 - the blindness between roles beyond what a workspace holds: the tool shows
   what each view contained and who produced each file from which view, not
   what an agent read outside its workspace (the project, the git history, the
