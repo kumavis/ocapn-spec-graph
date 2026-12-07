@@ -1,0 +1,43 @@
+{
+  "source": "ocapn/gen/ordering/traces/OrderingProps.bounce.off.witness.E2EFifoBounce.json (workload bounce, Flush = FALSE, 9 states)",
+  "title": "No flush when a promise resolves to an object, two vats: w overtakes z",
+  "subtitle": [
+    "A sends z and then w on the same reference, P1. They must reach their object, a, in that order. In this run, found by TLC, w arrives first.",
+    "PR 277 as written requires a flush only when a promise is fulfilled with a promise on another peer. Here P1 is fulfilled with an object, so no flush is sent."
+  ],
+  "chain": {
+    "boxes": [["P1", "answer of x", "on B"], ["a", "an object", "on A"]],
+    "note": ["P1 is B's answer to A's message x. bob, on B, answers x with a, an object that lives on A, the vat that is sending on P1."]
+  },
+  "vats": ["A", "B"],
+  "roles": {"A": "sender, hosts a", "B": "hosts P1"},
+  "last": 9,
+  "colours": {"z": "#0b6fb3", "w": "#d9480f", "resolve": "#1b7f5c", "setup": "#9aa4ad", "wire": "#59636e"},
+  "legend": [
+    ["z", 3.2, "z (sent first)"],
+    ["w", 3.2, "w (sent second)"],
+    ["resolve", 1.8, "telling A what P1 is"],
+    ["setup", 1.2, "the message that creates P1"],
+    ["wire", 1.8, "still on the wire at the end"]
+  ],
+  "arrows": [
+    {"from": "A", "to": "B", "sent": 2, "received": 4, "label": "x, to bob", "colour": "setup", "weight": 1.2, "at": 0.62, "dy": -6},
+    {"from": "A", "to": "B", "sent": 3, "received": null, "label": "z, sent on P1", "colour": "z", "weight": 3.2, "at": 0.55, "dy": -9},
+    {"from": "B", "to": "A", "sent": 5, "received": 6, "label": "P1 is a, your own object", "colour": "resolve", "at": 0.42, "dy": -7}
+  ],
+  "bars": [
+    {"vat": "A", "from": 8, "to": 9, "colour": "w", "labels": [[8, "A sends w on P1: it stays on A"], [9, "a receives w", true]]}
+  ],
+  "notes": [
+    {"n": 1, "vat": "A", "step": 3, "lines": ["A sends z on P1. P1 is hosted by B, so z goes to B.", "It is still on the wire when the run ends."]},
+    {"n": 2, "vat": "B", "step": 5, "lines": ["bob answers x with a, an object on A. P1 is resolved.", "No flush: the resolution is an object, not a promise.", "B tells A that P1 is A's own object a."]},
+    {"n": 3, "vat": "A", "step": 7, "lines": ["A learns that P1 is its own object. Nothing here waits for z."]},
+    {"n": 4, "vat": "A", "step": 9, "lines": ["A sends w on the same reference (step 8); it no longer leaves A.", "a receives w. z has not reached B yet; when it does, B will", "send it back to A. A sent z before w; a gets w first."], "bold_last": true}
+  ],
+  "end_note": "z has not reached B",
+  "end_note_x": 640,
+  "footer": [
+    "TLC: \"Invariant E2EFifoBounce is violated.\" Workload bounce of this project's ordering model with flush off, 9 states. PR 277's rules give the same run: its trigger does not cover an object.",
+    "With a flush, A would answer B on the session from A to B, behind z. B would forward z back to A before telling A what P1 is, so z would reach a first."
+  ]
+}

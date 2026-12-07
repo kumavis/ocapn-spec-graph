@@ -9,6 +9,7 @@ of those traces, not tool output: the traces are the evidence.
 
 | Diagram | What it shows | Trace |
 |---|---|---|
+| `object-on-holders-own-vat.svg` | The same failure with two vats: the promise resolves to an object on the sending vat itself, so the later message never leaves that vat and is delivered while the earlier one is still on the wire. | `../../gen/ordering/traces/OrderingProps.bounce.off.witness.E2EFifoBounce.json` (9 states) |
 | `object-on-third-peer.svg` | With no flush when a promise resolves to an object on a third vat, a later message overtakes an earlier one. PR 277's trigger covers only resolution to a promise, so its rules give the same run. | `../../gen/ordering/traces/OrderingProps.handoff.off.witness.E2EFifoHandoff.json` (14 states) |
 
 The two-vat counterexample to PR 277's concurrent-shortening rule is drawn
