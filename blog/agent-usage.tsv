@@ -145,3 +145,5 @@ Adjudication review: ordering generation 3 (workspace)	finished	182961	21	4.7
 Hand construction: PR 277 concurrent shortening on four parties	finished	178852	18	19.4
 Review of the four-party construction (interrupted, incomplete)	stopped	91980	7	1.8
 Review of the four-party construction against the PR text	finished	148605	16	7.6
+Read PR 277 discussion (web fetch, two runs)	finished	145722	9	3.3
+Draft proposal: revised PR 277 text and reasoning	finished	219204	34	7.1

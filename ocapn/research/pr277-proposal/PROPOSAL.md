@@ -729,7 +729,7 @@ sent by the same vat on the same reference.
 
 **1. Objects.** The flush is triggered only when a promise is fulfilled with a *promise* on another peer. Fulfilled
 with an *object* there (a third peer's, or the Holder's own), no flush is sent and order is lost in the simplest
-runs: 9 states with two vats, 14 with three. This agrees with kumavis's comment that any path change needs a flush.
+runs: 9 states with two vats, 14 with three. So the question of 10 July has the answer yes: any path change needs a flush.
 
 **2. Concurrent shortening** (the "Important" paragraph). A vat in the concurrent case answers the second Shortener's
 `op:flush` at once, which tells the second Shortener nothing more will come on the old path; the forwarding rule then
@@ -747,6 +747,6 @@ in an independent one).
 
 **Limits:** bounded model checks of fixed workloads, not proofs. Liveness on a promise cycle is not established
 (flushes keep being exchanged); concurrent shortening with three or more vats is not yet model-checked; break, abort
-and partitions are not modelled. I have replacement text, the models, the traces and two diagrams (four vats; an
-object on a third peer), and am happy to share them.
+and partitions are not modelled. I have replacement text, the models, the traces and diagrams (the four-vat run; the
+object case with two vats and with three), and am happy to share them.
 ```
