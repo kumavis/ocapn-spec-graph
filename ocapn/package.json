@@ -23,7 +23,8 @@
     "spec:graph": "node ../workflow/tools/specgraph-svg.ts --root .",
     "spec:explorer": "node ../workflow/tools/specgraph-explorer.ts --root .",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --test \"gen/*/check/**/*.test.ts\""
+    "test": "node --test \"gen/*/check/**/*.test.ts\"",
+    "progress": "echo 'no outside measure yet'"
   },
   "devDependencies": {
     "@types/node": "~22.20.5",

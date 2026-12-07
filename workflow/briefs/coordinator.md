@@ -112,7 +112,11 @@ This is also the third tier of a change (full regeneration, below).
    unchanged tests killed is still killed, and a gap whose test kills it is
    no longer a survivor. Otherwise run every mutant again (`mutate <unit>`;
    the method, "Mutation testing", "After gap-closing checks"). Commit.
-5. **Repeat 3–4** with fresh reviewers until a round finds nothing.
+5. **Repeat 3–4** with fresh reviewers only if the round found a fault in
+   the code or a defect in the node (a `code-fault` or `contradiction` hole,
+   or a node edit): once the code is regenerated or the node fixed, one more
+   round, until a round finds neither. A round that found only gaps in the
+   checks ends at step 4.
 6. **Adjudication review.** Spawn `adjudication-review.md` with the ids of
    the unit's hole records that carry a ruling or dismissal, and nothing else
    from you. Settle each disagreement it reports with the owner, and record

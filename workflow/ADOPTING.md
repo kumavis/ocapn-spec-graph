@@ -49,8 +49,9 @@ targets it uses (section 3).
   other's output, so a disagreement exposes an ambiguity in the spec.
 - **Adversarial loop**: fresh reviewers attack the unit, one with its own
   checks, one with **mutation testing** where the target supports it (the
-  tool makes small edits to the code and reports those no check notices),
-  until a round finds nothing.
+  tool makes small edits to the code and reports those no check notices).
+  A round that finds a fault in the code or the node is followed by another;
+  one that finds only gaps in the checks is not.
 - **Holes**: every finding, dismissed ones included, is a record
   (`spec/holes/<id>.md`) whose class decides whether it blocks the lock.
 - **Decisions**: every choice between legitimate behaviours is a record that
@@ -390,7 +391,7 @@ shapes a role differently replaces the general brief with its own; its
 | 2. Code and checks, in parallel, blind | `implementer.md`, `check-writer.md`, each in its own workspace: `npm run spec -- workspace <role> <id> --out <dir>` (outside the repository), the brief's `<project-root>` filled with `<dir>` | `npm run spec -- collect <role> <id> --from <dir> --model <model> --brief <brief file>` for each, then `npm run spec -- check <id>` | each collect lists only its side's files; `check: 1 unit(s), 0 failed`; every disagreement ruled from the spec and recorded as a hole; commit |
 | 3. Attack | `adversary-code.md`; `adversary-checks.md`, which runs `npm run spec -- mutate <id>` | | each reviewer reports with evidence |
 | 4. Findings | you; `port-tests.md` for accepted checks | `npm run spec -- mutate <id> --only <the round's survivors>`, the round's `mutation.json` committed first (README, "Mutation testing", "After gap-closing checks") | `verdict: no unclassified survivor and no gap`; commit |
-| 5. Repeat 3–4 with fresh reviewers | | | a round finds nothing |
+| 5. Repeat 3–4 with fresh reviewers, only if the round found a fault in the code or a defect in the node | | | a round finds neither |
 | 6. Adjudication | `adjudication-review.md`, given only the hole ids | | each disagreement settled with the owner |
 | 7. Lock | you | `npm run spec -- lock <id>` | `locked gen/<id>/ (… full lock)` and `blind split: recorded`, with no warning; `status` shows `fresh`; commit |
 

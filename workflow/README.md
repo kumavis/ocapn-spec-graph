@@ -1192,8 +1192,11 @@ as a promised behaviour. A finding counts only with mechanical evidence:
 | Spec leaves behaviour unpinned, and a caller could reasonably depend on it | two readings + an input that tells them apart | the owner pins it or leaves it outside the contract |
 
 A check that asserts behaviour no requirement states is not a finding against
-the code; it is a spec gap. The loop repeats with fresh reviewers until a
-round finds nothing; then the adjudication review, then the lock. This full
+the code; it is a spec gap. A round that finds a fault in the code or a
+defect in the node is followed, once the fault is regenerated or the node
+fixed, by another round with fresh reviewers; a round that finds only gaps in
+the checks is followed by porting the gap-closing checks, with no further
+round. Then the adjudication review, then the lock. This full
 round is run once per generation of a unit's code; a change to a locked unit
 gets the pass its tier names instead ("Running a project").
 
@@ -1310,7 +1313,8 @@ locked units is deepened, a thin slice of the project's riskiest behaviour
 its own, even with few requirements. The full adversarial round (both
 reviewers; every mechanical mutant, where the target offers mutation) is done
 once per generation of a unit's code (a full generation or regeneration, a
-blind reimplementation); a change to a locked unit gets what its tier requires
+blind reimplementation), and repeated only after a round that found a fault
+in the code or a defect in the node; a change to a locked unit gets what its tier requires
 (below) and no more; after gap-closing `adv-` checks are added, only the
 round's survivors are run again ("Mutation testing"). Reason: evidence about
 the units that exist says nothing about behaviour no unit has; on the project
@@ -1323,9 +1327,9 @@ needs the owner and stops a unit from being generated or locked is put to the
 owner when it first blocks, on its own, with the options, the evidence for
 each, what each costs and the coordinator's recommendation; every report to
 the owner lists the blocking items first, with how long each has blocked. An
-answer the owner adopts on trial is `decided`; its record's `## Alternatives`
-says for each alternative what observation would reopen the choice in its
-favour, and the commit message says it is on trial. Reason: on the project the
+answer the owner adopts on trial is `decided`; its record says what
+observation would reopen the choice, and the commit message says it is on
+trial. Reason: on the project the
 method was developed with, one decision put to the owner inside long batches
 of other questions kept a unit stale, and the project's check failing, for ten
 days.
@@ -1368,7 +1372,7 @@ change is the coordinator's or a spec reviser's; every lock is followed by
 
 | Change | Roles spawned | Tool steps |
 |---|---|---|
-| Full generation, or full regeneration | spec author or reviser; implementer and check writer, blind; both adversaries, each round until one finds nothing; porter of adversary checks; adjudication reviewer | `suspect`, `review`, `workspace`, `collect`, `check`, `compare` (when a generation is committed and the target compares), `mutate` (every mutant), `mutate --only` (the survivors, after porting), `lock` |
+| Full generation, or full regeneration | spec author or reviser; implementer and check writer, blind; both adversaries, one round, and another only after a round that found a fault in the code or a defect in the node; porter of adversary checks; adjudication reviewer | `suspect`, `review`, `workspace`, `collect`, `check`, `compare` (when a generation is committed and the target compares), `mutate` (every mutant), `mutate --only` (the survivors, after porting), `lock` |
 | Blind reimplementation | selective check writer; implementer; both adversaries, not narrowed; porter; adjudication reviewer | `plan`, `suspect`, `review`, `workspace`, `collect`, `check --allow-unlocked-changes`, `compare`, `mutate`, `lock` |
 | Selective patch | selective check writer; selective implementer; both adversaries, narrowed to the changed requirements; porter if a check is accepted; adjudication reviewer of the new rulings | `plan`, `suspect`, `review`, `redfirst` (captured), `check --allow-unlocked-changes`, `mutate --changed`, `lock --selective` |
 | Clarification | selective check writer; both adversaries, narrowed; adjudication reviewer of the new rulings | `plan`, `suspect`, `review`, `redfirst` (not captured), `lock --clarification` |
@@ -1646,7 +1650,7 @@ What is convention, carried by the briefs and the coordinator, not enforced:
   the new generation is kept whole; `lock` warns about missing evidence but,
   except for the changed lines of a selective patch, does not refuse;
 - the adversarial loop, and the rule that a unit is locked only after a
-  round that finds nothing;
+  round that finds no fault in the code and no defect in the node;
 - the rules of "Running a project": which method gaps are fixed at once, the
   order of units and the depth of evidence, when the owner is asked, the
   outside measure, the session report, and that units are left fresh;
