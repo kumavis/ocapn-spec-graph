@@ -9,11 +9,14 @@ rule) instead of being forwarded to D.
 
 The rules are cited as in `REPLACEMENT-RUN.md`: **R:…** is a paragraph of
 `../pr277-proposal/REVISED-TEXT.md`; **Spec:Handoffs** is the specification's
-section on third-party handoffs, including its rule that a withdrawal that
-arrives before its deposit waits for the deposit. Sessions are FIFO per pair
+section on third-party handoffs, including its rule for a withdrawal that
+arrives before its deposit: the Exporter leaves the withdrawal's answer
+unresolved until the deposit arrives. Sessions are FIFO per pair
 of vats and direction.
 
-This run is built by hand. It is not a model-checker trace.
+This run is built by hand. It is not a model-checker trace. A second agent
+checked it row by row (`REPLACEMENT-REVIEW-2.md`): no row is wrong; its
+corrections of wording are applied below.
 
 ## What differs from the first run
 
@@ -42,16 +45,16 @@ New local promises: `nA` (A's, on flush 1), `nC` (C's, on flush 3), `nB`
 | 9 | B | receives response 1: fulfils A's new resolver with the end of its chain, P2 on C. P2 is hosted by neither A nor B: a third-party handoff. Sends the deposit of P2 for A on B→C, behind `z`; sends "`nA` := P2, collect it from C" on B→A | S1 is complete. B was not in the concurrent case: flush 2 has not reached it | R:Shortener-3; Spec:Handoffs |
 | 10 | C | receives `y3`; `c2` runs and returns itself | P4 is fulfilled with `c2` | ordinary delivery; nobody listens on P4 |
 | 11 | C | receives flush 3: makes `nC`; its reference to P3 now leads to `nC`; sends response 3 on C→D at once | C is in the concurrent case (flush 2 outstanding); C sends nothing more to P3 on C→D | R:Holder-1, R:Important-a |
-| 12 | A | receives "`nA` := P2, collect it from C": sends the withdrawal on A→C; `nA` resolves to the withdrawal's answer, so `w` is pipelined on it: sent on A→C | `nA` is empty | Spec:Handoffs; R:Holder-3; promise pipelining |
-| 13 | C | receives the withdrawal. The deposit has not arrived: the withdrawal waits | | Spec:Handoffs (a withdrawal waits for its deposit) |
+| 12 | A | receives "`nA` := P2, collect it from C": sends the withdrawal on A→C (A and C already have a session); `nA` resolves to the withdrawal's answer, so `w` is pipelined on it: sent on A→C. Permitted, not required: A may instead hold `w` until row 18 and send it to P2; it then still reaches C after the deposit | `nA` is empty | Spec:Handoffs; R:Holder-3; promise pipelining |
+| 13 | C | receives the withdrawal. The deposit has not arrived: C leaves the withdrawal's answer unresolved | | Spec:Handoffs (a withdrawal waits for its deposit) |
 | 14 | C | receives `w`, addressed to the withdrawal's answer: it waits with the withdrawal | **C has `w` and has not yet received `z`** | promise pipelining on an unresolved answer |
 | 15 | C | receives `z` (to P2). P2 leads to P3, which now leads to `nC`, unresolved: `z` waits at `nC` | `nC` holds `z` | **R:Important-b**, R:Holder-2 ("or one it is forwarding for another peer") |
-| 16 | C | receives the deposit: the withdrawal's answer is P2. `w` is released to P2, which leads to `nC`: `w` waits at `nC` behind `z`. Sends "here is P2" on C→A | `nC` holds `z`, `w` | Spec:Handoffs; R:Holder-2 (messages wait "in the order the Holder handles them") |
+| 16 | C | receives the deposit: the withdrawal's answer is P2. `w` is released to P2, which leads to `nC`: `w` waits at `nC` behind `z`. Sends "here is P2" on C→A (one permitted reading; C may also answer later, with `c2`). No flush is due: P2 is C's own promise | `nC` holds `z`, `w` | Spec:Handoffs; R:Holder-2 (messages wait "in the order the Holder handles them") |
 | 17 | D | receives response 3: fulfils C's new resolver with the end of its chain, P4, which C hosts. Sends "`nC` := P4" on D→C | S3 is complete | R:Shortener-3 (hosted by the Holder: no handoff) |
 | 18 | A | receives "here is P2" | A has a direct reference to P2 on C | Spec:Handoffs |
 | 19 | C | receives "`nC` := P4": `nC` resolves to P4, which is `c2`. `z` is delivered to `c2`, then `w` | **`c2` receives `z`, then `w`** | R:Holder-3 (pipelined "in order") |
 | 20 | B | receives flush 2: makes `nB`; its reference to P2 now leads to `nB`; sends response 2 on B→C at once | B sends nothing more to P2 on B→C | R:Holder-1 |
-| 21 | C | receives response 2: fulfils B's new resolver with the end of its chain. P2 leads to P3, to `nC`, to P4, to `c2`, an object C hosts: C passes `c2`. Sends "`nB` := `c2`" on C→B | S2 is complete | R:Shortener-3 (the end of the chain as defined there), **R:Important-c** |
+| 21 | C | receives response 2: fulfils B's new resolver with the end of its chain. P2 leads to P3, to `nC`, to P4, to `c2`, an object C hosts: C passes `c2`. Sends "`nB` := `c2`" on C→B | S2 is complete | **R:Important-c** ("If the new local promise has been fulfilled since, the end of the chain is found from what that promise was fulfilled with"), R:Shortener-3 |
 | 22 | B | receives "`nB` := `c2`" | B has a direct reference to `c2` | R:Holder-3 |
 
 ## Why the order holds in this run
@@ -62,7 +65,8 @@ arrives, C has already answered flush 3, so it sends nothing more toward P3
 on D: `z` waits at `nC`. `w`, released later, is routed the same way and
 waits behind it. Both are delivered when `nC` resolves.
 
-Under PR 277's text the same arrivals lose the order: at row 15 C forwards
+Under PR 277's text the same arrivals lose the order, provided C answers
+flush 3 at once as that text allows; the loss is then forced, not a race: at row 15 C forwards
 `z` to D, behind response 3; at row 16 `w` goes to C's new local promise;
 D answers response 3 before `z` reaches it; `w` is delivered when "`nC` :=
 P4" arrives, and `z` comes back from D afterwards.
@@ -72,6 +76,7 @@ P4" arrives, and `z` comes back from D afterwards.
 | Row | PR 277's text | Replacement |
 |---|---|---|
 | 15 | C forwards `z` to D, behind response 3 | `z` waits at C's new promise `nC` |
+| 19 | `c2` receives `w` when "`nC` := P4" arrives; `z` returns from D afterwards | `c2` receives `z`, then `w` |
 | 21 | C hands B the reference to P3 on D | C passes the end of its chain, `c2` |
 
 Rows 9, 12 to 14 and 16 (the handoff, and `w` waiting for the deposit) are
