@@ -139,3 +139,5 @@ Record ruling on concurrent shortening (spec reviser)	finished	196207	52	5.4
 Workflow protocol: running a project (six rules, cost table)	finished	250728	69	8.6
 Model author: ordering generation 3 (TLA+, blind, workspace)	finished	261491	43	30.2
 Property writer: ordering generation 3 (TLA+, blind, workspace)	finished	228144	42	11.6
+Adversarial model review: ordering generation 3	finished	248795	70	15.1
+Port adversary checks: ordering generation 3 (workspace)	finished	133678	17	2.1
