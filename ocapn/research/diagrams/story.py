@@ -11,7 +11,7 @@ the receipt. Scenario keys:
   title, subtitle, footer            strings
   chain: {boxes: [[name, what, where], ...], note: string}      optional
   vats: ["A", "B", ...]              lifelines, left to right
-  last: N                            the trace's last state
+  last: N                            the trace's last state; first: its first numbered row (default 2)
   colours: {key: "#rrggbb"}          named colours used below
   legend: [[colour key, weight, label], ...]
   arrows: [{from, to, sent, received (or null), label, colour, weight,
@@ -29,21 +29,22 @@ from html import escape
 sc = json.load(open(sys.argv[1]))
 vats = sc['vats']
 LAST = sc['last']
+FIRST = sc.get('first', 2)                    # the first numbered row (2: a trace whose state 1 is the initial state)
 COL = sc['colours']
 FG, DIM = '#1f2328', '#59636e'
 
 LEFT = 300 if sc.get('bars') else 110          # room for bar labels left of the first lifeline
-GAP = 340 if len(vats) <= 2 else 250
+GAP = 340 if len(vats) <= 2 else 250 if len(vats) == 3 else 225
 X = {v: LEFT + i * GAP for i, v in enumerate(vats)}
 NOTE_X = X[vats[-1]] + 50
 W = NOTE_X + 470
 HEAD = 190 if sc.get('chain') else 120
 Y0, RH = HEAD + 62, 27
-H = Y0 + (LAST - 1) * RH + 118
+H = Y0 + (LAST - FIRST + 1) * RH + 118
 
 
 def y(step):
-    return Y0 + (step - 1) * RH
+    return Y0 + (step - FIRST + 1) * RH
 
 
 out = []
@@ -94,7 +95,7 @@ for key, wt, label in sc['legend']:
     text(lx + 42, ly + 4, label, 12, DIM)
     lx += 58 + 6.3 * len(label)
 
-top = y(1) - 8
+top = y(FIRST - 1) - 8
 for v in vats:
     role = sc.get('roles', {}).get(v)
     bw = 68 if not role else max(68, 16 + 6.6 * len(f'vat {v}: {role}'))
@@ -102,7 +103,7 @@ for v in vats:
     text(X[v], top - 15, f'vat {v}' + (f': {role}' if role else ''), 13, anchor='middle', weight='600')
     add(f'<line x1="{X[v]}" y1="{top - 6}" x2="{X[v]}" y2="{y(LAST) + 30}" stroke="#8c959f" stroke-width="1.4"/>')
 text(24, top - 15, 'step', 11, DIM)
-for s in range(2, LAST + 1):
+for s in range(FIRST, LAST + 1):
     add(f'<line x1="56" y1="{y(s)}" x2="{NOTE_X - 26}" y2="{y(s)}" stroke="#eaeef2" stroke-width="1"/>')
     text(44, y(s) + 4, str(s), 11, DIM, anchor='end')
 
@@ -142,12 +143,16 @@ for lxp, lyp, label, col, wt in labels:
 if sc.get('end_note'):
     text(sc.get('end_note_x', X[vats[-1]]), y(LAST) + 54, sc['end_note'], 12, DIM, anchor='middle')
 
+bottom = 0
 for n in sc['notes']:
-    for cx_, cy_ in [(X[n['vat']] + 13, y(n['step']) - 11), (NOTE_X, y(n['step']) - 2)]:
+    # A note sits at its step's row, or below the note before it when that one is longer than the gap.
+    ny = max(y(n['step']), bottom + 2)
+    bottom = ny + 2 + len(n['lines']) * 16
+    for cx_, cy_ in [(X[n['vat']] + 13, y(n['step']) - 11), (NOTE_X, ny - 2)]:
         add(f'<circle cx="{cx_}" cy="{cy_}" r="9.5" fill="{FG}"/>')
         text(cx_, cy_ + 4, str(n['n']), 11.5, '#ffffff', anchor='middle', weight='700')
     for i, line in enumerate(n['lines']):
-        text(NOTE_X + 18, y(n['step']) + 2 + i * 16, line, 12.5, FG,
+        text(NOTE_X + 18, ny + 2 + i * 16, line, 12.5, FG,
              weight='600' if n.get('bold_last') and i == len(n['lines']) - 1 else 'normal')
 
 for i, line in enumerate(sc['footer'] if isinstance(sc['footer'], list) else [sc['footer']]):

@@ -1,0 +1,430 @@
+{
+  "source": "ocapn/research/pr277-four-party/REVIEW.md, section 5 (a hand construction from PR 277's text, 22 rows; not a model-checker trace)",
+  "title": "PR 277, concurrent shortening on four vats: w overtakes z",
+  "subtitle": [
+    "A sends z and then w on the same reference, P1. They must reach their object, c2, in that order. In this run, built by hand from PR 277's text, w arrives first.",
+    "A only sends. The concurrent case is at C: it is waiting for B's answer to its own flush when D's flush arrives."
+  ],
+  "chain": {
+    "boxes": [
+      [
+        "P1",
+        "answer of x",
+        "on B"
+      ],
+      [
+        "P2",
+        "answer of y1",
+        "on C"
+      ],
+      [
+        "P3",
+        "answer of y2",
+        "on D"
+      ],
+      [
+        "P4",
+        "answer of y3",
+        "on C"
+      ],
+      [
+        "c2",
+        "an object",
+        "on C"
+      ]
+    ],
+    "note": [
+      "Each promise resolves to the next one, on another vat, so its host sends a flush to the vat holding it: B flushes A (P1), C flushes B (P2), D flushes C (P3)."
+    ]
+  },
+  "vats": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "roles": {
+    "A": "sender",
+    "B": "hosts P1",
+    "C": "hosts P2, P4, c2",
+    "D": "hosts P3"
+  },
+  "first": 1,
+  "last": 22,
+  "colours": {
+    "z": "#0b6fb3",
+    "w": "#d9480f",
+    "f1": "#1b7f5c",
+    "f2": "#7b4fa8",
+    "f3": "#9a6700",
+    "setup": "#9aa4ad",
+    "wire": "#59636e"
+  },
+  "legend": [
+    [
+      "z",
+      3.2,
+      "z (sent first)"
+    ],
+    [
+      "w",
+      3.2,
+      "w (sent second)"
+    ],
+    [
+      "f1",
+      1.8,
+      "flush P1 and its handoff"
+    ],
+    [
+      "f2",
+      1.8,
+      "flush P2"
+    ],
+    [
+      "f3",
+      1.8,
+      "flush P3"
+    ],
+    [
+      "setup",
+      1.2,
+      "messages that build the chain"
+    ]
+  ],
+  "arrows": [
+    {
+      "from": "A",
+      "to": "B",
+      "sent": 1,
+      "received": 2,
+      "label": "x",
+      "colour": "setup",
+      "weight": 1.2,
+      "at": 0.5,
+      "dy": -5
+    },
+    {
+      "from": "B",
+      "to": "C",
+      "sent": 2,
+      "received": 3,
+      "label": "y1",
+      "colour": "setup",
+      "weight": 1.2,
+      "at": 0.5,
+      "dy": -5
+    },
+    {
+      "from": "C",
+      "to": "D",
+      "sent": 3,
+      "received": 7,
+      "label": "y2",
+      "colour": "setup",
+      "weight": 1.2,
+      "at": 0.3,
+      "dy": -5
+    },
+    {
+      "from": "D",
+      "to": "C",
+      "sent": 7,
+      "received": 11,
+      "label": "y3",
+      "colour": "setup",
+      "weight": 1.2,
+      "at": 0.3,
+      "dy": -6
+    },
+    {
+      "from": "B",
+      "to": "A",
+      "sent": 2,
+      "received": 5,
+      "label": "flush P1",
+      "colour": "f1",
+      "at": 0.45,
+      "dy": -6
+    },
+    {
+      "from": "A",
+      "to": "B",
+      "sent": 5,
+      "received": 10,
+      "label": "P1 flushed",
+      "colour": "f1",
+      "at": 0.5,
+      "dy": -6
+    },
+    {
+      "from": "B",
+      "to": "C",
+      "sent": 10,
+      "received": 17,
+      "label": "deposit: P2, for A",
+      "colour": "f1",
+      "at": 0.72,
+      "dy": 17
+    },
+    {
+      "from": "B",
+      "to": "A",
+      "sent": 10,
+      "received": 16,
+      "label": "P1 is now P2",
+      "colour": "f1",
+      "at": 0.5,
+      "dy": 16
+    },
+    {
+      "from": "A",
+      "to": "C",
+      "sent": 16,
+      "received": 17,
+      "label": "withdraw P2",
+      "colour": "f1",
+      "at": 0.25,
+      "dy": -6
+    },
+    {
+      "from": "C",
+      "to": "A",
+      "sent": 17,
+      "received": 19,
+      "label": "here is P2",
+      "colour": "f1",
+      "at": 0.45,
+      "dy": -7
+    },
+    {
+      "from": "C",
+      "to": "B",
+      "sent": 3,
+      "received": 9,
+      "label": "flush P2",
+      "colour": "f2",
+      "at": 0.45,
+      "dy": -6
+    },
+    {
+      "from": "B",
+      "to": "C",
+      "sent": 9,
+      "received": 14,
+      "label": "P2 flushed",
+      "colour": "f2",
+      "at": 0.42,
+      "dy": 17
+    },
+    {
+      "from": "D",
+      "to": "C",
+      "sent": 7,
+      "received": 12,
+      "label": "flush P3",
+      "colour": "f3",
+      "at": 0.6,
+      "dy": 16
+    },
+    {
+      "from": "C",
+      "to": "D",
+      "sent": 12,
+      "received": 15,
+      "label": "P3 flushed",
+      "colour": "f3",
+      "at": 0.5,
+      "dy": -6
+    },
+    {
+      "from": "D",
+      "to": "C",
+      "sent": 15,
+      "received": 18,
+      "label": "P3 is now P4",
+      "colour": "f3",
+      "at": 0.3,
+      "dy": -6
+    },
+    {
+      "from": "A",
+      "to": "B",
+      "sent": 4,
+      "received": 8,
+      "label": "z, sent on P1",
+      "colour": "z",
+      "weight": 3.2,
+      "at": 0.5,
+      "dy": -8
+    },
+    {
+      "from": "B",
+      "to": "C",
+      "sent": 8,
+      "received": 13,
+      "label": "z, forwarded to P2",
+      "colour": "z",
+      "weight": 3.2,
+      "at": 0.55,
+      "dy": -8
+    },
+    {
+      "from": "C",
+      "to": "D",
+      "sent": 13,
+      "received": 21,
+      "label": "z, forwarded to P3",
+      "colour": "z",
+      "weight": 3.2,
+      "at": 0.55,
+      "dy": -8
+    },
+    {
+      "from": "D",
+      "to": "C",
+      "sent": 21,
+      "received": 22,
+      "label": "z, to P4",
+      "colour": "z",
+      "weight": 3.2,
+      "at": 0.5,
+      "dy": -8
+    },
+    {
+      "from": "A",
+      "to": "C",
+      "sent": 19,
+      "received": 20,
+      "label": "w, sent on P2",
+      "colour": "w",
+      "weight": 3.2,
+      "at": 0.4,
+      "dy": -8
+    }
+  ],
+  "bars": [
+    {
+      "vat": "A",
+      "from": 6,
+      "to": 19,
+      "colour": "w",
+      "labels": [
+        [
+          6,
+          "A sends w on P1: queued at A"
+        ],
+        [
+          12,
+          "w waits at A"
+        ],
+        [
+          19,
+          "P1 is now P2: w can go",
+          true
+        ]
+      ]
+    }
+  ],
+  "dots": [
+    {
+      "vat": "C",
+      "step": 20,
+      "colour": "w",
+      "label": "c2 receives w",
+      "bold": true,
+      "side": "right"
+    },
+    {
+      "vat": "C",
+      "step": 22,
+      "colour": "z",
+      "label": "c2 receives z",
+      "bold": true,
+      "side": "left"
+    }
+  ],
+  "notes": [
+    {
+      "n": 1,
+      "vat": "A",
+      "step": 4,
+      "lines": [
+        "A sends z on P1. P1 is hosted by B, so z goes to B."
+      ]
+    },
+    {
+      "n": 2,
+      "vat": "A",
+      "step": 5,
+      "lines": [
+        "A answers \"flush P1\" and switches to a new promise.",
+        "Its later sends on P1 wait there: w is queued (step 6)."
+      ]
+    },
+    {
+      "n": 3,
+      "vat": "B",
+      "step": 8,
+      "lines": [
+        "B forwards z along the chain: P1 resolved to P2, on C."
+      ]
+    },
+    {
+      "n": 4,
+      "vat": "C",
+      "step": 12,
+      "lines": [
+        "The concurrent case. C is still waiting for B's answer to",
+        "\"flush P2\" when it handles D's \"flush P3\".",
+        "PR 277: answer at once. C sends \"P3 flushed\" to D."
+      ],
+      "bold_last": true
+    },
+    {
+      "n": 5,
+      "vat": "C",
+      "step": 13,
+      "lines": [
+        "z reaches C, addressed to P2, which resolved to P3 on D.",
+        "PR 277: keep forwarding to D. On the wire from C to D,",
+        "z is now behind the answer C sent at step 12."
+      ],
+      "bold_last": true
+    },
+    {
+      "n": 6,
+      "vat": "D",
+      "step": 15,
+      "lines": [
+        "D has C's answer, so everything C sent before it has",
+        "arrived. D hands over the shorter reference: P3 is now P4,",
+        "which lives on C. But z was sent after the answer."
+      ]
+    },
+    {
+      "n": 7,
+      "vat": "A",
+      "step": 19,
+      "lines": [
+        "A's handoff is complete: P1 is now P2, on C.",
+        "A sends w straight to C."
+      ]
+    },
+    {
+      "n": 8,
+      "vat": "C",
+      "step": 20,
+      "lines": [
+        "w follows P2, P3, P4 without leaving C and reaches c2.",
+        "z is still on its way to D and back (steps 21, 22).",
+        "A sent z before w; c2 gets w first."
+      ],
+      "bold_last": true
+    }
+  ],
+  "footer": [
+    "Built by hand from PR 277's text and checked row by row by a second agent (ocapn/research/pr277-four-party/). It is not a model-checker trace. The run is permitted, not forced: at the end w and z arrive at C on different sessions.",
+    "It depends on reading the PR literally at step 12: a vat answers an op:flush at once, also while its own flush is outstanding. C's handoff of P3 to B (step 14; never received) is left out of the drawing."
+  ]
+}
