@@ -176,10 +176,19 @@ if sc.get('callout'):
     text(NOTE_X + 38, cy0 + 21, c['title'], 12.5, col, weight='700')
     for i, line in enumerate(c['lines']):
         text(NOTE_X + 4, cy0 + 40 + i * 16, line, 12.5, FG)
-    H = max(H, cy0 + ch + 62)                 # the footer goes below the callout
-
-for i, line in enumerate(sc['footer'] if isinstance(sc['footer'], list) else [sc['footer']]):
-    text(24, H - 34 + i * 16, line, 11.5, DIM)
+    # With a callout the footer stays in the bottom left, wrapped so that it ends before the
+    # callout's left edge, whatever font the viewer uses (6.6 px a character is generous).
+    import textwrap
+    foot = sc['footer'] if isinstance(sc['footer'], list) else [sc['footer']]
+    width = int((NOTE_X - 34 - 24) / 6.6)
+    lines = [w for line in foot for w in textwrap.wrap(line, width)]
+    fy = y(LAST) + (84 if sc.get('end_note') else 66)
+    for i, line in enumerate(lines):
+        text(24, fy + i * 16, line, 11.5, DIM)
+    H = max(H, cy0 + ch + 24, fy + len(lines) * 16 + 12)
+else:
+    for i, line in enumerate(sc['footer'] if isinstance(sc['footer'], list) else [sc['footer']]):
+        text(24, H - 34 + i * 16, line, 11.5, DIM)
 add('</svg>')
 # The height is known only now: set it in the header and the background.
 out[0] = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '

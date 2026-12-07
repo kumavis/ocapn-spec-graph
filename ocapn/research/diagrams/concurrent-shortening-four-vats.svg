@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1495" height="1021" viewBox="0 0 1495 1021" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1495" height="983" viewBox="0 0 1495 983" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
 <style>.halo{paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round}</style>
-<rect width="1495" height="1021" fill="#ffffff"/>
+<rect width="1495" height="983" fill="#ffffff"/>
 <defs>
 <marker id="h-z" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#0b6fb3"/></marker>
 <marker id="h-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L10,5 L0,9.2 z" fill="#d9480f"/></marker>
@@ -246,6 +246,7 @@
 <text x="1029.0" y="921.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">z waits at C, in C&#x27;s new promise, from step 13 until &quot;P3 is now P4&quot;</text>
 <text x="1029.0" y="937.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">arrives (step 18). c2 then receives z, two steps before w reaches C.</text>
 <text x="1029.0" y="953.0" font-size="12.5" fill="#1f2328" text-anchor="start" font-weight="normal">Steps 21 and 22 do not happen. No vat waits for another vat&#x27;s flush.</text>
-<text x="24.0" y="987.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">At the end w and z arrive at C on different sessions.</text>
-<text x="24.0" y="1003.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">It depends on reading the PR literally at step 12: a vat answers an op:flush at once, also while its own flush is outstanding. C&#x27;s handoff of P3 to B (step 14; never received) is left out of the drawing.</text>
+<text x="24.0" y="912.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">At the end w and z arrive at C on different sessions.</text>
+<text x="24.0" y="928.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">It depends on reading the PR literally at step 12: a vat answers an op:flush at once, also while its own flush is outstanding. C&#x27;s handoff of P3</text>
+<text x="24.0" y="944.0" font-size="11.5" fill="#59636e" text-anchor="start" font-weight="normal">to B (step 14; never received) is left out of the drawing.</text>
 </svg>
