@@ -51,3 +51,17 @@ request's rule (the report's section 5.2) as a space-time diagram: one
 lifeline per vat, one arrow per wire message, `z` and `w` highlighted.
 `node diagram.ts traces/<trace>.txt "<title>" > traces/<trace>.svg` draws any
 trace of `traces/` the same way, with the renderer of the tla target.
+
+`traces/wide_pp3_e2e.story.svg` (`python3 story.py`) is the same run drawn
+for a reader: the chain of four promises named P1 to P4, the three flushes in
+a colour each, the messages that only build the chain in grey, `z` and `w`
+heavy, and seven numbered notes at the steps that matter. Its events are
+copied by hand from the trace; the step numbers are the trace's states.
+
+The run is the shortest for this workload: with one TLC worker (a strictly
+breadth-first search) and the leanest switches that still violate the
+guarantee (`Policy="forward"`, `DeferRemote=FALSE`), the counterexample is
+again 31 states (2,111,531 distinct states, 2026-12-07). A chain of two
+promises does not violate the guarantee once the flush trigger covers
+objects (`pp2`, report section 4), so three chained shortenings are the
+fewest among the workloads tried; no search over other workloads was made.
