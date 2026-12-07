@@ -4,7 +4,7 @@ kind: hole
 about: [ORD-SCN-26]
 found-by: adversary-code
 class: check-gap
-status: open
+status: resolved
 evidence: [spec/holes/evidence/ordering/adv-2026-12-07/witnesses/extra.tla.part, spec/holes/evidence/ordering/adv-2026-12-07/witnesses/OrderingProps.pingpong.on.scn26.cfg, spec/holes/evidence/ordering/adv-2026-12-07/witnesses/OrderingProps.pingpong.on.scn26.cfg.out]
 ---
 # The witness of ORD-SCN-26 is met by a state that is ORD-SCN-23, not a Holder's message waiting at its Shortener's new promise
@@ -27,6 +27,8 @@ and the trace is V11 steps 1 to 6.
 
 ## Resolution
 
-Port `NoHolderMsgAtShortenersFp` into `gen/ordering/check/` as an `adv-`
-witness cfg. At the node's next revision, restate ORD-SCN-26 with that
-condition.
+Resolved (2026-12-07): `NoHolderMsgAtShortenersFp` is ported without a change to its definition
+into the property module `gen/ordering/check/OrderingAdv.tla` and run by
+`OrderingAdv.adv-flush.pingpong.on.witness.cfg`, where TLC finds the state (10 states). It is an `adv-` check, written by an agent that saw the model: the
+node's next revision is to restate ORD-SCN-26 with that condition, so that the next generation of the
+checks derives it from the node.

@@ -4,7 +4,7 @@ kind: hole
 about: [ORD-E2E-1, ORD-SCN-4]
 found-by: adversary-code
 class: check-gap
-status: open
+status: resolved
 evidence: [spec/holes/evidence/ordering/adv-2026-12-07/witnesses/extra2.tla.part, spec/holes/evidence/ordering/adv-2026-12-07/witnesses/OrderingProps.pingpong.on.e2ewit.cfg, spec/holes/evidence/ordering/adv-2026-12-07/witnesses/OrderingProps.bounce.on.e2ewit.cfg]
 ---
 # With Flush = TRUE no check shows that the state ORD-E2E-1 is about is reachable
@@ -25,6 +25,8 @@ has been delivered. TLC finds the state with `Flush = TRUE` in `bounce`,
 
 ## Resolution
 
-Port `NoShortenedDelivery` into `gen/ordering/check/` as an `adv-`
-witness cfg for the seven workloads. At the node's next revision, add a
-scenario requirement for it with `Flush = TRUE`.
+Resolved (2026-12-07): `NoShortenedDelivery` is ported without a change to its definition
+into the property module `gen/ordering/check/OrderingAdv.tla` and run by
+the cfgs `OrderingAdv.adv-flush.<workload>.on.witness.cfg` of `bounce`, `bounce3`, `handoff`, `chain`, `bouncep`, `pingpong` and `bounceq`, where TLC finds the state in each. It is an `adv-` check, written by an agent that saw the model: the
+node's next revision is to add a scenario requirement for it with `Flush = TRUE`, so that the next generation of the
+checks derives it from the node.

@@ -4,7 +4,7 @@ kind: hole
 about: [ORD-FLG-3]
 found-by: adversary-code
 class: check-gap
-status: open
+status: resolved
 evidence: [spec/holes/evidence/ordering/adv-2026-12-07/variants/Ordering.prlate.tla, spec/holes/evidence/ordering/adv-2026-12-07/variants/mklate.py, spec/holes/evidence/ordering/adv-2026-12-07/traces/prlate_pingpong_E2EFifo_FLG3misses.txt, spec/holes/evidence/ordering/adv-2026-12-07/witnesses/extra3.tla.part]
 ---
 # The check of ORD-FLG-3 accepts a Holder that sends on the old path after its confirmation has been received
@@ -35,6 +35,8 @@ unit's model in `pingpong`, `bounce`, `handoff`, `bounceq`, `chain` and
 
 ## Resolution
 
-Port `HolderNeverResendsOldPath` into `gen/ordering/check/` as an `adv-`
-cfg. At the node's next revision, restate ORD-FLG-3 as that action property,
-so that its text says what its title and the decision say.
+Resolved (2026-12-07): `HolderNeverResendsOldPath` is ported without a change to its definition
+into the property module `gen/ordering/check/OrderingAdv.tla` and run by
+the twelve cfgs `OrderingAdv.adv-flush.<workload>.on.cfg`, where it holds in every workload with `Flush = TRUE` (`pingpong3`: 412,431 distinct states; `handoffp`: 169,396). It is an `adv-` check, written by an agent that saw the model: the
+node's next revision is to restate ORD-FLG-3 as that action property, so that the next generation of the
+checks derives it from the node.
