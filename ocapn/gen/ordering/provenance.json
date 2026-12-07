@@ -1,0 +1,533 @@
+{
+  "files": {
+    "Ordering.tla": {
+      "sha256": "a31a3cc53bc34eaf49b2d4a2edd86934aaae07fb77ff77b639044f7fd001ec14",
+      "role": "implementer",
+      "model": null,
+      "brief": "dfb1f388618ebfbf333d2aa0340057ea3c57e12cffac09643b310cd0add5ea3a",
+      "view": "31faa30c98f173668941cb4e03865a99e3c5cc0d2aaa74e4da7fd27b025adba8",
+      "at": "2026-12-07T15:29:54.988Z"
+    },
+    "check/OrderingProps.bounce.off.cfg": {
+      "sha256": "65b1061e48832e4c5af3a2c0472e090ae221160b2c68514eb235f5d0a08eb556",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bounce.off.witness.cfg": {
+      "sha256": "07b57ca7902ff7dc990f5a6b8f7c7c16268988a07e46161f3d2812eba169dbf2",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bounce.on.cfg": {
+      "sha256": "d6e0a868700bf3cf4f03456f79570df3ccbe6a8addd6f4d0ae675fc7b785316b",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bounce.on.witness.cfg": {
+      "sha256": "5bf865949a160e7a09c9482070b025a596958db46ccf5812bc7e13735f95c971",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bounce3.off.cfg": {
+      "sha256": "a565644384a67fa44c5b9f5dfeea7cb84e4601189d782794268afaf9516fcfde",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bounce3.off.witness.cfg": {
+      "sha256": "a15749caf3bcfda6dfa415f492b9d671aab878bd103b9340cd046303db57d182",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bounce3.on.cfg": {
+      "sha256": "a1537d63b20b0a08b07fb77dd29920533bfa0223f1e7696a53872eec71187c78",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bounce3.on.witness.cfg": {
+      "sha256": "4432fa2b1277c0c1749610f0daa8481e05829fd34967444a9fa5a306b475e69e",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bouncep.off.cfg": {
+      "sha256": "c3129fe1f8878b40e2abfad5137db56dc68e0c7ca990eee05233440195eb1b74",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bouncep.off.witness.cfg": {
+      "sha256": "6f2b2581917e657fe4202a87b798584d70c8212cd0741edc647aae709a19cf12",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bouncep.on.cfg": {
+      "sha256": "aacb97c13223cf05bf8a2a07d328122e5cf98081c49fddc670af61e041b7d0db",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bouncep.on.witness.cfg": {
+      "sha256": "e15baa3269fb69d4d1f50d7181024a2a80c00ff7638188fe7b4c1f43bb2d88b3",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bounceq.off.cfg": {
+      "sha256": "b68f9fbeda8d4fa585cd4ce8b1c18a806d0ac6e02757af0053477ccd52766e44",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bounceq.off.witness.cfg": {
+      "sha256": "036f514ae03ac2908416406c5e4b859cc46b722efa5f321bb1a259ed5e30e42d",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bounceq.on.cfg": {
+      "sha256": "648dbea68f0af5c54192b67b28bf6ac215ba2204c9b77de033f91b0085b6c596",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.bounceq.on.witness.cfg": {
+      "sha256": "c3e56afa4d26a43f30ec30db9c8da9f308b86d38da08c475708f3a9bdf14976f",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.chain.off.cfg": {
+      "sha256": "6e703ca2fee6c4785ef837dd20e3e114ce07a9b5529c8c7c90aa98f086fa260a",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.chain.off.witness.cfg": {
+      "sha256": "df6dbe8fd2a99344c0e4e9d6d639622389012f213f0a3154d122cfb4acf36a4b",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.chain.on.cfg": {
+      "sha256": "fb3095e7f098637659ec15a8e77dc8ba05e30b87c2fddf067b84516b2cbe7a42",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.chain.on.witness.cfg": {
+      "sha256": "4b66b72ac877d4f228e31fbf667659877fa7847b35163d3aa59ea2720f91dff9",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.handoff.off.cfg": {
+      "sha256": "b97d0d722d9d59695fd25d65b82d92e0b1eafa3f869e316aaeac8f7f548d7966",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.handoff.off.witness.cfg": {
+      "sha256": "962eba9dded4515d4965049aa1bbaf81d5966742522c4aa07006f31612c3eb29",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.handoff.on.cfg": {
+      "sha256": "e8fc41b3d78d1bc17923eee4183a5f2fd3257f2b6dbc5054126e028ca7611984",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.handoff.on.witness.cfg": {
+      "sha256": "4320ed7600536fddc1b8f79273b79d06592ce7bb0181dfab6963819d65b1f8d9",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.handoffp.off.cfg": {
+      "sha256": "ebf1c088d21fb57a15cf7c3dd9b28b206495f89cb056905895564c44f13aafef",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.handoffp.off.witness.cfg": {
+      "sha256": "6133f3f4fbb582f4c72250aff1c81ab62c587dbedb1b46196fe9287e13a68624",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.handoffp.on.cfg": {
+      "sha256": "3c8db81f40eb7241d4db44d7aff869ce1f93ca8e14a2943405e3b6dfc14be034",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.handoffp.on.witness.cfg": {
+      "sha256": "53b727cec3387ef4dc6e907f903fa1b73ac67e683c8fa5cf9972d6852376b6f7",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.local.off.cfg": {
+      "sha256": "190b81cd2c429f46ebf82cf3639907b22a1e665518ac11dfa976e5e1f25b7253",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.local.off.witness.cfg": {
+      "sha256": "69718c929fb3c834256fa1fc3abe9ffdeab4f723caee843e266dacec868132f3",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.local.on.cfg": {
+      "sha256": "b3fca788040dc4c97b77d311dda06246bc3358e3c2e4e09c5af83f97f65281ce",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.localchain.off.cfg": {
+      "sha256": "cf3523bf0238e2ec1eb1122340625795a3f2782c12c7666f949b489233caecdc",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.localchain.off.witness.cfg": {
+      "sha256": "b7d02f1c4edfb164e1bd15cc5f46e6febaeb10161c36077d98ed66187569e6b9",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.localchain.on.cfg": {
+      "sha256": "995bedf6fc87309505e2d4dc717caf6909f58401257d08c911aa6cfcf6bcc3d6",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.pingpong.off.cfg": {
+      "sha256": "82e28ddac50134badd3170ed6e33339c57fdd27f84f325eeb8e1e2ba02d2e801",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.pingpong.off.witness.cfg": {
+      "sha256": "85820e8a4ec1631fa0e703ad33ebe95a423336d435ac03c2c8a580639404759e",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.pingpong.on.cfg": {
+      "sha256": "d303437f645e5a54bb9a4442624bd63d65245559019e9469e280f3612e46429b",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.pingpong.on.witness.cfg": {
+      "sha256": "f1896946a7e977e33ed96d73546d4fe80f9ab29372c12b1260e9147fccc40e80",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.pingpong3.off.cfg": {
+      "sha256": "0057d9c80df03e9168470a07f007e64fe659151400fc5e1e6c9a65a5d8d4cada",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.pingpong3.off.witness.cfg": {
+      "sha256": "570651fe1e23fa7bc158eefe989fcff60fc8b6f950763b1a7a3ba0d66d715028",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.pingpong3.on.cfg": {
+      "sha256": "3d943464c5e29646fd5b73a8083690d901119ce4cf1f1a94a0825c9eec62b5b6",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.pingpong3.on.witness.cfg": {
+      "sha256": "d72331bb19732f69b37c38904e5f00a933e829f22cf7717189a67845d8409aeb",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.tla": {
+      "sha256": "3f3f2b151c99a91f7027ceb7c0cb1d7e3198cb352e913e8c1a010b84223910a1",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.twolisten.off.cfg": {
+      "sha256": "880b007e80fbf5f7991724bbb5381f81a3e078ebba8af5c599f604c13e8a4fab",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.twolisten.off.witness.cfg": {
+      "sha256": "ec6c07eeb1515753b5046f3ca057f8b68754514657e7e23852b6f8d87d170afd",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    },
+    "check/OrderingProps.twolisten.on.cfg": {
+      "sha256": "2202b415669ea752a3deb80ce3a3f1f9f88c3d23cf02aec97a55c6f614d5103b",
+      "role": "check-writer",
+      "model": null,
+      "brief": "a318891d43a35d65e23f604a721b99e680676273eea662c724713f69c02cfc10",
+      "view": "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8",
+      "at": "2026-12-07T15:29:55.617Z"
+    }
+  },
+  "views": {
+    "31faa30c98f173668941cb4e03865a99e3c5cc0d2aaa74e4da7fd27b025adba8": {
+      "role": "implementer",
+      "unit": "ordering",
+      "created": "2026-12-07T14:58:19.964Z",
+      "files": {
+        "context/README.md": "8f49369698d43ea3ceaa3df9d0f55388af18fb02e966c23322764a4f46fc9320",
+        "context/decisions/e2e-reference-fifo.md": "8d234800c8176c8d4b938318cacb3a1cad82fd5f25135136f2d78e1ac71f4245",
+        "context/decisions/op-flush-pr277.md": "17e96a8784786fdb03dcc47b2a1a62cd5b2cdaee54cddadc74947f04bd444819",
+        "context/decisions/ordering-answers-as-gifts.md": "6558622a808452ed05e4c93e8aef7f70dbbe22171c8934cf62bc8927c6de3443",
+        "context/decisions/ordering-atomic-steps.md": "4ae21a063679bd7332096a3a00c9fa712488bea755afeb8073d43c5b4d8dcd80",
+        "context/decisions/ordering-check-message-order.md": "b09fda3af49436ccdcff2db9501316b935d7b14c4c23d3b84654c7d5fc058e18",
+        "context/decisions/ordering-defer-listens.md": "8b47be0de9516848e53ad5b15b1f8ea310049f77c4adcf6a7fcbb8464060e420",
+        "context/decisions/ordering-flush-concurrent-shortening.md": "0054c1d6f45b64f062e725225fe0f67a83b2ad4f4349df56fd577865d94a009b",
+        "context/decisions/ordering-flush-gating.md": "e8dae2ed7f0a68641aa0f5f83a9797949437de73e32217e5db119562034001a2",
+        "context/decisions/ordering-flush-mechanics.md": "918ce9bb3c7da22c0c17c9ad897a088f9f17274c98d89f180fb7d8d8a092fcaf",
+        "context/decisions/ordering-flush-trigger.md": "06e8980bcd7f0ad6c1b59293d9e09dd2f64b5e9fc9a65de24d3a588fab8efdea",
+        "context/decisions/ordering-forward-answer-requests.md": "56ed872119a1540df754b77937699417495a235823f3b4d617ea98cc028ee903",
+        "context/decisions/ordering-handoff-abstraction.md": "d2ff39d6b26b56963b8567c524c10dd3490a0e0b977e00f0bfc8fb86e0521b8e",
+        "context/decisions/ordering-history-outside-view.md": "e60a99dd73a64e8e2b47a4eca40df967e388996412f6cd3e4e2d1eba73eaebc6",
+        "context/decisions/ordering-omitted-mechanisms.md": "7535824fea54b68bc8c9126167439462830ffdb65b566ede3a20e345f578d1db",
+        "context/decisions/ordering-pinned-draft-no-flush.md": "6b06233a7d16a1a0af5aea04e47c65e894e76b0f1f1ae468b899add42ab6be0b",
+        "context/decisions/ordering-positions.md": "abdb638ec66acd673211f5639d338444ddd4125ce4c37bc5ba7e10609fdb3be8",
+        "context/decisions/ordering-sessions-fifo.md": "cdd49e0fd9052aeed45db66550b14ef01d5e9d8d82cbc80555c77ae02f74428d",
+        "context/decisions/ordering-silence-is-nondeterminism.md": "dcf364060f0e3848836543c67dacb3316c19a4a656c333d75a1f1c2651c9d618",
+        "context/decisions/ordering-termination-check.md": "2a96794c7abca1ad28a66aa770a1fd32c62b54baa28b316524d9537f7d8453ea",
+        "context/decisions/ordering-workloads.md": "04038146086cd57744e876cafd3652ec6b1ee38e364df87d7fcaaeb92a704500",
+        "context/decisions/tla-model-relevant-parts.md": "2af12eafc4e47a24af9aebfd9769e6bd543840a085edf25869b18871180914bd",
+        "context/method/README.md": "0e26996e97faa6352e260ffabce08c0e2b6776776025b986b99f8a020e05f848",
+        "context/target/README.md": "e7900d1c33f7f86e009f7200c04748226ac7cef587d656247867ede2537e024f",
+        "context/target/briefs/model-author.md": "02b24c5fc8c29a822f9137c7364d21dddfd0c14978b98d057970489bfe149c8e",
+        "context/upstream/captp-d05-bootstrap.md": "df18f1c0ac6ef9faf05f2bae70291b28d8e35ffd63fd36df04802ace4f1b6dad",
+        "context/upstream/captp-d05-deposit-gift.md": "2ca549b70872a664d4227a365beea5b80627664426cf2eeacb8d56dce942017a",
+        "context/upstream/captp-d05-descriptors.md": "890e153708bad3a030bad06651a9b0ef69345df5adafaa8cd14d50593a511af3",
+        "context/upstream/captp-d05-ending-session.md": "ccdb1e902bebb93a10eb3e4ea8b659e8c5631e667d207f7a27f8b5d80d1010de",
+        "context/upstream/captp-d05-establishing-connection.md": "9fdbec6f97fd03b7dcaa3af72a44c358823ea69ce5ceab0fc71e68c0147ab15a",
+        "context/upstream/captp-d05-handoff-exporter.md": "fffce3aff6fc76cdef721add34e8db3a79168affc26b6db294c3cd3570c275fb",
+        "context/upstream/captp-d05-handoff-gifter.md": "dece3d5327adcde0d868e54ac5bbbf1cb1245ef27d3d132be13a1158ca688dda",
+        "context/upstream/captp-d05-handoff-give.md": "030d77ca6fcd2d7b0af26a2e48471f8f91688b7690ac34db7422a0f313f07cf3",
+        "context/upstream/captp-d05-handoff-receive.md": "a41e9fe68b78cd200456355eb0d7faf84fdddd336222097e797cf9b859d0a014",
+        "context/upstream/captp-d05-handoff-receiver.md": "73a1097d0c710cc7e397c593384120c24e4c7a1b0e574c15c8e647925e793f36",
+        "context/upstream/captp-d05-op-abort.md": "13a7c6a90760478c04c52d3a73670657ee5bb80f64ee09005b003b4da5719576",
+        "context/upstream/captp-d05-op-deliver.md": "afa3eee53529f10b184ef8d4a1362aa16908cbb05291c846ae859d65b34754d3",
+        "context/upstream/captp-d05-op-gc-answers.md": "6d1494d73268e3655da77e02663405b684b219d1b85c867c26c1c4126a3ef883",
+        "context/upstream/captp-d05-op-gc-exports.md": "19daad063ae243533612ebd623dc8aba8df0d939b30bee177efb666410ad9db2",
+        "context/upstream/captp-d05-op-get.md": "f940b4b3fdf26d365d91935ee56954c904caed86cafef19cf28293a251c9b50b",
+        "context/upstream/captp-d05-op-listen.md": "cfba912fd4c83eb11d7f895fcca1998eb14221fa0c7a6a7fd1a2db34737dbc09",
+        "context/upstream/captp-d05-overview.md": "678e31926eff6411ad5d6e09b745d08d2c345be45271280ec8b49904c7eb461e",
+        "context/upstream/captp-d05-promise-pipelining.md": "23eea6ecd0d486a8fd9100e55874aa01c37e0350ae17b7add27e80616b1af320",
+        "context/upstream/captp-d05-promise-resolver-objects.md": "42e480f3f91f4e0932e32fc01f6e889cd72e53cd6f94d9ec0c608f4ee9c35a8d",
+        "context/upstream/captp-d05-promises.md": "d120df5200a74cc3a756973e81dc1da36b6e928e2bce2673273969bc63e04dfa",
+        "context/upstream/captp-d05-receiving-handoff-receive.md": "6e4d2fdbcb1302cbb5f0e3a7d17d197f992d6076d723b064cff23c59998e1e7d",
+        "context/upstream/captp-d05-third-party-handoffs.md": "fd94894a71b7c91f40763a77215fc97ed15eba2ccd4e5dce007eeb66e8b852d0",
+        "context/upstream/captp-d05-withdraw-gift.md": "82425a4eab3880632be2d2ca6a3f1d53af097d46cf3755b1bd5f44b30e8e3f4b",
+        "context/upstream/captp-pr277-op-flush.md": "c30964fe259dcccb1c14c1a89611e1d399367d830891fc4592001b1a9c771a06",
+        "context/upstream/captp-pr277-shortening-holder.md": "f7fdb4eb3fb7ac47b8324505439b752bcb450991b7be0110d74ae65db7bd9878",
+        "context/upstream/captp-pr277-shortening-roles.md": "e40c40c7a64299d632c10f63b4bcee19b7b3447a7e6d4a331e4d410f461be0e1",
+        "context/upstream/captp-pr277-shortening-shortener.md": "56fa6ed4a2592c563f8af95929fe347817f766f1312c3cae396f928c3b5cf37c",
+        "context/upstream/ig-d05-pipelining-order.md": "d13b8f06bdb033056c2645677aff99c398d53aaabc2e032a5aadfa5996ec10d8",
+        "context/upstream/ig-d05-vats.md": "39d02e0daafbce8f5b20f1f05ca2e481fc637ff6443b875aacf73ae391f3d6ca",
+        "context/upstream/model-d05-reference.md": "3e50599d8b695c7a9d48100551556be6e04d9da6edc0a1bc8f6257b58e3a5385",
+        "context/upstream/netlayers-d05-properties.md": "f209c77b56190a792fd479f96fbee8f31aeddf64dcd2df1d4a3a066aca5949a7",
+        "spec/config.json": "57b28dccf897d14d08ffac4f66ccb6f22559f0b1dbc3409825d8d2048f056d4e",
+        "spec/constraints/tla.md": "127add2a7a110bf04012a76d29485801f51cf8e9255f29bd3d94ce45b8a0ddc3",
+        "spec/nodes/ordering.md": "46ae67a42a0e3fcc51d695dd2eff6b92bd5a64acbc94102cb4d464a4107c868b"
+      }
+    },
+    "f4e834fd7411fb55208f02d5449119e8405acd70e1c1f77e8e7ab7c69c9b64e8": {
+      "role": "check-writer",
+      "unit": "ordering",
+      "created": "2026-12-07T14:58:20.488Z",
+      "files": {
+        "context/README.md": "c3667fd22e6396a9746ae0b2ce48c7e3a648dad3a90e934b09d411b742219dba",
+        "context/decisions/e2e-reference-fifo.md": "8d234800c8176c8d4b938318cacb3a1cad82fd5f25135136f2d78e1ac71f4245",
+        "context/decisions/op-flush-pr277.md": "17e96a8784786fdb03dcc47b2a1a62cd5b2cdaee54cddadc74947f04bd444819",
+        "context/decisions/ordering-answers-as-gifts.md": "6558622a808452ed05e4c93e8aef7f70dbbe22171c8934cf62bc8927c6de3443",
+        "context/decisions/ordering-atomic-steps.md": "4ae21a063679bd7332096a3a00c9fa712488bea755afeb8073d43c5b4d8dcd80",
+        "context/decisions/ordering-check-message-order.md": "b09fda3af49436ccdcff2db9501316b935d7b14c4c23d3b84654c7d5fc058e18",
+        "context/decisions/ordering-defer-listens.md": "8b47be0de9516848e53ad5b15b1f8ea310049f77c4adcf6a7fcbb8464060e420",
+        "context/decisions/ordering-flush-concurrent-shortening.md": "0054c1d6f45b64f062e725225fe0f67a83b2ad4f4349df56fd577865d94a009b",
+        "context/decisions/ordering-flush-gating.md": "e8dae2ed7f0a68641aa0f5f83a9797949437de73e32217e5db119562034001a2",
+        "context/decisions/ordering-flush-mechanics.md": "918ce9bb3c7da22c0c17c9ad897a088f9f17274c98d89f180fb7d8d8a092fcaf",
+        "context/decisions/ordering-flush-trigger.md": "06e8980bcd7f0ad6c1b59293d9e09dd2f64b5e9fc9a65de24d3a588fab8efdea",
+        "context/decisions/ordering-forward-answer-requests.md": "56ed872119a1540df754b77937699417495a235823f3b4d617ea98cc028ee903",
+        "context/decisions/ordering-handoff-abstraction.md": "d2ff39d6b26b56963b8567c524c10dd3490a0e0b977e00f0bfc8fb86e0521b8e",
+        "context/decisions/ordering-history-outside-view.md": "e60a99dd73a64e8e2b47a4eca40df967e388996412f6cd3e4e2d1eba73eaebc6",
+        "context/decisions/ordering-omitted-mechanisms.md": "7535824fea54b68bc8c9126167439462830ffdb65b566ede3a20e345f578d1db",
+        "context/decisions/ordering-pinned-draft-no-flush.md": "6b06233a7d16a1a0af5aea04e47c65e894e76b0f1f1ae468b899add42ab6be0b",
+        "context/decisions/ordering-positions.md": "abdb638ec66acd673211f5639d338444ddd4125ce4c37bc5ba7e10609fdb3be8",
+        "context/decisions/ordering-sessions-fifo.md": "cdd49e0fd9052aeed45db66550b14ef01d5e9d8d82cbc80555c77ae02f74428d",
+        "context/decisions/ordering-silence-is-nondeterminism.md": "dcf364060f0e3848836543c67dacb3316c19a4a656c333d75a1f1c2651c9d618",
+        "context/decisions/ordering-termination-check.md": "2a96794c7abca1ad28a66aa770a1fd32c62b54baa28b316524d9537f7d8453ea",
+        "context/decisions/ordering-workloads.md": "04038146086cd57744e876cafd3652ec6b1ee38e364df87d7fcaaeb92a704500",
+        "context/decisions/tla-model-relevant-parts.md": "2af12eafc4e47a24af9aebfd9769e6bd543840a085edf25869b18871180914bd",
+        "context/method/README.md": "0e26996e97faa6352e260ffabce08c0e2b6776776025b986b99f8a020e05f848",
+        "context/target/README.md": "e7900d1c33f7f86e009f7200c04748226ac7cef587d656247867ede2537e024f",
+        "context/target/briefs/property-writer.md": "81c8c67fde6023badc961471e3549c8e580ff4f0076aadcf01b3f70306beb0ed",
+        "context/upstream/captp-d05-bootstrap.md": "df18f1c0ac6ef9faf05f2bae70291b28d8e35ffd63fd36df04802ace4f1b6dad",
+        "context/upstream/captp-d05-deposit-gift.md": "2ca549b70872a664d4227a365beea5b80627664426cf2eeacb8d56dce942017a",
+        "context/upstream/captp-d05-descriptors.md": "890e153708bad3a030bad06651a9b0ef69345df5adafaa8cd14d50593a511af3",
+        "context/upstream/captp-d05-ending-session.md": "ccdb1e902bebb93a10eb3e4ea8b659e8c5631e667d207f7a27f8b5d80d1010de",
+        "context/upstream/captp-d05-establishing-connection.md": "9fdbec6f97fd03b7dcaa3af72a44c358823ea69ce5ceab0fc71e68c0147ab15a",
+        "context/upstream/captp-d05-handoff-exporter.md": "fffce3aff6fc76cdef721add34e8db3a79168affc26b6db294c3cd3570c275fb",
+        "context/upstream/captp-d05-handoff-gifter.md": "dece3d5327adcde0d868e54ac5bbbf1cb1245ef27d3d132be13a1158ca688dda",
+        "context/upstream/captp-d05-handoff-give.md": "030d77ca6fcd2d7b0af26a2e48471f8f91688b7690ac34db7422a0f313f07cf3",
+        "context/upstream/captp-d05-handoff-receive.md": "a41e9fe68b78cd200456355eb0d7faf84fdddd336222097e797cf9b859d0a014",
+        "context/upstream/captp-d05-handoff-receiver.md": "73a1097d0c710cc7e397c593384120c24e4c7a1b0e574c15c8e647925e793f36",
+        "context/upstream/captp-d05-op-abort.md": "13a7c6a90760478c04c52d3a73670657ee5bb80f64ee09005b003b4da5719576",
+        "context/upstream/captp-d05-op-deliver.md": "afa3eee53529f10b184ef8d4a1362aa16908cbb05291c846ae859d65b34754d3",
+        "context/upstream/captp-d05-op-gc-answers.md": "6d1494d73268e3655da77e02663405b684b219d1b85c867c26c1c4126a3ef883",
+        "context/upstream/captp-d05-op-gc-exports.md": "19daad063ae243533612ebd623dc8aba8df0d939b30bee177efb666410ad9db2",
+        "context/upstream/captp-d05-op-get.md": "f940b4b3fdf26d365d91935ee56954c904caed86cafef19cf28293a251c9b50b",
+        "context/upstream/captp-d05-op-listen.md": "cfba912fd4c83eb11d7f895fcca1998eb14221fa0c7a6a7fd1a2db34737dbc09",
+        "context/upstream/captp-d05-overview.md": "678e31926eff6411ad5d6e09b745d08d2c345be45271280ec8b49904c7eb461e",
+        "context/upstream/captp-d05-promise-pipelining.md": "23eea6ecd0d486a8fd9100e55874aa01c37e0350ae17b7add27e80616b1af320",
+        "context/upstream/captp-d05-promise-resolver-objects.md": "42e480f3f91f4e0932e32fc01f6e889cd72e53cd6f94d9ec0c608f4ee9c35a8d",
+        "context/upstream/captp-d05-promises.md": "d120df5200a74cc3a756973e81dc1da36b6e928e2bce2673273969bc63e04dfa",
+        "context/upstream/captp-d05-receiving-handoff-receive.md": "6e4d2fdbcb1302cbb5f0e3a7d17d197f992d6076d723b064cff23c59998e1e7d",
+        "context/upstream/captp-d05-third-party-handoffs.md": "fd94894a71b7c91f40763a77215fc97ed15eba2ccd4e5dce007eeb66e8b852d0",
+        "context/upstream/captp-d05-withdraw-gift.md": "82425a4eab3880632be2d2ca6a3f1d53af097d46cf3755b1bd5f44b30e8e3f4b",
+        "context/upstream/captp-pr277-op-flush.md": "c30964fe259dcccb1c14c1a89611e1d399367d830891fc4592001b1a9c771a06",
+        "context/upstream/captp-pr277-shortening-holder.md": "f7fdb4eb3fb7ac47b8324505439b752bcb450991b7be0110d74ae65db7bd9878",
+        "context/upstream/captp-pr277-shortening-roles.md": "e40c40c7a64299d632c10f63b4bcee19b7b3447a7e6d4a331e4d410f461be0e1",
+        "context/upstream/captp-pr277-shortening-shortener.md": "56fa6ed4a2592c563f8af95929fe347817f766f1312c3cae396f928c3b5cf37c",
+        "context/upstream/ig-d05-pipelining-order.md": "d13b8f06bdb033056c2645677aff99c398d53aaabc2e032a5aadfa5996ec10d8",
+        "context/upstream/ig-d05-vats.md": "39d02e0daafbce8f5b20f1f05ca2e481fc637ff6443b875aacf73ae391f3d6ca",
+        "context/upstream/model-d05-reference.md": "3e50599d8b695c7a9d48100551556be6e04d9da6edc0a1bc8f6257b58e3a5385",
+        "context/upstream/netlayers-d05-properties.md": "f209c77b56190a792fd479f96fbee8f31aeddf64dcd2df1d4a3a066aca5949a7",
+        "gen/ordering/check/OrderingProps.bounce.cfg": "17327b12cee0ebca5635b90cf3f8acbe1b87d13394ea7c9b022fdff3fa928f08",
+        "gen/ordering/check/OrderingProps.bounce.witness.cfg": "eab5da1364fadd462337138a979ac2051742160c1d3c0f436220cf007dcc1e09",
+        "gen/ordering/check/OrderingProps.bounce3.cfg": "224d8aeb3209c457bb3d0e226047755aae62ebde42980ef4267bd5b8f1b387ed",
+        "gen/ordering/check/OrderingProps.bounce3.witness.cfg": "62cafbcea10da30d6a18ccffcc42858bbd46dee4b82b294504ac976835537ef8",
+        "gen/ordering/check/OrderingProps.bouncep.cfg": "a22e67c951c7dc2fdcc9583dc55e103942dbbb10bf717b3d2d28b5d5e83cf85b",
+        "gen/ordering/check/OrderingProps.bouncep.witness.cfg": "612fba466917404162acbc4ec7c1d15679d1dc9132dd85b7009775b42c81455c",
+        "gen/ordering/check/OrderingProps.chain.cfg": "8eb9407507b22900e94f8ff6d2d0eb4138080571a9eed744bec71a55dc9f6419",
+        "gen/ordering/check/OrderingProps.chain.witness.cfg": "c5b0008abaf23f0dafe63b7efb10e735f9e5fdd034fa0a0090562c3a4f9058c1",
+        "gen/ordering/check/OrderingProps.handoff.cfg": "36d5ea2ba8cd3ddf05c4e498f2fe73ff2c5e0b69776ba9793841d177bb92a8e8",
+        "gen/ordering/check/OrderingProps.handoff.witness.cfg": "e7575c9ddf87b913446089e54b8b8fa84665556e1473b6cb2b566b1263795875",
+        "gen/ordering/check/OrderingProps.handoffp.cfg": "2e21a7690bb33be52590d746b67e74314eac076bd182f2ce6ce1b80c0bffc6fe",
+        "gen/ordering/check/OrderingProps.handoffp.witness.cfg": "f9c5814e984d7080d852497b8229fd3b5d7e97cf5feedf443d99f9a741c99915",
+        "gen/ordering/check/OrderingProps.local.cfg": "39eb3d016e244e68487888f03f58c2734367ad40fcd4f449c2d3b8b1262e8d5e",
+        "gen/ordering/check/OrderingProps.local.witness.cfg": "983f3d475526e14608230723229b6f481eff7f1fad6db38a3f694463cfab1c77",
+        "gen/ordering/check/OrderingProps.localchain.cfg": "34373c1b5d5fd969981e631e4d41501a998825e8627a3e7a4f935c0ab0320c76",
+        "gen/ordering/check/OrderingProps.localchain.witness.cfg": "25014c4dd454fa5b47eb25c2fd47a23985e15438b49aca228299b027d66e1046",
+        "gen/ordering/check/OrderingProps.tla": "8493b7fb310a0744170bf50bd312cd3db460668c8c5b1e87b525813a9729c13a",
+        "gen/ordering/check/OrderingProps.twolisten.cfg": "9527c70f8fcf980ec3839c28e96e419119c1a0cd9c53cbe6bf60a0bd4268e133",
+        "gen/ordering/check/OrderingProps.twolisten.witness.cfg": "f32a8c7fc052696e12527f892ba0c33340be21b068048d4b21e279f4ed5fead1",
+        "spec/config.json": "57b28dccf897d14d08ffac4f66ccb6f22559f0b1dbc3409825d8d2048f056d4e",
+        "spec/constraints/tla.md": "127add2a7a110bf04012a76d29485801f51cf8e9255f29bd3d94ce45b8a0ddc3",
+        "spec/nodes/ordering.md": "46ae67a42a0e3fcc51d695dd2eff6b92bd5a64acbc94102cb4d464a4107c868b"
+      }
+    }
+  }
+}

@@ -1,11 +1,14 @@
 ---------------------------- MODULE OrderingProps ----------------------------
 (***************************************************************************)
 (* Properties of the CapTP message-ordering model (node `ordering`),       *)
-(* written from the node's Contract and Requirements alone.                *)
+(* written from the node's Contract, Requirements, Scenarios, Vectors and  *)
+(* Bounds alone, without reading the model.                                *)
 (*                                                                         *)
 (* Uses only the names the Contract fixes.  Defines no name beginning      *)
-(* with `Ord` and none that the Contract names.  No property reads         *)
-(* `history` (decision ordering-history-outside-view).                     *)
+(* with `Ord` and none that the Contract names (so not `NameStr`, `Route`, *)
+(* `F`, `N`, `R`, nor the type names `Desc`, `Val`, `Listener`, ...).      *)
+(* Only the ORD-HIST-2 property `HistoryWellFormed` reads `history`        *)
+(* (decision ordering-history-outside-view).                               *)
 (***************************************************************************)
 EXTENDS Ordering
 
@@ -13,8 +16,11 @@ EXTENDS Ordering
 (* Helpers                                                                 *)
 ---------------------------------------------------------------------------
 
-\* m is one of the elements of sequence s
-InSeq(m, s) == \E k \in 1..Len(s) : s[k] = m
+\* m is one of the elements of sequence s ("m is in a sequence")
+InSeq(m, s) == \E i \in 1..Len(s) : s[i] = m
+
+\* "m is in a queue": some element of the queue q has msg = m
+InQueue(m, q) == \E i \in 1..Len(q) : q[i].msg = m
 
 \* "m precedes m2 at o": both occur in delivered[o], m at a smaller index
 Precedes(m, m2, o) ==
@@ -26,7 +32,8 @@ Precedes(m, m2, o) ==
 \* the objects a workload message was delivered to
 TargetsOf(m) == {o \in Objects : InSeq(m, delivered[o])}
 
-\* the reference-FIFO condition, over the pairs of sends selected by Sel(ref)
+\* the reference-FIFO condition of ORD-E2E-1, over the pairs of sends whose
+\* reference satisfies Sel
 FifoOn(Sel(_)) ==
   \A v \in Vats :
     \A i, j \in 1..Len(sent[v]) :
@@ -37,13 +44,13 @@ FifoOn(Sel(_)) ==
              InSeq(sent[v][j].msg, delivered[o])
                => Precedes(sent[v][i].msg, sent[v][j].msg, o)
 
-AnyRef(r) == TRUE
+AnyRef(ref) == TRUE
 
 \* a reference that never changes path (ORD-P2P-1): an object, or a
 \* presence of an object
-FixedPathRef(r) ==
-  \/ r[1] = "obj"
-  \/ r[1] = "imp" /\ r[4][1] = "obj"
+FixedPathRef(ref) ==
+  \/ ref[1] = "obj"
+  \/ ref[1] = "imp" /\ ref[4][1] = "obj"
 
 \* the indices of the records of workload message m in sent[v]
 SentIdx(v, m) == {i \in 1..Len(sent[v]) : sent[v][i].msg = m}
@@ -58,27 +65,34 @@ ViaDiffer(v, m, m2) ==
 \* cell c exists and has kind kd
 CellIs(c, kd) == c \in DOMAIN cells /\ cells[c].k = kd
 
-\* the cells the scenarios name
-QX    == <<"q", "A", <<"m", "x">>>>
-QYB   == <<"q", "B", <<"m", "y">>>>
-AnsXB == <<"ans", "B", "A", <<"m", "x">>>>
+\* the cells the scenarios name (node, "Scenarios that must be reachable")
+QX    == <<"q", "A", <<"m", "x">>>>          \* q_x
+QYB   == <<"q", "B", <<"m", "y">>>>          \* qy_B
+AnsXB == <<"ans", "B", "A", <<"m", "x">>>>   \* ans_x
+ResX  == <<"res", "A", QX>>                  \* r_x
+FpX   == <<"fp", "A", ResX>>                 \* fp_x
 
 \* the wire message M is a "deliver" of workload message m addressed d
 DeliverOf(M, m, d) == M.op = "deliver" /\ M.msg = m /\ M.to = d
 
-\* the field sets of the Contract's rows
+\* some element of chan[p] satisfies P
+ChanHas(p, P(_)) == \E i \in 1..Len(chan[p]) : P(chan[p][i])
+
+\* the field sets of the Contract's rows (ORD-TYPE-1)
 WireFields(op) ==
   CASE op = "deliver"  -> {"op", "to", "msg", "ans", "rm"}
     [] op = "fulfill"  -> {"op", "to", "val"}
     [] op = "listen"   -> {"op", "to", "rm"}
     [] op = "deposit"  -> {"op", "gift", "val"}
     [] op = "withdraw" -> {"op", "gift", "rm"}
+    [] op = "flush"    -> {"op", "to", "confirm"}
 
 ItemFields(kd) ==
   CASE kd = "app"      -> {"k", "obj", "msg", "ans"}
     [] kd = "resolve"  -> {"k", "res", "val"}
     [] kd = "deposit"  -> {"k", "gift", "cell"}
     [] kd = "withdraw" -> {"k", "gift", "ans"}
+    [] kd = "flush"    -> {"k", "res", "confirm", "from"}
 
 CellFields(kd) ==
   CASE kd = "obj"     -> {"k", "vat"}
@@ -86,6 +100,7 @@ CellFields(kd) ==
     [] kd = "remote"  -> {"k", "vat", "peer", "to", "isProm", "listened", "ls"}
     [] kd = "fwd"     -> {"k", "vat", "to"}
     [] kd = "res"     -> {"k", "vat", "for"}
+    [] kd = "flush"   -> {"k", "vat", "lis", "tgt"}
 
 \* Contract value shapes (used by FieldTypes only)
 IsCell(c) == c \in DOMAIN cells
@@ -100,9 +115,21 @@ IsVal(x) ==
      /\ x.t = "give"
      /\ IsGift(x.gift)
      /\ x.exporter \in Vats
+IsListener(l) ==
+  /\ DOMAIN l = {1, 2}
+  /\ l[1] \in Vats
+  /\ IsCell(l[2])
+
+\* ORD-HIST-1's flow of workload message m: F(m), with NameStr written out
+\* (the node's names F and NameStr are the model's, as Ord-prefixed names)
+RefNameStr(n) == IF n[1] = "obj" THEN n[2] ELSE "ans(" \o n[2] \o ")"
+FlowOf(m) == Prog[m].from \o ":" \o RefNameStr(Prog[m].on)
+
+\* the cell ids of kind tag t
+CellsTagged(t) == {c \in DOMAIN cells : c[1] = t}
 
 ---------------------------------------------------------------------------
-(* Guarantees: invariants                                                  *)
+(* Guarantees: state invariants                                            *)
 ---------------------------------------------------------------------------
 
 \* check: ORD-E2E-1
@@ -149,35 +176,60 @@ GiftWaits ==
 \* check: ORD-REF-5
 PresenceKind ==
   \A c \in DOMAIN cells :
-    (c[1] = "imp" /\ cells[c].k = "remote") => (cells[c].isProm = (c[4][1] # "obj"))
+    (c[1] = "imp" /\ cells[c].k = "remote")
+      => (cells[c].isProm = (c[4][1] \notin {"obj", "res"}))
 
 \* check: ORD-TERM-2
 TermOnlyWhenDone == (ENABLED Terminating) => Done
 
-\* A run-queue "resolve" item's resolver is for a promise not yet resolved:
-\* a pending cell (a resolver of ORD-PROM-5) or a remote one (ORD-DLV-2);
-\* each resolver is notified once per resolution of its target.
-\* check: ORD-DLV-2, ORD-PROM-5, ORD-RES-6
-ResolveTargetUnresolved ==
-  \A v \in Vats : \A i \in 1..Len(runq[v]) :
-    runq[v][i].k = "resolve" =>
-      cells[cells[runq[v][i].res].for].k \in {"pending", "remote"}
+\* check: ORD-FLG-1
+FlushesComplete ==
+  Done =>
+    /\ \A c \in DOMAIN cells : cells[c].k # "flush"
+    /\ \A c \in CellsTagged("fp") : cells[c].k = "fwd"
 
-\* A listener of a cell's own vat (the hold of ORD-PROM-5) waits for a
-\* promise of that vat that is still pending, and keeps it pending.
-\* check: ORD-PROM-5, ORD-RES-6
-OwnListenerHeld ==
-  \A c \in DOMAIN cells :
-    cells[c].k \in {"pending", "remote"} =>
-      \A l \in cells[c].ls :
-        l[1] = cells[c].vat => cells[cells[l[2]].for].k = "pending"
+\* No flush where the path is kept: no cell <<"fl", ...>> ever exists.
+\* (Listed for Flush = TRUE in local, localchain and twolisten only.)
+\* check: ORD-FLG-2
+NoFlushWherePathKept == CellsTagged("fl") = {}
 
-\* Only an unresolved promise gets listeners: no defer (ORD-RES-2) and no
-\* hold (ORD-PROM-5) onto a presence of an object.
-\* check: ORD-PROM-5, ORD-RES-2
-ListenOnlyOnPromises ==
-  \A c \in DOMAIN cells :
-    (cells[c].k = "remote" /\ cells[c].ls # {}) => cells[c].isProm
+\* A Holder leaves the old path: behind its confirmation on a session, no
+\* "deliver" addressed by the descriptor of the cell the flush diverted.
+\* Reading taken: f = cells[r].for presupposes that the resolver r named in
+\* the fp cell's id exists and is a resolver (ORD-FL-2, ORD-FL-3); a model
+\* in which it does not violates this property rather than erroring.
+\* check: ORD-FLG-3
+HolderLeavesOldPath ==
+  \A fp \in CellsTagged("fp") :
+    LET h == fp[2]
+        r == fp[3]
+    IN /\ r \in DOMAIN cells
+       /\ cells[r].k = "res"
+       /\ LET f == cells[r].for
+              D == IF f[1] = "imp" THEN [t |-> "export", pos |-> f[4]]
+                                   ELSE [t |-> "answer", pos |-> f[3]]
+              conf == [t |-> "import-object", pos |-> <<"res", h, fp>>]
+          IN \A s \in Vats \ {h} :
+               LET ch == chan[<<h, s>>] IN
+               \A i, j \in 1..Len(ch) :
+                 (/\ i < j
+                  /\ ch[i].op = "fulfill"
+                  /\ ch[i].val = conf)
+                   => ~(ch[j].op = "deliver" /\ ch[j].to = D)
+
+\* History checks, on the history TLC keeps for each state under VIEW View.
+\* check: ORD-HIST-2
+HistoryWellFormed ==
+  LET H == history
+      sends == {i \in 1..Len(H) : H[i].type = "send"}
+  IN /\ \A k \in 1..Len(H) :
+          H[k].type = "deliver" =>
+            \E i \in 1..(k - 1) : H[i].type = "send" /\ H[i].msg = H[k].msg
+     /\ Cardinality({H[i].msg : i \in sends}) = Cardinality(sends)
+     /\ \A k \in 1..Len(H) :
+          (H[k].type \in {"send", "deliver"} /\ H[k].msg[3].op = "deliver")
+            => /\ "flow" \in DOMAIN H[k]
+               /\ H[k].flow = FlowOf(H[k].msg[3].msg)
 
 \* check: ORD-TYPE-1
 TypeOK ==
@@ -204,9 +256,17 @@ TypeOK ==
          /\ DOMAIN C = CellFields(C.k)
          /\ (c[1] = "obj") = (C.k = "obj")
          /\ (c[1] = "res") = (C.k = "res")
+         /\ C.k = "flush" => c[1] = "fl"
+         /\ c[1] = "fl" => C.k \in {"flush", "fwd"}
          /\ IF c[1] = "obj" THEN C.vat = Home[c[2]] ELSE C.vat = c[2]
-         /\ C.k = "fwd" => (C.to \in DOMAIN cells /\ cells[C.to].vat = C.vat)
-         /\ C.k = "res" => (C.for \in DOMAIN cells /\ cells[C.for].vat = C.vat)
+         /\ C.k = "fwd"   => (C.to \in DOMAIN cells /\ cells[C.to].vat = C.vat)
+         /\ C.k = "res"   => (C.for \in DOMAIN cells /\ cells[C.for].vat = C.vat)
+         /\ C.k = "flush" => (C.tgt \in DOMAIN cells /\ cells[C.tgt].vat = C.vat)
+         /\ C.k = "pending" =>
+              \A i \in 1..Len(C.q) :
+                /\ DOMAIN C.q[i] = {"msg", "ans"}
+                /\ C.q[i].msg \in Msgs
+                /\ (C.q[i].ans = None \/ C.q[i].ans \in DOMAIN cells)
          /\ C.k \in {"pending", "remote"} =>
               \A l \in C.ls :
                 /\ l[2] \in DOMAIN cells
@@ -235,6 +295,7 @@ FieldTypes ==
                                    /\ DOMAIN M.val = {"t", "pos"}
                                    /\ M.val.t \in {"export", "answer"}
            [] M.op = "withdraw" -> IsGift(M.gift) /\ (M.rm = None \/ IsCell(M.rm))
+           [] M.op = "flush"    -> IsCell(M.to) /\ IsCell(M.confirm)
            [] OTHER             -> FALSE
   /\ \A v \in Vats : \A i \in 1..Len(runq[v]) :
        LET I == runq[v][i] IN
@@ -244,21 +305,69 @@ FieldTypes ==
            [] I.k = "resolve"  -> IsCell(I.res) /\ IsCell(I.val)
            [] I.k = "deposit"  -> IsGift(I.gift) /\ IsCell(I.cell)
            [] I.k = "withdraw" -> IsGift(I.gift) /\ IsCell(I.ans)
+           [] I.k = "flush"    -> IsCell(I.res) /\ IsCell(I.confirm) /\ I.from \in Vats
            [] OTHER            -> FALSE
   /\ \A c \in DOMAIN cells :
        LET C == cells[c] IN
          /\ C.vat \in Vats
-         /\ C.k = "pending" => (C.q \in Seq(Msgs) /\ C.ls \subseteq (Vats \X DOMAIN cells))
+         /\ C.k \in {"pending", "remote"} => \A l \in C.ls : IsListener(l)
          /\ C.k = "remote" =>
               /\ C.peer \in Vats
               /\ C.peer # C.vat
               /\ IsDesc(C.to)
               /\ C.isProm \in BOOLEAN
               /\ C.listened \in BOOLEAN
-              /\ C.ls \subseteq (Vats \X DOMAIN cells)
+              /\ C.to.t = "answer" => C.isProm
+         /\ C.k = "flush" => IsListener(C.lis)
   /\ \A v \in Vats : \A i \in 1..Len(sent[v]) :
        /\ DOMAIN sent[v][i] = {"ref", "msg", "via"}
        /\ sent[v][i].msg \in Msgs
+
+---------------------------------------------------------------------------
+(* Rules the model cites, checked as invariants (not guarantees)           *)
+---------------------------------------------------------------------------
+
+\* With Flush = FALSE no cell, wire message or run-queue item of kind
+\* "flush", and no cell <<"fl", ...>> or <<"fp", ...>>, ever exists
+\* (node, Requirements: "Only ORD-FL-1 depends on Flush").
+\* check: ORD-FL-1
+NoFlushWhenOff ==
+  ~Flush =>
+    /\ \A c \in DOMAIN cells : c[1] \notin {"fl", "fp"} /\ cells[c].k # "flush"
+    /\ \A p \in Pairs : \A i \in 1..Len(chan[p]) : chan[p][i].op # "flush"
+    /\ \A v \in Vats : \A i \in 1..Len(runq[v]) : runq[v][i].k # "flush"
+
+\* A run-queue "resolve" item's resolver is for a cell DLV-2 handles: a
+\* pending cell (a resolver of ORD-PROM-5 or ORD-FL-3), a remote one, or a
+\* flush (ORD-FL-4); each resolver is notified over the wire once.
+\* check: ORD-DLV-2
+ResolveTargetUnresolved ==
+  \A v \in Vats : \A i \in 1..Len(runq[v]) :
+    runq[v][i].k = "resolve" =>
+      cells[cells[runq[v][i].res].for].k \in {"pending", "remote", "flush"}
+
+\* A listener of a cell's own vat (the hold of ORD-PROM-5) waits for a
+\* promise of that vat that is still pending.
+\* check: ORD-PROM-5, ORD-RES-6
+OwnListenerHeld ==
+  \A c \in DOMAIN cells :
+    cells[c].k \in {"pending", "remote"} =>
+      \A l \in cells[c].ls :
+        l[1] = cells[c].vat => cells[cells[l[2]].for].k = "pending"
+
+\* Only an unresolved promise gets listeners: no defer (ORD-RES-2) and no
+\* hold (ORD-PROM-5) onto a presence of an object or a resolver.
+\* check: ORD-PROM-5, ORD-RES-2
+ListenOnlyOnPromises ==
+  \A c \in DOMAIN cells :
+    (cells[c].k = "remote" /\ cells[c].ls # {}) => cells[c].isProm
+
+\* A step that adds a listener to a remote cell (a defer, ORD-RES-2, or a
+\* hold, ORD-PROM-5) also listens on it (vector N3).
+\* check: ORD-LSN-3
+NoSilentDeferral ==
+  \A c \in DOMAIN cells :
+    (cells[c].k = "remote" /\ cells[c].ls # {}) => cells[c].listened
 
 ---------------------------------------------------------------------------
 (* Guarantees: action properties                                           *)
@@ -273,8 +382,9 @@ FwdStable ==
        cells[c].k = "fwd" => (c \in DOMAIN cells' /\ cells'[c] = cells[c])]_vars
 
 ---------------------------------------------------------------------------
-(* Expected violations of ORD-E2E-1, one per scenario class               *)
-(* (the same condition as E2EFifo, cited with the workload's scenario)    *)
+(* Expected violations of ORD-E2E-1 with Flush = FALSE, cited with the    *)
+(* workload's scenario (node, Bounds).  In pingpong, pingpong3 and        *)
+(* bounceq the expected violation is E2EFifo itself (ORD-E2E-1 alone).    *)
 ---------------------------------------------------------------------------
 
 \* check: ORD-E2E-1, ORD-SCN-1
@@ -335,12 +445,12 @@ NoBounceBeforeShorten ==
 NoRemoteListener ==
   ~\E c \in DOMAIN cells : cells[c].k = "remote" /\ cells[c].ls # {}
 
-\* denies: z sent via q_x, q_x resolved, and z on A's run queue
+\* denies: z sent via q_x, q_x resolved, and an app item of z on A's run queue
 \* check: ORD-SCN-8
 NoBounceAfterShorten ==
   ~(/\ SentVia("A", "z", QX)
     /\ CellIs(QX, "fwd")
-    /\ \E k \in 1..Len(runq["A"]) : runq["A"][k].k = "app" /\ runq["A"][k].msg = "z")
+    /\ \E i \in 1..Len(runq["A"]) : runq["A"][i].k = "app" /\ runq["A"][i].msg = "z")
 
 \* denies: w precedes z at c3 (handoffp)
 \* check: ORD-SCN-9
@@ -396,6 +506,27 @@ NoDepositFirst == ~(deposits["C"] # {} /\ withdrawals["C"] = {})
 \* check: ORD-SCN-14
 NoWithdrawFirst == ~(withdrawals["C"] # {} /\ deposits["C"] = {})
 
+\* ORD-SCN-15's step condition R and F, the op of the first wire message
+\* the step sends to A (named SCN15R and SCN15F: R and F are the node's
+\* names)
+SCN15R ==
+  /\ AnsXB \in DOMAIN cells
+  /\ cells[AnsXB].k = "pending"
+  /\ cells[AnsXB].q # <<>>
+  /\ cells[AnsXB].ls # {}
+  /\ cells'[AnsXB].k = "fwd"
+  /\ Len(chan'[<<"B", "A">>]) >= Len(chan[<<"B", "A">>]) + 2
+
+SCN15F == chan'[<<"B", "A">>][Len(chan[<<"B", "A">>]) + 1].op
+
+\* denies: a resolving step of ans_x that notifies first
+\* check: ORD-SCN-15, ORD-PROM-2
+NoNotifyFirstStep == [][~(SCN15R /\ SCN15F = "fulfill")]_vars
+
+\* denies: a resolving step of ans_x that routes first
+\* check: ORD-SCN-15, ORD-PROM-2
+NoRouteFirstStep == [][~(SCN15R /\ SCN15F = "deliver")]_vars
+
 \* denies: q_x resolved to A's own question for y3 (returned as export)
 \* check: ORD-SCN-16
 NoOwnPromiseExport ==
@@ -413,86 +544,158 @@ NoOwnAnswerReturn ==
 NoAnswerGift ==
   ~\E d \in deposits["C"] : d[2] = <<"ans", "C", "B", <<"m", "y">>>>
 
-
-\* ORD-SCN-15: the step condition R (ans_x, pending with a queue and a
-\* listener, resolves and the step sends at least two messages B to A),
-\* and F, the op of the first message that step sends to A
-SCN15R ==
-  /\ AnsXB \in DOMAIN cells
-  /\ AnsXB \in DOMAIN cells'
-  /\ cells[AnsXB].k = "pending"
-  /\ cells[AnsXB].q # <<>>
-  /\ cells[AnsXB].ls # {}
-  /\ cells'[AnsXB].k = "fwd"
-  /\ Len(chan'[<<"B", "A">>]) >= Len(chan[<<"B", "A">>]) + 2
-
-SCN15F == chan'[<<"B", "A">>][Len(chan[<<"B", "A">>]) + 1].op
-
-\* denies: a resolving step of ans_x that notifies first
-\* check: ORD-SCN-15, ORD-PROM-2
-NoNotifyFirstStep == [][~(SCN15R /\ SCN15F = "fulfill")]_vars
-
-\* denies: a resolving step of ans_x that routes first
-\* check: ORD-SCN-15, ORD-PROM-2
-NoRouteFirstStep == [][~(SCN15R /\ SCN15F = "deliver")]_vars
-
 \* denies: C fulfills A with an import-promise of C's question for y2
 \* check: ORD-SCN-18
 NoPendingToReceiver ==
-  ~\E k \in 1..Len(chan[<<"C", "A">>]) :
-     /\ chan[<<"C", "A">>][k].op = "fulfill"
-     /\ chan[<<"C", "A">>][k].val = [t |-> "import-promise", pos |-> <<"q", "C", <<"m", "y2">>>>]
+  ~\E i \in 1..Len(chan[<<"C", "A">>]) :
+     /\ chan[<<"C", "A">>][i].op = "fulfill"
+     /\ chan[<<"C", "A">>][i].val = [t |-> "import-promise", pos |-> <<"q", "C", <<"m", "y2">>>>]
 
 \* denies: a deliver in flight with a resolve-me resolver
 \* check: ORD-SCN-19
 NoDeliverWithResolver ==
-  ~\E p \in Pairs : \E k \in 1..Len(chan[p]) :
-     chan[p][k].op = "deliver" /\ chan[p][k].rm # None
+  ~\E p \in Pairs : \E i \in 1..Len(chan[p]) :
+     chan[p][i].op = "deliver" /\ chan[p][i].rm # None
 
 \* denies: an answer-requesting deliver in flight without a resolver
 \* check: ORD-SCN-19
 NoAnsweredDeliverWithoutResolver ==
-  ~\E p \in Pairs : \E k \in 1..Len(chan[p]) :
-     /\ chan[p][k].op = "deliver"
-     /\ chan[p][k].ans # None
-     /\ chan[p][k].rm = None
+  ~\E p \in Pairs : \E i \in 1..Len(chan[p]) :
+     /\ chan[p][i].op = "deliver"
+     /\ chan[p][i].ans # None
+     /\ chan[p][i].rm = None
 
 \* denies: a withdraw in flight with a resolve-me resolver
 \* check: ORD-SCN-19
 NoWithdrawWithResolver ==
-  ~\E p \in Pairs : \E k \in 1..Len(chan[p]) :
-     chan[p][k].op = "withdraw" /\ chan[p][k].rm # None
+  ~\E p \in Pairs : \E i \in 1..Len(chan[p]) :
+     chan[p][i].op = "withdraw" /\ chan[p][i].rm # None
 
 \* denies: a withdraw in flight without a resolver
 \* check: ORD-SCN-19
 NoWithdrawWithoutResolver ==
-  ~\E p \in Pairs : \E k \in 1..Len(chan[p]) :
-     chan[p][k].op = "withdraw" /\ chan[p][k].rm = None
+  ~\E p \in Pairs : \E i \in 1..Len(chan[p]) :
+     chan[p][i].op = "withdraw" /\ chan[p][i].rm = None
 
 \* denies: A listens on its question to the host (bounce)
 \* check: ORD-SCN-20
 NoListenToHost ==
-  ~\E k \in 1..Len(chan[<<"A", "B">>]) : chan[<<"A", "B">>][k].op = "listen"
+  ~\E i \in 1..Len(chan[<<"A", "B">>]) : chan[<<"A", "B">>][i].op = "listen"
 
 \* denies: the Receiver A listens to the Exporter C (handoff)
 \* check: ORD-SCN-20
 NoReceiverListen ==
-  ~\E k \in 1..Len(chan[<<"A", "C">>]) : chan[<<"A", "C">>][k].op = "listen"
+  ~\E i \in 1..Len(chan[<<"A", "C">>]) : chan[<<"A", "C">>][i].op = "listen"
+
+\* ORD-SCN-21's two states, also used by ORD-SCN-28
+PipelinedForward ==
+  \E i \in 1..Len(chan[<<"B", "C">>]) :
+    DeliverOf(chan[<<"B", "C">>][i], "z", [t |-> "answer", pos |-> <<"m", "y">>])
+
+\* (cells[qy_B] is required to have an ls, i.e. to be pending or remote,
+\* for the membership to be defined)
+HeldQueue ==
+  /\ AnsXB \in DOMAIN cells
+  /\ QYB \in DOMAIN cells
+  /\ cells[AnsXB].k = "pending"
+  /\ InQueue("z", cells[AnsXB].q)
+  /\ cells[QYB].k \in {"pending", "remote"}
+  /\ <<"B", <<"res", "B", AnsXB>>>> \in cells[QYB].ls
 
 \* denies: z forwarded at once, pipelined on y's answer (chain)
-\* check: ORD-SCN-21, ORD-PROM-1
-NoPipelinedForward ==
-  ~\E k \in 1..Len(chan[<<"B", "C">>]) :
-     DeliverOf(chan[<<"B", "C">>][k], "z", [t |-> "answer", pos |-> <<"m", "y">>])
+\* check: ORD-SCN-21
+NoPipelinedForward == ~PipelinedForward
 
 \* denies: z held on ans_x while ans_x waits on qy_B through B's own resolver
-\* check: ORD-SCN-21, ORD-PROM-5, ORD-RES-6
-NoHeldQueue ==
-  ~(/\ AnsXB \in DOMAIN cells
-    /\ QYB \in DOMAIN cells
-    /\ cells[AnsXB].k = "pending"
-    /\ InSeq("z", cells[AnsXB].q)
-    /\ cells[QYB].k \in {"pending", "remote"}
-    /\ <<"B", <<"res", "B", AnsXB>>>> \in cells[QYB].ls)
+\* check: ORD-SCN-21
+NoHeldQueue == ~HeldQueue
+
+\* denies: a flush cell <<"fl", ...>> ever exists
+\* check: ORD-SCN-22
+NeverFlushes == CellsTagged("fl") = {}
+
+\* denies: a Holder's new promise, pending, with messages queued on it
+\* check: ORD-SCN-23
+NoHolderQueue ==
+  ~\E c \in CellsTagged("fp") : cells[c].k = "pending" /\ cells[c].q # <<>>
+
+\* denies: on A to B, a deliver of z ahead of a flush confirmation
+\* check: ORD-SCN-24
+NoConfirmBehindZ ==
+  LET ch == chan[<<"A", "B">>] IN
+  ~\E i, j \in 1..Len(ch) :
+     /\ i < j
+     /\ ch[i].op = "deliver"
+     /\ ch[i].msg = "z"
+     /\ ch[j].op = "fulfill"
+     /\ ch[j].to[1] = "res"
+     /\ ch[j].to[3][1] = "fl"
+
+\* the state of ORD-SCN-25: an outstanding flush of a vat and a Holder's
+\* new promise of the same vat
+ConcurrentFlush(c) ==
+  \E fl \in CellsTagged("fl") :
+    /\ cells[fl].k = "flush"
+    /\ c[1] = "fp"
+    /\ c[2] = fl[2]
+
+\* denies: a second flush answered while the first is outstanding
+\* check: ORD-SCN-25
+NoConcurrentFlush == ~\E c \in DOMAIN cells : ConcurrentFlush(c)
+
+\* denies: the state of ORD-SCN-25 with the new promise pending and queued on
+\* check: ORD-SCN-26
+NoWaitAtShortenersPromise ==
+  ~\E c \in DOMAIN cells :
+     /\ ConcurrentFlush(c)
+     /\ cells[c].k = "pending"
+     /\ cells[c].q # <<>>
+
+\* denies: a confirmation turn whose committed target has resolved since
+\* (the node's action property, verbatim)
+\* check: ORD-SCN-27
+NoRefinedTarget ==
+  [][~\E fl \in DOMAIN cells :
+        /\ fl[1] = "fl"
+        /\ cells[fl].k = "flush"
+        /\ cells'[fl].k = "fwd"
+        /\ End(cells, cells[fl].tgt) # cells[fl].tgt]_vars
+
+\* denies (Flush = TRUE): z forwarded at once, pipelined on y's answer
+\* check: ORD-SCN-28
+NoPipelinedForwardFlush == ~PipelinedForward
+
+\* denies (Flush = TRUE): z held on ans_x waiting on qy_B
+\* check: ORD-SCN-28
+NoHeldQueueFlush == ~HeldQueue
+
+\* denies: a Holder's new promise, pending, held on an unresolved promise by
+\* its own resolver
+\* check: ORD-SCN-29
+NoHolderHold ==
+  ~\E c \in CellsTagged("fp"), e \in DOMAIN cells :
+     /\ cells[c].k = "pending"
+     /\ cells[e].k \in {"pending", "remote"}
+     /\ <<c[2], <<"res", c[2], c>>>> \in cells[e].ls
+
+FqZB == <<"fq", "B", <<"m", "z">>>>
+
+\* denies (Flush = FALSE): B forwards z with a question of its own
+\* check: ORD-SCN-30
+NoForwardQuestion == FqZB \notin DOMAIN cells
+
+\* denies (Flush = TRUE): B forwards z with a question of its own and
+\* flushes A's listener on z's answer
+\* check: ORD-SCN-30
+NoForwardQuestionFlush ==
+  ~(/\ FqZB \in DOMAIN cells
+    /\ <<"fl", "B", "A", <<"res", "A", <<"q", "A", <<"m", "z">>>>>>>> \in DOMAIN cells)
+
+\* denies: an answer-requesting message queued at a Holder's new promise
+\* check: ORD-SCN-31
+NoAnsweredWaitAtFp ==
+  ~\E c \in CellsTagged("fp") :
+     /\ cells[c].k = "pending"
+     /\ \E i \in 1..Len(cells[c].q) : cells[c].q[i].ans # None
 
 =============================================================================
