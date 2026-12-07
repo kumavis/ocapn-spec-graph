@@ -1,0 +1,15 @@
+# Diagrams for readers
+
+`story.py` draws a model-checker run as an annotated space-time diagram:
+named promises, one colour per kind of message, numbered notes at the steps
+that matter. `python3 story.py <scenario>.json > <scenario>.svg`. A scenario
+file is written by hand from a saved trace, which it names in `source`; its
+step numbers are the trace's state numbers. The diagrams are illustrations
+of those traces, not tool output: the traces are the evidence.
+
+| Diagram | What it shows | Trace |
+|---|---|---|
+| `object-on-third-peer.svg` | With no flush when a promise resolves to an object on a third vat, a later message overtakes an earlier one. PR 277's trigger covers only resolution to a promise, so its rules give the same run. | `../../gen/ordering/traces/OrderingProps.handoff.off.witness.E2EFifoHandoff.json` (14 states) |
+
+The two-vat counterexample to PR 277's concurrent-shortening rule is drawn
+by an earlier, single-purpose script: `../pr277-blind-check/story.py`.

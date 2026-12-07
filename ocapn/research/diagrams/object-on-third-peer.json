@@ -1,0 +1,200 @@
+{
+  "source": "ocapn/gen/ordering/traces/OrderingProps.handoff.off.witness.E2EFifoHandoff.json (workload handoff, Flush = FALSE, 14 states)",
+  "title": "No flush when a promise resolves to an object on another peer: w overtakes z",
+  "subtitle": [
+    "A sends z and then w on the same reference, P1. They must reach their object, carol, in that order. In this run, found by TLC, w arrives first.",
+    "PR 277 as written requires a flush only when a promise is fulfilled with a promise on another peer. Here P1 is fulfilled with an object, so no flush is sent."
+  ],
+  "chain": {
+    "boxes": [
+      [
+        "P1",
+        "answer of x",
+        "on B"
+      ],
+      [
+        "carol",
+        "an object",
+        "on C"
+      ]
+    ],
+    "note": [
+      "P1 is B's answer to A's message x. bob, on B, answers x with carol, an object that lives on a third vat, C."
+    ]
+  },
+  "vats": [
+    "A",
+    "B",
+    "C"
+  ],
+  "roles": {
+    "A": "sender",
+    "B": "hosts P1",
+    "C": "hosts carol"
+  },
+  "last": 14,
+  "colours": {
+    "z": "#0b6fb3",
+    "w": "#d9480f",
+    "handoff": "#1b7f5c",
+    "setup": "#9aa4ad",
+    "wire": "#59636e"
+  },
+  "legend": [
+    [
+      "z",
+      3.2,
+      "z (sent first)"
+    ],
+    [
+      "w",
+      3.2,
+      "w (sent second)"
+    ],
+    [
+      "handoff",
+      1.8,
+      "handing A a direct reference to carol"
+    ],
+    [
+      "setup",
+      1.2,
+      "the message that creates P1"
+    ],
+    [
+      "wire",
+      1.8,
+      "still on the wire at the end"
+    ]
+  ],
+  "arrows": [
+    {
+      "from": "A",
+      "to": "B",
+      "sent": 2,
+      "received": 4,
+      "label": "x, to bob",
+      "colour": "setup",
+      "weight": 1.2,
+      "at": 0.6,
+      "dy": -6
+    },
+    {
+      "from": "A",
+      "to": "B",
+      "sent": 3,
+      "received": null,
+      "label": "z, sent on P1",
+      "colour": "z",
+      "weight": 3.2,
+      "at": 0.5,
+      "dy": -9
+    },
+    {
+      "from": "B",
+      "to": "C",
+      "sent": 5,
+      "received": 6,
+      "label": "deposit: carol, for A",
+      "colour": "handoff",
+      "at": 0.5,
+      "dy": -7
+    },
+    {
+      "from": "B",
+      "to": "A",
+      "sent": 5,
+      "received": 7,
+      "label": "P1 is carol",
+      "colour": "handoff",
+      "at": 0.25,
+      "dy": 16
+    },
+    {
+      "from": "A",
+      "to": "C",
+      "sent": 7,
+      "received": 8,
+      "label": "withdraw carol",
+      "colour": "handoff",
+      "at": 0.78,
+      "dy": -7
+    },
+    {
+      "from": "A",
+      "to": "C",
+      "sent": 12,
+      "received": 13,
+      "label": "w, sent on P1",
+      "colour": "w",
+      "weight": 3.2,
+      "at": 0.3,
+      "dy": -9
+    }
+  ],
+  "dots": [
+    {
+      "vat": "C",
+      "step": 14,
+      "colour": "w",
+      "label": "carol receives w",
+      "bold": true,
+      "side": "left"
+    }
+  ],
+  "notes": [
+    {
+      "n": 1,
+      "vat": "A",
+      "step": 3,
+      "lines": [
+        "A sends z on P1. P1 is hosted by B, so z goes to B.",
+        "It is still on the wire when the run ends."
+      ]
+    },
+    {
+      "n": 2,
+      "vat": "B",
+      "step": 5,
+      "lines": [
+        "bob answers x with carol, an object on C. P1 is resolved.",
+        "No flush: the resolution is an object, not a promise.",
+        "B leaves carol at C for A and tells A to collect it."
+      ],
+      "bold_last": false
+    },
+    {
+      "n": 3,
+      "vat": "A",
+      "step": 7,
+      "lines": [
+        "A learns that P1 is carol and asks C for the reference",
+        "(a third-party handoff). Nothing here waits for z."
+      ]
+    },
+    {
+      "n": 4,
+      "vat": "A",
+      "step": 12,
+      "lines": [
+        "A sends w on the same reference. It now goes straight to C."
+      ]
+    },
+    {
+      "n": 5,
+      "vat": "C",
+      "step": 14,
+      "lines": [
+        "carol receives w. z has not reached B yet; when it does,",
+        "B will forward it to carol. A sent z before w; carol gets w first."
+      ],
+      "bold_last": true
+    }
+  ],
+  "end_note": "z has not reached B",
+  "end_note_x": 360,
+  "footer": [
+    "TLC: \"Invariant E2EFifoHandoff is violated.\" Workload handoff of this project's ordering model with flush off, 14 states. PR 277's rules give the same run: its trigger does not cover an object.",
+    "With a flush, A would answer B on the session from A to B, behind z, and B would hand over carol only after that answer: z would be forwarded to C first."
+  ]
+}
