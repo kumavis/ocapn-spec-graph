@@ -4,7 +4,7 @@ kind: hole
 about: [SES-PRM-1, SES-PRM-2, SES-PRM-3, SES-RTE-1, SES-SET-1, SES-SET-2, SES-BOOT-1, SES-BOOT-2, SES-VAL-2, SES-VAL-3, SES-VAL-4, SES-EXP-3, SES-REL-2, SES-NOT-1, SES-DLV-1, SES-ERR-2, SES-ERR-3, SES-ERR-4, SES-FL-3, SES-FL-5, SES-FL-6, SES-HOOK-1, SES-HOOK-2, SES-END-3, SES-TURN-2, SES-SND-2]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 evidence: [spec/holes/evidence/session/mutation-2026-12-08/extra.json]
 ---
 # Mutation testing of the fourth generation's checks: 71 faults that the 259 checks do not catch
@@ -54,7 +54,15 @@ fails on its mutant and passes on the unmutated code):
 
 ## Resolution
 
-Open. To do: port the killing tests as `adv-` tests (they pass on the code
-as locked), re-run the survivors, lock with `lock --regenerated`. To
-promote at the node's next revision: a vector row or a stated property for
-each.
+The reviewer's 53 tests are ported as `adv-` tests (13 files
+`gen/session/check/adv-*.test.ts` and the helper `adv-helpers.ts`, beside
+the earlier `adv-frozen-values.test.ts`); nothing they assert was changed,
+and no implementation file changed. Run by the coordinator, 2026-12-08:
+the suite passes 312 of 312 on the code as locked, twice; all 217
+survivors were run again against it: the 71 gaps are killed (70 by a
+failing test, one, the promise cycle that loops for ever, by the timeout),
+the 146 equivalents survive, verdict "no unclassified survivor and no
+gap". Locked with `lock --regenerated`.
+
+To promote at the node's next revision: a vector row or a stated property
+for each `adv-` test.

@@ -54,8 +54,8 @@ fresh; no decision waits for the owner.
 | Unit | What it is | State |
 |---|---|---|
 | `netlayer-tcp` | the testing-only TCP transport of the pinned suite | locked, second generation, 132 checks (20 `adv-` tests from its mutation round); adversarial code review: no fault |
-| `session` | the CapTP engine of one vat with several sessions (the id is a leftover of its first, single-connection node): promise shortening by `op:flush` on sessions opened with `flush: true`; `accepted: true` sessions send their start second; a thrown Error's message is sent; `maxValueDepth`; position 0 counted and collected | locked, fourth generation with one correction (hole `session-0023`), 259 checks; adversarial code review done; mutation round in progress |
-| `peer` | sessions over an abstract transport, sturdyrefs, third-party handoffs in all three roles; `flush` and `maxValueDepth` options; message order (PEER-ORD-1) and crossed dials (PEER-DIAL-7) as properties over interleavings; gifts outlive their gifter session | locked, fourth generation, 146 checks; the transport may fail a dial left pending (PEER-DIAL-4); compared clean with the third (at `29e510d`); adversarial code review of the third: no finding; no mutation round yet |
+| `session` | the CapTP engine of one vat with several sessions (the id is a leftover of its first, single-connection node): promise shortening by `op:flush` on sessions opened with `flush: true`; `accepted: true` sessions send their start second; a thrown Error's message is sent; `maxValueDepth`; position 0 counted and collected | locked, fourth generation with one correction (hole `session-0023`), 312 checks (55 `adv-` tests); adversarial code review done; mutation round done, 71 gaps closed (hole `session-0027`) |
+| `peer` | sessions over an abstract transport, sturdyrefs, third-party handoffs in all three roles; `flush` and `maxValueDepth` options; message order (PEER-ORD-1) and crossed dials (PEER-DIAL-7) as properties over interleavings; gifts outlive their gifter session | locked, fourth generation, 146 checks; the transport may fail a dial left pending (PEER-DIAL-4); compared clean with the third (at `29e510d`); adversarial code review of the fourth: no fault, but its large runs did not finish on a loaded machine; mutation round in progress |
 | `conformance/` | harness, not a unit: serves the runtime to the pinned ocapn-test-suite | `npm run progress`: 24 of 24 |
 | `replay/` | harness, not a unit: the runtime against the `ordering` model, and the old protocol's failing schedules | `npm run replay`: 12 tests pass, every verdict agrees |
 
@@ -113,9 +113,15 @@ gaps at the pinned draft and are listed apart.
   clean-up (task 9); a diagram of the second replacement run.
 
 **What is next, in the coordinator's order.**
-1. Finish the mutation round of `session` (a check adversary was running
-   when this was written: collect its report, port the gap tests as `adv-`
-   tests, re-run survivors, `lock --regenerated`), then one for `peer`.
+1. Finish the mutation round of `peer` (a check adversary was running
+   when this was written: collect its report, record a check-gap hole,
+   copy its `--extra` file and killing tests into
+   `spec/holes/evidence/peer/`, commit `mutation.json`, port the tests as
+   `adv-` tests with a `port-tests` workspace, re-run the survivors with
+   `mutate peer --only <ids> --extra <file>`, `lock --regenerated`), as
+   was done for `netlayer-tcp` and `session`. Then, on a quiet machine,
+   repeat the large fuzz runs the fourth-generation peer review could not
+   finish.
 2. A clarification revision of `session` (no Contract change): holes
    `session-0022`, `session-0024` choice 1, `session-0025`, `session-0026`
    as the owner rules, and promote the two `adv-` tests of `session-0023`.

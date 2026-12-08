@@ -1,0 +1,1031 @@
+{
+  "implHash": "ebe124549b9702859268774e99ea8849ce714e542def6974b14da6b3655a6678",
+  "checkHash": "3751e2919bea77edf75cae61c9e180823c29fff649eb59ae1b15ab75f0b0ce30",
+  "baselineMs": 58081,
+  "operators": {
+    "cmp": 67,
+    "num": 48,
+    "arith": 5,
+    "cond": 126,
+    "guard": 58,
+    "str": 0,
+    "call": 0,
+    "swap": 0
+  },
+  "generated": 304,
+  "mutants": [
+    {
+      "id": "S45",
+      "file": "peer.ts",
+      "line": 29,
+      "op": "extra",
+      "original": "  return Buffer.from(b.buffer, b.byteOffset, b.byteLength).toString('hex');",
+      "replacement": "  return Buffer.from(b.buffer).toString('hex');",
+      "outcome": "survived",
+      "killedBy": [],
+      "class": null,
+      "note": "hexKey ignores the view offset (subarray aliasing)"
+    },
+    {
+      "id": "S42",
+      "file": "peer.ts",
+      "line": 131,
+      "op": "extra",
+      "original": "    ...(options.maxValueDepth === undefined ? {} : { maxValueDepth: options.maxValueDepth }),",
+      "replacement": "    ...(!options.maxValueDepth ? {} : { maxValueDepth: options.maxValueDepth }),",
+      "outcome": "survived",
+      "killedBy": [],
+      "class": null,
+      "note": "API-1: maxValueDepth 0 dropped (truthiness)"
+    },
+    {
+      "id": "S37",
+      "file": "peer.ts",
+      "line": 146,
+      "op": "extra",
+      "original": "      if (info.session !== undefined && info.session.state === 'established') return info.session;",
+      "replacement": "      if (info.session !== undefined) return info.session;",
+      "outcome": "survived",
+      "killedBy": [],
+      "class": null,
+      "note": "DIAL-1: runs on a session whose state is not established"
+    },
+    {
+      "id": "S38",
+      "file": "peer.ts",
+      "line": 154,
+      "op": "extra",
+      "original": "    const s = findEstablished(key);",
+      "replacement": "    const s = undefined as Session | undefined;",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-DIAL-1, PEER-DIAL-2, PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5, PEER-DIAL-6, PEER-REF-2, PEER-CONN-3, PEER-CONN-5, PEER-CLOSE-1, PEER-CLOSE-2: random dials, sessions, ends, failed calls and turns agree with the model",
+        "PEER-RCV-1, PEER-RCV-2, PEER-RCV-3, PEER-RCV-4, PEER-DIAL-1, PEER-DIAL-3: random gives and sends: each withdrawal precedes the messages sent to its promise, in order",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family b3, 700 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-D, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-bob, 420 interleavings, flush true"
+      ],
+      "class": null,
+      "note": "DIAL-1: never reuses an established session"
+    },
+    {
+      "id": "S32",
+      "file": "peer.ts",
+      "line": 161,
+      "op": "extra",
+      "original": "      pending.requests.push(req);",
+      "replacement": "      pending.requests.unshift(req);",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-DIAL-1, PEER-DIAL-2, PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5, PEER-DIAL-6, PEER-REF-2, PEER-CONN-3, PEER-CONN-5, PEER-CLOSE-1, PEER-CLOSE-2: random dials, sessions, ends, failed calls and turns agree with the model",
+        "PEER-DIAL-5, PEER-DIAL-3: a dial whose own session ends as CROSSED_HELLOS waits for the session established later",
+        "PEER-CONN-1, PEER-CONN-2, PEER-DIAL-2, PEER-DIAL-3, PEER-REF-2, PEER-KEY-1: vector R4",
+        "PEER-DIAL-3, PEER-RCV-3, PEER-RCV-4: vector RV6",
+        "PEER-RCV-3: vector RV8"
+      ],
+      "class": null,
+      "note": "DIAL-1: request prepended to the pending dial"
+    },
+    {
+      "id": "S33",
+      "file": "peer.ts",
+      "line": 172,
+      "op": "extra",
+      "original": "    if (dials.get(dial.key) === dial) dials.delete(dial.key);",
+      "replacement": "    dials.delete(dial.key);",
+      "outcome": "survived",
+      "killedBy": [],
+      "class": null,
+      "note": "DIAL-4: ending an old dial removes the newer pending dial for the same peer"
+    },
+    {
+      "id": "S46",
+      "file": "peer.ts",
+      "line": 185,
+      "op": "extra",
+      "original": "    const keyPair = generateKeyPair(options.random);\n    seqCounter += 1;",
+      "replacement": "    generateKeyPair(options.random);\n    const keyPair = generateKeyPair(options.random);\n    seqCounter += 1;",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-CONN-1, PEER-CONN-2, PEER-CONN-3: an accepted link: a session at once, with no expectedPeer, that speaks only after the other peer",
+        "PEER-CONN-2, PEER-CONN-3, PEER-DIAL-2: a dialled connection: no session before opened; its start is sent before opened returns",
+        "PEER-KEY-1, PEER-KEY-2: each session gets the key pair drawn immediately before it is opened; random is called only for keys and gift ids, with 32",
+        "PEER-CONN-1, PEER-CONN-2, PEER-DIAL-2, PEER-DIAL-3, PEER-REF-2, PEER-KEY-1: vector R4",
+        "PEER-CONN-1: vector G1"
+      ],
+      "class": null,
+      "note": "KEY-1/KEY-2: extra draw before each session key"
+    },
+    {
+      "id": "S39",
+      "file": "peer.ts",
+      "line": 208,
+      "op": "extra",
+      "original": "      ...(dial === undefined ? { accepted: true } : { expectedPeer: dial.locator }),",
+      "replacement": "      ...(dial === undefined ? {} : { expectedPeer: dial.locator }),",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-DIAL-7, PEER-DIAL-3, PEER-DIAL-5: crossed dials in 1500 seeded interleavings, flush false",
+        "PEER-DIAL-7, PEER-DIAL-3, PEER-DIAL-5: crossed dials in 1500 seeded interleavings, flush true",
+        "PEER-DIAL-1, PEER-DIAL-2, PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5, PEER-DIAL-6, PEER-REF-2, PEER-CONN-3, PEER-CONN-5, PEER-CLOSE-1, PEER-CLOSE-2: random dials, sessions, ends, failed calls and turns agree with the model",
+        "PEER-CONN-1, PEER-CONN-2, PEER-CONN-3: an accepted link: a session at once, with no expectedPeer, that speaks only after the other peer",
+        "PEER-CONN-4: receive, receiveInvalid and closed reach the session as on a session opened directly"
+      ],
+      "class": null,
+      "note": "CONN-2: accepted: true omitted"
+    },
+    {
+      "id": "S40",
+      "file": "peer.ts",
+      "line": 214,
+      "op": "extra",
+      "original": "      ...(options.flush === true ? { flush: true } : {}),",
+      "replacement": "      ...(options.flush !== undefined ? { flush: true } : {}),",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-ORD-2, PEER-CONN-6: family b2 with flushing off loses the order in some interleaving the scheduler draws",
+        "PEER-CONN-6: flush: true reaches every session, accepted and dialled; otherwise no session sends op:flush"
+      ],
+      "class": null,
+      "note": "CONN-6: flush:false treated as flush:true"
+    },
+    {
+      "id": "S41",
+      "file": "peer.ts",
+      "line": 214,
+      "op": "extra",
+      "original": "      ...(options.flush === true ? { flush: true } : {}),",
+      "replacement": "      ...(options.flush === true && dial !== undefined ? { flush: true } : {}),",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family b2, 700 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family b3, 700 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-D, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-bob, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-carol, 420 interleavings, flush true"
+      ],
+      "class": null,
+      "note": "CONN-6: flush reaches only dialled sessions"
+    },
+    {
+      "id": "S36",
+      "file": "peer.ts",
+      "line": 249,
+      "op": "extra",
+      "original": "    const dial = dials.get(key);\n    if (dial !== undefined && dial.pending) {",
+      "replacement": "    const dial = info.dial;\n    if (dial !== undefined && dial.pending) {",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-DIAL-7, PEER-DIAL-3, PEER-DIAL-5: crossed dials in 1500 seeded interleavings, flush false",
+        "PEER-DIAL-7, PEER-DIAL-3, PEER-DIAL-5: crossed dials in 1500 seeded interleavings, flush true",
+        "PEER-DIAL-1, PEER-DIAL-2, PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5, PEER-DIAL-6, PEER-REF-2, PEER-CONN-3, PEER-CONN-5, PEER-CLOSE-1, PEER-CLOSE-2: random dials, sessions, ends, failed calls and turns agree with the model",
+        "PEER-DIAL-2, PEER-DIAL-3: a dialled connection opened after an inbound session served its dial is closed and opens no session",
+        "PEER-DIAL-5, PEER-DIAL-3: a dial whose own session ends as CROSSED_HELLOS waits for the session established later"
+      ],
+      "class": null,
+      "note": "DIAL-3: only the dial's own session serves its requests (not an inbound one that won crossed hellos)"
+    },
+    {
+      "id": "S31",
+      "file": "peer.ts",
+      "line": 251,
+      "op": "extra",
+      "original": "      for (const r of endDial(dial)) r.run(s);",
+      "replacement": "      for (const r of endDial(dial).reverse()) r.run(s);",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-DIAL-1, PEER-DIAL-2, PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5, PEER-DIAL-6, PEER-REF-2, PEER-CONN-3, PEER-CONN-5, PEER-CLOSE-1, PEER-CLOSE-2: random dials, sessions, ends, failed calls and turns agree with the model",
+        "PEER-DIAL-5, PEER-DIAL-3: a dial whose own session ends as CROSSED_HELLOS waits for the session established later",
+        "PEER-CONN-1, PEER-CONN-2, PEER-DIAL-2, PEER-DIAL-3, PEER-REF-2, PEER-KEY-1: vector R4",
+        "PEER-DIAL-3, PEER-RCV-3, PEER-RCV-4: vector RV6",
+        "PEER-RCV-3: vector RV8"
+      ],
+      "class": null,
+      "note": "DIAL-3: requests run in reverse order"
+    },
+    {
+      "id": "S23",
+      "file": "peer.ts",
+      "line": 274,
+      "op": "extra",
+      "original": "      if (!closed && g.gifts.size > 0) {",
+      "replacement": "      if (!closed && (g.gifts.size > 0 || g.waiting.size > 0)) {",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-END-1: a gifter session that ends holding no gift is not kept",
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model"
+      ],
+      "class": null,
+      "note": "END-1: gifter kept while only withdrawals wait under it"
+    },
+    {
+      "id": "S24",
+      "file": "peer.ts",
+      "line": 281,
+      "op": "extra",
+      "original": "    for (const w of info.received) {\n      if (w.gifter.waiting.get(w.giftKey) === w) w.gifter.waiting.delete(w.giftKey);\n    }\n",
+      "replacement": "",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-END-1, PEER-EXP-2: a withdrawal waiting that was received on an ended session is dropped; a later deposit is held",
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model",
+        "PEER-END-1, PEER-EXP-2: vector E21"
+      ],
+      "class": null,
+      "note": "END-1: withdrawals received on an ended session not dropped"
+    },
+    {
+      "id": "S25",
+      "file": "peer.ts",
+      "line": 288,
+      "op": "extra",
+      "original": "    options.enqueue(() => endTurn(info, s));\n  }\n\n  // req: PEER-END-2\n  function endTurn(info: SessionInfo, s: Session | undefined): void {\n    const g = info.gifter;\n    if (g !== undefined && g.waiting.size > 0) {\n      const ws = [...g.waiting.values()];",
+      "replacement": "    const snap = info.gifter === undefined ? [] : [...info.gifter.waiting.values()];\n    options.enqueue(() => endTurn(info, s, snap));\n  }\n\n  // req: PEER-END-2\n  function endTurn(info: SessionInfo, s: Session | undefined, snap: Waiting[] = []): void {\n    const g = info.gifter;\n    if (g !== undefined && snap.length > 0) {\n      const ws = snap;",
+      "outcome": "survived",
+      "killedBy": [],
+      "class": null,
+      "note": "END-2: end turn breaks the withdrawals waiting at onEnd (stale snapshot), not those waiting when it runs"
+    },
+    {
+      "id": "S26",
+      "file": "peer.ts",
+      "line": 288,
+      "op": "extra",
+      "original": "options.enqueue(() => endTurn(info, s));",
+      "replacement": "endTurn(info, s);",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-DIAL-1, PEER-DIAL-2, PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5, PEER-DIAL-6, PEER-REF-2, PEER-CONN-3, PEER-CONN-5, PEER-CLOSE-1, PEER-CLOSE-2: random dials, sessions, ends, failed calls and turns agree with the model",
+        "PEER-DIAL-5: a dial whose own session ends for another reason fails its requests with that reason, at the end turn",
+        "PEER-END-1, PEER-END-2: a withdrawal waiting when its gifter session ends is broken by the end turn, not before",
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model",
+        "PEER-EXP-3, PEER-EXP-5: every combination of the faults a withdrawal can carry is refused at the first, in the order of the checks"
+      ],
+      "class": null,
+      "note": "END-1/TURN-1: end turn run inside onEnd instead of enqueued"
+    },
+    {
+      "id": "S27",
+      "file": "peer.ts",
+      "line": 306,
+      "op": "extra",
+      "original": "      if (r !== 'CROSSED_HELLOS') failAll(endDial(dial), err(r));",
+      "replacement": "      failAll(endDial(dial), err(r));",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-DIAL-7, PEER-DIAL-3, PEER-DIAL-5: crossed dials in 1500 seeded interleavings, flush false",
+        "PEER-DIAL-7, PEER-DIAL-3, PEER-DIAL-5: crossed dials in 1500 seeded interleavings, flush true",
+        "PEER-DIAL-1, PEER-DIAL-2, PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5, PEER-DIAL-6, PEER-REF-2, PEER-CONN-3, PEER-CONN-5, PEER-CLOSE-1, PEER-CLOSE-2: random dials, sessions, ends, failed calls and turns agree with the model",
+        "PEER-DIAL-4, PEER-DIAL-5: failed after the unit closed the link, on a pending dial, once and several times, before and after the end turn",
+        "PEER-DIAL-5, PEER-DIAL-3: a dial whose own session ends as CROSSED_HELLOS waits for the session established later"
+      ],
+      "class": null,
+      "note": "DIAL-5: CROSSED_HELLOS exception dropped"
+    },
+    {
+      "id": "S44",
+      "file": "peer.ts",
+      "line": 328,
+      "op": "extra",
+      "original": "      closed: () => {\n        session?.disconnected();\n      },\n    };\n  }\n\n  function dialConnection",
+      "replacement": "      closed: () => {\n        session?.abort('closed');\n      },\n    };\n  }\n\n  function dialConnection",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-CONN-4: receive, receiveInvalid and closed reach the session as on a session opened directly",
+        "PEER-DIAL-3, PEER-DIAL-7: vector XD4"
+      ],
+      "class": null,
+      "note": "CONN-4: closed() aborts instead of disconnected (sends op:abort on accepted)"
+    },
+    {
+      "id": "S34",
+      "file": "peer.ts",
+      "line": 344,
+      "op": "extra",
+      "original": "        if (closed || !dial.pending || wasOpened) {",
+      "replacement": "        if (closed || wasOpened) {",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-DIAL-7, PEER-DIAL-3, PEER-DIAL-5: crossed dials in 1500 seeded interleavings, flush false",
+        "PEER-DIAL-7, PEER-DIAL-3, PEER-DIAL-5: crossed dials in 1500 seeded interleavings, flush true",
+        "PEER-DIAL-1, PEER-DIAL-2, PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5, PEER-DIAL-6, PEER-REF-2, PEER-CONN-3, PEER-CONN-5, PEER-CLOSE-1, PEER-CLOSE-2: random dials, sessions, ends, failed calls and turns agree with the model",
+        "PEER-DIAL-2, PEER-DIAL-3: a dialled connection opened after an inbound session served its dial is closed and opens no session",
+        "PEER-CONN-4, PEER-CONN-3, PEER-CLOSE-2: a Connection without a session does nothing on receive, receiveInvalid and closed"
+      ],
+      "class": null,
+      "note": "DIAL-2: late dialled connection opened with a session"
+    },
+    {
+      "id": "S67",
+      "file": "peer.ts",
+      "line": 344,
+      "op": "extra",
+      "original": "        if (closed || !dial.pending || wasOpened) {",
+      "replacement": "        if (!dial.pending || wasOpened) {",
+      "outcome": "survived",
+      "killedBy": [],
+      "class": null,
+      "note": "CLOSE-2: dialled connection opened after close opens a session (dial already ended though)"
+    },
+    {
+      "id": "S35",
+      "file": "peer.ts",
+      "line": 354,
+      "op": "extra",
+      "original": "        if (!dial.pending) return;\n        failAll(endDial(dial), err(reason));",
+      "replacement": "        if (!dial.pending) return;\n        failAll(endDial(dial), reason as any);",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-DIAL-1, PEER-DIAL-2, PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5, PEER-DIAL-6, PEER-REF-2, PEER-CONN-3, PEER-CONN-5, PEER-CLOSE-1, PEER-CLOSE-2: random dials, sessions, ends, failed calls and turns agree with the model",
+        "PEER-DIAL-4, PEER-DIAL-5: failed after the unit closed the link, on a pending dial, once and several times, before and after the end turn",
+        "PEER-DIAL-4, PEER-DIAL-3: vector D12",
+        "PEER-DIAL-4, PEER-DIAL-5: vector D8",
+        "PEER-DIAL-4, PEER-RCV-1: vector RV9"
+      ],
+      "class": null,
+      "note": "DIAL-4: failure reason not wrapped in err()"
+    },
+    {
+      "id": "S52",
+      "file": "peer.ts",
+      "line": 376,
+      "op": "extra",
+      "original": "    const giftId = generateGiftId(options.random);\n    vat.send(from.bootstrap(), [DEPOSIT_GIFT, giftId, ref]);",
+      "replacement": "    const giftId = generateGiftId(options.random);\n    options.enqueue(() => { vat.send(from.bootstrap(), [DEPOSIT_GIFT, giftId, ref]); });",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-GIVE-1, PEER-GIVE-2, PEER-KEY-2: random Values with Refs of other sessions: one gift id and one deposit per occurrence, each deposit before the give",
+        "PEER-GIVE-2: on T the deposit follows every operation emitted on T before it",
+        "PEER-GIVE-1, PEER-GIVE-2, PEER-KEY-2: vector G3",
+        "PEER-GIVE-1, PEER-GIVE-2: vector G4",
+        "PEER-GIVE-1, PEER-GIVE-2: vector G5"
+      ],
+      "class": null,
+      "note": "GIVE-2: deposit deferred to a turn, after the give"
+    },
+    {
+      "id": "S47",
+      "file": "peer.ts",
+      "line": 377,
+      "op": "extra",
+      "original": "    vat.send(from.bootstrap(), [DEPOSIT_GIFT, giftId, ref]);",
+      "replacement": "    vat.send(to.bootstrap(), [DEPOSIT_GIFT, giftId, ref]);",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-GIVE-1, PEER-GIVE-2, PEER-KEY-2: random Values with Refs of other sessions: one gift id and one deposit per occurrence, each deposit before the give",
+        "PEER-GIVE-2: on T the deposit follows every operation emitted on T before it",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family b3, 700 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-D, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-bob, 420 interleavings, flush true"
+      ],
+      "class": null,
+      "note": "GIVE-1: deposit sent on the receiving session"
+    },
+    {
+      "id": "S48",
+      "file": "peer.ts",
+      "line": 380,
+      "op": "extra",
+      "original": "      receiverKey: to.peerPublicKey!,",
+      "replacement": "      receiverKey: keyPairs.get(to)!.publicKey,",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-GIVE-1, PEER-GIVE-2, PEER-KEY-2: random Values with Refs of other sessions: one gift id and one deposit per occurrence, each deposit before the give",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family b3, 700 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-D, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-bob, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-carol, 420 interleavings, flush true"
+      ],
+      "class": null,
+      "note": "GIVE-1: receiverKey is this peer's own key on S"
+    },
+    {
+      "id": "S50",
+      "file": "peer.ts",
+      "line": 381,
+      "op": "extra",
+      "original": "      exporterLocation: from.peerLocation!,",
+      "replacement": "      exporterLocation: to.peerLocation!,",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-GIVE-1, PEER-GIVE-2, PEER-KEY-2: random Values with Refs of other sessions: one gift id and one deposit per occurrence, each deposit before the give",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family b3, 700 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-D, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-bob, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-carol, 420 interleavings, flush true"
+      ],
+      "class": null,
+      "note": "GIVE-1: exporter location of the wrong session"
+    },
+    {
+      "id": "S51",
+      "file": "peer.ts",
+      "line": 382,
+      "op": "extra",
+      "original": "      session: from.sessionId!,",
+      "replacement": "      session: to.sessionId!,",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-GIVE-1, PEER-GIVE-2, PEER-KEY-2: random Values with Refs of other sessions: one gift id and one deposit per occurrence, each deposit before the give",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family b3, 700 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-D, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-bob, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-carol, 420 interleavings, flush true"
+      ],
+      "class": null,
+      "note": "GIVE-1: session id of S instead of T"
+    },
+    {
+      "id": "S49",
+      "file": "peer.ts",
+      "line": 386,
+      "op": "extra",
+      "original": "    return signEnvelope(kp.privateKey, give);",
+      "replacement": "    return signEnvelope(keyPairs.get(to)!.privateKey, give);",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-GIVE-1, PEER-GIVE-2, PEER-KEY-2: random Values with Refs of other sessions: one gift id and one deposit per occurrence, each deposit before the give",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family b3, 700 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-D, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-bob, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-carol, 420 interleavings, flush true"
+      ],
+      "class": null,
+      "note": "GIVE-1: give signed with K(S) instead of K(T)"
+    },
+    {
+      "id": "S61",
+      "file": "peer.ts",
+      "line": 393,
+      "op": "extra",
+      "original": "    if (!isGiveEnvelope(desc)) return undefined;",
+      "replacement": "    if (desc.type !== 'desc:sig-envelope') return undefined;",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-END-1, PEER-END-2: a withdrawal waiting when its gifter session ends is broken by the end turn, not before",
+        "PEER-END-1, PEER-EXP-2: a withdrawal waiting that was received on an ended session is dropped; a later deposit is held",
+        "PEER-END-1, PEER-EXP-4: a gift outlives its gifter session and is withdrawn after it ended",
+        "PEER-END-1, PEER-EXP-5: a session's used counts go with it; a refused count may be used again",
+        "PEER-END-1: a gifter session that ends holding no gift is not kept"
+      ],
+      "class": null,
+      "note": "RCV-1: any envelope taken as a give"
+    },
+    {
+      "id": "S53",
+      "file": "peer.ts",
+      "line": 395,
+      "op": "extra",
+      "original": "    options.enqueue(() => handoffTurn(resolver, desc, session));",
+      "replacement": "    handoffTurn(resolver, desc, session);",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-RCV-2, PEER-CLOSE-2, PEER-TURN-1: a handoff turn checks closed, then the receiver key, then the exporter, whatever the state of S",
+        "PEER-RCV-1, PEER-TURN-1: vector RV2"
+      ],
+      "class": null,
+      "note": "RCV-1: handoff turn run inside the hook"
+    },
+    {
+      "id": "S56",
+      "file": "peer.ts",
+      "line": 402,
+      "op": "extra",
+      "original": "    if (closed) {\n      vat.breakPromise(resolver, err(closeReason));\n      return;\n    }\n    const kp = keyPairs.get(s);",
+      "replacement": "    const kp = keyPairs.get(s);\n    if (closed && kp !== undefined && bytesEqual(give.receiverKey, kp.publicKey)) {\n      vat.breakPromise(resolver, err(closeReason));\n      return;\n    }",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-RCV-2, PEER-CLOSE-2, PEER-TURN-1: a handoff turn checks closed, then the receiver key, then the exporter, whatever the state of S"
+      ],
+      "class": null,
+      "note": "RCV-2 order: receiver key checked before closed"
+    },
+    {
+      "id": "S54",
+      "file": "peer.ts",
+      "line": 406,
+      "op": "extra",
+      "original": "    const kp = keyPairs.get(s);\n    if (kp === undefined || !bytesEqual(give.receiverKey, kp.publicKey)) {",
+      "replacement": "    const kp = keyPairs.get(s);\n    if (kp === undefined || !bytesEqual(give.receiverKey, s.peerPublicKey)) {",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-RCV-1, PEER-RCV-2, PEER-RCV-3, PEER-RCV-4, PEER-DIAL-1, PEER-DIAL-3: random gives and sends: each withdrawal precedes the messages sent to its promise, in order",
+        "PEER-RCV-2, PEER-CLOSE-2, PEER-TURN-1: a handoff turn checks closed, then the receiver key, then the exporter, whatever the state of S",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family b3, 700 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-D, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-bob, 420 interleavings, flush true"
+      ],
+      "class": null,
+      "note": "RCV-2: receiver key compared to the peer key of S"
+    },
+    {
+      "id": "S55",
+      "file": "peer.ts",
+      "line": 411,
+      "op": "extra",
+      "original": "    if (samePeer(give.exporterLocation, location)) {\n      vat.breakPromise(resolver, err('exporter is this peer'));\n      return;\n    }\n",
+      "replacement": "",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-RCV-1, PEER-RCV-2, PEER-RCV-3, PEER-RCV-4, PEER-DIAL-1, PEER-DIAL-3: random gives and sends: each withdrawal precedes the messages sent to its promise, in order",
+        "PEER-RCV-2, PEER-CLOSE-2, PEER-TURN-1: a handoff turn checks closed, then the receiver key, then the exporter, whatever the state of S",
+        "PEER-DIAL-1, PEER-DIAL-2: vector RV5",
+        "PEER-DIAL-3, PEER-RCV-3, PEER-RCV-4: vector RV6",
+        "PEER-RCV-2: vector RV3"
+      ],
+      "class": null,
+      "note": "RCV-2: exporter-is-this-peer check dropped"
+    },
+    {
+      "id": "S59",
+      "file": "peer.ts",
+      "line": 419,
+      "op": "extra",
+      "original": "        const n = ei.handoffCounter;\n        ei.handoffCounter = n + 1;",
+      "replacement": "        const n = (globalThis as any).__peerHc ?? 0;\n        (globalThis as any).__peerHc = n + 1;",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-RCV-1, PEER-RCV-2, PEER-RCV-3, PEER-RCV-4, PEER-DIAL-1, PEER-DIAL-3: random gives and sends: each withdrawal precedes the messages sent to its promise, in order",
+        "PEER-RCV-1, PEER-RCV-3, PEER-RCV-4, PEER-EXP-2, PEER-EXP-4: vector H4"
+      ],
+      "class": null,
+      "note": "RCV-3: one handoff counter for the whole process instead of per exporter session"
+    },
+    {
+      "id": "S58",
+      "file": "peer.ts",
+      "line": 424,
+      "op": "extra",
+      "original": "          receivingSide: ei.ownPublicId,",
+      "replacement": "          receivingSide: publicId(e.peerPublicKey!),",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-RCV-1, PEER-RCV-2, PEER-RCV-3, PEER-RCV-4, PEER-DIAL-1, PEER-DIAL-3: random gives and sends: each withdrawal precedes the messages sent to its promise, in order",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family b3, 700 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-D, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-bob, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-carol, 420 interleavings, flush true"
+      ],
+      "class": null,
+      "note": "RCV-3: receivingSide is the exporter's key"
+    },
+    {
+      "id": "S57",
+      "file": "peer.ts",
+      "line": 428,
+      "op": "extra",
+      "original": "        const q = vat.send(e.bootstrap(), [WITHDRAW_GIFT, signEnvelope(kp.privateKey, receive)], { answer: true });",
+      "replacement": "        const q = vat.send(e.bootstrap(), [WITHDRAW_GIFT, signEnvelope(ei.keyPair.privateKey, receive)], { answer: true });",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-RCV-1, PEER-RCV-2, PEER-RCV-3, PEER-RCV-4, PEER-DIAL-1, PEER-DIAL-3: random gives and sends: each withdrawal precedes the messages sent to its promise, in order",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family b3, 700 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-D, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-bob, 420 interleavings, flush true",
+        "PEER-ORD-1, PEER-TURN-1, PEER-CONN-6: family c-C-carol, 420 interleavings, flush true"
+      ],
+      "class": null,
+      "note": "RCV-3: receive signed with K(E) instead of K(S)"
+    },
+    {
+      "id": "S60",
+      "file": "peer.ts",
+      "line": 431,
+      "op": "extra",
+      "original": "      fail: (reason) => vat.breakPromise(resolver, reason),\n    });\n  }",
+      "replacement": "      fail: (reason) => vat.breakPromise(resolver, err('withdrawal failed')),\n    });\n  }",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-DIAL-4, PEER-RCV-1: vector RV9"
+      ],
+      "class": null,
+      "note": "RCV-3: failure reason replaced"
+    },
+    {
+      "id": "S22",
+      "file": "peer.ts",
+      "line": 440,
+      "op": "extra",
+      "original": "if (x === undefined || x.state !== 'established' || info.gifter === undefined) {",
+      "replacement": "if (x === undefined || info.gifter === undefined) {",
+      "outcome": "survived",
+      "killedBy": [],
+      "class": null,
+      "note": "EXP-1: bootstrapMethods after X ended still changes tables"
+    },
+    {
+      "id": "S20",
+      "file": "peer.ts",
+      "line": 458,
+      "op": "extra",
+      "original": "if (g.gifts.has(k)) return brokenPromise(err('gift id in use'));",
+      "replacement": "if (g.gifts.has(k)) { g.gifts.set(k, ref); return brokenPromise(err('gift id in use')); }",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model"
+      ],
+      "class": null,
+      "note": "EXP-2/EXP-5: refused deposit replaces the held gift"
+    },
+    {
+      "id": "S19",
+      "file": "peer.ts",
+      "line": 464,
+      "op": "extra",
+      "original": "    } else {\n      g.gifts.set(k, ref);\n    }\n",
+      "replacement": "    }\n    g.gifts.set(k, ref);\n",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model",
+        "PEER-END-1, PEER-EXP-3: vector E26"
+      ],
+      "class": null,
+      "note": "EXP-2: deposit that resolves a waiting withdrawal also holds the gift"
+    },
+    {
+      "id": "S01",
+      "file": "peer.ts",
+      "line": 477,
+      "op": "extra",
+      "original": "    if (hexKey(receive.receivingSession) !== own.sidKey) return refuse('wrong receiving session');\n    if (!bytesEqual(receive.receivingSide, own.peerPublicId)) return refuse('wrong receiving side');\n",
+      "replacement": "    if (!bytesEqual(receive.receivingSide, own.peerPublicId)) return refuse('wrong receiving side');\n    if (hexKey(receive.receivingSession) !== own.sidKey) return refuse('wrong receiving session');\n",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model",
+        "PEER-EXP-3, PEER-EXP-5: every combination of the faults a withdrawal can carry is refused at the first, in the order of the checks",
+        "PEER-EXP-3, PEER-EXP-5: vector E14"
+      ],
+      "class": null,
+      "note": "EXP-3 order: receiving side checked before receiving session"
+    },
+    {
+      "id": "S09",
+      "file": "peer.ts",
+      "line": 477,
+      "op": "extra",
+      "original": "    if (hexKey(receive.receivingSession) !== own.sidKey) return refuse('wrong receiving session');\n",
+      "replacement": "    if (hexKey(receive.receivingSession) !== own.sidKey) return refuse('wrong receiving session');\n    info.usedCounts.add(receive.handoffCount);\n",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-END-1, PEER-END-2: a withdrawal waiting when its gifter session ends is broken by the end turn, not before",
+        "PEER-END-1, PEER-EXP-2: a withdrawal waiting that was received on an ended session is dropped; a later deposit is held",
+        "PEER-END-1, PEER-EXP-4: a gift outlives its gifter session and is withdrawn after it ended",
+        "PEER-END-1, PEER-EXP-5: a session's used counts go with it; a refused count may be used again",
+        "PEER-END-1: a gifter session that ends holding no gift is not kept"
+      ],
+      "class": null,
+      "note": "EXP-5: count used before the checks (refused withdrawal consumes a count)"
+    },
+    {
+      "id": "S02",
+      "file": "peer.ts",
+      "line": 478,
+      "op": "extra",
+      "original": "    if (!bytesEqual(receive.receivingSide, own.peerPublicId)) return refuse('wrong receiving side');\n    if (!verifies(give.receiverKey, env)) return refuse('bad handoff-receive signature');\n",
+      "replacement": "    if (!verifies(give.receiverKey, env)) return refuse('bad handoff-receive signature');\n    if (!bytesEqual(receive.receivingSide, own.peerPublicId)) return refuse('wrong receiving side');\n",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model",
+        "PEER-EXP-3, PEER-EXP-5: every combination of the faults a withdrawal can carry is refused at the first, in the order of the checks",
+        "PEER-EXP-3, PEER-EXP-5: vector E14"
+      ],
+      "class": null,
+      "note": "EXP-3 order: receive signature before receiving side"
+    },
+    {
+      "id": "S14",
+      "file": "peer.ts",
+      "line": 478,
+      "op": "extra",
+      "original": "if (!bytesEqual(receive.receivingSide, own.peerPublicId))",
+      "replacement": "if (receive.receivingSide.byteLength !== own.peerPublicId.byteLength)",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model",
+        "PEER-EXP-3, PEER-EXP-5: every combination of the faults a withdrawal can carry is refused at the first, in the order of the checks",
+        "PEER-EXP-3, PEER-EXP-5: vector E14",
+        "PEER-EXP-3: vector E10",
+        "PEER-EXP-4, PEER-EXP-5: vector E15"
+      ],
+      "class": null,
+      "note": "EXP-3: receiving side compared by length only"
+    },
+    {
+      "id": "S03",
+      "file": "peer.ts",
+      "line": 479,
+      "op": "extra",
+      "original": "    if (!verifies(give.receiverKey, env)) return refuse('bad handoff-receive signature');\n    const g = bySessionId.get(hexKey(give.session));\n    if (g === undefined) return refuse('unknown gifter session');\n",
+      "replacement": "    const g = bySessionId.get(hexKey(give.session));\n    if (g === undefined) return refuse('unknown gifter session');\n    if (!verifies(give.receiverKey, env)) return refuse('bad handoff-receive signature');\n",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model",
+        "PEER-EXP-3, PEER-EXP-5: every combination of the faults a withdrawal can carry is refused at the first, in the order of the checks",
+        "PEER-EXP-3, PEER-EXP-5: vector E14"
+      ],
+      "class": null,
+      "note": "EXP-3 order: gifter session lookup before receive signature"
+    },
+    {
+      "id": "S11",
+      "file": "peer.ts",
+      "line": 479,
+      "op": "extra",
+      "original": "if (!verifies(give.receiverKey, env))",
+      "replacement": "if (!verifies(own.peerPublicKey, env))",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-END-1, PEER-END-2: a withdrawal waiting when its gifter session ends is broken by the end turn, not before",
+        "PEER-END-1, PEER-EXP-2: a withdrawal waiting that was received on an ended session is dropped; a later deposit is held",
+        "PEER-END-1, PEER-EXP-4: a gift outlives its gifter session and is withdrawn after it ended",
+        "PEER-END-1, PEER-EXP-5: a session's used counts go with it; a refused count may be used again",
+        "PEER-END-1: a gifter session that ends holding no gift is not kept"
+      ],
+      "class": null,
+      "note": "EXP-3: receive signature verified under the receiving session key instead of give.receiverKey"
+    },
+    {
+      "id": "S04",
+      "file": "peer.ts",
+      "line": 480,
+      "op": "extra",
+      "original": "    const g = bySessionId.get(hexKey(give.session));\n    if (g === undefined) return refuse('unknown gifter session');\n    if (!bytesEqual(give.gifterSide, g.peerPublicId)) return refuse('wrong gifter side');\n",
+      "replacement": "    const g = bySessionId.get(hexKey(give.session));\n    if (!bytesEqual(give.gifterSide, g?.peerPublicId as any)) return refuse('wrong gifter side');\n    if (g === undefined) return refuse('unknown gifter session');\n",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-END-1: a gifter session that ends holding no gift is not kept",
+        "PEER-EXP-1, PEER-END-1: a delivery received before its session ended, whose turn runs after, changes no table",
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model",
+        "PEER-EXP-3, PEER-EXP-5: every combination of the faults a withdrawal can carry is refused at the first, in the order of the checks",
+        "PEER-EXP-4, PEER-END-1: once an ended session's last gift is withdrawn, a withdrawal naming it is an unknown gifter session"
+      ],
+      "class": null,
+      "note": "EXP-3 order: gifter side before unknown gifter (via optional chaining)"
+    },
+    {
+      "id": "S05",
+      "file": "peer.ts",
+      "line": 482,
+      "op": "extra",
+      "original": "    if (!bytesEqual(give.gifterSide, g.peerPublicId)) return refuse('wrong gifter side');\n    if (!verifies(g.peerPublicKey, receive.signedGive)) return refuse('bad handoff-give signature');\n",
+      "replacement": "    if (!verifies(g.peerPublicKey, receive.signedGive)) return refuse('bad handoff-give signature');\n    if (!bytesEqual(give.gifterSide, g.peerPublicId)) return refuse('wrong gifter side');\n",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model",
+        "PEER-EXP-3, PEER-EXP-5: every combination of the faults a withdrawal can carry is refused at the first, in the order of the checks",
+        "PEER-EXP-3, PEER-EXP-5: vector E14"
+      ],
+      "class": null,
+      "note": "EXP-3 order: give signature before gifter side"
+    },
+    {
+      "id": "S12",
+      "file": "peer.ts",
+      "line": 482,
+      "op": "extra",
+      "original": "if (!bytesEqual(give.gifterSide, g.peerPublicId))",
+      "replacement": "if (!bytesEqual(give.gifterSide, own.peerPublicId))",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-END-1, PEER-END-2: a withdrawal waiting when its gifter session ends is broken by the end turn, not before",
+        "PEER-END-1, PEER-EXP-2: a withdrawal waiting that was received on an ended session is dropped; a later deposit is held",
+        "PEER-END-1, PEER-EXP-4: a gift outlives its gifter session and is withdrawn after it ended",
+        "PEER-END-1, PEER-EXP-5: a session's used counts go with it; a refused count may be used again",
+        "PEER-END-1: a gifter session that ends holding no gift is not kept"
+      ],
+      "class": null,
+      "note": "EXP-3: gifter side compared to the receiving session X instead of G"
+    },
+    {
+      "id": "S06",
+      "file": "peer.ts",
+      "line": 483,
+      "op": "extra",
+      "original": "    if (!verifies(g.peerPublicKey, receive.signedGive)) return refuse('bad handoff-give signature');\n    if (info.usedCounts.has(receive.handoffCount)) return refuse('handoff count reused');\n",
+      "replacement": "    if (info.usedCounts.has(receive.handoffCount)) return refuse('handoff count reused');\n    if (!verifies(g.peerPublicKey, receive.signedGive)) return refuse('bad handoff-give signature');\n",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model",
+        "PEER-EXP-3, PEER-EXP-5: every combination of the faults a withdrawal can carry is refused at the first, in the order of the checks",
+        "PEER-EXP-3, PEER-EXP-5: vector E14"
+      ],
+      "class": null,
+      "note": "EXP-3 order: count reuse before give signature"
+    },
+    {
+      "id": "S13",
+      "file": "peer.ts",
+      "line": 483,
+      "op": "extra",
+      "original": "if (!verifies(g.peerPublicKey, receive.signedGive))",
+      "replacement": "if (!verifies(give.receiverKey, receive.signedGive))",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-END-1, PEER-END-2: a withdrawal waiting when its gifter session ends is broken by the end turn, not before",
+        "PEER-END-1, PEER-EXP-2: a withdrawal waiting that was received on an ended session is dropped; a later deposit is held",
+        "PEER-END-1, PEER-EXP-4: a gift outlives its gifter session and is withdrawn after it ended",
+        "PEER-END-1, PEER-EXP-5: a session's used counts go with it; a refused count may be used again",
+        "PEER-END-1: a gifter session that ends holding no gift is not kept"
+      ],
+      "class": null,
+      "note": "EXP-3: give signature verified with the wrong key"
+    },
+    {
+      "id": "S07",
+      "file": "peer.ts",
+      "line": 484,
+      "op": "extra",
+      "original": "    if (info.usedCounts.has(receive.handoffCount)) return refuse('handoff count reused');\n    const k = hexKey(give.giftId);\n    if (g.waiting.has(k)) return refuse('gift already claimed');\n",
+      "replacement": "    const k = hexKey(give.giftId);\n    if (g.waiting.has(k)) return refuse('gift already claimed');\n    if (info.usedCounts.has(receive.handoffCount)) return refuse('handoff count reused');\n",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model",
+        "PEER-EXP-3, PEER-EXP-5: every combination of the faults a withdrawal can carry is refused at the first, in the order of the checks",
+        "PEER-EXP-3, PEER-EXP-5: vector E14"
+      ],
+      "class": null,
+      "note": "EXP-3 order: gift already claimed before count reused"
+    },
+    {
+      "id": "S10",
+      "file": "peer.ts",
+      "line": 484,
+      "op": "extra",
+      "original": "    if (info.usedCounts.has(receive.handoffCount)) return refuse('handoff count reused');\n    const k = hexKey(give.giftId);\n    if (g.waiting.has(k)) return refuse('gift already claimed');\n    if (g.ended && !g.gifts.has(k)) return refuse('gifter session ended');\n    // req: PEER-EXP-4\n    info.usedCounts.add(receive.handoffCount);\n",
+      "replacement": "    if (info.usedCounts.has(receive.handoffCount)) return refuse('handoff count reused');\n    info.usedCounts.add(receive.handoffCount);\n    const k = hexKey(give.giftId);\n    if (g.waiting.has(k)) return refuse('gift already claimed');\n    if (g.ended && !g.gifts.has(k)) return refuse('gifter session ended');\n    // req: PEER-EXP-4\n",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model",
+        "PEER-END-1, PEER-EXP-3: vector E26",
+        "PEER-END-1, PEER-EXP-4: vector E25"
+      ],
+      "class": null,
+      "note": "EXP-5: count added before the last two checks (claimed/ended)"
+    },
+    {
+      "id": "S08",
+      "file": "peer.ts",
+      "line": 485,
+      "op": "extra",
+      "original": "    const k = hexKey(give.giftId);\n    if (g.waiting.has(k)) return refuse('gift already claimed');\n    if (g.ended && !g.gifts.has(k)) return refuse('gifter session ended');\n",
+      "replacement": "    const k = hexKey(give.giftId);\n    if (g.ended && !g.gifts.has(k)) return refuse('gifter session ended');\n    if (g.waiting.has(k)) return refuse('gift already claimed');\n",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-END-1, PEER-END-2: a withdrawal waiting when its gifter session ends is broken by the end turn, not before",
+        "PEER-EXP-3, PEER-EXP-5: every combination of the faults a withdrawal can carry is refused at the first, in the order of the checks"
+      ],
+      "class": null,
+      "note": "EXP-3 order: gifter session ended before already claimed"
+    },
+    {
+      "id": "S18",
+      "file": "peer.ts",
+      "line": 487,
+      "op": "extra",
+      "original": "if (g.ended && !g.gifts.has(k)) return refuse('gifter session ended');",
+      "replacement": "",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model",
+        "PEER-EXP-3, PEER-END-1: a withdrawal naming an ended session that does not hold that gift is refused",
+        "PEER-EXP-4, PEER-END-1: once an ended session's last gift is withdrawn, a withdrawal naming it is an unknown gifter session",
+        "PEER-END-1, PEER-EXP-3: vector E26",
+        "PEER-END-1, PEER-EXP-4: vector E25"
+      ],
+      "class": null,
+      "note": "EXP-3: no gifter-session-ended check (withdrawal waits on an ended gifter)"
+    },
+    {
+      "id": "S16",
+      "file": "peer.ts",
+      "line": 489,
+      "op": "extra",
+      "original": "    info.usedCounts.add(receive.handoffCount);\n    const held = g.gifts.get(k);\n    if (held !== undefined) {\n",
+      "replacement": "    const held = g.gifts.get(k);\n    if (held !== undefined) {\n    info.usedCounts.add(receive.handoffCount);\n",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model"
+      ],
+      "class": null,
+      "note": "EXP-4: count used only when the gift is held, not by a waiting withdrawal"
+    },
+    {
+      "id": "S17",
+      "file": "peer.ts",
+      "line": 493,
+      "op": "extra",
+      "original": "if (g.ended && g.gifts.size === 0 && bySessionId.get(g.sidKey) === g) bySessionId.delete(g.sidKey);",
+      "replacement": "",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-EXP-5, PEER-END-1, PEER-END-2: random deposits, withdrawals, session ends and turn runs agree with the model",
+        "PEER-EXP-4, PEER-END-1: once an ended session's last gift is withdrawn, a withdrawal naming it is an unknown gifter session",
+        "PEER-END-1, PEER-EXP-3: vector E26"
+      ],
+      "class": null,
+      "note": "EXP-4/END-1: an ended gifter kept after its last gift is withdrawn"
+    },
+    {
+      "id": "S43",
+      "file": "peer.ts",
+      "line": 511,
+      "op": "extra",
+      "original": "      if (closed) {\n        link.close();\n        return acceptedConnection(undefined);",
+      "replacement": "      if (closed) {\n        return acceptedConnection(undefined);",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-DIAL-1, PEER-DIAL-2, PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5, PEER-DIAL-6, PEER-REF-2, PEER-CONN-3, PEER-CONN-5, PEER-CLOSE-1, PEER-CLOSE-2: random dials, sessions, ends, failed calls and turns agree with the model",
+        "PEER-CLOSE-1, PEER-CLOSE-2: close aborts every session in vat.sessions order, fails every pending request, and refuses what comes after",
+        "PEER-CONN-4, PEER-CONN-3, PEER-CLOSE-2: a Connection without a session does nothing on receive, receiveInvalid and closed",
+        "PEER-CLOSE-2: vector Z3"
+      ],
+      "class": null,
+      "note": "CLOSE-2: accept after close leaves link open"
+    },
+    {
+      "id": "S64",
+      "file": "peer.ts",
+      "line": 527,
+      "op": "extra",
+      "original": "      if (closed) return brokenPromise(err(closeReason));\n      if (samePeer(sturdyRef.peer, location)) {",
+      "replacement": "      if (samePeer(sturdyRef.peer, location)) {",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-DIAL-1, PEER-DIAL-2, PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5, PEER-DIAL-6, PEER-REF-2, PEER-CONN-3, PEER-CONN-5, PEER-CLOSE-1, PEER-CLOSE-2: random dials, sessions, ends, failed calls and turns agree with the model",
+        "PEER-CLOSE-1, PEER-CLOSE-2: close aborts every session in vat.sessions order, fails every pending request, and refuses what comes after",
+        "PEER-CLOSE-2: vector Z3"
+      ],
+      "class": null,
+      "note": "REF-3: closed check skipped for local sturdyrefs and after (closed peer dials)"
+    },
+    {
+      "id": "S63",
+      "file": "peer.ts",
+      "line": 531,
+      "op": "extra",
+      "original": "        const { promise, resolver } = vat.makePromise();\n        vat.resolve(resolver, ref);\n        return promise;",
+      "replacement": "        return ref;",
+      "outcome": "survived",
+      "killedBy": [],
+      "class": null,
+      "note": "REF-3: local enliven returns the stored Ref, not a promise"
+    },
+    {
+      "id": "S62",
+      "file": "peer.ts",
+      "line": 536,
+      "op": "extra",
+      "original": "      const swissNum = Uint8Array.from(sturdyRef.swissNum);",
+      "replacement": "      const swissNum = sturdyRef.swissNum;",
+      "outcome": "survived",
+      "killedBy": [],
+      "class": null,
+      "note": "REF-2: swiss number aliased, read when the request runs"
+    },
+    {
+      "id": "S65",
+      "file": "peer.ts",
+      "line": 556,
+      "op": "extra",
+      "original": "        if (s.state !== 'ended' && infos.has(s)) s.abort(reason);",
+      "replacement": "        if (s.state === 'established' && infos.has(s)) s.abort(reason);",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-DIAL-1, PEER-DIAL-2, PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5, PEER-DIAL-6, PEER-REF-2, PEER-CONN-3, PEER-CONN-5, PEER-CLOSE-1, PEER-CLOSE-2: random dials, sessions, ends, failed calls and turns agree with the model",
+        "PEER-CLOSE-1, PEER-CLOSE-2: close aborts every session in vat.sessions order, fails every pending request, and refuses what comes after"
+      ],
+      "class": null,
+      "note": "CLOSE-1: only established sessions aborted"
+    },
+    {
+      "id": "S30",
+      "file": "peer.ts",
+      "line": 558,
+      "op": "extra",
+      "original": "      for (const [k, g] of [...bySessionId]) {\n        g.gifts.clear();\n        bySessionId.delete(k);\n      }\n",
+      "replacement": "",
+      "outcome": "survived",
+      "killedBy": [],
+      "class": null,
+      "note": "CLOSE-1: kept sessions not dropped at close"
+    },
+    {
+      "id": "S66",
+      "file": "peer.ts",
+      "line": 562,
+      "op": "extra",
+      "original": "      failAll(requests, err(reason));\n    },",
+      "replacement": "    },",
+      "outcome": "killed",
+      "killedBy": [
+        "PEER-DIAL-1, PEER-DIAL-2, PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5, PEER-DIAL-6, PEER-REF-2, PEER-CONN-3, PEER-CONN-5, PEER-CLOSE-1, PEER-CLOSE-2: random dials, sessions, ends, failed calls and turns agree with the model",
+        "PEER-CLOSE-1, PEER-CLOSE-2: close aborts every session in vat.sessions order, fails every pending request, and refuses what comes after",
+        "PEER-CLOSE-1: vector Z2"
+      ],
+      "class": null,
+      "note": "CLOSE-1: requests of stopped dials left pending"
+    }
+  ],
+  "retained": [],
+  "changed": null
+}

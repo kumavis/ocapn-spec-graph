@@ -117,7 +117,21 @@
   },
   "files": {
     "api.ts": "4adaf713d8f4d5919935625eeab90a133e0ade570f3ae756c82f88b4d8a88acf",
+    "check/adv-boot.test.ts": "151d93775729c1075be52cc493bfaf277ee21166ffaa7b91ef0bd7e7f35b5630",
+    "check/adv-containers.test.ts": "86849f0afe49bdf49f6d5917f67a8476530a6c75aabf710c21c8ddfc8ac25461",
+    "check/adv-ending.test.ts": "8881781dce28231b00d17b76a418f52be83e675f67d7c86201909ba09c4f22e8",
+    "check/adv-flush-ended.test.ts": "8f580598a43179a8b09edba61c9c235aa589bcf970cbdb137c396697da7fe91c",
     "check/adv-frozen-values.test.ts": "586d722df36b374955cb1abbcf73a6fd7de26c6478bb6cfb13eb20a9879235eb",
+    "check/adv-frozen.test.ts": "dc36c32b4c464640dad357532ebb273a25d566964396013a6249d406638f9a03",
+    "check/adv-handoff.test.ts": "4db0ce4b39ce8671692c398f8adaf097834c4713f97d316f5c4f2d743e7641d3",
+    "check/adv-helpers.ts": "447805004d9e85532488c377050486cccb797304a4973487ab36d585e1ae3674",
+    "check/adv-hs6.test.ts": "a48ebb2ed3d79c7d7e70d7905b299a0d6c6282e3ba68e404e9a96d3e517d7b6e",
+    "check/adv-passable.test.ts": "222b56158aa88d35406fcc657d471383d388bc5bcb94b3bc76a015ee7fcd85ef",
+    "check/adv-peer-faults.test.ts": "b381a298200b83ab7dc247183a6acc62f0a11b4867390f4235d516efc9525a64",
+    "check/adv-question-live.test.ts": "24a6c8f72d8ed83355d0fb1d2bd3c3a02b7cfe81ce19b38c0625dd6aad70a6c3",
+    "check/adv-queues.test.ts": "73a84b62cbc0a7d6afab64908e178e932c5dfd273c1d275ed9881e2c43abc131",
+    "check/adv-semantic.test.ts": "0b2446635c8794dfb3dc2a2d1bd96ae4179aef2226752bf09abe21b1bd4c0e79",
+    "check/adv-settlement.test.ts": "7846dbedc45c31dce0e635e1e809e57121ed0eab73613c7ba4ad29524abc0473",
     "check/compare.ts": "5b447c25a05c155bbca42a8b0d1522484305d424e58c2593eee931dc7f0eab00",
     "check/extract-vectors.ts": "65455a17e08853f17a052b30e581aa33eee8717b3c0b2e9c9076a24fd97049a2",
     "check/fixtures.ts": "44e8d1d8b3b56d876c59cafabd986852a429dd65da61e531fd2a380682388732",
@@ -145,5 +159,5 @@
     "patches": 0,
     "changed": []
   },
-  "regenerated": "hole session-0023: Values handed out unfrozen (an import hook's result; a handoff descriptor passed in); code corrected under the unchanged node, two adv- tests added"
+  "regenerated": "hole session-0027: 53 adv- tests added for the 71 gaps of the first mutation round; no implementation file changed"
 }
