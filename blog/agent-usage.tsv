@@ -194,4 +194,4 @@ Implementer: peer, fourth generation (dial timeout)	finished	260422	40	19.3
 Check writer: peer, fourth generation	finished	383494	94	46.1
 Check adversary: session mutation	finished	351845	108	90.3
 Port adversary tests: session (mutation gaps)	finished	145524	26	5.1
-Adversarial code review: peer, fourth generation	finished	(not reported)	(not reported)	(not reported)
+Adversarial code review: peer, fourth generation	finished	255245	81	14.0
