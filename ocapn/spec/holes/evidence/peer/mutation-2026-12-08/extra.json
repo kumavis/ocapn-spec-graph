@@ -1,0 +1,443 @@
+[
+ {
+  "id": "S01",
+  "file": "peer.ts",
+  "find": "    if (hexKey(receive.receivingSession) !== own.sidKey) return refuse('wrong receiving session');\n    if (!bytesEqual(receive.receivingSide, own.peerPublicId)) return refuse('wrong receiving side');\n",
+  "replace": "    if (!bytesEqual(receive.receivingSide, own.peerPublicId)) return refuse('wrong receiving side');\n    if (hexKey(receive.receivingSession) !== own.sidKey) return refuse('wrong receiving session');\n",
+  "note": "EXP-3 order: receiving side checked before receiving session"
+ },
+ {
+  "id": "S02",
+  "file": "peer.ts",
+  "find": "    if (!bytesEqual(receive.receivingSide, own.peerPublicId)) return refuse('wrong receiving side');\n    if (!verifies(give.receiverKey, env)) return refuse('bad handoff-receive signature');\n",
+  "replace": "    if (!verifies(give.receiverKey, env)) return refuse('bad handoff-receive signature');\n    if (!bytesEqual(receive.receivingSide, own.peerPublicId)) return refuse('wrong receiving side');\n",
+  "note": "EXP-3 order: receive signature before receiving side"
+ },
+ {
+  "id": "S03",
+  "file": "peer.ts",
+  "find": "    if (!verifies(give.receiverKey, env)) return refuse('bad handoff-receive signature');\n    const g = bySessionId.get(hexKey(give.session));\n    if (g === undefined) return refuse('unknown gifter session');\n",
+  "replace": "    const g = bySessionId.get(hexKey(give.session));\n    if (g === undefined) return refuse('unknown gifter session');\n    if (!verifies(give.receiverKey, env)) return refuse('bad handoff-receive signature');\n",
+  "note": "EXP-3 order: gifter session lookup before receive signature"
+ },
+ {
+  "id": "S04",
+  "file": "peer.ts",
+  "find": "    const g = bySessionId.get(hexKey(give.session));\n    if (g === undefined) return refuse('unknown gifter session');\n    if (!bytesEqual(give.gifterSide, g.peerPublicId)) return refuse('wrong gifter side');\n",
+  "replace": "    const g = bySessionId.get(hexKey(give.session));\n    if (!bytesEqual(give.gifterSide, g?.peerPublicId as any)) return refuse('wrong gifter side');\n    if (g === undefined) return refuse('unknown gifter session');\n",
+  "note": "EXP-3 order: gifter side before unknown gifter (via optional chaining)"
+ },
+ {
+  "id": "S05",
+  "file": "peer.ts",
+  "find": "    if (!bytesEqual(give.gifterSide, g.peerPublicId)) return refuse('wrong gifter side');\n    if (!verifies(g.peerPublicKey, receive.signedGive)) return refuse('bad handoff-give signature');\n",
+  "replace": "    if (!verifies(g.peerPublicKey, receive.signedGive)) return refuse('bad handoff-give signature');\n    if (!bytesEqual(give.gifterSide, g.peerPublicId)) return refuse('wrong gifter side');\n",
+  "note": "EXP-3 order: give signature before gifter side"
+ },
+ {
+  "id": "S06",
+  "file": "peer.ts",
+  "find": "    if (!verifies(g.peerPublicKey, receive.signedGive)) return refuse('bad handoff-give signature');\n    if (info.usedCounts.has(receive.handoffCount)) return refuse('handoff count reused');\n",
+  "replace": "    if (info.usedCounts.has(receive.handoffCount)) return refuse('handoff count reused');\n    if (!verifies(g.peerPublicKey, receive.signedGive)) return refuse('bad handoff-give signature');\n",
+  "note": "EXP-3 order: count reuse before give signature"
+ },
+ {
+  "id": "S07",
+  "file": "peer.ts",
+  "find": "    if (info.usedCounts.has(receive.handoffCount)) return refuse('handoff count reused');\n    const k = hexKey(give.giftId);\n    if (g.waiting.has(k)) return refuse('gift already claimed');\n",
+  "replace": "    const k = hexKey(give.giftId);\n    if (g.waiting.has(k)) return refuse('gift already claimed');\n    if (info.usedCounts.has(receive.handoffCount)) return refuse('handoff count reused');\n",
+  "note": "EXP-3 order: gift already claimed before count reused"
+ },
+ {
+  "id": "S08",
+  "file": "peer.ts",
+  "find": "    const k = hexKey(give.giftId);\n    if (g.waiting.has(k)) return refuse('gift already claimed');\n    if (g.ended && !g.gifts.has(k)) return refuse('gifter session ended');\n",
+  "replace": "    const k = hexKey(give.giftId);\n    if (g.ended && !g.gifts.has(k)) return refuse('gifter session ended');\n    if (g.waiting.has(k)) return refuse('gift already claimed');\n",
+  "note": "EXP-3 order: gifter session ended before already claimed"
+ },
+ {
+  "id": "S09",
+  "file": "peer.ts",
+  "find": "    if (hexKey(receive.receivingSession) !== own.sidKey) return refuse('wrong receiving session');\n",
+  "replace": "    if (hexKey(receive.receivingSession) !== own.sidKey) return refuse('wrong receiving session');\n    info.usedCounts.add(receive.handoffCount);\n",
+  "note": "EXP-5: count used before the checks (refused withdrawal consumes a count)"
+ },
+ {
+  "id": "S10",
+  "file": "peer.ts",
+  "find": "    if (info.usedCounts.has(receive.handoffCount)) return refuse('handoff count reused');\n    const k = hexKey(give.giftId);\n    if (g.waiting.has(k)) return refuse('gift already claimed');\n    if (g.ended && !g.gifts.has(k)) return refuse('gifter session ended');\n    // req: PEER-EXP-4\n    info.usedCounts.add(receive.handoffCount);\n",
+  "replace": "    if (info.usedCounts.has(receive.handoffCount)) return refuse('handoff count reused');\n    info.usedCounts.add(receive.handoffCount);\n    const k = hexKey(give.giftId);\n    if (g.waiting.has(k)) return refuse('gift already claimed');\n    if (g.ended && !g.gifts.has(k)) return refuse('gifter session ended');\n    // req: PEER-EXP-4\n",
+  "note": "EXP-5: count added before the last two checks (claimed/ended)"
+ },
+ {
+  "id": "S11",
+  "file": "peer.ts",
+  "find": "if (!verifies(give.receiverKey, env))",
+  "replace": "if (!verifies(own.peerPublicKey, env))",
+  "note": "EXP-3: receive signature verified under the receiving session key instead of give.receiverKey"
+ },
+ {
+  "id": "S12",
+  "file": "peer.ts",
+  "find": "if (!bytesEqual(give.gifterSide, g.peerPublicId))",
+  "replace": "if (!bytesEqual(give.gifterSide, own.peerPublicId))",
+  "note": "EXP-3: gifter side compared to the receiving session X instead of G"
+ },
+ {
+  "id": "S13",
+  "file": "peer.ts",
+  "find": "if (!verifies(g.peerPublicKey, receive.signedGive))",
+  "replace": "if (!verifies(give.receiverKey, receive.signedGive))",
+  "note": "EXP-3: give signature verified with the wrong key"
+ },
+ {
+  "id": "S14",
+  "file": "peer.ts",
+  "find": "if (!bytesEqual(receive.receivingSide, own.peerPublicId))",
+  "replace": "if (receive.receivingSide.byteLength !== own.peerPublicId.byteLength)",
+  "note": "EXP-3: receiving side compared by length only"
+ },
+ {
+  "id": "S16",
+  "file": "peer.ts",
+  "find": "    info.usedCounts.add(receive.handoffCount);\n    const held = g.gifts.get(k);\n    if (held !== undefined) {\n",
+  "replace": "    const held = g.gifts.get(k);\n    if (held !== undefined) {\n    info.usedCounts.add(receive.handoffCount);\n",
+  "note": "EXP-4: count used only when the gift is held, not by a waiting withdrawal"
+ },
+ {
+  "id": "S17",
+  "file": "peer.ts",
+  "find": "if (g.ended && g.gifts.size === 0 && bySessionId.get(g.sidKey) === g) bySessionId.delete(g.sidKey);",
+  "replace": "",
+  "note": "EXP-4/END-1: an ended gifter kept after its last gift is withdrawn"
+ },
+ {
+  "id": "S18",
+  "file": "peer.ts",
+  "find": "if (g.ended && !g.gifts.has(k)) return refuse('gifter session ended');",
+  "replace": "",
+  "note": "EXP-3: no gifter-session-ended check (withdrawal waits on an ended gifter)"
+ },
+ {
+  "id": "S19",
+  "file": "peer.ts",
+  "find": "    } else {\n      g.gifts.set(k, ref);\n    }\n",
+  "replace": "    }\n    g.gifts.set(k, ref);\n",
+  "note": "EXP-2: deposit that resolves a waiting withdrawal also holds the gift"
+ },
+ {
+  "id": "S20",
+  "file": "peer.ts",
+  "find": "if (g.gifts.has(k)) return brokenPromise(err('gift id in use'));",
+  "replace": "if (g.gifts.has(k)) { g.gifts.set(k, ref); return brokenPromise(err('gift id in use')); }",
+  "note": "EXP-2/EXP-5: refused deposit replaces the held gift"
+ },
+ {
+  "id": "S22",
+  "file": "peer.ts",
+  "find": "if (x === undefined || x.state !== 'established' || info.gifter === undefined) {",
+  "replace": "if (x === undefined || info.gifter === undefined) {",
+  "note": "EXP-1: bootstrapMethods after X ended still changes tables"
+ },
+ {
+  "id": "S23",
+  "file": "peer.ts",
+  "find": "      if (!closed && g.gifts.size > 0) {",
+  "replace": "      if (!closed && (g.gifts.size > 0 || g.waiting.size > 0)) {",
+  "note": "END-1: gifter kept while only withdrawals wait under it"
+ },
+ {
+  "id": "S24",
+  "file": "peer.ts",
+  "find": "    for (const w of info.received) {\n      if (w.gifter.waiting.get(w.giftKey) === w) w.gifter.waiting.delete(w.giftKey);\n    }\n",
+  "replace": "",
+  "note": "END-1: withdrawals received on an ended session not dropped"
+ },
+ {
+  "id": "S25",
+  "file": "peer.ts",
+  "find": "    options.enqueue(() => endTurn(info, s));\n  }\n\n  // req: PEER-END-2\n  function endTurn(info: SessionInfo, s: Session | undefined): void {\n    const g = info.gifter;\n    if (g !== undefined && g.waiting.size > 0) {\n      const ws = [...g.waiting.values()];",
+  "replace": "    const snap = info.gifter === undefined ? [] : [...info.gifter.waiting.values()];\n    options.enqueue(() => endTurn(info, s, snap));\n  }\n\n  // req: PEER-END-2\n  function endTurn(info: SessionInfo, s: Session | undefined, snap: Waiting[] = []): void {\n    const g = info.gifter;\n    if (g !== undefined && snap.length > 0) {\n      const ws = snap;",
+  "note": "END-2: end turn breaks the withdrawals waiting at onEnd (stale snapshot), not those waiting when it runs"
+ },
+ {
+  "id": "S26",
+  "file": "peer.ts",
+  "find": "options.enqueue(() => endTurn(info, s));",
+  "replace": "endTurn(info, s);",
+  "note": "END-1/TURN-1: end turn run inside onEnd instead of enqueued"
+ },
+ {
+  "id": "S27",
+  "file": "peer.ts",
+  "find": "      if (r !== 'CROSSED_HELLOS') failAll(endDial(dial), err(r));",
+  "replace": "      failAll(endDial(dial), err(r));",
+  "note": "DIAL-5: CROSSED_HELLOS exception dropped"
+ },
+ {
+  "id": "S30",
+  "file": "peer.ts",
+  "find": "      for (const [k, g] of [...bySessionId]) {\n        g.gifts.clear();\n        bySessionId.delete(k);\n      }\n",
+  "replace": "",
+  "note": "CLOSE-1: kept sessions not dropped at close"
+ },
+ {
+  "id": "S31",
+  "file": "peer.ts",
+  "find": "      for (const r of endDial(dial)) r.run(s);",
+  "replace": "      for (const r of endDial(dial).reverse()) r.run(s);",
+  "note": "DIAL-3: requests run in reverse order"
+ },
+ {
+  "id": "S32",
+  "file": "peer.ts",
+  "find": "      pending.requests.push(req);",
+  "replace": "      pending.requests.unshift(req);",
+  "note": "DIAL-1: request prepended to the pending dial"
+ },
+ {
+  "id": "S33",
+  "file": "peer.ts",
+  "find": "    if (dials.get(dial.key) === dial) dials.delete(dial.key);",
+  "replace": "    dials.delete(dial.key);",
+  "note": "DIAL-4: ending an old dial removes the newer pending dial for the same peer"
+ },
+ {
+  "id": "S34",
+  "file": "peer.ts",
+  "find": "        if (closed || !dial.pending || wasOpened) {",
+  "replace": "        if (closed || wasOpened) {",
+  "note": "DIAL-2: late dialled connection opened with a session"
+ },
+ {
+  "id": "S35",
+  "file": "peer.ts",
+  "find": "        if (!dial.pending) return;\n        failAll(endDial(dial), err(reason));",
+  "replace": "        if (!dial.pending) return;\n        failAll(endDial(dial), reason as any);",
+  "note": "DIAL-4: failure reason not wrapped in err()"
+ },
+ {
+  "id": "S36",
+  "file": "peer.ts",
+  "find": "    const dial = dials.get(key);\n    if (dial !== undefined && dial.pending) {",
+  "replace": "    const dial = info.dial;\n    if (dial !== undefined && dial.pending) {",
+  "note": "DIAL-3: only the dial's own session serves its requests (not an inbound one that won crossed hellos)"
+ },
+ {
+  "id": "S37",
+  "file": "peer.ts",
+  "find": "      if (info.session !== undefined && info.session.state === 'established') return info.session;",
+  "replace": "      if (info.session !== undefined) return info.session;",
+  "note": "DIAL-1: runs on a session whose state is not established"
+ },
+ {
+  "id": "S38",
+  "file": "peer.ts",
+  "find": "    const s = findEstablished(key);",
+  "replace": "    const s = undefined as Session | undefined;",
+  "note": "DIAL-1: never reuses an established session"
+ },
+ {
+  "id": "S39",
+  "file": "peer.ts",
+  "find": "      ...(dial === undefined ? { accepted: true } : { expectedPeer: dial.locator }),",
+  "replace": "      ...(dial === undefined ? {} : { expectedPeer: dial.locator }),",
+  "note": "CONN-2: accepted: true omitted"
+ },
+ {
+  "id": "S40",
+  "file": "peer.ts",
+  "find": "      ...(options.flush === true ? { flush: true } : {}),",
+  "replace": "      ...(options.flush !== undefined ? { flush: true } : {}),",
+  "note": "CONN-6: flush:false treated as flush:true"
+ },
+ {
+  "id": "S41",
+  "file": "peer.ts",
+  "find": "      ...(options.flush === true ? { flush: true } : {}),",
+  "replace": "      ...(options.flush === true && dial !== undefined ? { flush: true } : {}),",
+  "note": "CONN-6: flush reaches only dialled sessions"
+ },
+ {
+  "id": "S42",
+  "file": "peer.ts",
+  "find": "    ...(options.maxValueDepth === undefined ? {} : { maxValueDepth: options.maxValueDepth }),",
+  "replace": "    ...(!options.maxValueDepth ? {} : { maxValueDepth: options.maxValueDepth }),",
+  "note": "API-1: maxValueDepth 0 dropped (truthiness)"
+ },
+ {
+  "id": "S43",
+  "file": "peer.ts",
+  "find": "      if (closed) {\n        link.close();\n        return acceptedConnection(undefined);",
+  "replace": "      if (closed) {\n        return acceptedConnection(undefined);",
+  "note": "CLOSE-2: accept after close leaves link open"
+ },
+ {
+  "id": "S44",
+  "file": "peer.ts",
+  "find": "      closed: () => {\n        session?.disconnected();\n      },\n    };\n  }\n\n  function dialConnection",
+  "replace": "      closed: () => {\n        session?.abort('closed');\n      },\n    };\n  }\n\n  function dialConnection",
+  "note": "CONN-4: closed() aborts instead of disconnected (sends op:abort on accepted)"
+ },
+ {
+  "id": "S45",
+  "file": "peer.ts",
+  "find": "  return Buffer.from(b.buffer, b.byteOffset, b.byteLength).toString('hex');",
+  "replace": "  return Buffer.from(b.buffer).toString('hex');",
+  "note": "hexKey ignores the view offset (subarray aliasing)"
+ },
+ {
+  "id": "S46",
+  "file": "peer.ts",
+  "find": "    const keyPair = generateKeyPair(options.random);\n    seqCounter += 1;",
+  "replace": "    generateKeyPair(options.random);\n    const keyPair = generateKeyPair(options.random);\n    seqCounter += 1;",
+  "note": "KEY-1/KEY-2: extra draw before each session key"
+ },
+ {
+  "id": "S47",
+  "file": "peer.ts",
+  "find": "    vat.send(from.bootstrap(), [DEPOSIT_GIFT, giftId, ref]);",
+  "replace": "    vat.send(to.bootstrap(), [DEPOSIT_GIFT, giftId, ref]);",
+  "note": "GIVE-1: deposit sent on the receiving session"
+ },
+ {
+  "id": "S48",
+  "file": "peer.ts",
+  "find": "      receiverKey: to.peerPublicKey!,",
+  "replace": "      receiverKey: keyPairs.get(to)!.publicKey,",
+  "note": "GIVE-1: receiverKey is this peer's own key on S"
+ },
+ {
+  "id": "S49",
+  "file": "peer.ts",
+  "find": "    return signEnvelope(kp.privateKey, give);",
+  "replace": "    return signEnvelope(keyPairs.get(to)!.privateKey, give);",
+  "note": "GIVE-1: give signed with K(S) instead of K(T)"
+ },
+ {
+  "id": "S50",
+  "file": "peer.ts",
+  "find": "      exporterLocation: from.peerLocation!,",
+  "replace": "      exporterLocation: to.peerLocation!,",
+  "note": "GIVE-1: exporter location of the wrong session"
+ },
+ {
+  "id": "S51",
+  "file": "peer.ts",
+  "find": "      session: from.sessionId!,",
+  "replace": "      session: to.sessionId!,",
+  "note": "GIVE-1: session id of S instead of T"
+ },
+ {
+  "id": "S52",
+  "file": "peer.ts",
+  "find": "    const giftId = generateGiftId(options.random);\n    vat.send(from.bootstrap(), [DEPOSIT_GIFT, giftId, ref]);",
+  "replace": "    const giftId = generateGiftId(options.random);\n    options.enqueue(() => { vat.send(from.bootstrap(), [DEPOSIT_GIFT, giftId, ref]); });",
+  "note": "GIVE-2: deposit deferred to a turn, after the give"
+ },
+ {
+  "id": "S53",
+  "file": "peer.ts",
+  "find": "    options.enqueue(() => handoffTurn(resolver, desc, session));",
+  "replace": "    handoffTurn(resolver, desc, session);",
+  "note": "RCV-1: handoff turn run inside the hook"
+ },
+ {
+  "id": "S54",
+  "file": "peer.ts",
+  "find": "    const kp = keyPairs.get(s);\n    if (kp === undefined || !bytesEqual(give.receiverKey, kp.publicKey)) {",
+  "replace": "    const kp = keyPairs.get(s);\n    if (kp === undefined || !bytesEqual(give.receiverKey, s.peerPublicKey)) {",
+  "note": "RCV-2: receiver key compared to the peer key of S"
+ },
+ {
+  "id": "S55",
+  "file": "peer.ts",
+  "find": "    if (samePeer(give.exporterLocation, location)) {\n      vat.breakPromise(resolver, err('exporter is this peer'));\n      return;\n    }\n",
+  "replace": "",
+  "note": "RCV-2: exporter-is-this-peer check dropped"
+ },
+ {
+  "id": "S56",
+  "file": "peer.ts",
+  "find": "    if (closed) {\n      vat.breakPromise(resolver, err(closeReason));\n      return;\n    }\n    const kp = keyPairs.get(s);",
+  "replace": "    const kp = keyPairs.get(s);\n    if (closed && kp !== undefined && bytesEqual(give.receiverKey, kp.publicKey)) {\n      vat.breakPromise(resolver, err(closeReason));\n      return;\n    }",
+  "note": "RCV-2 order: receiver key checked before closed"
+ },
+ {
+  "id": "S57",
+  "file": "peer.ts",
+  "find": "        const q = vat.send(e.bootstrap(), [WITHDRAW_GIFT, signEnvelope(kp.privateKey, receive)], { answer: true });",
+  "replace": "        const q = vat.send(e.bootstrap(), [WITHDRAW_GIFT, signEnvelope(ei.keyPair.privateKey, receive)], { answer: true });",
+  "note": "RCV-3: receive signed with K(E) instead of K(S)"
+ },
+ {
+  "id": "S58",
+  "file": "peer.ts",
+  "find": "          receivingSide: ei.ownPublicId,",
+  "replace": "          receivingSide: publicId(e.peerPublicKey!),",
+  "note": "RCV-3: receivingSide is the exporter's key"
+ },
+ {
+  "id": "S59",
+  "file": "peer.ts",
+  "find": "        const n = ei.handoffCounter;\n        ei.handoffCounter = n + 1;",
+  "replace": "        const n = (globalThis as any).__peerHc ?? 0;\n        (globalThis as any).__peerHc = n + 1;",
+  "note": "RCV-3: one handoff counter for the whole process instead of per exporter session"
+ },
+ {
+  "id": "S60",
+  "file": "peer.ts",
+  "find": "      fail: (reason) => vat.breakPromise(resolver, reason),\n    });\n  }",
+  "replace": "      fail: (reason) => vat.breakPromise(resolver, err('withdrawal failed')),\n    });\n  }",
+  "note": "RCV-3: failure reason replaced"
+ },
+ {
+  "id": "S61",
+  "file": "peer.ts",
+  "find": "    if (!isGiveEnvelope(desc)) return undefined;",
+  "replace": "    if (desc.type !== 'desc:sig-envelope') return undefined;",
+  "note": "RCV-1: any envelope taken as a give"
+ },
+ {
+  "id": "S62",
+  "file": "peer.ts",
+  "find": "      const swissNum = Uint8Array.from(sturdyRef.swissNum);",
+  "replace": "      const swissNum = sturdyRef.swissNum;",
+  "note": "REF-2: swiss number aliased, read when the request runs"
+ },
+ {
+  "id": "S63",
+  "file": "peer.ts",
+  "find": "        const { promise, resolver } = vat.makePromise();\n        vat.resolve(resolver, ref);\n        return promise;",
+  "replace": "        return ref;",
+  "note": "REF-3: local enliven returns the stored Ref, not a promise"
+ },
+ {
+  "id": "S64",
+  "file": "peer.ts",
+  "find": "      if (closed) return brokenPromise(err(closeReason));\n      if (samePeer(sturdyRef.peer, location)) {",
+  "replace": "      if (samePeer(sturdyRef.peer, location)) {",
+  "note": "REF-3: closed check skipped for local sturdyrefs and after (closed peer dials)"
+ },
+ {
+  "id": "S65",
+  "file": "peer.ts",
+  "find": "        if (s.state !== 'ended' && infos.has(s)) s.abort(reason);",
+  "replace": "        if (s.state === 'established' && infos.has(s)) s.abort(reason);",
+  "note": "CLOSE-1: only established sessions aborted"
+ },
+ {
+  "id": "S66",
+  "file": "peer.ts",
+  "find": "      failAll(requests, err(reason));\n    },",
+  "replace": "    },",
+  "note": "CLOSE-1: requests of stopped dials left pending"
+ },
+ {
+  "id": "S67",
+  "file": "peer.ts",
+  "find": "        if (closed || !dial.pending || wasOpened) {",
+  "replace": "        if (!dial.pending || wasOpened) {",
+  "note": "CLOSE-2: dialled connection opened after close opens a session (dial already ended though)"
+ }
+]

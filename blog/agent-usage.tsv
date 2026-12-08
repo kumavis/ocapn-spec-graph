@@ -195,3 +195,4 @@ Check writer: peer, fourth generation	finished	383494	94	46.1
 Check adversary: session mutation	finished	351845	108	90.3
 Port adversary tests: session (mutation gaps)	finished	145524	26	5.1
 Adversarial code review: peer, fourth generation	finished	255245	81	14.0
+Check adversary: peer mutation	finished	262266	95	102.2

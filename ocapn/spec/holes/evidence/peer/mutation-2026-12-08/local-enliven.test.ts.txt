@@ -1,0 +1,24 @@
+// PEER-REF-3: enliven of a sturdyref naming this peer "returns a promise resolved at once with the Ref
+// PEER-REF-1 stores": a promise Ref (Ref.type 'promise', session contract), not the stored Ref itself,
+// whose settlement is fulfilled with the stored Ref.
+// The unit is loaded from the tree named by PEER_TREE (a directory holding gen/), default the project.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const ROOT = process.env.PEER_TREE ?? '/home/user/ocapn-spec-graph/ocapn';
+const Unit = await import(`${ROOT}/gen/peer/index.ts`);
+const { sturdyRef } = await import(`${ROOT}/gen/locators/index.ts`);
+const { Net, loc, bytes } = await import(`${ROOT}/gen/peer/check/net.ts`);
+
+test('PEER-REF-3: a local enliven returns a promise fulfilled with the registered Ref, not the Ref itself', () => {
+  const net = new Net(Unit);
+  const a = net.mk('a');
+  const o = a.vat.makeObject(() => 1);
+  a.register(bytes('obj'), o);
+  const p = a.enliven(sturdyRef(loc('a'), bytes('obj')));
+  assert.equal(p.type, 'promise');
+  assert.notEqual(p, o);
+  const s = a.vat.settlement(p);
+  assert.ok(s.state === 'fulfilled' && s.value === o);
+  assert.equal(net.allDials.length, 0);
+});
