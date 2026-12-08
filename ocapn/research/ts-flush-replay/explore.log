@@ -1,0 +1,2 @@
+pingpong flush off  {"states":27533,"terminals":2880,"violations":752,"problems":0,"complete":true,"maxLen":21} 64746 ms
+ first violation: app A:x; recv A>B; turn B; recv B>A; turn A; recv B>A; recv B>A; recv A>B; recv A>B; app A:z; turn A; recv A>B; turn B; app A:w; recv B>A; recv A>B; turn B

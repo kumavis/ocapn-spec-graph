@@ -1,0 +1,16 @@
+pingpong on sample seed 7: 50000 runs, 1628204 steps, 0 order violations, 0 runs ending with a problem, 118871 ms
+pingpong on PR#277 sample seed 7: 50000 runs, 1640112 steps, 0 order violations, 0 runs ending with a problem, 126902 ms
+pingpong3 on sample seed 7: 50000 runs, 2277488 steps, 0 order violations, 0 runs ending with a problem, 172112 ms
+pingpong3 on PR#277 sample seed 7: 50000 runs, 2271457 steps, 203 order violations, 0 runs ending with a problem, 173452 ms
+  first: A sent z before w on ans(x); w delivered to a2 while z is not after app A:x; recv A>B; turn B; recv B>A; turn A; recv A>B; turn B; recv B>A; app A:z; turn A; recv B>A; recv B>A; turn A; app A:w; recv B>A; recv A>B; recv A>B; recv A>B; turn B; recv B>A; recv B>A; recv B>A; turn A; recv A>B; recv A>B; turn B; recv A>B; turn B; recv A>B; recv B>A; turn A; recv B>A; recv A>B; recv A>B; recv B>A; recv A>B; turn A; recv B>A; turn A
+pingpong3 off sample seed 7: 20000 runs, 547165 steps, 1779 order violations, 0 runs ending with a problem, 67305 ms
+  first: A sent z before w on ans(x); w delivered to a2 while z is not after app A:x; recv A>B; turn B; recv B>A; recv B>A; app A:z; turn A; recv A>B; recv B>A; app A:w; recv B>A; recv A>B; turn B; recv B>A; turn A; turn A; recv A>B; recv B>A; recv A>B; recv A>B; recv A>B; recv B>A; turn A
+bounceq on sample seed 7: 20000 runs, 694066 steps, 0 order violations, 0 runs ending with a problem, 67668 ms
+bounceq off sample seed 7: 20000 runs, 460518 steps, 543 order violations, 0 runs ending with a problem, 56525 ms
+  first: A sent u before w on ans(z); w delivered to a while u is not after app A:x; app A:z; app A:u; recv A>B; recv A>B; turn B; recv B>A; recv A>B; recv B>A; turn A; turn A; app A:w; recv B>A; recv B>A; recv B>A; recv B>A; turn A
+handoff on sample seed 7: 20000 runs, 554946 steps, 0 order violations, 0 runs ending with a problem, 154395 ms
+fourVat on sample seed 7: 20000 runs, 1417822 steps, 0 order violations, 0 runs ending with a problem, 277805 ms
+fourVat on PR#277 sample seed 7: 20000 runs, 1818115 steps, 37 order violations, 0 runs ending with a problem, 296634 ms
+  first: A sent z before w on ans(x); w delivered to c2 while z is not after app A:x; app A:z; app A:w; recv A>B; turn B; recv B>C; turn C; recv B>A; recv C>D; recv C>B; turn D; turn A; recv D>C; recv B>A; recv C>B; turn C; recv C>D; recv A>B; turn D; turn B; recv A>B; recv C>D; recv D>C; recv A>B; turn C; recv A>B; recv C>D; turn D; recv B>C; recv C>D; turn B; recv C>D; recv B>C; recv B>A; turn A; turn C; recv D>C; recv D>C; recv B>C; recv A>C; turn A; recv C>B; recv C>D; recv B>A; turn C; turn C; recv C>B; recv B>C; turn B; recv D>C; turn D; turn B; recv B>C; recv D>C; turn C
+fourVat off sample seed 7: 20000 runs, 1367967 steps, 1231 order violations, 0 runs ending with a problem, 303958 ms
+  first: A sent z before w on ans(x); w delivered to c2 while z is not after app A:x; app A:z; app A:w; recv A>B; recv A>B; turn B; recv A>B; recv B>A; turn A; turn A; recv A>C; recv B>A; recv B>C; turn C; turn C; recv C>D; recv B>C; turn D; recv D>C; turn C; recv D>C; recv D>C; recv C>D; turn D; recv B>C; turn C; turn C; recv C>B; recv B>C; turn C

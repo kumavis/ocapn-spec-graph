@@ -27,6 +27,10 @@ always sends `f`, and with the notification rule of
 `session-promise-propagation` there is no partial notification for it to
 select. Peers observe the answers and the ignored second resolution.
 
+The resolver's promise is resolved before the message's answer is fulfilled
+with `<void>` (SES-RSV-1; vectors L13 and L14). The first two generations
+left the order unstated (hole `session-0003`).
+
 ## Alternatives
 
 - **Treat a second resolution as a peer fault**: SES-RSV-1 aborts; L8 ends

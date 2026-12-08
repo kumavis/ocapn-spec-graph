@@ -25,20 +25,23 @@ a bootstrap object at position 0 and its `fetch` method, delivers
 `op:deliver` messages to objects the embedder supplies as plain functions,
 keeps the session's import, export and answer tables, pipelines messages on
 answers and on remote promises, forwards messages from one session to
-another, answers `op:listen`, notifies resolvers, counts references for
-`op:gc-exports` and `op:gc-answers`, and ends the session on `op:abort`. It
-does no I/O and has no clock or randomness: the embedder hands each session
-decoded operations one at a time, receives the operations it emits through
-that session's sink, and runs the turns the vat enqueues. Values are Syrup
-values in which references appear as this unit's `Ref` objects. Third-party
-handoffs, `op:flush` and the passable-value layer are outside it; the seams
-it leaves for handoffs are the `bootstrapMethods` option of each session
-and two hooks of the vat, one asked what to write in place of a reference
-imported on another session, one asked what to put in place of a received
-handoff descriptor. A vat corresponds to a vat of the `ordering` model and
-a session to its two channels with one peer: one `receive` call to one
-`Receive` step, one turn to one `Deliver` step, a `send` to an `AppSend`,
-and the `op:listen` a `whenSettled` call sends to a `Listen`.
+another, answers `op:listen`, notifies resolvers, shortens promises with
+`op:flush` (sent on the sessions the embedder enables, answered on every
+session), counts references for `op:gc-exports` and `op:gc-answers`, and
+ends the session on `op:abort`. It does no I/O and has no clock or
+randomness: the embedder hands each session decoded operations one at a
+time, receives the operations it emits through that session's sink, and
+runs the turns the vat enqueues. Values are Syrup values in which
+references appear as this unit's `Ref` objects. Third-party handoffs and
+the passable-value layer are outside it; the seams it leaves for handoffs
+are the `bootstrapMethods` option of each session and two hooks of the vat,
+one asked what to write in place of a reference imported on another
+session, one asked what to put in place of a received handoff descriptor.
+A vat corresponds to a vat of the `ordering` model and a session to its two
+channels with one peer: one `receive` call to one `Receive` step, one turn
+to one `Deliver` step, a `send` to an `AppSend`, the `op:listen` a
+`whenSettled` call sends to a `Listen`, and sessions opened with `flush:
+true` to `Flush = TRUE`.
 
 ## Contract
 
@@ -145,6 +148,8 @@ export interface SessionOptions {
   readonly onEstablished?: () => void;
   /** Called once when the session ends (SES-END-1). */
   readonly onEnd?: (reason: string) => void;
+  /** true: a listener on this session is sent `op:flush` where SES-NOT-1 says (SES-FL-1). */
+  readonly flush?: boolean;
 }
 
 export interface SendOptions {
@@ -229,14 +234,58 @@ Observable behaviour that the types do not show:
   out (handler arguments, settlement values and reasons, the Values passed
   to the hooks) is deeply frozen except its `Uint8Array`s, which are not to
   be mutated. `Ref` and `Session` objects are compared by identity (`===`).
-  Whether a container or byte array handed out is a new object or one of
-  the received operation is outside the contract.
+  Whether a container or byte array handed out is a new object, one of the
+  received operation or one a hook returned is outside the contract.
 - **Determinism.** The sequence of `output`, `enqueue`, `fetch`,
   `bootstrapMethods`, hook, `onEstablished` and `onEnd` calls, their
   arguments, and every value a method returns depend only on the options,
   the sequence of method calls and turns, and what the embedder's functions
   return (DET-1).
 - **Resources.** SES-NQ-1 to SES-NQ-3.
+- **For a unit that builds on this one.** A dependant sees this Contract
+  and not the Requirements, so what it may rely on is repeated here; the
+  requirements named are the definition.
+  - *Export hook* (SES-HOOK-1). Before the engine writes on session S a
+    Value holding a live Ref r of another session T that has not ended
+    (message arguments, a notification, the reference passed once a flush
+    is answered), it calls `exportHook(r, T, S)` once per such
+    occurrence, in walk order, before any export position is allocated for
+    the Value and before the operation carrying it is emitted on S, and
+    writes the descriptor returned in that occurrence's place. With no
+    hook, or `undefined` returned, the Value is unpassable on S and the hook
+    is called for no later occurrence. Sending `op:flush` calls no hook.
+  - *Import hook* (SES-HOOK-2). For each handoff descriptor in `args`
+    received on S, in walk order, after the operation has passed its checks,
+    the engine calls `importHook(d, S)` and puts the returned Value in the
+    descriptor's place; with no hook, or `undefined` returned, the
+    descriptor stays.
+  - *Inside a hook* (SES-HOOK-3) the embedder may call `makeObject`,
+    `makePromise`, `settlement`, `vat.sessions`, the properties and
+    `bootstrap()` of every session, and `send` with a target whose End is a
+    remote target of a session other than S. Such a `send` takes effect at
+    once: an operation it emits on its session (a handoff's deposit) is
+    emitted there before every operation emitted after the hook returns, and
+    before the operation on S that carries the hook's descriptor.
+  - *Bootstrap methods* (SES-BOOT-2). A delivery to the bootstrap object of
+    S whose first argument is not `symbol('fetch')` is handled by S's
+    `bootstrapMethods` as a `Handler`, in a turn: its result fulfills the
+    message's answer, and what it throws breaks it.
+  - *One session per peer* (SES-HS-6). A session whose peer passes the
+    handshake checks is aborted with `DUPLICATE_SESSION` if the vat has an
+    established session with the same peer; otherwise, for each handshaking
+    session the vat opened with an `expectedPeer` that is that peer, one of
+    the two is aborted with `CROSSED_HELLOS`, chosen by public identifiers.
+    An aborted session ends as `abort` ends it (`onEnd`, `vat.sessions`).
+  - *Sessions* (SES-API-8, SES-HS-3). `vat.sessions` lists the sessions that
+    have not ended, in the order opened. `onEstablished` is called once, as
+    the last action of the `receive` that establishes the session;
+    `bootstrap()` throws `NOT_ESTABLISHED` before that.
+  - *Promise shortening* (SES-FL-1 to SES-FL-6). On a session opened with
+    `flush: true` a peer listener that would be told of a reference on
+    another path is sent `op:flush`, and told the end of the engine's chain
+    once the peer answers. Every `op:flush` received is answered in a turn,
+    after which messages for the flushed promise wait at a new promise of
+    this vat and none is sent on that session addressed to it.
 
 ## Requirements
 
@@ -345,10 +394,11 @@ Observable behaviour that the types do not show:
   `op:listen` resolver, including several occurrences in one operation. An
   occurrence in `args` marks the entry *held by the application* and, if
   its Ref is marked released by the application (SES-REL-1), clears that
-  mark. Each occurrence as `resolveMe` or as an `op:listen` resolver adds
-  one *obligation*, removed when the notification it asks for is sent
-  (SES-NOT-1) or the session ends. Position 0 has no count, hold or
-  obligations.
+  mark. Each occurrence as `resolveMe`, as an `op:listen` resolver, as the
+  `confirm` of an `op:flush` or in a flush response (SES-FL-3, SES-FL-5)
+  adds one *obligation*, removed when the notification it asks for is sent
+  (SES-NOT-1) or the session ends; an occurrence in a flush response marks
+  no hold. Position 0 has no count, hold or obligations.
 - **SES-EXP-1** *Exports.* The engine writes a local Ref of type `'object'`
   or `'resolver'` on session S as `desc:import-object e` and one of type
   `'promise'` as `desc:import-promise e`, where e is the Ref's live export
@@ -478,15 +528,16 @@ Observable behaviour that the types do not show:
   import-promise is fulfilled or broken only through its resolver
   (SES-RSV-1, SES-SND-2, SES-SET-1) or when its session ends (SES-END-3).
 - **SES-RSV-1** A resolver's promise is the `'promise'` it was made with by
-  `makePromise`, or the question or import-promise an internal resolver was
-  made for (SES-SND-2, SES-SET-1). A delivery turn to a resolver: arguments
-  `[symbol('fulfill'), x]` resolve its promise fulfilled with x, `[symbol('break'), x]` broken
-  with x (SES-PRM-1, a no-op if it is already resolved), and the message's
-  answer promise, if any, is fulfilled with `VOID`; any other arguments
-  break the answer promise, if any, with `err('bad resolver message')` and
-  leave the promise as it is. `resolve(resolver, value)` and
-  `breakPromise(resolver, reason)` resolve it at once, in the call, the
-  same way.
+  `makePromise` or by a flush turn (SES-FL-3), or the question or
+  import-promise an internal resolver was made for (SES-SND-2, SES-SET-1);
+  a confirmation resolver has none and acts by SES-FL-5 alone. A delivery
+  turn to a resolver: arguments `[symbol('fulfill'), x]` resolve its
+  promise fulfilled with x, `[symbol('break'), x]` broken with x (SES-PRM-1,
+  a no-op if it is already resolved), and then the message's answer
+  promise, if any, is fulfilled with `VOID`; any other arguments break the
+  answer promise, if any, with `err('bad resolver message')` and leave the
+  promise as it is. `resolve(resolver, value)` and `breakPromise(resolver,
+  reason)` resolve it at once, in the call, the same way.
 
 ### Notifying listeners
 
@@ -495,6 +546,9 @@ Observable behaviour that the types do not show:
   (SES-DLV-2) or the resolver of an `op:listen` received on S. To notify it
   about a Ref r while S has not ended, let e be End(r):
   - e is a pending `'promise'`: the listener is registered on e instead;
+  - e is a remote target (SES-RTE-1), k ≥ 1 and S was opened with `flush:
+    true`: the engine *flushes* the listener (SES-FL-1) and emits no
+    notification;
   - e is broken with x: the engine emits on S `op:deliver(desc:export k,
     [symbol('break'), x], false, false)`;
   - e is fulfilled with a non-Ref Value x: it emits `[symbol('fulfill'), x]`
@@ -503,8 +557,8 @@ Observable behaviour that the types do not show:
     import-promise, of any session): it emits `[symbol('fulfill'), e]`.
   The list is written on S (SES-VAL-3); if it is not passable on S,
   `[symbol('break'), err('unpassable value')]` is emitted instead. After
-  emitting, one obligation of entry k is removed (SES-GC-2). A listener
-  registered on e is notified about e again when e is resolved
+  emitting or flushing, one obligation of entry k is removed (SES-GC-2). A
+  listener registered on e is notified about e again when e is resolved
   (SES-PRM-1). After S has ended a notification does nothing.
 - **SES-LSN-1** A received `op:listen` in state `'established'` is checked:
   `to` as in SES-DLV-1, then `resolver` by SES-IMP-1; a fault aborts the
@@ -513,6 +567,67 @@ Observable behaviour that the types do not show:
   `receive` call; an object, resolver or bootstrap Ref is notified at once
   as fulfilled with itself.
 - **SES-LSN-2** `wantsPartial` has no effect.
+
+### Promise shortening
+
+The engine is the *Shortener* of a flush it sends and the *Holder* of one
+it receives; one vat may be both for the same chain.
+
+- **SES-FL-1** *Sending `op:flush`.* To flush listener entry k of session S
+  for a Ref whose End is e (SES-NOT-1), the engine creates a new
+  *confirmation resolver* c, a local Ref of type `'resolver'` holding the
+  flush: S, k and the flush's *target* e. It allocates c's export position
+  ec on S as SES-EXP-1 does (count 1) and emits on S `op:flush` with `to`
+  `desc:export k` and `confirm` `desc:import-object ec`. The flush is then
+  *outstanding* until its response is received (SES-FL-5). No hook is called
+  and nothing else is emitted for it. Only SES-NOT-1 emits `op:flush`: never
+  on a session opened without `flush: true`.
+- **SES-FL-2** *While a flush is outstanding*, a message routed to the
+  shortened promise, one from the Holder included, follows End as SES-RTE-1
+  says: on to e, or into the queue of a promise e has since been fulfilled
+  with (SES-FL-3).
+- **SES-FL-3** *Answering `op:flush`.* A received `op:flush` in state
+  `'established'` is checked in this order: `to` as in SES-DLV-1
+  (`UNKNOWN_EXPORT`); a Ref `to` names that is not a resolver with a promise
+  (SES-RSV-1), position 0 included, is `FLUSH_NOT_RESOLVER`; then `confirm`
+  by SES-IMP-1. A fault aborts the session (SES-ERR-2). Otherwise
+  `confirm`'s occurrence is counted with one obligation (SES-IMP-3) and one
+  *flush turn* is enqueued, a turn for an operation received on S
+  (SES-TURN-2), whatever flushes of this vat are outstanding. The flush turn
+  creates a new `'promise'` f and a new resolver r2 of f, resolves the
+  resolver's promise fulfilled with f (SES-PRM-1; nothing if it is resolved
+  already), and then notifies the `confirm` entry about r2 (SES-NOT-1),
+  which emits `[symbol('fulfill'), desc:import-object e2]`, e2 being r2's
+  new export position on S.
+- **SES-FL-4** *The Holder leaves the flushed path.* After the flush turn
+  for a resolver of a question or import-promise q of S, the engine emits on
+  S no `op:deliver` addressed to q (SES-RTE-2 with e = q): End(q) passes
+  through f, so a message routed to q or to a promise fulfilled with q,
+  whether the application sent it, a peer sent it to be forwarded, or S
+  itself sent it, waits in f's queue in the order routed, and leaves it in
+  that order when r2 is fulfilled (SES-PRM-1).
+- **SES-FL-5** *The response.* An `op:deliver` received on S whose `to`
+  names a confirmation resolver of a flush sent on S is, after the checks of
+  SES-DLV-1, checked again: a flush not outstanding is `FLUSH_ANSWERED`;
+  `args` other than exactly `symbol('fulfill')` and one `desc:import-object`
+  or `desc:import-promise` are `BAD_FLUSH_RESPONSE`. Otherwise the flush
+  stops being outstanding as the operation is received, the import is
+  counted with one obligation (SES-IMP-3), and the operation's delivery turn
+  notifies that entry, the Holder's new resolver, about End(e) of the
+  flush's target e, taken when the turn runs, as SES-NOT-1 does except that
+  a pending `'promise'` of this vat is emitted as `[symbol('fulfill'), it]`
+  and nothing is flushed; then the message's answer promise, if any, is
+  fulfilled with `VOID`. The export hook is called in that turn when End(e)
+  is a live Ref of a session other than S that has not ended (SES-HOOK-1),
+  and otherwise not. Any other message delivered to a confirmation resolver
+  breaks its answer promise, if any, with `err('bad resolver message')`, and
+  `resolve` and `breakPromise` with one do nothing.
+- **SES-FL-6** *Concurrent shortening.* So a vat whose flush with target e
+  is outstanding and that receives an `op:flush` for the resolver of e
+  answers it at once (SES-FL-3); from that turn on, messages it routes to e,
+  those its own Holder sends included, wait at the new promise f and are not
+  sent on toward e (SES-FL-4); and its own response passes f, still pending,
+  or what f has been fulfilled with since (SES-FL-5).
 
 ### Sending from the application
 
@@ -577,7 +692,8 @@ Observable behaviour that the types do not show:
   entry is removed and nothing is emitted.
 - **SES-GC-3** So an entry that only ever appeared as a `resolveMe` or
   `op:listen` resolver is removed right after its last notification, and
-  its `op:gc-exports` immediately follows that notification's `op:deliver`.
+  its `op:gc-exports` immediately follows that notification's `op:deliver`
+  (or the `op:flush` that took its place, SES-FL-1).
 - **SES-GC-4** Position 0 is never counted, held or removed: occurrences of
   `desc:import-object 0` change nothing, and releasing its Ref emits nothing.
 - **SES-GC-5** A received `op:gc-exports` subtracts each `wireDeltas[i]`
@@ -601,17 +717,17 @@ Observable behaviour that the types do not show:
 - **SES-ERR-2** *Aborting for a peer fault* with code c: the engine emits
   `op:abort(c)` and ends the session with reason c (SES-END-1), with no
   other effect of the faulty operation. The codes are those of SES-HS-2,
-  SES-HS-4 to SES-HS-6, SES-DLV-1, SES-LSN-1, SES-GC-6, SES-GC-7, SES-ERR-1
-  and SES-ERR-4: `BAD_SIGNATURE`, `SAME_KEY`, `WRONG_PEER`, `NOT_STARTED`,
-  `UNEXPECTED_START`, `DUPLICATE_SESSION`, `CROSSED_HELLOS`,
-  `UNKNOWN_EXPORT`, `UNKNOWN_ANSWER`, `ANSWER_IN_USE`, `IMPORT_KIND`,
-  `INVALID_MESSAGE`, `GC_UNKNOWN_EXPORT`, `GC_DELTA`, `GC_UNKNOWN_ANSWER`,
-  `UNSUPPORTED_FLUSH`.
+  SES-HS-4 to SES-HS-6, SES-DLV-1, SES-LSN-1, SES-GC-6, SES-GC-7,
+  SES-ERR-1, SES-ERR-4, SES-FL-3 and SES-FL-5: `BAD_SIGNATURE`, `SAME_KEY`,
+  `WRONG_PEER`, `NOT_STARTED`, `UNEXPECTED_START`, `DUPLICATE_SESSION`,
+  `CROSSED_HELLOS`, `UNKNOWN_EXPORT`, `UNKNOWN_ANSWER`, `ANSWER_IN_USE`,
+  `IMPORT_KIND`, `INVALID_MESSAGE`, `GC_UNKNOWN_EXPORT`, `GC_DELTA`,
+  `GC_UNKNOWN_ANSWER`, `FLUSH_NOT_RESOLVER`, `FLUSH_ANSWERED`,
+  `BAD_FLUSH_RESPONSE`.
 - **SES-ERR-3** A received operation is either applied whole or, when one of
   its checks fails, not applied at all: no count, table, promise or turn
   changes before the abort.
-- **SES-ERR-4** In state `'established'`, a received `op:flush` aborts the
-  session with `UNSUPPORTED_FLUSH`. A received `op:get`, `op:index` or
+- **SES-ERR-4** In state `'established'`, a received `op:get`, `op:index` or
   `op:untag` is checked (`receiver` as `to` in SES-DLV-1, then
   `newAnswerPos` as `answerPos`) and then creates the answer promise at
   `newAnswerPos`, broken with `err('unsupported operation')`.
@@ -639,10 +755,11 @@ Observable behaviour that the types do not show:
   `UNEXPECTED_START`.
 - **SES-HS-6** *One session per peer.* When a received `op:start-session`
   passes SES-HS-2 on session N, with location L and key K, the vat's other
-  sessions that have not ended are examined, in the order they were
-  opened. If one of them is established and its `peerLocation` is the same
-  peer as L (`samePeer`), N is aborted with `DUPLICATE_SESSION`. Otherwise
-  each one O in state `'handshaking'` that was opened with an
+  sessions that have not ended are examined in two passes, each in the
+  order they were opened. First, if any of them is established and its
+  `peerLocation` is the same peer as L (`samePeer`), N is aborted with
+  `DUPLICATE_SESSION` and no session is compared. Otherwise, in the second
+  pass, each one O in state `'handshaking'` that was opened with an
   `expectedPeer` that is the same peer as L (*crossed hellos*) is compared:
   if `comparePublicIds(publicId(O's keyPair.publicKey), publicId(K))` is
   -1, O is ended as `O.abort('CROSSED_HELLOS')` ends it (SES-END-2) and
@@ -661,10 +778,11 @@ Observable behaviour that the types do not show:
   `op:abort(reason)` and ends the session with that reason. A received
   `op:abort` and `disconnected()` emit nothing.
 - **SES-END-3** On ending, every pending question of the session not
-  released by the application and every pending import-promise of the
-  session is broken with `err(reason)`, in the order their Refs were
-  created (SES-PRM-1). Local promises, their queues, the answers and the
-  vat's other sessions are left as they are.
+  released by the application, every pending import-promise of the
+  session and every pending promise a flush turn of the session created
+  (SES-FL-3) is broken with `err(reason)`, in the order their Refs were
+  created (SES-PRM-1). Other local promises, their queues, the answers and
+  the vat's other sessions are left as they are.
 - **SES-END-4** Settlement callbacks registered on a Ref that ending breaks
   are enqueued by SES-PRM-1 and SES-SET-1 like any other.
 - **SES-END-5** After the session has ended, `receive`, `receiveInvalid`,
@@ -794,8 +912,8 @@ The public identifiers of the three keys order as `kp(SEED_X)` <
 `kp(SEED_P)` < `kp(SEED_S)` by `comparePublicIds` (the crossed-hellos rows
 of script CH rest on it).
 
-Harness: `run()` runs queued turns first in, first out, including the turns
-they enqueue (SES-TURN-1); `rec(label)` is a settlement callback that
+Harness: `run()` runs queued turns first in, first out, by index, including
+the turns they enqueue (SES-TURN-1); `rec(label)` is a settlement callback that
 records what it is called with; the fixtures are the objects `fetch` finds
 by the ASCII text of the swiss number (`builder`, `pair`, `greeter`,
 `echo-gc` and the car factory are the conformance suite's objects). `T` is
@@ -810,7 +928,7 @@ let SETTLED = [];  // [label, settlement] pairs recorded by `rec(label)` callbac
 let HOOKS = [];    // [hook name, ...its arguments] for each call of a hook a row installs
 let V, S, T;       // the vat under test and two of its sessions
 const FIX = new Map();
-const run = () => { while (TURNS.length > 0) TURNS.shift()(); };
+const run = () => { for (let i = 0; i < TURNS.length; i++) TURNS[i](); TURNS = []; };
 const rx = (op) => S.receive(op);
 const rxT = (op) => T.receive(op);
 const rec = (label) => (s) => { SETTLED.push([label, s]); };
@@ -855,20 +973,16 @@ function open2(extra = {}) {
 ```
 
 How they were checked: every row was run on Node v22.23.5 against a
-transcription of this node's requirements written for the purpose over the
-syrup, locators, crypto and messages units, after being extracted back out
-of this file by a script (the two blocks above included). The Session ID in
-H2 was recomputed independently in Python from the RFC 8032 key derivation
-of `cryptography` and the conformance suite's `CapTPPublicKey` encoding, and
-the order of the three public identifiers was computed with the crypto
-unit's `publicId` and `comparePublicIds`. The same transcription, served
-over TCP by a program with the messages frame decoder and the harness's
-fixtures under the suite's swiss numbers, passed every test of the pinned
-conformance suite's `tests/op_deliver.py`, `op_listen.py`, `op_gc.py`,
-`op_abort.py` and `op_start_session.py`, crossed hellos included; with a
-handoff layer of about 70 lines written against this Contract alone (the
-two hooks, `bootstrapMethods`, `sessions`, `onEstablished`), it also passed
-every test of `tests/third_party_handoffs.py`.
+transcription of this node's requirements over the syrup, locators, crypto
+and messages units, after being extracted back out of this file by a script
+(the two blocks above included); several vats of that transcription, joined
+by FIFO queues, also replayed the flush runs across vats. The Session ID in
+H2 was recomputed in Python from RFC 8032 and the conformance suite's
+`CapTPPublicKey` encoding; the order of the three public identifiers was
+computed with the crypto unit. Served over TCP with the harness's fixtures
+under the suite's swiss numbers and a handoff layer written against this
+Contract alone, the transcription passed every test of the pinned
+conformance suite.
 
 ### H: Handshake
 
@@ -898,8 +1012,7 @@ every test of `tests/third_party_handoffs.py`.
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| B1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
-| B2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
+| B1 | `setup(); rx(START_P)` | `[START_S]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | B3 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], false, IO(0)))` | `[]` | `TURNS.length === 1` | SES-DLV-1, SES-BOOT-1, SES-TURN-1 |
 | B4 | `run()` | `[deliver(E(0), [sym('fulfill'), IO(1)], false, false)]` | - | SES-BOOT-1, SES-NOT-1, SES-EXP-1, SES-GC-4, SES-TURN-1, SES-OUT-1 |
 | B5 | `rx(deliver(E(1), ['foo', 1n, false, bytes('bar'), ['baz']], false, IO(1))); run()` | `[deliver(E(1), [sym('fulfill'), ['foo', 1n, false, bytes('bar'), ['baz']]], false, false), gcE([1], [1])]` | - | SES-OBJ-1, SES-NOT-1, SES-GC-2, SES-GC-3 |
@@ -923,8 +1036,7 @@ every test of `tests/third_party_handoffs.py`.
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| P1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
-| P2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
+| P1 | `setup(); rx(START_P)` | `[START_S]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | P3 | `rx(deliver(E(0), [sym('fetch'), bytes('builder')], 0, IO(0)))` | `[]` | - | SES-DLV-1 |
 | P4 | `rx(deliver(A(0), [], 1, IO(1)))` | `[]` | - | SES-DLV-1, SES-RTE-1 |
 | P5 | `rx(deliver(A(1), [[sym('red'), sym('zoomracer')]], 2, IO(2)))` | `[]` | - | SES-RTE-1 |
@@ -935,8 +1047,7 @@ every test of `tests/third_party_handoffs.py`.
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| PB1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
-| PB2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
+| PB1 | `setup(); rx(START_P)` | `[START_S]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | PB3 | `rx(deliver(E(0), [sym('fetch'), bytes('builder')], 0, IO(0))); rx(deliver(A(0), [], 1, IO(1))); rx(deliver(A(1), [[1n, 2n, 3n, 4n, 5n]], 2, IO(2))); rx(deliver(A(2), [], false, IO(3)))` | `[]` | - | SES-DLV-1 |
 | PB4 | `run()` | `[deliver(E(0), [sym('fulfill'), IO(1)], false, false), deliver(E(1), [sym('fulfill'), IO(2)], false, false), gcE([1], [1]), deliver(E(3), [sym('break'), err('handler failed')], false, false), gcE([3], [1]), deliver(E(2), [sym('break'), err('handler failed')], false, false), gcE([2], [1])]` | - | SES-OBJ-2, SES-PRM-1, SES-PRM-2 |
 
@@ -944,8 +1055,7 @@ every test of `tests/third_party_handoffs.py`.
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| G1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
-| G2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
+| G1 | `setup(); rx(START_P)` | `[START_S]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | G3 | `rx(deliver(E(0), [sym('fetch'), bytes('greeter')], false, IO(0))); run()` | `[deliver(E(0), [sym('fulfill'), IO(1)], false, false)]` | - | SES-BOOT-1 |
 | G4 | `rx(deliver(E(1), [IO(5)], false, false)); run()` | `[deliver(E(5), ['Hello'], 0, IO(2)), gcA([0]), gcE([5], [1])]` | - | SES-SND-2, SES-REL-1, SES-REL-2, SES-GC-1 |
 | G5 | `rx(deliver(E(2), [sym('fulfill'), 'Hello'], false, false)); run()` | `[]` | - | SES-RSV-1, SES-SND-3 |
@@ -956,8 +1066,7 @@ every test of `tests/third_party_handoffs.py`.
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| GE1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
-| GE2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
+| GE1 | `setup(); rx(START_P)` | `[START_S]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | GE3 | `rx(deliver(E(0), [sym('fetch'), bytes('echo-gc')], false, IO(0))); run()` | `[deliver(E(0), [sym('fulfill'), IO(1)], false, false)]` | - | SES-BOOT-1 |
 | GE4 | `rx(deliver(E(1), [IO(7), IO(7), IO(7), IO(7)], false, false)); run()` | `[gcE([7], [4])]` | - | SES-GC-1, SES-IMP-1, SES-IMP-3 |
 | GE5 | `rx(deliver(E(1), [IO(7)], false, false)); rx(deliver(E(1), [IO(7)], false, false)); run()` | `[gcE([7], [2])]` | - | SES-GC-1 |
@@ -969,8 +1078,7 @@ every test of `tests/third_party_handoffs.py`.
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| GX1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
-| GX2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
+| GX1 | `setup(); rx(START_P)` | `[START_S]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | GX3 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], false, IO(0))); rx(deliver(E(0), [sym('fetch'), bytes('echo')], false, IO(0))); run()` | `[deliver(E(0), [sym('fulfill'), IO(1)], false, false), deliver(E(0), [sym('fulfill'), IO(1)], false, false)]` | - | SES-EXP-1 |
 | GX4 | `rx(gcE([1, 0], [1, 5]))` | `[]` | - | SES-GC-4, SES-GC-5 |
 | GX5 | `rx(deliver(E(1), ['a'], false, IO(2))); run()` | `[deliver(E(2), [sym('fulfill'), ['a']], false, false), gcE([2], [1])]` | - | SES-GC-5 |
@@ -980,8 +1088,7 @@ every test of `tests/third_party_handoffs.py`.
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| GA1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
-| GA2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
+| GA1 | `setup(); rx(START_P)` | `[START_S]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | GA3 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], 3, false)); run(); rx(gcA([3]))` | `[]` | - | SES-GC-7, SES-DLV-3 |
 | GA4 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], 3, false)); rx(deliver(E(0), [sym('fetch'), bytes('echo')], 4, false))` | `[]` | - | SES-GC-7, SES-DLV-1 |
 | GA5 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], 4, false))` | `[abort('ANSWER_IN_USE')]` | - | SES-ERR-2 |
@@ -998,7 +1105,7 @@ every test of `tests/third_party_handoffs.py`.
 | X6 | `rx(deliver(E(0), [IO(3)], false, IP(3)))` | `[abort('IMPORT_KIND')]` | - | SES-ERR-2 |
 | X7 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], false, IO(3))); rx(deliver(E(0), [IP(3)], false, false))` | `[abort('IMPORT_KIND')]` | - | SES-ERR-2, SES-IMP-1 |
 | X8 | `rx(deliver(E(0), [record(sym('desc:export'), [-1n])], false, false))` | `[abort('INVALID_MESSAGE')]` | - | SES-ERR-2 |
-| X9 | `rx(flush(E(0), IO(1)))` | `[abort('UNSUPPORTED_FLUSH')]` | - | SES-ERR-4 |
+| X9 | `rx(flush(E(0), IO(1)))` | `[abort('FLUSH_NOT_RESOLVER')]` | - | SES-FL-3 |
 | X10 | `rx(gcE([9], [1]))` | `[abort('GC_UNKNOWN_EXPORT')]` | - | SES-GC-6 |
 | X11 | `rx(gcA([4]))` | `[abort('GC_UNKNOWN_ANSWER')]` | - | SES-GC-7 |
 | X12 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], 3, false)); rx(gcA([3, 3]))` | `[abort('GC_UNKNOWN_ANSWER')]` | - | SES-GC-7 |
@@ -1006,13 +1113,17 @@ every test of `tests/third_party_handoffs.py`.
 | X14 | `rx(listen(E(0), IP(0)))` | `[abort('IMPORT_KIND')]` | - | SES-ERR-2 |
 | X15 | `rx(deliver(E(0), [nest(999, 1n)], false, false)); run()` | `[]` | `S.state === 'established'` | SES-DLV-1, SES-VAL-1 |
 | X16 | `rx(deliver(E(0), [nest(100000, 1n)], false, false))` | `[abort('INVALID_MESSAGE')]` | - | SES-DLV-1, SES-NQ-2 |
+| X17 | `rx(deliver(E(0), [nest(1000, 1n)], false, false))` | `[abort('INVALID_MESSAGE')]` | - | SES-DLV-1, SES-VAL-1 |
+| X18 | `rx(flush(E(9), IO(1)))` | `[abort('UNKNOWN_EXPORT')]` | - | SES-FL-3 |
+| X19 | `rx(deliver(E(0), [sym('fetch'), bytes('pair')], false, IO(0))); run(); rx(flush(E(1), IO(3)))` | `[deliver(E(0), [sym('fulfill'), IO(1)], false, false), abort('FLUSH_NOT_RESOLVER')]` | - | SES-FL-3 |
+| X20 | `rx(deliver(E(0), [sym('fetch'), bytes('pair')], 0, false)); rx(deliver(A(0), [], false, IO(0))); run(); rx(flush(E(2), IP(0)))` | `[deliver(E(0), [sym('fulfill'), [IP(1), IO(2)]], false, false), abort('IMPORT_KIND')]` | - | SES-FL-3, SES-IMP-1 |
+| X21 | `setup({ flush: true }); rx(START_P); rx(deliver(E(0), [sym('fetch'), bytes('first')], 0, false)); rx(deliver(A(0), [IO(5)], 1, IO(6))); run(); rx(deliver(E(1), [sym('fulfill'), 'x'], false, false))` | `[START_S, flush(E(6), IO(1)), gcE([6], [1]), abort('BAD_FLUSH_RESPONSE')]` | - | SES-FL-5 |
 
 ### L: op:listen and resolver objects
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| L1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
-| L2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
+| L1 | `setup(); rx(START_P)` | `[START_S]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | L3 | `rx(deliver(E(0), [sym('fetch'), bytes('pair')], false, IO(0))); run()` | `[deliver(E(0), [sym('fulfill'), IO(1)], false, false)]` | - | SES-BOOT-1 |
 | L4 | `rx(deliver(E(1), [], false, IO(1))); run()` | `[deliver(E(1), [sym('fulfill'), [IP(2), IO(3)]], false, false), gcE([1], [1])]` | - | SES-EXP-1, SES-NOT-1 |
 | L5 | `rx(listen(E(2), IO(4)))` | `[]` | - | SES-LSN-1 |
@@ -1023,13 +1134,14 @@ every test of `tests/third_party_handoffs.py`.
 | L10 | `rx(deliver(E(1), [], false, IO(8))); run()` | `[deliver(E(8), [sym('fulfill'), [IP(4), IO(5)]], false, false), gcE([8], [1])]` | - | SES-EXP-1 |
 | L11 | `rx(listen(E(4), IO(9))); rx(deliver(E(5), [sym('break'), sym('oh-no')], false, false)); run()` | `[deliver(E(9), [sym('break'), sym('oh-no')], false, false), gcE([9], [1])]` | - | SES-RSV-1, SES-NOT-1 |
 | L12 | `rx(listen(E(1), IO(10)))` | `[deliver(E(10), [sym('fulfill'), IO(1)], false, false), gcE([10], [1])]` | - | SES-LSN-1, SES-EXP-1 |
+| L13 | `rx(deliver(E(1), [], false, IO(11))); run()` | `[deliver(E(11), [sym('fulfill'), [IP(6), IO(7)]], false, false), gcE([11], [1])]` | - | SES-EXP-1 |
+| L14 | `rx(listen(E(6), IO(12))); rx(deliver(E(7), [sym('fulfill'), 'v'], false, IO(13))); run()` | `[deliver(E(12), [sym('fulfill'), 'v'], false, false), gcE([12], [1]), deliver(E(13), [sym('fulfill'), VOID], false, false), gcE([13], [1])]` | - | SES-RSV-1 |
 
 ### LD: A listener deferred through a local promise
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| LD1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
-| LD2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
+| LD1 | `setup(); rx(START_P)` | `[START_S]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | LD3 | `rx(deliver(E(0), [sym('fetch'), bytes('pair')], 0, false)); rx(deliver(A(0), [], false, IO(1))); rx(deliver(A(0), [], false, IO(2))); run()` | `[deliver(E(1), [sym('fulfill'), [IP(1), IO(2)]], false, false), gcE([1], [1]), deliver(E(2), [sym('fulfill'), [IP(3), IO(4)]], false, false), gcE([2], [1])]` | - | SES-EXP-1 |
 | LD4 | `rx(listen(E(1), IO(5))); rx(deliver(E(2), [sym('fulfill'), E(3)], false, false)); run()` | `[]` | - | SES-NOT-1 |
 | LD5 | `rx(deliver(E(4), [sym('fulfill'), 'x'], false, false)); run()` | `[deliver(E(5), [sym('fulfill'), 'x'], false, false), gcE([5], [1])]` | - | SES-NOT-1 |
@@ -1039,8 +1151,7 @@ every test of `tests/third_party_handoffs.py`.
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| C1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
-| C2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
+| C1 | `setup(); rx(START_P)` | `[START_S]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | C3 | `rx(deliver(E(0), [sym('fetch'), bytes('pair')], 0, false)); rx(deliver(A(0), [], false, IO(1))); run()` | `[deliver(E(1), [sym('fulfill'), [IP(1), IO(2)]], false, false), gcE([1], [1])]` | - | SES-EXP-1 |
 | C4 | `rx(deliver(E(2), [sym('fulfill'), E(1)], false, false)); run(); rx(listen(E(1), IO(3)))` | `[deliver(E(3), [sym('break'), err('promise cycle')], false, false), gcE([3], [1])]` | - | SES-PRM-3 |
 
@@ -1048,8 +1159,7 @@ every test of `tests/third_party_handoffs.py`.
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| F1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
-| F2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
+| F1 | `setup(); rx(START_P)` | `[START_S]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | F3 | `rx(deliver(E(0), [sym('fetch'), bytes('first')], 0, false)); rx(deliver(A(0), [IO(8)], 1, IO(9))); rx(deliver(A(1), [sym('m1')], false, false)); rx(deliver(A(1), [sym('m2')], 2, false)); rx(listen(A(1), IO(10)))` | `[]` | - | SES-RTE-1 |
 | F4 | `run()` | `[deliver(E(8), [sym('m1')], false, false), deliver(E(8), [sym('m2')], 0, IO(1)), deliver(E(9), [sym('fulfill'), E(8)], false, false), gcE([9], [1]), deliver(E(10), [sym('fulfill'), E(8)], false, false), gcE([10], [1])]` | - | SES-PRM-1, SES-RTE-1, SES-RTE-2, SES-NOT-1 |
 | F5 | `rx(listen(A(2), IO(11)))` | `[deliver(E(11), [sym('fulfill'), A(0)], false, false), gcE([11], [1])]` | - | SES-NOT-1, SES-RTE-2 |
@@ -1058,8 +1168,7 @@ every test of `tests/third_party_handoffs.py`.
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| S1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
-| S2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
+| S1 | `setup(); rx(START_P)` | `[START_S]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | S3 | `v.q = V.send(S.bootstrap(), [sym('fetch'), bytes('car')], { answer: true })` | `[deliver(E(0), [sym('fetch'), bytes('car')], 0, IO(1))]` | `v.q.type === 'question'` | SES-SND-1, SES-SND-2 |
 | S4 | `V.whenSettled(v.q, rec('q')); V.whenSettled(v.q, rec('q2'))` | `[]` | `TURNS.length === 0` | SES-SET-1 |
 | S5 | `rx(deliver(E(1), [sym('fulfill'), IO(4)], false, false)); run()` | `[]` | `SETTLED.length === 2 && SETTLED[0][0] === 'q' && SETTLED[0][1].state === 'fulfilled' && SETTLED[0][1].value.type === 'import-object' && SETTLED[1][1].value === SETTLED[0][1].value` | SES-RSV-1, SES-SET-1, SES-IMP-2, SES-SND-3 |
@@ -1078,8 +1187,7 @@ every test of `tests/third_party_handoffs.py`.
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| SL1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
-| SL2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
+| SL1 | `setup(); rx(START_P)` | `[START_S]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | SL3 | `v.q = V.send(S.bootstrap(), [sym('fetch'), bytes('p')], { answer: true }); rx(deliver(E(1), [sym('fulfill'), IP(6)], false, false)); run()` | `[deliver(E(0), [sym('fetch'), bytes('p')], 0, IO(1))]` | `V.settlement(v.q).state === 'pending'` | SES-SND-2 |
 | SL4 | `V.whenSettled(v.q, rec('q')); V.whenSettled(v.q, rec('q2'))` | `[listen(E(6), IO(2))]` | - | SES-SET-1 |
 | SL5 | `rx(deliver(E(2), [sym('fulfill'), 'done'], false, false)); run()` | `[]` | `SETTLED.map((x) => x[0] + ':' + x[1].value).join() === 'q:done,q2:done'` | SES-RSV-1, SES-SET-1 |
@@ -1088,8 +1196,7 @@ every test of `tests/third_party_handoffs.py`.
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| Z1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
-| Z2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
+| Z1 | `setup(); rx(START_P)` | `[START_S]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | Z3 | `v.q = V.send(S.bootstrap(), [sym('x')], { answer: true }); V.whenSettled(v.q, rec('q'))` | `[deliver(E(0), [sym('x')], 0, IO(1))]` | - | SES-SND-2 |
 | Z4 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], false, IO(3))); rx(abort('bye'))` | `[]` | `S.state === 'ended' && ENDS.join() === 'bye' && TURNS.length === 2` | SES-END-1, SES-END-3 |
 | Z5 | `run()` | `[]` | `SETTLED.length === 1 && isDeepStrictEqual(SETTLED[0][1], { state: 'broken', reason: err('bye') })` | SES-END-3, SES-END-4, SES-TURN-2 |
@@ -1140,6 +1247,50 @@ every test of `tests/third_party_handoffs.py`.
 | HK7 | `rx(listen(E(1), IO(3))); V.resolve(v.pp.resolver, v.r)` | `[t(deliver(E(0), [sym('deposit-gift'), bytes('gift'), E(5)], false, false)), deliver(E(3), [sym('fulfill'), GIVE], false, false), gcE([3], [1])]` | `HOOKS.length === 5` | SES-HOOK-1, SES-NOT-1 |
 | HK8 | `rxT(abort('bye')); rx(listen(E(1), IO(4)))` | `[deliver(E(4), [sym('break'), err('unpassable value')], false, false), gcE([4], [1])]` | `HOOKS.length === 5` | SES-HOOK-1, SES-EXP-3 |
 
+### FS: Shortening toward the Holder's own object (flush on S)
+
+| # | step | output | then | IDs |
+|---|---|---|---|---|
+| FS1 | `setup({ flush: true }); rx(START_P)` | `[START_S]` | - | SES-HS-3 |
+| FS2 | `rx(deliver(E(0), [sym('fetch'), bytes('first')], 0, false)); rx(deliver(A(0), [IO(5)], 1, IO(6))); run()` | `[flush(E(6), IO(1)), gcE([6], [1])]` | - | SES-NOT-1, SES-FL-1, SES-GC-3 |
+| FS3 | `rx(deliver(A(1), [sym('m1')], false, false))` | `[deliver(E(5), [sym('m1')], false, false)]` | - | SES-FL-2 |
+| FS4 | `rx(listen(A(1), IO(7)))` | `[flush(E(7), IO(2)), gcE([7], [1])]` | - | SES-LSN-1, SES-FL-1 |
+| FS5 | `rx(deliver(E(1), [sym('fulfill'), IO(8)], false, IO(9))); run()` | `[deliver(E(8), [sym('fulfill'), E(5)], false, false), gcE([8], [1]), deliver(E(9), [sym('fulfill'), VOID], false, false), gcE([9], [1])]` | - | SES-FL-5, SES-IMP-3 |
+| FS6 | `rx(deliver(A(1), [sym('m2')], false, false))` | `[deliver(E(5), [sym('m2')], false, false)]` | - | SES-FL-2 |
+| FS7 | `rx(deliver(E(1), [sym('fulfill'), IO(10)], false, false))` | `[abort('FLUSH_ANSWERED')]` | - | SES-FL-5, SES-ERR-2 |
+
+### FO: Shortening toward an object of another session (flush on S, a hook that hands off)
+
+| # | step | output | then | IDs |
+|---|---|---|---|---|
+| FO1 | `setup({ flush: true }, { exportHook: (ref, from, to) => { HOOKS.push(['export', ref, from, to]); V.send(from.bootstrap(), [sym('deposit-gift'), bytes('gift'), ref]); return td(GIVE); } }); rx(START_P); open2(); rxT(START_C); v.p = V.makePromise(); FIX.set('p', v.p.promise); FIX.set('res', V.makeObject((args) => { V.resolve(v.p.resolver, args[0]); return VOID; }))` | `[START_S, t(START_S)]` | - | SES-API-1 |
+| FO2 | `rx(deliver(E(0), [sym('fetch'), bytes('p')], 0, false)); rx(listen(A(0), IO(1))); rxT(deliver(E(0), [sym('fetch'), bytes('res')], 0, false)); rxT(deliver(A(0), [IO(5)], false, false)); run()` | `[flush(E(1), IO(1)), gcE([1], [1])]` | `HOOKS.length === 0` | SES-FL-1, SES-NOT-1 |
+| FO3 | `rx(deliver(A(0), [sym('m1')], false, false))` | `[t(deliver(E(5), [sym('m1')], false, false))]` | - | SES-FL-2, SES-RTE-2 |
+| FO4 | `rx(deliver(E(1), [sym('fulfill'), IO(2)], false, false)); run()` | `[t(deliver(E(0), [sym('deposit-gift'), bytes('gift'), E(5)], false, false)), deliver(E(2), [sym('fulfill'), GIVE], false, false), gcE([2], [1])]` | `HOOKS.length === 1 && HOOKS[0][1].type === 'import-object' && HOOKS[0][2] === T && HOOKS[0][3] === S` | SES-FL-5, SES-HOOK-1, SES-HOOK-3 |
+
+### FH: Answering a flush (the Holder)
+
+| # | step | output | then | IDs |
+|---|---|---|---|---|
+| FH1 | `setup(); rx(START_P); v.q = V.send(S.bootstrap(), [sym('a')], { answer: true }); V.send(v.q, [sym('m1')])` | `[START_S, deliver(E(0), [sym('a')], 0, IO(1)), deliver(A(0), [sym('m1')], false, false)]` | - | SES-SND-2 |
+| FH2 | `rx(flush(E(1), IO(3))); V.send(v.q, [sym('m2')])` | `[deliver(A(0), [sym('m2')], false, false)]` | `TURNS.length === 1` | SES-FL-3 |
+| FH3 | `run()` | `[deliver(E(3), [sym('fulfill'), IO(2)], false, false), gcE([3], [1])]` | `V.settlement(v.q).state === 'pending'` | SES-FL-3, SES-GC-3 |
+| FH4 | `V.send(v.q, [sym('m3')]); v.a = V.send(v.q, [sym('m4')], { answer: true }); V.whenSettled(v.q, rec('q'))` | `[]` | `v.a.type === 'promise'` | SES-FL-4 |
+| FH5 | `rx(deliver(E(2), [sym('fulfill'), IO(9)], false, false)); run()` | `[deliver(E(9), [sym('m3')], false, false), deliver(E(9), [sym('m4')], 1, IO(3))]` | `SETTLED.length === 1 && SETTLED[0][1].value.type === 'import-object' && V.settlement(v.q).value === SETTLED[0][1].value` | SES-FL-4, SES-RSV-1, SES-PRM-1 |
+| FH6 | `v.q2 = V.send(S.bootstrap(), [sym('b')], { answer: true }); rx(flush(E(4), IO(10))); run(); V.send(v.q2, [sym('m5')]); rx(abort('bye'))` | `[deliver(E(0), [sym('b')], 2, IO(4)), deliver(E(10), [sym('fulfill'), IO(5)], false, false), gcE([10], [1])]` | `isDeepStrictEqual(V.settlement(v.q2), { state: 'broken', reason: err('bye') })` | SES-END-3, SES-FL-3 |
+
+### FC: Concurrent shortening on one vat (S the Holder's session, T the second Shortener's)
+
+| # | step | output | then | IDs |
+|---|---|---|---|---|
+| FC1 | `setup({ flush: true }); rx(START_P); open2(); rxT(START_C); FIX.set('fwd', V.makeObject(() => V.send(T.bootstrap(), [sym('y1')], { answer: true })))` | `[START_S, t(START_S)]` | - | SES-API-1 |
+| FC2 | `rx(deliver(E(0), [sym('fetch'), bytes('fwd')], 0, false)); rx(deliver(A(0), [], 1, IO(1))); run()` | `[t(deliver(E(0), [sym('y1')], 0, IO(1))), flush(E(1), IO(1)), gcE([1], [1])]` | - | SES-FL-1 |
+| FC3 | `rx(deliver(A(1), [sym('m1')], false, false))` | `[t(deliver(A(0), [sym('m1')], false, false))]` | - | SES-FL-2 |
+| FC4 | `rxT(flush(E(1), IO(7))); run()` | `[t(deliver(E(7), [sym('fulfill'), IO(2)], false, false)), t(gcE([7], [1]))]` | - | SES-FL-3, SES-FL-6 |
+| FC5 | `rx(deliver(A(1), [sym('m2')], false, false))` | `[]` | - | SES-FL-4, SES-FL-6 |
+| FC6 | `rx(deliver(E(1), [sym('fulfill'), IO(3)], false, false)); run()` | `[deliver(E(3), [sym('fulfill'), IP(2)], false, false), gcE([3], [1])]` | - | SES-FL-5, SES-FL-6 |
+| FC7 | `rxT(deliver(E(2), [sym('fulfill'), IO(8)], false, false)); run(); rx(deliver(E(2), [sym('m3')], false, false))` | `[t(deliver(E(8), [sym('m2')], false, false)), t(deliver(E(8), [sym('m3')], false, false))]` | - | SES-FL-4, SES-FL-6 |
+
 ### CH: One session per peer (each row a fresh vat)
 
 | # | step | output | then | IDs |
@@ -1149,6 +1300,7 @@ every test of `tests/third_party_handoffs.py`.
 | CH3 | `setup(); rx(START_P); open2(); rxT(START_X)` | `[START_S, t(START_S), t(abort('DUPLICATE_SESSION'))]` | `S.state === 'established' && T.endReason === 'DUPLICATE_SESSION'` | SES-HS-6, SES-ERR-2 |
 | CH4 | `setup({ expectedPeer: LOC_P }); open2(); S.abort('x'); rxT(START_X)` | `[START_S, t(START_S), abort('x')]` | `T.state === 'established'` | SES-HS-6 |
 | CH5 | `setup(); open2(); rxT(START_X)` | `[START_S, t(START_S)]` | `T.state === 'established' && S.state === 'handshaking'` | SES-HS-6 |
+| CH6 | `setup(); rx(START_P); open2({ keyPair: kp(SEED_X), expectedPeer: LOC_P }); v.N = V.openSession({ keyPair: kp(SEED_S), location: LOC_S, output: (op) => { OUT.push({ N: op }); } }); v.N.receive(START_P)` | `[START_S, t(buildStartSession(kp(SEED_X).privateKey, LOC_S)), { N: START_S }, { N: abort('DUPLICATE_SESSION') }]` | `T.state === 'handshaking' && v.N.endReason === 'DUPLICATE_SESSION' && V.sessions.length === 2` | SES-HS-6 |
 
 ### GR: A released import received again
 
@@ -1217,32 +1369,31 @@ every test of `tests/third_party_handoffs.py`.
   SES-HS-6; `session-handshake-checks`).
 - A Value nests at most 1000 containers (SES-VAL-1, SES-VAL-4, SES-DLV-1,
   SES-API-7, SES-NQ-2; `session-value-depth`).
-- A received `op:flush` aborts the session (SES-ERR-4;
-  `session-received-flush`).
+- On a session opened with `flush: true` a listener that would be given a
+  reference on another path is flushed at once; every `op:flush` received
+  is answered in a turn, whose new promise passes its queue on when
+  fulfilled; the response passes the end of the Shortener's chain
+  (SES-NOT-1, SES-FL-1 to SES-FL-6, SES-END-3; `session-received-flush`,
+  `ordering-flush-gating`, `ordering-flush-trigger`,
+  `ordering-flush-mechanics`, `ordering-flush-concurrent-shortening`).
 - A received `op:get`, `op:index` or `op:untag` creates its answer broken
   (SES-ERR-4; `session-pipelining-ops`).
 - The engine follows the pinned draft's shapes through the messages unit
-  (`target-pre-september-drafts`) and, without `op:flush`, its promise
-  shortening (`ordering-pinned-draft-no-flush`); positions may be 0
-  (`positions-allow-zero`), and the GC operations are the plural ones
+  (`target-pre-september-drafts`) and, on sessions without `flush: true`,
+  its promise shortening (`ordering-pinned-draft-no-flush`); positions may
+  be 0 (`positions-allow-zero`), and the GC operations are the plural ones
   (`gc-ops-plural-equal-lists`).
 
 ## Open questions
 
-- **Q1 (owner): the value layer.** Whether the runtime's values stay Syrup
-  values with `Ref`s or become `@endo/pass-style` passables changes the
-  Contract's `Value`, `Ref` and `Handler` and the SES-VAL and SES-OBJ
-  requirements (`session-value-layering`, and `endo-pass-style-runtime`
-  against NODEPS-1).
-- **Q2 (owner): `op:flush` received.** Aborting departs from
-  `ordering-flush-gating`'s rule that a vat handles every `op:flush` it
-  receives; handling it replaces SES-ERR-4 and X9
-  (`session-received-flush`).
+- **Q1 (owner): the value layer.** Syrup values with `Ref`s or
+  `@endo/pass-style` passables changes `Value`, `Ref`, `Handler`, SES-VAL and
+  SES-OBJ (`session-value-layering`; `endo-pass-style-runtime`, NODEPS-1).
 - **Q3 (owner):** the wire-facing choices recorded as `needs-owner`:
   `session-wire-delta-counting` (SES-IMP-3, SES-GC-4),
   `session-peer-faults` (SES-ERR-2), `session-handshake-checks`
   (SES-HS-2, SES-HS-6), `session-promise-propagation` (SES-PRM-1,
   SES-NOT-1), `session-questions-carry-resolver` (SES-SND-2),
   `session-resolver-messages` (SES-RSV-1), `session-break-reasons`
-  (SES-OUT-2), `session-pipelining-ops` (SES-ERR-4) and
-  `session-value-depth` (SES-VAL-1).
+  (SES-OUT-2), `session-pipelining-ops` (SES-ERR-4), `session-value-depth`
+  (SES-VAL-1) and `session-received-flush` (SES-FL-1 to SES-FL-6).

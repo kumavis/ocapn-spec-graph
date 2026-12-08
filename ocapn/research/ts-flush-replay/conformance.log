@@ -1,0 +1,25 @@
+op_abort.OpAbortTest.test_abort_before_setup                                              pass
+op_deliver.OpDeliverTest.test_deliver_promise_pipeline                                    pass
+op_deliver.OpDeliverTest.test_deliver_with_resolver                                       pass
+op_deliver.OpDeliverTest.test_promise_pipeline_with_break                                 pass
+op_deliver.OpDeliverTest.test_send_deliver_no_answer_or_response                          pass
+op_gc.OpGcAnswersTest.test_gc_answer                                                      pass
+op_gc.OpGcExportsTest.test_gc_export_emitted_single_object                                pass
+op_gc.OpGcExportsTest.test_gc_export_with_multiple_refrences                              pass
+op_gc.OpGcExportsTest.test_gc_export_with_multiple_refrences_in_different_messages        pass
+op_listen.OpListenTest.test_op_listen_already_has_answer                                  pass
+op_listen.OpListenTest.test_op_listen_to_promise_and_break                                pass
+op_listen.OpListenTest.test_op_listen_to_promise_and_fulfill                              pass
+op_start_session.OpStartSessionTest.test_captp_remote_version                             pass
+op_start_session.OpStartSessionTest.test_crossed_hellos_mitigation_aborts_inbound         pass
+op_start_session.OpStartSessionTest.test_crossed_hellos_mitigation_outbound_aborts        pass
+op_start_session.OpStartSessionTest.test_start_session_with_invalid_signature             pass
+op_start_session.OpStartSessionTest.test_start_session_with_invalid_version               pass
+third_party_handoffs.HandoffRemoteAsExporter.test_handoff_receive_invalid_handoff_count   pass
+third_party_handoffs.HandoffRemoteAsExporter.test_handoff_receive_invalid_signature       pass
+third_party_handoffs.HandoffRemoteAsExporter.test_valid_handoff                           pass
+third_party_handoffs.HandoffRemoteAsExporter.test_valid_handoff_wait_deposit_gift         pass
+third_party_handoffs.HandoffRemoteAsGifter.test_provides_valid_handoff_give               pass
+third_party_handoffs.HandoffRemoteAsReciever.test_valid_handoff_with_prior_connection     pass
+third_party_handoffs.HandoffRemoteAsReciever.test_valid_handoff_without_prior_connection  pass
+conformance: 24/24 tests pass

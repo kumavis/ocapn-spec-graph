@@ -34,7 +34,9 @@ does not mention. Checking the dialed peer's identity is beyond the draft
 whose designator is the peer's key lets the session refuse a different peer
 answering at the dialed address. A peer observes the abort reason.
 
-One session per peer (SES-HS-6). After the checks of SES-HS-2, a session
+One session per peer (SES-HS-6). An established duplicate is looked for
+among all the vat's other sessions before any crossed connection is
+compared (vector CH6). After the checks of SES-HS-2, a session
 whose peer location is the same peer as a live established session of the
 vat is aborted with `DUPLICATE_SESSION` (the draft: "if one does exist the
 new session should be aborted"). A handshaking session the vat dialed to

@@ -2,7 +2,7 @@
 id: session-peer-faults
 kind: decision
 status: needs-owner
-affects: [SES-ERR-1, SES-ERR-2, SES-ERR-3, SES-DLV-1, SES-LSN-1, SES-GC-6, SES-GC-7, SES-IMP-1, SES-HS-4, SES-HS-5]
+affects: [SES-ERR-1, SES-ERR-2, SES-ERR-3, SES-DLV-1, SES-LSN-1, SES-GC-6, SES-GC-7, SES-IMP-1, SES-HS-4, SES-HS-5, SES-FL-3, SES-FL-5]
 sources: [upstream:captp-d05-op-deliver, upstream:captp-d05-op-listen, upstream:captp-d05-op-gc-exports, upstream:captp-d05-op-gc-answers, upstream:captp-d05-descriptors, upstream:captp-op-start-session]
 ---
 # A message that is malformed for the session's state aborts the session with a fixed code as the reason, and has no other effect
@@ -39,6 +39,12 @@ half-applied message is ever left behind. A fixed code as the reason makes
 the abort reproducible and tells the peer's operator which check failed,
 and it carries no data from the session. Peers observe the abort, its reason
 text and the moment it is sent.
+
+The flush faults are peer faults too: an `op:flush` whose `to` names no
+resolver that has a promise (`FLUSH_NOT_RESOLVER`); a flush response for a
+flush already answered (`FLUSH_ANSWERED`); and a flush response that is not
+exactly `[fulfill, import descriptor]` (`BAD_FLUSH_RESPONSE`) (SES-FL-3,
+SES-FL-5).
 
 ## Alternatives
 

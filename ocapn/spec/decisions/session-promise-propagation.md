@@ -2,7 +2,7 @@
 id: session-promise-propagation
 kind: decision
 status: needs-owner
-affects: [SES-PRM-1, SES-RTE-1, SES-RTE-2, SES-NOT-1, SES-LSN-1, SES-SET-1]
+affects: [SES-PRM-1, SES-RTE-1, SES-RTE-2, SES-NOT-1, SES-LSN-1, SES-SET-1, SES-FL-5]
 sources: [upstream:captp-d05-op-deliver, upstream:captp-d05-op-listen, upstream:captp-d05-promise-resolver-objects, upstream:model-d05-reference]
 ---
 # A resolved promise passes its queued messages on at once, before notifying its listeners; a listener is told at settlement, or given a promise of its own side
@@ -26,7 +26,10 @@ Reason: these are choices the pinned draft leaves open, each one of the
 options the ordering model allows (ORD-PROM-1 rather than ORD-PROM-5's
 hold, an order ORD-PROM-2 allows, ORD-RES-2's defer for a local promise
 and ORD-RES-4 for the listener's own promise, ORD-REF-6 with a resolver),
-so an engine trace is a trace of the model with `Flush = FALSE`. Routing
+so an engine trace is a trace of the model with `Flush = FALSE`, or with
+`Flush = TRUE` on sessions that flush: on a session opened with
+`flush: true`, a listener for which End is an import or a question of any
+session is flushed instead of notified (decision `session-received-flush`). Routing
 before notifying keeps a peer's pipelined messages, already on the wire, in
 front of the messages the peer sends after it learns the shorter
 reference. Not notifying on a promise of this side follows the draft ("should

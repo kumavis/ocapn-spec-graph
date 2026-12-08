@@ -4,7 +4,7 @@ kind: hole
 about: [SES-HOOK-1, SES-HOOK-2, SES-HOOK-3, SES-BOOT-2, SES-HS-6, SES-API-8]
 found-by: spec-author
 class: clarification
-status: open
+status: resolved
 evidence: [spec/holes/evidence/session/contract-summary-for-dependants.md]
 ---
 # The Contract cites the hook rules by requirement ID, and a dependant's agents see only the Contract
@@ -30,5 +30,12 @@ a full regeneration.
 
 ## Resolution
 
-Open. Add the drafted text at the node's next revision, which regenerates
-the unit.
+The drafted summary is in the Contract's prose as the bullet "For a unit
+that builds on this one", corrected and extended: the export hook bullet
+names the reference a flush's response is answered with among the Values
+written, and says that sending `op:flush` calls no hook; the bullet on what
+a hook may call says that the deposit a hook sends is emitted before the
+operation that carries the hook's descriptor; the one-session-per-peer
+bullet follows SES-HS-6's two passes (hole `session-0003`); a bullet on
+promise shortening (SES-FL-1 to SES-FL-6) is added. The requirements named
+there remain the definition.

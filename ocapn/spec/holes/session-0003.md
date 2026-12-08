@@ -4,7 +4,7 @@ kind: hole
 about: [SES-HS-6, SES-RSV-1, SES-REL-2, SES-DLV-1, SES-VAL-1, SES-VAL-2, SES-HOOK-1, SES-HOOK-2, SES-RTE-2, SES-GC-5, SES-NQ-3]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 evidence: []
 ---
 # Points the revised node leaves unstated, reported at the second generation
@@ -58,5 +58,43 @@ The others:
 
 ## Resolution
 
-Open. The first two are to be ruled at the node's next revision, with a
-vector row each; the others stated or put outside the contract.
+Ruled and applied in the node:
+
+- SES-HS-6: two passes. The requirement now says that the other sessions are
+  examined in two passes, each in opening order: an established duplicate
+  aborts the new session with `DUPLICATE_SESSION` before any crossed
+  connection is compared. Vector CH6 tells this from comparing crossed
+  connections first (an established duplicate and a handshaking session
+  that would lose the comparison: the new session is aborted and the
+  handshaking one is left as it is). The case the finding describes, a
+  losing handshaking session opened before an established duplicate,
+  cannot be reached: when the duplicate became established, SES-HS-6
+  compared that handshaking session with it, and with `samePeer` an
+  equivalence either the handshaking session or the duplicate was aborted
+  then. So one pass in opening order and two passes give the same outcome
+  in every reachable state; the ruling states the generated code's reading
+  and CH6 pins it against the other order.
+- SES-RSV-1: the resolver's promise is resolved first, then the message's
+  answer is fulfilled with `VOID` ("and then"). Vector L14 shows the order:
+  the listener's notification and its `op:gc-exports` come before the
+  `VOID` answer.
+- SES-REL-2 in a state other than `'established'`: not observable (no
+  question exists before the handshake, and after the session ends nothing
+  is received or emitted, SES-END-5); outside the contract, no change.
+- SES-DLV-1, SES-VAL-1: the boundary is now pinned: X15 accepts `args`
+  holding 999 nested lists (1000 containers), X17 rejects 1000 nested lists
+  (1001 containers) with `INVALID_MESSAGE`.
+- SES-DLV-1, an exception from `collectDescriptors` that is not a
+  `MessageError`: outside the contract (closed world; the messages Contract
+  allows none).
+- SES-VAL-2, SES-HOOK-2, whether a Value the import hook returns is copied:
+  outside the contract; the Contract's Values bullet now names "one a hook
+  returned" among the objects of which it is not promised whether they are
+  new. That handed-out Values are deeply frozen stays promised.
+- SES-HOOK-1, SES-RTE-2: already stated by SES-HOOK-1's last sentence ("the
+  check and the write use the same descriptors"); no change.
+- SES-GC-5, SES-GC-6, lists of unequal length: outside the contract (closed
+  world: the embedder passes only operations the messages decoders return,
+  and they reject them).
+- The vector harness's `run()` now runs turns by index and empties the list
+  afterwards, so a check that copies it is linear in the number of turns.
