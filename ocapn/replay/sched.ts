@@ -11,7 +11,7 @@
 import { createHash } from 'node:crypto';
 import { peerModule, peerHasFlushOption, session as S } from './load.ts';
 import { setNextSessionFlush, setVatExtra } from './session-shim.ts';
-import { peerLocator } from '../gen/locators/index.ts';
+import { peerLocator, sturdyRef } from '../gen/locators/index.ts';
 import { symbol } from '../gen/syrup/index.ts';
 import { encodeOp, decodeOp } from '../gen/messages/index.ts';
 
@@ -80,6 +80,8 @@ export class World {
   flushes = new Map<string, boolean>();
   problems: string[] = [];
   traceOn: boolean;
+  /** null while setup waits for one dial, the dialled Connection once made, undefined otherwise. */
+  private setupDial: any = undefined;
   constructor(names: string[], opt: Options) {
     this.names = names;
     this.traceOn = opt.trace ?? false;
@@ -93,7 +95,9 @@ export class World {
           location: peerLocator('tcp-testing-only', `vat-${n}`),
           random: seededRandom(n),
           enqueue: (t: () => void) => { turns.push(t); },
-          dial: () => { this.problems.push(`vat ${n} dialled`); },
+          dial: (_to: unknown, connection: any) => {
+            if (this.setupDial === null) this.setupDial = connection; else this.problems.push(`vat ${n} dialled`);
+          },
           ...(viaPeer && opt.flush === true ? { flush: true } : {}),
         });
         this.vats.set(n, { name: n, peer, vat: peer.vat, turns, events: [], refs: new Map(), sessionTo: new Map() });
@@ -101,12 +105,33 @@ export class World {
     } finally { setVatExtra({}); }
     for (const u of names) for (const v of names) if (u !== v) this.chan.set(`${u}>${v}`, []);
     const flushOf = (a: string, b: string) => (typeof opt.flush === 'function' ? opt.flush(a, b) : opt.flush);
+    const linkOf = (a: string, b: string) => ({ send: (op: any) => this.push(a, b, op), close: () => { this.problems.push(`${a} closed its link to ${b}`); } });
     for (const u of names) for (const v of names) if (u < v) {
+      if (peerHasFlushOption) {
+        // The generated peer: an accepted connection's session speaks second (PEER-CONN-2), so one
+        // side of each pair must dial. u dials v by enlivening an object v registers for this only;
+        // the fetch and its answer are setup traffic, gone before step 0.
+        const U = this.vats.get(u)!, V = this.vats.get(v)!;
+        V.peer.register(bytes(`replay-hello-${u}`), V.vat.makeObject(() => true));
+        this.setupDial = null;
+        U.peer.enliven(sturdyRef(peerLocator('tcp-testing-only', `vat-${v}`), bytes(`replay-hello-${u}`)));
+        const dialled = this.setupDial;
+        this.setupDial = undefined;
+        if (dialled === null || dialled === undefined) throw new Error(`replay: ${u} did not dial ${v}`);
+        dialled.opened(linkOf(u, v));
+        const accepted = V.peer.accept(linkOf(v, u));
+        this.conn.set(`${u}>${v}`, dialled);
+        this.conn.set(`${v}>${u}`, accepted);
+        U.sessionTo.set(v, dialled.session);
+        V.sessionTo.set(u, accepted.session);
+        continue;
+      }
+      // A peer without that rule (the transcription): both ends accept, as before.
       for (const [a, b] of [[u, v], [v, u]] as const) {
         const A = this.vats.get(a)!;
         setNextSessionFlush(viaPeer ? undefined : flushOf(a, b));
         let c;
-        try { c = A.peer.accept({ send: (op: any) => this.push(a, b, op), close: () => { this.problems.push(`${a} closed its link to ${b}`); } }); }
+        try { c = A.peer.accept(linkOf(a, b)); }
         finally { setNextSessionFlush(undefined); }
         this.conn.set(`${a}>${b}`, c);
         A.sessionTo.set(b, c.session);

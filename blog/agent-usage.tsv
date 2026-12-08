@@ -180,3 +180,4 @@ Spec reviser: session, owner rulings (accepting side, error message, depth optio
 Spec reviser: peer, owner rulings (accepted connections, gifts outlive sessions, crossed dials)	finished	328703	77	15.1
 Implementer: session, fourth generation (owner rulings)	finished	335833	52	31.5
 Check writer: session, fourth generation	finished	433299	77	43.9
+Implementer: peer, third generation (owner rulings)	finished	258934	43	18.1
