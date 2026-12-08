@@ -1,0 +1,149 @@
+// Gap tests found by semantic mutants: TCP-RECV-6 (onFrameError synchronous, connection open),
+// TCP-END-6 (every CloseInfo new), TCP-SEND-3 (no frame discarded when the socket is not ready),
+// TCP-RECV-1 (frameOptions on outbound connections), TCP-DIAL-1 (presence before values),
+// TCP-DIAL-2 (the host hint is the host dialled).
+// UNIT is the absolute path of the unit's index.ts (default: the original unit).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+
+const UNIT = process.env['UNIT'] ?? '/home/user/ocapn-spec-graph/ocapn/gen/netlayer-tcp/index.ts';
+const { listenTcp, TcpError } = await import(UNIT);
+const { frame } = await import('/home/user/ocapn-spec-graph/ocapn/gen/messages/index.ts');
+const { peerLocator } = await import('/home/user/ocapn-spec-graph/ocapn/gen/locators/index.ts');
+const A = { type: 'op:abort', reason: 'bye' };
+const turn = (): Promise<void> => new Promise((r) => setImmediate(r));
+const portOf = (n: any): number => Number(n.location.hints.find((h: [string, string]) => h[0] === 'port')[1]);
+const L = (h: [string, string][]): unknown => peerLocator('tcp-testing-only', 'd', h);
+function within<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  let t: NodeJS.Timeout;
+  return Promise.race([p.finally(() => clearTimeout(t)), new Promise<T>((_r, j) => { t = setTimeout(() => j(new Error(`timed out: ${what}`)), ms); })]);
+}
+
+test('TCP-RECV-6: onFrameError is called synchronously in the event, before a microtask that onOp queued in that event', { timeout: 30_000 }, async () => {
+  let openInside: boolean | null = null;
+  let fe = 0;
+  let resolveInfo!: (i: any) => void;
+  const infoP = new Promise<any>((r) => { resolveInfo = r; });
+  const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'd' }, (c: any) => ({
+    onOp: () => { queueMicrotask(() => c.close()); },
+    onFrameError: () => { fe++; openInside = c.open; },
+    onClose: (i: any) => resolveInfo(i),
+  }));
+  const peer = net.connect({ host: '127.0.0.1', port: portOf(n) });
+  peer.on('error', () => {});
+  try {
+    await new Promise<void>((r) => peer.once('connect', () => r()));
+    const b = frame(A);
+    const bytes = new Uint8Array(b.length + 1); bytes.set(b); bytes[b.length] = 0x78; // fA ‖ 'x'
+    peer.write(bytes);
+    const info = await within(infoP, 10_000, 'onClose');
+    if (fe === 0) {
+      // The OS split fA from 'x': the microtask closed the connection before 'x' arrived.
+      assert.equal(info.reason, 'local');
+    } else {
+      assert.equal(fe, 1);
+      assert.equal(openInside, true, 'onFrameError runs with the connection still open');
+      assert.equal(info.reason, 'frame-error');
+    }
+  } finally {
+    peer.destroy();
+    void n.close();
+  }
+});
+
+test('TCP-END-6: the CloseInfo of each connection is a new object, also for { reason: local }', { timeout: 30_000 }, async () => {
+  const infos: any[] = [];
+  const conns: any[] = [];
+  const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'd' }, (c: any) => { conns.push(c); return { onOp() {}, onClose: (i: any) => infos.push(i) }; });
+  const peers = [0, 1].map(() => { const p = net.connect({ host: '127.0.0.1', port: portOf(n) }); p.on('error', () => {}); p.on('data', () => {}); return p; });
+  try {
+    for (let i = 0; i < 5000 && conns.length < 2; i++) await turn();
+    for (const c of conns) c.close();
+    for (let i = 0; i < 5000 && infos.length < 2; i++) await turn();
+    assert.equal(infos.length, 2);
+    assert.deepEqual(infos[0], { reason: 'local' });
+    assert.deepEqual(infos[1], { reason: 'local' });
+    assert.ok(Object.isFrozen(infos[0]) && Object.isFrozen(infos[1]));
+    assert.notEqual(infos[0], infos[1], 'two connections get two CloseInfo objects');
+  } finally {
+    for (const p of peers) p.destroy();
+    void n.close();
+  }
+});
+
+test('TCP-SEND-3: frames sent while the socket cannot take them are queued, not discarded (64 MiB to a paused peer)', { timeout: 60_000 }, async () => {
+  let conn: any = null;
+  const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'd' }, (c: any) => { conn = c; return { onOp() {}, onClose() {} }; });
+  const peer = net.connect({ host: '127.0.0.1', port: portOf(n) });
+  peer.pause();
+  peer.on('error', () => {});
+  let received = 0;
+  peer.on('data', (b: Buffer) => { received += b.length; });
+  const ended = new Promise<void>((r) => peer.on('end', () => r()));
+  try {
+    await new Promise<void>((r) => peer.once('connect', () => r()));
+    for (let i = 0; i < 5000 && conn === null; i++) await turn();
+    let expected = 0;
+    for (let i = 0; i < 64; i++) {
+      const op = { type: 'op:deliver', to: { type: 'desc:export', position: 0 }, args: [new Uint8Array(1 << 20).fill(0x61 + (i % 20))], answerPos: false, resolveMe: false };
+      expected += frame(op).length;
+      conn.send(op);
+    }
+    conn.close();
+    peer.resume();
+    await within(ended, 40_000, "the peer gets the unit's end of stream");
+    assert.equal(received, expected, 'every frame sent is written');
+  } finally {
+    peer.destroy();
+    void n.close();
+  }
+});
+
+test('TCP-RECV-1: the netlayer frameOptions reach the decoder of an outbound connection too (maxFrameBytes 10)', { timeout: 30_000 }, async () => {
+  const srv = net.createServer((s) => { s.on('error', () => {}); s.on('data', () => {}); s.write('11:'); });
+  await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
+  const port = (srv.address() as net.AddressInfo).port;
+  let resolveInfo!: (i: any) => void;
+  const infoP = new Promise<any>((r) => { resolveInfo = r; });
+  const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'd', frameOptions: { maxFrameBytes: 10 } }, () => ({ onOp() {}, onClose: (i: any) => resolveInfo(i) }));
+  try {
+    const c = await n.connect(L([['host', '127.0.0.1'], ['port', String(port)]]));
+    assert.equal(c.outbound, true);
+    const info = await within(infoP, 10_000, 'onClose');
+    assert.equal(info.reason, 'frame-error');
+    assert.equal(info.error.code, 'FRAME_TOO_LARGE');
+  } finally {
+    void n.close();
+    srv.close();
+    for (const s of [] as net.Socket[]) s.destroy();
+  }
+});
+
+test('TCP-DIAL-1: a missing port hint is reported before an empty host hint (MISSING_HINT, not BAD_HINT)', { timeout: 30_000 }, async () => {
+  const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'd' }, () => ({ onOp() {}, onClose() {} }));
+  try {
+    let e: unknown = null;
+    try { await n.connect(L([['host', '']])); } catch (x) { e = x; }
+    assert.ok(e instanceof TcpError);
+    assert.equal((e as any).code, 'MISSING_HINT');
+  } finally {
+    await n.close();
+  }
+});
+
+test('TCP-DIAL-2: connect dials the host hint, not a fixed address (127.0.0.2, where nothing listens, is refused)', { timeout: 30_000 }, async () => {
+  let calls = 0;
+  const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'd' }, () => { calls++; return { onOp() {}, onClose() {} }; });
+  try {
+    let e: unknown = null;
+    let c: any = null;
+    try { c = await within(n.connect(L([['host', '127.0.0.2'], ['port', String(portOf(n))]])), 10_000, 'connect'); } catch (x) { e = x; }
+    if (c !== null) c.close();
+    assert.ok(e instanceof TcpError, `connect to 127.0.0.2 fulfilled or failed otherwise: ${String(e)}`);
+    assert.equal((e as any).code, 'CONNECT_FAILED');
+    assert.equal(calls, 0);
+  } finally {
+    void n.close();
+  }
+});

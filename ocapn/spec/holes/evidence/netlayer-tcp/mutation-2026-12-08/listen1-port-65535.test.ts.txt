@@ -1,0 +1,28 @@
+// Gap test: TCP-LISTEN-1 — port 65535 is in range: listenTcp does not reject with a RangeError
+// (it fulfils, or rejects LISTEN_FAILED if the port is taken), and TCP-LOC-1 then gives port '65535'.
+// UNIT is the absolute path of the unit's index.ts (default: the original unit).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const UNIT = process.env['UNIT'] ?? '/home/user/ocapn-spec-graph/ocapn/gen/netlayer-tcp/index.ts';
+const { listenTcp, TcpError } = await import(UNIT);
+
+test('TCP-LISTEN-1, TCP-LOC-1: port 65535 is accepted (no RangeError)', { timeout: 30_000 }, async () => {
+  let n: any = null;
+  let err: unknown = null;
+  try {
+    n = await listenTcp({ host: '127.0.0.1', port: 65535, designator: 'd' }, () => ({ onOp() {}, onClose() {} }));
+  } catch (e) {
+    err = e;
+  }
+  try {
+    if (n === null) {
+      assert.ok(!(err instanceof RangeError), `rejected with a RangeError: ${String(err)}`);
+      assert.ok(err instanceof TcpError && (err as any).code === 'LISTEN_FAILED', String(err));
+    } else {
+      assert.equal(n.location.hints.find((h: [string, string]) => h[0] === 'port')[1], '65535');
+    }
+  } finally {
+    if (n !== null) await n.close();
+  }
+});

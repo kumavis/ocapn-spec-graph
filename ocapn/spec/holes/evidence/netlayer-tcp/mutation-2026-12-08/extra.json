@@ -1,0 +1,387 @@
+[
+ {
+  "id": "S01",
+  "file": "connection.ts",
+  "find": "    const onFrameError = handlers.onFrameError;\n    if (onFrameError !== undefined) {",
+  "replace": "    const onFrameError = handlers.onFrameError;\n    this.#end({ reason: 'frame-error', error });\n    if (onFrameError !== undefined) {",
+  "note": "TCP-RECV-6: onFrameError told after the connection has ended (cannot send)"
+ },
+ {
+  "id": "S02",
+  "file": "connection.ts",
+  "find": "        onFrameError(error);\n      } catch (thrown) {",
+  "replace": "        void onFrameError;\n      } catch (thrown) {",
+  "note": "TCP-RECV-6: onFrameError never called"
+ },
+ {
+  "id": "S03",
+  "file": "connection.ts",
+  "find": "      if (!this.#open) return;\n      this.#onFrameError(error);",
+  "replace": "      this.#onFrameError(error);",
+  "note": "TCP-RECV-6: frame error after onOp ended the connection still reported"
+ },
+ {
+  "id": "S04",
+  "file": "connection.ts",
+  "find": "        this.#end({ reason: 'handler-error', error: thrown });\n        return;",
+  "replace": "        this.#end({ reason: 'frame-error', error });\n        return;",
+  "note": "TCP-RECV-7: onFrameError throw reported as frame-error (wrong reason when two coincide)"
+ },
+ {
+  "id": "S05",
+  "file": "connection.ts",
+  "find": "    this.#info = Object.freeze(info);\n    // req: TCP-END-5 — queued bytes are written, then our end of stream\n    this.#socket.end();",
+  "replace": "    this.#info = Object.freeze(info);\n    // req: TCP-END-5 — queued bytes are written, then our end of stream\n    this.#socket.destroy();",
+  "note": "TCP-END-5: queued frames dropped at the end (destroy instead of end)"
+ },
+ {
+  "id": "S06",
+  "file": "connection.ts",
+  "find": "(this.#peerEnded || this.#owner.closing)",
+  "replace": "(this.#owner.closing)",
+  "note": "TCP-END-5: socket kept until netlayer close even after the peer's end (relies on autoDestroy)"
+ },
+ {
+  "id": "S07",
+  "file": "connection.ts",
+  "find": "!this.#open && this.#finished && (",
+  "replace": "!this.#open && (",
+  "note": "TCP-CLOSE-2/TCP-END-5: socket released before the queued bytes are written"
+ },
+ {
+  "id": "S08",
+  "file": "connection.ts",
+  "find": "(this.#peerEnded || this.#owner.closing)",
+  "replace": "(true || this.#peerEnded || this.#owner.closing)",
+  "note": "TCP-END-5: socket released before the peer's end of stream (first-generation fault)"
+ },
+ {
+  "id": "S09",
+  "file": "connection.ts",
+  "find": "    this.#finished = true;\n    // req: TCP-END-6 — once ended and the queued bytes are written, not waiting for the peer\n    this.#notifyClose();",
+  "replace": "    this.#finished = true;\n    // req: TCP-END-6 — once ended and the queued bytes are written, not waiting for the peer\n    if (this.#peerEnded) this.#notifyClose();",
+  "note": "TCP-END-6: onClose waits for the peer's end of stream"
+ },
+ {
+  "id": "S10",
+  "file": "connection.ts",
+  "find": "    this.#info = Object.freeze(info);\n    // req: TCP-END-5",
+  "replace": "    this.#info = Object.freeze(info);\n    process.nextTick(() => this.#notifyClose());\n    // req: TCP-END-5",
+  "note": "TCP-END-6: onClose called before the queued bytes are written (every end path)"
+ },
+ {
+  "id": "S11",
+  "file": "connection.ts",
+  "find": "    if (this.#closeNotified || this.#discarded",
+  "replace": "    if (this.#discarded",
+  "note": "TCP-END-6: onClose called twice (finish and close)"
+ },
+ {
+  "id": "S12",
+  "file": "connection.ts",
+  "find": "    this.#end({ reason: 'frame-error', error });\n  }",
+  "replace": "    this.#end({ reason: 'frame-error', error });\n    this.#notifyClose();\n  }",
+  "note": "TCP-END-6: onClose after a frame error called at once, before what onFrameError sent is written"
+ },
+ {
+  "id": "S13",
+  "file": "connection.ts",
+  "find": "      this.#end({ reason: 'handler-error', error });\n    }\n  }",
+  "replace": "      this.#end({ reason: 'handler-error', error });\n      this.#notifyClose();\n    }\n  }",
+  "note": "TCP-END-6: onClose after an onOp throw called inside the data event, before queued bytes are written"
+ },
+ {
+  "id": "S14",
+  "file": "connection.ts",
+  "find": "      this.#end(pending === 0 ? { reason: 'end' } : { reason: 'truncated', pending });\n    }",
+  "replace": "      this.#end(pending === 0 ? { reason: 'end' } : { reason: 'truncated', pending });\n      this.#notifyClose();\n    }",
+  "note": "TCP-END-6: onClose on the peer's end called at once, before queued bytes are written"
+ },
+ {
+  "id": "S15",
+  "file": "connection.ts",
+  "find": "    if (this.#open) {\n      // req: TCP-END-2",
+  "replace": "    {\n      // req: TCP-END-2",
+  "note": "TCP-CONN-3: a socket error after a local end overwrites the CloseInfo"
+ },
+ {
+  "id": "S16",
+  "file": "connection.ts",
+  "find": "    // req: TCP-END-2, TCP-END-5 — a socket error releases the socket\n    this.#socket.destroy();",
+  "replace": "    // req: TCP-END-2, TCP-END-5 — a socket error releases the socket",
+  "note": "TCP-END-2: socket not destroyed on error (Node autoDestroy hides it?)"
+ },
+ {
+  "id": "S17",
+  "file": "connection.ts",
+  "find": "      this.#socket.destroy();\n      return { threw: true, error };",
+  "replace": "      this.#socket.end();\n      return { threw: true, error };",
+  "note": "TCP-CONN-2: socket ended instead of destroyed when onConnection throws"
+ },
+ {
+  "id": "S18",
+  "file": "connection.ts",
+  "find": "    this.#onFrameError(error);\n    }",
+  "replace": "    queueMicrotask(() => this.#onFrameError(error));\n    }",
+  "note": "TCP-RECV-6: onFrameError not synchronous in the event (deferred)"
+ },
+ {
+  "id": "S19",
+  "file": "connection.ts",
+  "find": "    // req: TCP-CLOSE-1\n    this.#end({ reason: 'local' });",
+  "replace": "    // req: TCP-CLOSE-1\n    this.#end(((globalThis as any).__tcpLocal ??= Object.freeze({ reason: 'local' })));",
+  "note": "TCP-END-6: CloseInfo not new: a shared frozen {reason:'local'} for every connection"
+ },
+ {
+  "id": "S20",
+  "file": "connection.ts",
+  "find": "    if (!this.#open) return;\n    try {\n      this.#decoder.push(chunk);",
+  "replace": "    try {\n      this.#decoder.push(chunk);",
+  "note": "TCP-RECV-1/TCP-END-5: bytes after the end still pushed to the decoder"
+ },
+ {
+  "id": "S21",
+  "file": "connection.ts",
+  "find": "    if (!this.#open || this.#handlers === null) return;",
+  "replace": "    if (this.#handlers === null) return;",
+  "note": "TCP-RECV-2: operations completed after the end still passed to onOp"
+ },
+ {
+  "id": "S22",
+  "file": "connection.ts",
+  "find": "    const bytes = frame(op);\n    // req",
+  "replace": "    const bytes = frame(op);\n    if (this.#socket.writableNeedDrain) return;\n    // req",
+  "note": "TCP-SEND-3: a frame discarded when the socket is not ready"
+ },
+ {
+  "id": "S23",
+  "file": "connection.ts",
+  "find": "    if (!this.#open) throw new TcpError('CONNECTION_CLOSED', 'the connection is closed');\n    const bytes = frame(op);",
+  "replace": "    const bytes = frame(op);\n    if (!this.#open) throw new TcpError('CONNECTION_CLOSED', 'the connection is closed');",
+  "note": "TCP-SEND-2: frame tried before the open check"
+ },
+ {
+  "id": "S24",
+  "file": "connection.ts",
+  "find": "    this.#peerEnded = true;\n    if (this.#open) {",
+  "replace": "    this.#peerEnded = true;\n    if (this.#open && !this.#socket.writable) {",
+  "note": "TCP-END-1: a half-closed peer keeps the connection open for sending"
+ },
+ {
+  "id": "S25",
+  "file": "connection.ts",
+  "find": "    this.#finished = true;\n    // req: TCP-END-6 — once ended and the queued bytes are written, not waiting for the peer\n    this.#notifyClose();\n    this.#maybeRelease();",
+  "replace": "    this.#finished = true;\n    // req: TCP-END-6 — once ended and the queued bytes are written, not waiting for the peer\n    this.#notifyClose();",
+  "note": "TCP-CLOSE-2: after netlayer.close(), a socket whose bytes were still queued is not released once written; waits for the peer"
+ },
+ {
+  "id": "S26",
+  "file": "connection.ts",
+  "find": "      const pending = this.#decoder.pending;\n      this.#end(",
+  "replace": "      const pending = this.#decoder.pending;\n      if (pending > 0) this.#decoder.push(new Uint8Array(0));\n      this.#end(",
+  "note": "decoder poked at end of stream (re-read)"
+ },
+ {
+  "id": "S30",
+  "file": "netlayer.ts",
+  "find": "      const conn = new Connection(socket, true, this.#frameOptions, this);",
+  "replace": "      const conn = new Connection(socket, true, undefined, this);",
+  "note": "TCP-RECV-1: frameOptions not applied on outbound connections (validation on one entry point only)"
+ },
+ {
+  "id": "S31",
+  "file": "netlayer.ts",
+  "find": "    const conn = new Connection(socket, false, this.#frameOptions, this);",
+  "replace": "    const conn = new Connection(socket, false, undefined, this);",
+  "note": "TCP-RECV-1: frameOptions not applied on inbound connections"
+ },
+ {
+  "id": "S32",
+  "file": "netlayer.ts",
+  "find": "    peerLocator(TCP_TRANSPORT, designator, [['host', host], ['port', String(port === 0 ? bound : port)]]),",
+  "replace": "    peerLocator(TCP_TRANSPORT, designator, [['host', String((server.address() as any).address)], ['port', String(port === 0 ? bound : port)]]),",
+  "note": "TCP-LOC-1: location built from the socket's address in place of the given host"
+ },
+ {
+  "id": "S33",
+  "file": "netlayer.ts",
+  "find": "      try {\n        peerKey(peer);\n      } catch (cause) {\n        reject(new TcpError('BAD_LOCATION', 'the locator is not valid', cause));\n        return;\n      }\n      if (peer.transport !== TCP_TRANSPORT) {\n        reject(new TcpError('WRONG_TRANSPORT', `transport is not ${TCP_TRANSPORT}`));\n        return;\n      }",
+  "replace": "      if (peer.transport !== TCP_TRANSPORT) {\n        reject(new TcpError('WRONG_TRANSPORT', `transport is not ${TCP_TRANSPORT}`));\n        return;\n      }\n      try {\n        peerKey(peer);\n      } catch (cause) {\n        reject(new TcpError('BAD_LOCATION', 'the locator is not valid', cause));\n        return;\n      }",
+  "note": "TCP-DIAL-1: transport checked before locator validity"
+ },
+ {
+  "id": "S34",
+  "file": "netlayer.ts",
+  "find": "      const portText = hintValue(peer.hints, 'port');\n      if (portText === undefined) {\n        reject(new TcpError('MISSING_HINT', 'no port hint'));\n        return;\n      }\n      if (host === '') {\n        reject(new TcpError('BAD_HINT', 'the host hint is empty'));\n        return;\n      }",
+  "replace": "      if (host === '') {\n        reject(new TcpError('BAD_HINT', 'the host hint is empty'));\n        return;\n      }\n      const portText = hintValue(peer.hints, 'port');\n      if (portText === undefined) {\n        reject(new TcpError('MISSING_HINT', 'no port hint'));\n        return;\n      }",
+  "note": "TCP-DIAL-1: host value checked before port presence"
+ },
+ {
+  "id": "S35",
+  "file": "netlayer.ts",
+  "find": "Number(portText) > 65535",
+  "replace": "Number(portText) >= 65535",
+  "note": "TCP-DIAL-1: off-by-one, port 65535 rejected"
+ },
+ {
+  "id": "S36",
+  "file": "netlayer.ts",
+  "find": "const PORT_HINT = /^[1-9][0-9]*$/;",
+  "replace": "const PORT_HINT = /^[1-9][0-9]*/;",
+  "note": "TCP-DIAL-1: port regex unanchored at the end"
+ },
+ {
+  "id": "S37",
+  "file": "netlayer.ts",
+  "find": "    if (k === key) return v;",
+  "replace": "    if (k.toLowerCase() === key) return v;",
+  "note": "TCP-DIAL-1: hint keys matched case-insensitively"
+ },
+ {
+  "id": "S38",
+  "file": "netlayer.ts",
+  "find": "  createFrameDecoder(() => {}, frameOptions);\n  try {\n    peerLocator(TCP_TRANSPORT, designator, [['host', host], ['port', '1']]);\n  } catch (cause) {\n    throw new TcpError('BAD_LOCATION', 'the designator or host is not valid in a locator', cause);\n  }",
+  "replace": "  try {\n    peerLocator(TCP_TRANSPORT, designator, [['host', host], ['port', '1']]);\n  } catch (cause) {\n    throw new TcpError('BAD_LOCATION', 'the designator or host is not valid in a locator', cause);\n  }\n  createFrameDecoder(() => {}, frameOptions);",
+  "note": "TCP-LISTEN-1: locator checked before frame options"
+ },
+ {
+  "id": "S39",
+  "file": "netlayer.ts",
+  "find": "  const bound = await new Promise<number>(",
+  "replace": "  const bound: any = new Promise<number>(",
+  "note": "dropped await: listenTcp fulfils before bound"
+ },
+ {
+  "id": "S40",
+  "file": "netlayer.ts",
+  "find": "    this.#server.close(() => {\n      this.#serverClosed = true;\n      this.#checkClosed();\n    });",
+  "replace": "    setImmediate(() => this.#server.close(() => {\n      this.#serverClosed = true;\n      this.#checkClosed();\n    }));",
+  "note": "TCP-CLOSE-2: listener stops accepting only after close() returns"
+ },
+ {
+  "id": "S41",
+  "file": "netlayer.ts",
+  "find": "    for (const conn of [...this.#connections]) {\n      conn.close();\n      conn.release();\n    }",
+  "replace": "    for (const conn of [...this.#connections]) {\n      if (!conn.open) continue;\n      conn.close();\n      conn.release();\n    }",
+  "note": "TCP-CLOSE-2: a connection already waiting for the peer's end is not released (close waits for peers)"
+ },
+ {
+  "id": "S42",
+  "file": "netlayer.ts",
+  "find": "    for (const conn of [...this.#connections]) {\n      conn.close();\n      conn.release();\n    }",
+  "replace": "    for (const conn of [...this.#connections]) {\n      conn.close();\n    }",
+  "note": "TCP-CLOSE-2: netlayer.close() never releases sockets; waits for every peer's end"
+ },
+ {
+  "id": "S43",
+  "file": "netlayer.ts",
+  "find": "    for (const conn of [...this.#connections]) {\n      conn.close();\n      conn.release();\n    }",
+  "replace": "    setImmediate(() => { for (const conn of [...this.#connections]) {\n      conn.close();\n      conn.release();\n    } });",
+  "note": "TCP-CLOSE-2 (hole 0004): connections closed after netlayer.close() returns"
+ },
+ {
+  "id": "S44",
+  "file": "netlayer.ts",
+  "find": "    for (const conn of [...this.#connections]) {\n      conn.close();\n      conn.release();\n    }",
+  "replace": "    for (const conn of [...this.#connections]) {\n      if (conn.outbound) continue;\n      conn.close();\n      conn.release();\n    }",
+  "note": "TCP-CLOSE-2: outbound connections not closed by netlayer.close()"
+ },
+ {
+  "id": "S45",
+  "file": "netlayer.ts",
+  "find": "    if (this.#closing && this.#serverClosed && this.#sockets.size === 0",
+  "replace": "    if (this.#closing && this.#serverClosed && this.#connections.size === 0",
+  "note": "TCP-CLOSE-2: close fulfils without waiting for discarded (CONN-2) and pending-dial sockets"
+ },
+ {
+  "id": "S46",
+  "file": "netlayer.ts",
+  "find": "        socket.on('error', () => {});\n        socket.destroy();\n        reject(new TcpError('NETLAYER_CLOSED',",
+  "replace": "        socket.on('error', () => {});\n        reject(new TcpError('NETLAYER_CLOSED',",
+  "note": "TCP-DIAL-3: abandoned attempt's socket not destroyed"
+ },
+ {
+  "id": "S47",
+  "file": "netlayer.ts",
+  "find": "      if (result.threw) reject(result.error);\n      else resolve(conn);",
+  "replace": "      if (result.threw) reject(new TcpError('CONNECT_FAILED', 'onConnection threw', result.error));\n      else resolve(conn);",
+  "note": "TCP-CONN-2: connect rejects with a wrapped error instead of the thrown value"
+ },
+ {
+  "id": "S48",
+  "file": "netlayer.ts",
+  "find": "  #dial(\n    host: string,\n    port: number,\n    resolve: (conn: TcpConnection) => void,\n    reject: (reason: unknown) => void,\n  ): void {",
+  "replace": "  #dial(\n    host: string,\n    port: number,\n    resolve: (conn: TcpConnection) => void,\n    reject: (reason: unknown) => void,\n  ): void {\n    const cache: Map<string, Connection> = ((this as any).__cache ??= new Map());\n    const hit = cache.get(host + ':' + port);\n    if (hit !== undefined && hit.open) { resolve(hit); return; }\n    const res0 = resolve;\n    resolve = (c) => { cache.set(host + ':' + port, c as Connection); res0(c); };",
+  "note": "TCP-DIAL-4: a cached open connection is reused (stale cache)"
+ },
+ {
+  "id": "S49",
+  "file": "netlayer.ts",
+  "find": "      socket = netConnect({ host, port, allowHalfOpen: true });",
+  "replace": "      socket = netConnect({ host, port, allowHalfOpen: false });",
+  "note": "TCP-END-1/TCP-END-5: outbound socket not half-open: Node ends our side by itself"
+ },
+ {
+  "id": "S50",
+  "file": "netlayer.ts",
+  "find": "  const server = createServer({ allowHalfOpen: true });",
+  "replace": "  const server = createServer({ allowHalfOpen: false });",
+  "note": "TCP-END-1/TCP-END-5: inbound sockets not half-open"
+ },
+ {
+  "id": "S51",
+  "file": "netlayer.ts",
+  "find": "      socket = netConnect({ host, port, allowHalfOpen: true });",
+  "replace": "      socket = netConnect({ host: '127.0.0.1', port, allowHalfOpen: true });",
+  "note": "TCP-DIAL-2: the host hint ignored (always loopback)"
+ },
+ {
+  "id": "S52",
+  "file": "netlayer.ts",
+  "find": "    if (this.#closing) {\n      // req: TCP-CLOSE-2 — not handed to onConnection once close() has been called",
+  "replace": "    if (false) {\n      // req: TCP-CLOSE-2 — not handed to onConnection once close() has been called",
+  "note": "TCP-CLOSE-2: connection accepted during close handed to onConnection"
+ },
+ {
+  "id": "S53",
+  "file": "netlayer.ts",
+  "find": "    if (this.#closePromise !== null) return this.#closePromise;",
+  "replace": "    if (this.#closePromise !== null) return Promise.resolve();",
+  "note": "TCP-CLOSE-2: a later close() fulfils at once, earlier than the first"
+ },
+ {
+  "id": "S54",
+  "file": "netlayer.ts",
+  "find": "      this.#pending.delete(pending);\n      // req: TCP-DIAL-2 — onConnection is not called\n      reject(",
+  "replace": "      this.#pending.delete(pending);\n      // req: TCP-DIAL-2 — onConnection is not called\n      socket.destroy();\n      reject(",
+  "note": "harmless? destroy on connect error"
+ },
+ {
+  "id": "S55",
+  "file": "netlayer.ts",
+  "find": "    server.listen({ host, port: port === 0 ? 0 : port });",
+  "replace": "    server.listen({ port: port === 0 ? 0 : port });",
+  "note": "TCP-LISTEN-1: host not used to listen (binds every interface)"
+ },
+ {
+  "id": "S56",
+  "file": "netlayer.ts",
+  "find": "      server.on('error', () => {});\n      const address = server.address();",
+  "replace": "      const address = server.address();",
+  "note": "listener error after listening crashes process"
+ },
+ {
+  "id": "S57",
+  "file": "netlayer.ts",
+  "find": "    // req: TCP-CLOSE-2, TCP-DIAL-3\n    for (const pending of [...this.#pending]) pending.abandon();",
+  "replace": "    // req: TCP-CLOSE-2, TCP-DIAL-3\n    for (const pending of [...this.#pending]) { pending.abandon(); break; }",
+  "note": "TCP-DIAL-3: only the first connect in progress abandoned"
+ },
+ {
+  "id": "S58",
+  "file": "netlayer.ts",
+  "find": "      this.#connections.add(conn);\n      const result = conn.start(this.#onConnection);",
+  "replace": "      const result = conn.start(this.#onConnection);\n      if (!result.threw) this.#connections.add(conn);",
+  "note": "TCP-CLOSE-2: a discarded outbound connection is not tracked (socket still tracked)"
+ }
+]

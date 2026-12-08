@@ -1,0 +1,39 @@
+// Gap test: TCP-CONN-3 — the first end fixes the CloseInfo; a later socket error does not change it.
+// UNIT is the absolute path of the unit's index.ts (default: the original unit).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+
+const UNIT = process.env['UNIT'] ?? '/home/user/ocapn-spec-graph/ocapn/gen/netlayer-tcp/index.ts';
+const { listenTcp } = await import(UNIT);
+
+test('TCP-CONN-3, TCP-END-2: a reset that arrives after close(), while queued bytes are still unwritten, leaves the CloseInfo local', { timeout: 30_000 }, async () => {
+  let onClose!: (i: unknown) => void;
+  const closed = new Promise<unknown>((r) => { onClose = r; });
+  let conn: any = null;
+  let gotConn!: () => void;
+  const hasConn = new Promise<void>((r) => { gotConn = r; });
+  const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'd' }, (c: any) => {
+    conn = c; gotConn();
+    return { onOp: () => {}, onClose: (i: unknown) => onClose(i) };
+  });
+  const port = Number(n.location.hints.find((h: [string, string]) => h[0] === 'port')[1]);
+  const peer = net.connect({ host: '127.0.0.1', port });
+  peer.pause();
+  peer.on('error', () => {});
+  await new Promise<void>((r) => peer.once('connect', () => r()));
+  await hasConn;
+  // 16 MiB that a paused peer cannot take: the unit's 'finish' cannot come yet.
+  conn.send({ type: 'op:deliver', to: { type: 'desc:export', position: 0 }, args: [new Uint8Array(16 << 20).fill(0x61)], answerPos: false, resolveMe: false });
+  conn.close();
+  assert.equal(conn.open, false);
+  await new Promise((r) => setImmediate(r));
+  peer.resetAndDestroy();
+  try {
+    const info = await closed;
+    assert.deepEqual(info, { reason: 'local' });
+  } finally {
+    peer.destroy();
+    void n.close();
+  }
+});

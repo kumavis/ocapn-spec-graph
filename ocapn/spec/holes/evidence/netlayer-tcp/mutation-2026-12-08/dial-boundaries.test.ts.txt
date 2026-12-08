@@ -1,0 +1,70 @@
+// Gap tests for connect: TCP-DIAL-1 (port 65535 is valid; a BAD_HINT port opens no connection)
+// and TCP-DIAL-2, TCP-CLOSE-2 (a host Node refuses synchronously rejects CONNECT_FAILED and leaves
+// nothing that holds back netlayer.close()).
+// UNIT is the absolute path of the unit's index.ts (default: the original unit).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+
+const UNIT = process.env['UNIT'] ?? '/home/user/ocapn-spec-graph/ocapn/gen/netlayer-tcp/index.ts';
+const { listenTcp, TcpError } = await import(UNIT);
+const { peerLocator } = await import('/home/user/ocapn-spec-graph/ocapn/gen/locators/index.ts');
+const turn = (): Promise<void> => new Promise((r) => setImmediate(r));
+const L = (h: [string, string][]): unknown => peerLocator('tcp-testing-only', 'd', h);
+const handlers = { onOp: () => {}, onClose: () => {} };
+const portOf = (n: any): number => Number(n.location.hints.find((h: [string, string]) => h[0] === 'port')[1]);
+
+async function rejectionOf(p: Promise<unknown>): Promise<unknown> {
+  try { await p; } catch (e) { return e; }
+  return undefined;
+}
+
+function race<T>(p: Promise<T>, ms: number): Promise<T | 'timeout'> {
+  let t: NodeJS.Timeout;
+  return Promise.race([p.finally(() => clearTimeout(t)), new Promise<'timeout'>((r) => { t = setTimeout(() => r('timeout'), ms); })]);
+}
+
+test('TCP-DIAL-1: port hint 65535 is in range: connect does not reject BAD_HINT', { timeout: 30_000 }, async () => {
+  const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'd' }, () => handlers);
+  try {
+    const p = n.connect(L([['host', '127.0.0.1'], ['port', '65535']]));
+    const e = await rejectionOf(p.then((c: any) => { c.close(); }));
+    if (e !== undefined) {
+      assert.ok(e instanceof TcpError);
+      assert.notEqual((e as any).code, 'BAD_HINT');
+      assert.equal((e as any).code, 'CONNECT_FAILED');
+    }
+  } finally {
+    await race(n.close(), 10_000);
+  }
+});
+
+test('TCP-DIAL-1: a port hint with a leading zero naming a listening port rejects BAD_HINT and opens no connection', { timeout: 30_000 }, async () => {
+  let otherCalls = 0;
+  const other = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'o' }, () => { otherCalls++; return handlers; });
+  const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'd' }, () => handlers);
+  let probe: net.Socket | null = null;
+  try {
+    const e = await rejectionOf(n.connect(L([['host', '127.0.0.1'], ['port', '0' + String(portOf(other))]])));
+    assert.ok(e instanceof TcpError);
+    assert.equal((e as any).code, 'BAD_HINT');
+    probe = net.connect({ host: '127.0.0.1', port: portOf(other) });
+    probe.on('error', () => {});
+    for (let i = 0; i < 2000 && otherCalls === 0; i++) await turn();
+    for (let i = 0; i < 20; i++) await turn();
+    assert.equal(otherCalls, 1, 'only the probe connection reached the peer');
+  } finally {
+    probe?.destroy();
+    void n.close();
+    void other.close();
+  }
+});
+
+test('TCP-DIAL-2, TCP-CLOSE-2: a host Node refuses at once rejects CONNECT_FAILED, and close() still fulfils', { timeout: 30_000 }, async () => {
+  const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'd' }, () => handlers);
+  const e = await rejectionOf(n.connect(L([['host', 'a\u0000b'], ['port', '80']])));
+  assert.ok(e instanceof TcpError);
+  assert.equal((e as any).code, 'CONNECT_FAILED');
+  assert.ok((e as any).cause instanceof Error);
+  assert.equal(await race(n.close().then(() => 'ok'), 5_000), 'ok', 'netlayer.close() fulfils');
+});

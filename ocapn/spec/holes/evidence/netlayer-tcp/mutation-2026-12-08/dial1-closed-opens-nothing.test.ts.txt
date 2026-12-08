@@ -1,0 +1,43 @@
+// Gap test: TCP-DIAL-1 — connect on a closed netlayer rejects NETLAYER_CLOSED "without opening a
+// connection", also when the locator is valid and names a listening peer (D21 checks only the code).
+// UNIT is the absolute path of the unit's index.ts (default: the original unit).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+
+const UNIT = process.env['UNIT'] ?? '/home/user/ocapn-spec-graph/ocapn/gen/netlayer-tcp/index.ts';
+const { listenTcp, TcpError } = await import(UNIT);
+const turn = (): Promise<void> => new Promise((r) => setImmediate(r));
+
+test('TCP-DIAL-1: connect after close() opens no connection, even to a valid, listening peer', { timeout: 30_000 }, async () => {
+  let otherCalls = 0;
+  const other = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'other' }, () => {
+    otherCalls++;
+    return { onOp: () => {}, onClose: () => {} };
+  });
+  let nCalls = 0;
+  const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'n' }, () => {
+    nCalls++;
+    return { onOp: () => {}, onClose: () => {} };
+  });
+  let probe2: net.Socket | null = null;
+  try {
+    await n.close();
+    let err: unknown = null;
+    try { await n.connect(other.location); } catch (e) { err = e; }
+    assert.ok(err instanceof TcpError);
+    assert.equal((err as any).code, 'NETLAYER_CLOSED');
+    // A plain probe connection to `other`, made after the rejection; once it is handed to
+    // other's onConnection, any connection the closed netlayer opened before it has been too.
+    const port = Number(other.location.hints.find((h: [string, string]) => h[0] === 'port')[1]);
+    probe2 = net.connect({ host: '127.0.0.1', port });
+    probe2.on('error', () => {});
+    for (let i = 0; i < 2000 && otherCalls === 0; i++) await turn();
+    for (let i = 0; i < 20; i++) await turn();
+    assert.equal(otherCalls, 1, 'only the probe connection reached the peer');
+    assert.equal(nCalls, 0);
+  } finally {
+    probe2?.destroy();
+    void other.close();
+  }
+});

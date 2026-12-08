@@ -1,0 +1,53 @@
+// Gap test: TCP-RECV-1, TCP-RES-1 — bytes received after the connection has ended are discarded:
+// they are not pushed to the frame decoder, so the unit does not hold them. Measured in a child
+// process run with --expose-gc: after a local close(), a peer that keeps writing (as TCP-END-5
+// allows) sends the start of a 200 MB frame; the unit must not hold those bytes.
+// UNIT is the absolute path of the unit's index.ts (default: the original unit).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+
+const UNIT = process.env['UNIT'] ?? '/home/user/ocapn-spec-graph/ocapn/gen/netlayer-tcp/index.ts';
+
+const CHILD = `
+import net from 'node:net';
+const { listenTcp } = await import(${JSON.stringify(UNIT)});
+let conn; let gotConn; const hasConn = new Promise((r) => { gotConn = r; });
+let closed; const closedP = new Promise((r) => { closed = r; });
+const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'd' }, (c) => { conn = c; gotConn(); return { onOp() {}, onClose: (i) => closed(i) }; });
+const port = Number(n.location.hints.find((h) => h[0] === 'port')[1]);
+const peer = net.connect({ host: '127.0.0.1', port, allowHalfOpen: true });
+peer.on('error', () => {});
+peer.on('data', () => {});
+const peerEnd = new Promise((r) => peer.on('end', r));
+await new Promise((r) => peer.once('connect', r));
+await hasConn;
+conn.close();
+await closedP; await peerEnd;
+const mem = () => { globalThis.gc(); globalThis.gc(); const m = process.memoryUsage(); return m.arrayBuffers + m.heapUsed; };
+const before = mem();
+const write = (b) => new Promise((r) => peer.write(b, r));
+await write('200000000:');
+const chunk = new Uint8Array(1 << 20).fill(0x61);
+for (let i = 0; i < 64; i++) await write(chunk);
+await new Promise((r) => setImmediate(r));
+await new Promise((r) => setImmediate(r));
+const grown = mem() - before;
+console.log('GROWN ' + grown);
+peer.destroy();
+await n.close();
+`;
+
+test('TCP-RECV-1, TCP-RECV-6, TCP-RES-1: bytes that arrive after the end are discarded, not held by a decoder', { timeout: 60_000 }, async () => {
+  const proc = spawn(process.execPath, ['--expose-gc', '--input-type=module', '-e', CHILD], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  proc.stdout.on('data', (b: Buffer) => { out += b.toString(); });
+  proc.stderr.on('data', (b: Buffer) => { out += b.toString(); });
+  const code = await new Promise<number | null>((r) => proc.on('exit', r));
+  assert.equal(code, 0, out);
+  const m = /GROWN (-?\d+)/.exec(out);
+  assert.ok(m !== null, out);
+  const grown = Number(m[1]);
+  // 64 MiB were written after the end; holding them would grow memory by about that much.
+  assert.ok(grown < 16 * (1 << 20), `the unit holds ${grown} bytes more after 64 MiB arrived after the end`);
+});

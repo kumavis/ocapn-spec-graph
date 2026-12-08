@@ -188,3 +188,4 @@ Port adversary tests: session (frozen values)	finished	89388	8	0.8
 Selective implementer: session frozen values (hole session-0023)	finished	154491	24	3.0
 Adversarial code review: peer	finished	252438	93	24.2
 Spec reviser: peer dial-timeout handle	finished	249638	60	10.7
+Check adversary: netlayer-tcp mutation	finished	250841	75	22.5

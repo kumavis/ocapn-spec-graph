@@ -1,0 +1,51 @@
+// Gap test: TCP-CLOSE-2 — netlayer.close() releases each connection's socket once the bytes queued
+// on it are written, without waiting for the peer's end of stream, also when those bytes were
+// still queued when close() was called (O6 covers only a socket already flushed).
+// UNIT is the absolute path of the unit's index.ts (default: the original unit).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+
+const UNIT = process.env['UNIT'] ?? '/home/user/ocapn-spec-graph/ocapn/gen/netlayer-tcp/index.ts';
+const { listenTcp } = await import(UNIT);
+
+const BIG = { type: 'op:deliver', to: { type: 'desc:export', position: 0 }, args: [new Uint8Array(8 << 20).fill(0x61)], answerPos: false, resolveMe: false };
+const turn = (): Promise<void> => new Promise((r) => setImmediate(r));
+
+test('TCP-CLOSE-2, TCP-END-5: close() fulfils once queued bytes are written, while the peer never ends its side', { timeout: 30_000 }, async () => {
+  let conn: any = null;
+  let gotConn!: () => void;
+  const hasConn = new Promise<void>((r) => { gotConn = r; });
+  let onClose!: (i: unknown) => void;
+  const closed = new Promise<any>((r) => { onClose = r; });
+  const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'd' }, (c: any) => {
+    conn = c; gotConn();
+    return { onOp: () => {}, onClose: (i: unknown) => onClose(i) };
+  });
+  const port = Number(n.location.hints.find((x: [string, string]) => x[0] === 'port')[1]);
+  const peer = net.connect({ host: '127.0.0.1', port, allowHalfOpen: true });
+  peer.pause();
+  peer.on('error', () => {});
+  const endD = new Promise<void>((r) => peer.on('end', () => r()));
+  peer.on('data', () => {});
+  let fulfilled = false;
+  try {
+    await new Promise<void>((r) => peer.once('connect', () => r()));
+    await hasConn;
+    conn.send(BIG);
+    const q = n.close();
+    void q.then(() => { fulfilled = true; });
+    await turn(); await turn();
+    assert.equal(fulfilled, false, 'close() waits for the queued bytes');
+    peer.resume();
+    await endD; // the whole frame, then the unit end of stream
+    assert.deepEqual(await closed, { reason: "local" })
+    // The peer never ends its side; close() must fulfil all the same.
+    const timer = new Promise<string>((r) => setTimeout(() => r('timeout'), 5_000));
+    const r = await Promise.race([q.then(() => 'ok'), timer]);
+    assert.equal(r, 'ok', 'netlayer.close() fulfils without waiting for the peer\'s end of stream');
+    assert.equal(peer.writableEnded, false, 'the peer has not ended its side');
+  } finally {
+    peer.destroy();
+  }
+});

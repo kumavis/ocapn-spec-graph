@@ -1,0 +1,34 @@
+// Gap test: TCP-LISTEN-2, TCP-LOC-1 — a non-zero port is the port listened on, also at the low
+// boundary 1. Listening on port 1 needs privileges; without them listenTcp rejects LISTEN_FAILED
+// and the test has nothing to check (it is skipped).
+// UNIT is the absolute path of the unit's index.ts (default: the original unit).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+
+const UNIT = process.env['UNIT'] ?? '/home/user/ocapn-spec-graph/ocapn/gen/netlayer-tcp/index.ts';
+const { listenTcp, TcpError } = await import(UNIT);
+
+test('TCP-LISTEN-2, TCP-LOC-1: listenTcp on port 1 listens on port 1', { timeout: 30_000 }, async (t) => {
+  let calls = 0;
+  let gotConn!: () => void;
+  const hasConn = new Promise<void>((r) => { gotConn = r; });
+  let n: any;
+  try {
+    n = await listenTcp({ host: '127.0.0.1', port: 1, designator: 'd' }, () => { calls++; gotConn(); return { onOp() {}, onClose() {} }; });
+  } catch (e) {
+    assert.ok(e instanceof TcpError && (e as any).code === 'LISTEN_FAILED', String(e));
+    t.skip('port 1 cannot be listened on here (no privilege, or in use)');
+    return;
+  }
+  const peer = net.connect({ host: '127.0.0.1', port: 1 });
+  const outcome = new Promise<string>((r) => { peer.on('error', () => r('refused')); void hasConn.then(() => r('accepted')); });
+  try {
+    assert.equal(n.location.hints.find((h: [string, string]) => h[0] === 'port')[1], '1');
+    assert.equal(await outcome, 'accepted', 'a connection to 127.0.0.1:1 reaches onConnection');
+    assert.equal(calls, 1);
+  } finally {
+    peer.destroy();
+    await n.close();
+  }
+});

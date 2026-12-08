@@ -1,0 +1,38 @@
+// Gap test: TCP-CONN-2 — when an inbound onConnection throws, the unit destroys the socket. A peer
+// that keeps its own side open and writes is then refused (reset), as with any destroyed socket;
+// a socket that was only ended would stay half open and take its bytes silently (O4 cannot tell:
+// its peer ends its side by itself).
+// UNIT is the absolute path of the unit's index.ts (default: the original unit).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+
+const UNIT = process.env['UNIT'] ?? '/home/user/ocapn-spec-graph/ocapn/gen/netlayer-tcp/index.ts';
+const { listenTcp } = await import(UNIT);
+const turn = (): Promise<void> => new Promise((r) => setImmediate(r));
+
+test('TCP-CONN-2: after an inbound onConnection throws, the socket is destroyed: a half-open peer that writes gets an error and its socket closes', { timeout: 30_000 }, async () => {
+  let calls = 0;
+  const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'd' }, () => { calls++; throw new Error('no'); });
+  const port = Number(n.location.hints.find((h: [string, string]) => h[0] === 'port')[1]);
+  const peer = net.connect({ host: '127.0.0.1', port, allowHalfOpen: true });
+  const errors: Error[] = [];
+  peer.on('error', (e) => errors.push(e));
+  const closed = new Promise<void>((r) => peer.on('close', () => r()));
+  peer.on('data', () => {});
+  let isClosed = false;
+  void closed.then(() => { isClosed = true; });
+  try {
+    await new Promise<void>((r) => peer.on('end', () => r()));
+    assert.equal(calls, 1);
+    for (let i = 0; i < 50 && !isClosed; i++) {
+      peer.write('17:<8\'op:abort3"bye>');
+      await new Promise<void>((r) => setTimeout(r, 20));
+      await turn();
+    }
+    assert.equal(isClosed, true, "the peer's socket closes: the unit's socket was destroyed, not left half open");
+  } finally {
+    peer.destroy();
+    void n.close();
+  }
+});

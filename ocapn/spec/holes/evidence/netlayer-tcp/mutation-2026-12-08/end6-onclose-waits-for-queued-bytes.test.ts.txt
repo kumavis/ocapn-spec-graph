@@ -1,0 +1,78 @@
+// Gap tests: TCP-END-6 — onClose is called once the connection has ended AND the bytes queued
+// on it are written, for every way of ending, not only close() (Q1 covers close() only).
+// UNIT is the absolute path of the unit's index.ts (default: the original unit).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+
+const UNIT = process.env['UNIT'] ?? '/home/user/ocapn-spec-graph/ocapn/gen/netlayer-tcp/index.ts';
+const { listenTcp } = await import(UNIT);
+const { frame } = await import('/home/user/ocapn-spec-graph/ocapn/gen/messages/index.ts');
+
+const BIG = { type: 'op:deliver', to: { type: 'desc:export', position: 0 }, args: [new Uint8Array(16 << 20).fill(0x61)], answerPos: false, resolveMe: false };
+const BIG_LEN: number = frame(BIG).length;
+const A = { type: 'op:abort', reason: 'bye' };
+const turn = (): Promise<void> => new Promise((r) => setImmediate(r));
+
+interface H { onOp?: (op: unknown, c: any) => void; onFrameError?: (e: unknown, c: any) => void }
+
+async function scenario(h: H, peerAction: (peer: net.Socket, conn: any) => void, expectReason: string): Promise<void> {
+  const infos: any[] = [];
+  let onClose!: (i: unknown) => void;
+  const closed = new Promise<any>((r) => { onClose = r; });
+  let conn: any = null;
+  let gotConn!: () => void;
+  const hasConn = new Promise<void>((r) => { gotConn = r; });
+  const n = await listenTcp({ host: '127.0.0.1', port: 0, designator: 'd' }, (c: any) => {
+    conn = c; gotConn();
+    const handlers: any = {
+      onOp: (op: unknown) => h.onOp?.(op, c),
+      onClose: (i: unknown) => { infos.push(i); onClose(i); },
+    };
+    if (h.onFrameError) handlers.onFrameError = (e: unknown) => h.onFrameError!(e, c);
+    return handlers;
+  });
+  const port = Number(n.location.hints.find((x: [string, string]) => x[0] === 'port')[1]);
+  const peer = net.connect({ host: '127.0.0.1', port });
+  peer.pause();
+  peer.on('error', () => {});
+  let received = 0;
+  let ended = false;
+  const endD = new Promise<void>((r) => peer.on('end', () => { ended = true; r(); }));
+  peer.on('data', (b: Buffer) => { received += b.length; });
+  try {
+    await new Promise<void>((r) => peer.once('connect', () => r()));
+    await hasConn;
+    peerAction(peer, conn);
+    // Wait until the connection has ended, then a few turns more: the 16 MiB cannot all be written yet.
+    for (let i = 0; i < 200 && conn.open; i++) await turn();
+    assert.equal(conn.open, false, 'the connection has ended');
+    for (let i = 0; i < 5; i++) await turn();
+    assert.equal(infos.length, 0, 'onClose is not called before the queued bytes are written');
+    peer.resume();
+    const info = await closed;
+    assert.equal(info.reason, expectReason);
+    await endD;
+    assert.ok(ended);
+    assert.ok(received >= BIG_LEN, 'the peer got the queued frame');
+  } finally {
+    peer.destroy();
+    void n.close();
+  }
+}
+
+test('TCP-END-6, TCP-RECV-6: after a frame error, onClose waits until what onFrameError sent is written', { timeout: 30_000 }, async () => {
+  await scenario({ onFrameError: (_e, c) => { c.send(BIG); } }, (peer) => { peer.write('1:t'); }, 'frame-error');
+});
+
+test('TCP-END-6, TCP-RECV-4: after onOp throws, onClose waits until what onOp sent is written', { timeout: 30_000 }, async () => {
+  await scenario({ onOp: (_op, c) => { c.send(BIG); throw new Error('E'); } }, (peer) => { peer.write(frame(A)); }, 'handler-error');
+});
+
+test('TCP-END-6, TCP-END-1: after the peer ends its side, onClose waits until the queued bytes are written', { timeout: 30_000 }, async () => {
+  await scenario({}, (peer, conn) => { conn.send(BIG); peer.end(); }, 'end');
+});
+
+test('TCP-END-6, TCP-RECV-7: after onFrameError throws, onClose waits until what it sent is written', { timeout: 30_000 }, async () => {
+  await scenario({ onFrameError: (_e, c) => { c.send(BIG); throw new Error('E'); } }, (peer) => { peer.write('1:t'); }, 'handler-error');
+});
