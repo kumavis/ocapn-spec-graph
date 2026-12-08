@@ -346,13 +346,15 @@ verdicts take most of it).
 
 ## What the Contracts did not state
 
-- **Enabling flush through a peer.** The session Contract has `flush` on
-  `SessionOptions`; the peer Contract opens every session itself
-  (PEER-CONN-2 lists the options it passes) and has no option for `flush`.
-  The harness reaches it by intercepting the peer's import of its session
-  module (`load.ts`, `session-shim.ts`), relying on PEER-CONN-1/-2 (one
-  synchronous `openSession` per `accept`) and PEER-API-1 (the vat is the
-  session unit's). An application of the peer cannot turn flush on at all.
+- **Enabling flush through a peer** (closed later on 2026-12-08). When the
+  tables above were measured the peer Contract had no option for `flush`,
+  and the harness reached the session Contract's option by intercepting the
+  peer's import of its session module (`load.ts`, `session-shim.ts`). The
+  peer node now has `flush` on `createPeer` (PEER-CONN-6), and the harness
+  passes it to the generated peer; the shim acts only for the transcription
+  of the peer, which has no such option. The tests, the 30-run differential
+  and the verdicts and traces of `bounce` and `pingpong` were re-run that
+  way against the peer's second generation: same results.
 - **What a turn is.** Turns are opaque closures; neither Contract says how
   many turns a receipt or a turn enqueues, or which is which. The trace
   translation can identify only turns that deliver to an application object.
@@ -371,7 +373,7 @@ verdicts take most of it).
 | File | What |
 |---|---|
 | `load.ts` | loads the session and peer modules (defaults `../gen/session/index.ts`, `../gen/peer/index.ts`; overridden by `OCAPN_REPLAY_SESSION`, `OCAPN_REPLAY_PEER`) and redirects the peer's import of its session module to `session-shim.ts` |
-| `session-shim.ts` | the session module unchanged, except that `openSession` receives the `flush` the harness chooses (the peer Contract has no way to pass it) |
+| `session-shim.ts` | the session module unchanged, except that for a peer without the `flush` option (the transcription) `openSession` receives the `flush` the harness chooses |
 | `sched.ts` | the scheduler: a `World` of peers, one FIFO queue per ordered pair, the three steps, ORD-E2E-1 over what was sent and delivered, exhaustive search (breadth-first and depth-first) and seeded sampling |
 | `workloads.ts` | ORD-WL-1's `WL` record transcribed field for field, the four-vat scenario in the same form, and the one mapping from a workload to an engine scenario |
 | `model.ts` | the model's side: verdicts read from the unit's cfgs, saved traces read as parameterised actions, TLC runs |

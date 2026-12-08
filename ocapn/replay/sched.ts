@@ -9,7 +9,7 @@
 // Vat.send / makeObject / settlement / sessions and Session.bootstrap (session node), and the
 // messages unit's encodeOp / decodeOp to carry each operation as bytes, as a transport would.
 import { createHash } from 'node:crypto';
-import { peerModule, session as S } from './load.ts';
+import { peerModule, peerHasFlushOption, session as S } from './load.ts';
 import { setNextSessionFlush, setVatExtra } from './session-shim.ts';
 import { peerLocator } from '../gen/locators/index.ts';
 import { symbol } from '../gen/syrup/index.ts';
@@ -84,6 +84,8 @@ export class World {
     this.names = names;
     this.traceOn = opt.trace ?? false;
     setVatExtra(opt.mode ? { __mode: opt.mode } : {});
+    // One setting for every session and a peer with the option: the peer's own `flush` (PEER-CONN-6).
+    const viaPeer = peerHasFlushOption && typeof opt.flush === 'boolean';
     try {
       for (const n of names) {
         const turns: (() => void)[] = [];
@@ -92,6 +94,7 @@ export class World {
           random: seededRandom(n),
           enqueue: (t: () => void) => { turns.push(t); },
           dial: () => { this.problems.push(`vat ${n} dialled`); },
+          ...(viaPeer && opt.flush === true ? { flush: true } : {}),
         });
         this.vats.set(n, { name: n, peer, vat: peer.vat, turns, events: [], refs: new Map(), sessionTo: new Map() });
       }
@@ -101,7 +104,7 @@ export class World {
     for (const u of names) for (const v of names) if (u < v) {
       for (const [a, b] of [[u, v], [v, u]] as const) {
         const A = this.vats.get(a)!;
-        setNextSessionFlush(flushOf(a, b));
+        setNextSessionFlush(viaPeer ? undefined : flushOf(a, b));
         let c;
         try { c = A.peer.accept({ send: (op: any) => this.push(a, b, op), close: () => { this.problems.push(`${a} closed its link to ${b}`); } }); }
         finally { setNextSessionFlush(undefined); }

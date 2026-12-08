@@ -3,11 +3,12 @@
 // and can be overridden:
 //   OCAPN_REPLAY_SESSION   default ../gen/session/index.ts
 //   OCAPN_REPLAY_PEER      default ../gen/peer/index.ts
-// The peer imports its session module itself. A module resolution hook makes that import (and only
-// that one) resolve to session-shim.ts, which re-exports the session module unchanged except that
-// the Vat it creates passes `flush` to `openSession` as the harness decides. That is the only way
-// to reach the session Contract's `flush` option through a peer: the peer Contract has no option for
-// it (a finding, see README.md). Nothing else about either module is touched.
+// The generated peer is given `flush` through its own option (peer Contract, PEER-CONN-6) whenever
+// every session of a scenario has the same setting (sched.ts). The transcription of the peer has no
+// such option, and a setting per pair of vats has none either; for those the peer's import of its
+// session module (and only that import) resolves to session-shim.ts, which re-exports the session
+// module unchanged except that the Vat it creates passes `flush` to `openSession` as the harness
+// decides. With the generated peer and one setting, the shim passes everything through untouched.
 import { registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { existsSync } from 'node:fs';
@@ -32,6 +33,8 @@ export const runtimeLabel = (() => {
   return `session: ${gs ? 'gen/session' : t(sessionPath)}; peer: ${gp ? 'gen/peer' : t(peerPath)}`;
 })();
 export const isGenerated = runtimeLabel.startsWith('generated');
+/** The generated peer has the `flush` option of its Contract (PEER-CONN-6); the transcription does not. */
+export const peerHasFlushOption = peerPath === resolvePath(ocapn, 'gen/peer/index.ts');
 
 for (const [what, p] of [['session', sessionPath], ['peer', peerPath]] as const) {
   if (!existsSync(p)) {
