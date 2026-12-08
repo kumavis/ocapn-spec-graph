@@ -1,0 +1,52 @@
+// B finding (evidence, not an A check): TCP-END-5 / TCP-SEND-3 versus TCP-CLOSE-2.
+// A peer that is writing but not reading when netlayer.close() releases its socket
+// is reset, and the frame the unit sent before its end of stream never reaches it.
+// Run: node --test <this file>   (fails on every repetition on Linux loopback)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+import { listenTcp } from '/home/user/ocapn-spec-graph/ocapn/gen/netlayer-tcp/index.ts';
+import type { TcpConnection } from '/home/user/ocapn-spec-graph/ocapn/gen/netlayer-tcp/index.ts';
+import { frame } from '/home/user/ocapn-spec-graph/ocapn/gen/messages/index.ts';
+
+const A = { type: 'op:abort', reason: 'bye' } as const;
+const fA = Buffer.from(frame(A));
+
+test('TCP-END-5, TCP-SEND-3, TCP-CLOSE-2: a peer still writing when netlayer.close() releases its socket reads the frame sent before the end', async () => {
+  let conn!: TcpConnection;
+  const got = new Promise<TcpConnection>((r) => {
+    void listenTcp({ host: '127.0.0.1', port: 0, designator: 'd' }, (c) => { r(c); return { onOp: () => {}, onClose: () => {} }; }).then((n) => { netlayer = n; started(n); });
+  });
+  let netlayer: Awaited<ReturnType<typeof listenTcp>>;
+  let started!: (n: Awaited<ReturnType<typeof listenTcp>>) => void;
+  const ready = new Promise<Awaited<ReturnType<typeof listenTcp>>>((r) => { started = r; });
+  const n = await ready;
+  const hints = n.location.hints;
+  assert.ok(hints !== false);
+  const port = Number(hints.find((h) => h[0] === 'port')![1]);
+  const peer = net.connect({ host: '127.0.0.1', port });
+  peer.pause(); // not reading yet
+  const chunks: Buffer[] = [];
+  const errors: Error[] = [];
+  peer.on('data', (c: Buffer) => chunks.push(c));
+  peer.on('error', (e) => errors.push(e));
+  const closed = new Promise<void>((r) => peer.on('close', () => r()));
+  await new Promise<void>((r) => peer.on('connect', () => r()));
+  conn = await got;
+  // The peer streams one large valid frame, slowly from the unit's point of view: a header, then payload.
+  peer.write('200000000:');
+  const blob = Buffer.alloc(64 * 1024, 0x61);
+  let flooding = true;
+  const flood = (): void => { while (flooding && !peer.destroyed && peer.write(blob)); };
+  peer.on('drain', flood);
+  flood();
+  await new Promise((r) => setImmediate(r));
+  conn.send(A); // a frame sent before the end (TCP-SEND-1)
+  await n.close(); // closes the connection locally, then releases its socket once fA is written
+  flooding = false;
+  peer.resume();
+  await closed;
+  const received = Buffer.concat(chunks);
+  assert.ok(received.subarray(0, fA.length).equals(fA),
+    `peer received ${received.length} bytes (expected fA first); peer errors: ${errors.map((e) => (e as NodeJS.ErrnoException).code).join(',')}`);
+});
