@@ -2,13 +2,12 @@
 
 Every hole of class `upstream-gap` in this project: a point where the pinned OCapN texts are ambiguous, silent or disagree with each other or with the pinned conformance suite, and an implementation had to choose. Each row names the hole (under `spec/holes/`, which quotes the passages with line numbers and gives the readings) and the decision record that holds the project's choice.
 Pinned texts (`spec/sources.json`): ocapn/ocapn `d05fd192` (draft-specifications/, implementation-guide/), ocapn/syrup `931fa528`, ocapn/ocapn-test-suite `31f0b806`, ocapn/ocapn PR #277 head `054a4001` (only `op:flush`).
-37 gaps: session 14, ordering 6, locators 5, peer 5, crypto 2, messages 2, netlayer-tcp 2, syrup 1. Open: `ordering-0001`, `ordering-0003`, `ordering-0005`, `ordering-0022`; the others are settled locally and still open upstream.
+35 gaps: session 14, ordering 6, locators 5, peer 5, netlayer-tcp 2, crypto 1, messages 1, syrup 1. Open: `ordering-0001`, `ordering-0003`, `ordering-0005`, `ordering-0022`; the others are settled locally and still open upstream.
 Order: by how much two implementations that read the text differently would disagree on the wire, most first: first those that stop sessions or handoffs from working at all, last those seen only with unusual or hostile input.
 "CapTP" is draft-specifications/CapTP Specification.md, "IG" implementation-guide/Implementation Guide.md, "suite" the conformance suite.
 
 | Hole | Gap | Draft passage | Project's choice | Decision |
 |---|---|---|---|---|
-| `crypto-0006` | What is hashed to make a Public Identifier ("serialize the per session public key" is undefined) | CapTP, Public Identifier | The 96-byte Syrup encoding of the public-key list, as the suite and Endo compute it | `target-pre-september-drafts` |
 | `session-0008` | Crossed hellos compares "the Public Identifier" or "these two keys (in their syrup serialization)" (IG: "an ID for each session"); whose key per connection; ties | CapTP, op:start-session / Crossed Hellos Resolution; IG, Stage 0 | Public Identifiers of the dialling side of each connection; lower one's connection aborted; tie aborts the inbound | `session-handshake-checks` |
 | `session-0011` | Whether `resolve-me-desc` and the `op:listen` resolver count toward the `op:gc-exports` wire-delta | CapTP, op:gc-exports; op:deliver | Every received import descriptor counts 1, resolvers included | `session-wire-delta-counting` |
 | `session-0017` | The suite's `op:listen` has a third field `wants-partial`, the draft's has two; meaning undefined | CapTP, op:listen; suite utils/captp_types.py | Accept two or three fields, emit three; the field has no effect | `session-resolver-messages`, `op-listen-third-field-optional` |
@@ -44,4 +43,15 @@ Order: by how much two implementations that read the text differently would disa
 | `locators-0012` | Whether empty hint keys, empty swiss numbers and empty designators are allowed | Locators (none) | All three allowed | `designator-any-nonempty-string`, `nonempty-hint-keys`, `nonempty-swiss-num` |
 | `locators-0013` | Whether some query parameters are not hints (application "intents") | Locators, peer Locator / URI Serialization | Every query parameter is a hint | `all-query-params-are-hints` |
 | `crypto-0007` | Which Ed25519 verification rule applies (cofactored, ZIP-215, strict) | CapTP, Cryptography / Signature (no rule) | Strict RFC 8032, cofactorless | `strict-rfc8032-verification` |
-| `messages-0005` | Which `crypto-version` string `op:start-session` carries | CapTP, op:start-session | Void at the pinned draft: no `crypto-version` field | `crypto-version-strings` |
+
+## Not gaps at the pinned draft
+
+Two holes of class `upstream-gap` were written when the project followed the
+November 2026 drafts. At the pinned draft (d05fd19) the text settles both, so
+they are not in the table and are not for upstream.
+
+| Hole | What it asked | What the pinned draft says |
+|---|---|---|
+| `crypto-0006` | What is hashed to make a Public Identifier | Defined. "Serialize the per session public key [as described here](#public-key)" (CapTP:274) links to the Public Key section, which gives the list `['public-key ['ecc ['curve 'Ed25519] ['flags 'eddsa] ['q q_value]]]` (CapTP:257-268); Syrup is "the serialization format used for all messages" (CapTP:50). The suite and Endo hash the Syrup encoding of that list, and so does the project (CRYPTO-ID-1). |
+| `messages-0005` | Which `crypto-version` string `op:start-session` carries | Void: `op:start-session` has no `crypto-version` field at the pinned draft. |
+
