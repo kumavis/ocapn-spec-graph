@@ -153,3 +153,4 @@ Model check of concurrent shortening on more than two vats (resumed blind-check 
 Spec author: netlayer-tcp node (first runtime slice)	finished	292548	63	16.6
 Spec author: session node (first runtime slice)	finished	486207	77	28.4
 Implementer: netlayer-tcp	finished	152251	27	5.7
+Check writer: netlayer-tcp	finished	241108	61	22.0
