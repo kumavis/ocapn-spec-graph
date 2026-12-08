@@ -25,7 +25,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test \"gen/*/check/**/*.test.ts\"",
     "progress": "node conformance/run.ts",
-    "replay": "node --test \"replay/*.test.ts\" && node replay/compare.ts"
+    "replay": "node --test \"replay/*.test.ts\" && node replay/compare.ts",
+    "replay:control": "node replay/control-pr277.ts"
   },
   "devDependencies": {
     "@types/node": "~22.20.5",

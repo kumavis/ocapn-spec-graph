@@ -32,13 +32,13 @@ Known gaps and divergences in the upstream documents are surveyed in
 | `messages` | [spec/nodes/messages.md](spec/nodes/messages.md) | syrup, locators, crypto | fresh, 464 tests |
 | `ordering` | [spec/nodes/ordering.md](spec/nodes/ordering.md) | — | fresh, 622 TLC checks: a TLA+ model of message ordering in 12 workloads, with `op:flush` off (the pinned draft) and on |
 | `netlayer-tcp` | [spec/nodes/netlayer-tcp.md](spec/nodes/netlayer-tcp.md) | messages, locators | fresh, 112 tests: the `tcp-testing-only` transport of the conformance suite |
-| `session` | [spec/nodes/session.md](spec/nodes/session.md) | messages, crypto, locators, syrup | fresh, 249 tests: the CapTP engine of one vat with any number of sessions (no I/O; the embedder runs its turns) |
+| `session` | [spec/nodes/session.md](spec/nodes/session.md) | messages, crypto, locators, syrup | fresh, 247 tests: the CapTP engine of one vat with any number of sessions, with promise shortening by `op:flush` as a per-session option (no I/O; the embedder runs its turns) |
 | `peer` | [spec/nodes/peer.md](spec/nodes/peer.md) | session, messages, crypto, locators | fresh, 107 tests: sessions over an abstract transport, sturdyrefs, third-party handoffs as gifter, receiver and exporter |
 
 As reported by `npm run spec:status` on 2026-12-08: all eight units fresh;
 131 decisions (64 decided, 47 convention, 20 needs-owner); 110 upstream
-records, all matching their pinned sources; 17 open holes, none blocking,
-113 resolved. Build order: ordering, then syrup → crypto → locators →
+records, all matching their pinned sources; 16 open holes, none blocking,
+116 resolved. Build order: ordering, then syrup → crypto → locators →
 messages → netlayer-tcp → session → peer.
 
 **Outside measure of progress.** `npm run progress` serves the runtime over
@@ -46,13 +46,26 @@ TCP ([`conformance/`](conformance/README.md): the three runtime units and
 185 lines of glue) and runs the pinned
 [ocapn-test-suite](https://github.com/ocapn/ocapn-test-suite) against it. On
 2026-12-08 it passes 24 of 24 tests. The suite does not test message order
-when a promise is shortened: the runtime follows the pinned draft there,
-with no `op:flush` yet, so the order loss the `ordering` model shows with
-flush off is still present in the code.
+when a promise is shortened, and it does not know `op:flush`: the runtime
+sends `op:flush` only on a session opened with `flush: true`, which is off
+by default (decision `ordering-flush-gating`), and the peer has no option
+to turn it on yet. With flush off the runtime follows the pinned draft and
+loses the order where the `ordering` model does.
+
+**The runtime against the model.** `npm run replay`
+([`replay/`](replay/README.md)) drives the generated runtime through the
+schedules of the `ordering` model and compares what is delivered: the
+verdict of each of the 12 workloads with flush off and on, the model's 88
+saved TLC traces replayed step by step, and the sets of final delivery
+orders where both sides can be enumerated. On 2026-12-08 the two agree in
+every verdict, and all nine of the model's counterexamples replay on the
+code with the same deliveries. It also holds the tests of the old protocol's
+failure modes: the schedules on which CapTP pull request 277's rule delivers
+out of order keep the order on the runtime with flush on.
 
 The three runtime units were generated on 2026-12-08 by agents that saw
-only the spec (`netlayer-tcp` and `session` twice, after their nodes were
-revised; `peer` once). Each generation passed all its checks the first time
+only the spec (`netlayer-tcp` twice and `session` three times, after their
+nodes were revised; `peer` once). Each generation passed all its checks the first time
 code and checks met. None has had an adversarial review or a mutation run
 yet.
 
@@ -74,6 +87,7 @@ From this directory (after `npm install` at the repository root):
 npm run spec:status          # which units are stale, and why
 npm run check                # typecheck, constraint checks and tests of every unit
 npm run progress             # the pinned conformance suite against the runtime: passed/24
+npm run replay               # the runtime against the TLA+ model, and the old protocol's failing schedules (about 7 min)
 npm run spec:holes           # open holes; -- --owner for what needs the owner
 npm run spec:impact -- <id>  # what a decision, record or requirement affects
 npm run spec:trace -- <ID>   # requirement <-> code and tests

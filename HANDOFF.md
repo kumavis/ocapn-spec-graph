@@ -13,7 +13,7 @@ this document ran only `npm run spec:status` in `ocapn/`, fetched the site and
 read files and history; test counts are those the coordinator recorded in
 commit messages.
 
-## 0. Update of 2026-12-08: the runtime is being built (read this first)
+## 0. Update of 2026-12-08: the runtime is built and compared with the model (read this first)
 
 Sections 1 to 9 below were written on 2026-12-06 and are not yet rewritten.
 Where they disagree with this section, this section is right.
@@ -28,72 +28,104 @@ replacement text was proposed (`ocapn/research/pr277-proposal/`), and
 diagrams drawn (`ocapn/research/diagrams/`). Nothing was posted upstream.
 
 **What the owner said on 2026-12-08 [session].** Asked whether the
-TypeScript is built for the new protocol variant and whether it can be
-compared with the TLA+ model: "i meant a diff between the typescript
-implementation and the TLA+ implementation. but yeah girl you go to make
-progress on the ocapn implementation instead of rabbit holing on the
+TypeScript is built for the new protocol variant, whether it can be
+compared with the TLA+ model, and whether there are tests for the old
+protocol's concurrent-flush failure modes: "i meant a diff between the
+typescript implementation and the TLA+ implementation. but yeah girl you go
+to make progress on the ocapn implementation instead of rabbit holing on the
 mutation tests." So: build the runtime; no more evidence for finished units
-until behaviour exists.
+until behaviour exists. All three questions are answered below.
 
-**The runtime, as built on 2026-12-08.**
+**The runtime, as built on 2026-12-08.** Branch
+`claude/tender-noether-okosm9`; `main` is unchanged at `35cfbe1`.
 
 | Unit | What it is | State |
 |---|---|---|
 | `netlayer-tcp` | the testing-only TCP transport of the pinned suite | locked, second generation, 112 checks; compared clean with the first |
-| `session` | the CapTP engine of one vat with several sessions (the id is a leftover of its first, single-connection node) | locked, second generation, 249 checks |
-| `peer` | sessions over an abstract transport, sturdyrefs, third-party handoffs | node written; being generated |
-| `conformance/` | harness, not a unit: serves the runtime to the pinned ocapn-test-suite | `npm run progress` prints passed/24 |
+| `session` | the CapTP engine of one vat with several sessions (the id is a leftover of its first, single-connection node), with promise shortening by `op:flush` under the project's rule (SES-FL-1 to -6) on sessions opened with `flush: true` | locked, third generation, 247 checks; the comparison's two findings are the changed requirement (hole `session-0005`) |
+| `peer` | sessions over an abstract transport, sturdyrefs, third-party handoffs as gifter, receiver and exporter | locked, first generation, 107 checks; rechecked against the third `session` |
+| `conformance/` | harness, not a unit: serves the runtime to the pinned ocapn-test-suite | `npm run progress`: 24 of 24 |
+| `replay/` | harness, not a unit: the runtime against the `ordering` model, and the old protocol's failing schedules | `npm run replay`: 12 tests pass, every verdict agrees |
 
 The outside measure of progress is `npm run progress` in `ocapn/`: the
 pinned ocapn-test-suite, 24 tests. History of the score against generated
 code: 15 (first slice), 16 (netlayer endings fixed), 18 (engine with several
-sessions). Transcriptions of the session and peer nodes passed 24 of 24; the
-generated `peer` has not been measured yet.
+sessions), 24 (peer with handoffs). It stayed 24 with the third `session`.
+The suite does not know `op:flush`; flushing is off by default.
 
-Every unit so far passed all its checks the first time its blind code and
-blind checks met. None of the three has had an adversarial round or a
+Every generation passed all its checks the first time its blind code and
+blind checks met. None of the three units has had an adversarial round or a
 mutation run: deferred on purpose until the design stops moving.
 
-**In progress when this was written.**
-- `peer`: implementer and check writer in workspaces `ws/peer-impl`,
-  `ws/peer-check` (under the session scratch directory). Next: collect,
-  check, lock, rewrite `conformance/server.ts` on `createPeer`, measure.
-- `session` node revision for promise shortening with `op:flush` under the
-  project's rule, in a git worktree (the reviser commits on its own branch;
-  take `ocapn/spec/nodes/session.md` and the holes it resolves from that
-  branch once `peer` is locked, then regenerate `session` and recheck
-  `peer`). Its scratch directory `rev-flush` will hold a scheduler that
-  replays multi-vat schedules; the model-to-code comparison is built from it.
-- Then: a project check that replays the TLA+ model's traces
-  (`ocapn/gen/ordering/traces/`, the four-vat runs in
-  `ocapn/research/pr277-four-party/`) against the engine, one model step per
-  delivered message, and compares delivery orders. This is the comparison
-  the owner asked for.
+**The TypeScript against the TLA+ model** (`ocapn/replay/README.md` has the
+tables and what is not established). One harness step is one model action
+(`app` = `AppSend`, `recv` = `Receive`, `turn` = `Deliver`); the 12 workloads
+of ORD-WL-1 and the four-vat scenario are written as engine scenarios.
+- Verdicts: 24 of 24 agree. Flush off: the code loses the order in exactly
+  the nine workloads where the model does. Flush on: never lost; exhaustive
+  for local, bounce, localchain, twolisten, and with `--long` bounce3 and
+  bouncep; sampled for the other six and the four-vat scenario.
+- Traces: of the 88 saved TLC traces, 76 replay to their end with the same
+  deliveries (31 step for step), among them all nine counterexamples to
+  ORD-E2E-1. The other 12 stop where the model takes an option the engine
+  never takes (notify before routing, ORD-PROM-2; `import-promise` instead
+  of deferring, ORD-RES-2; the Receiver's own listen).
+- Final delivery orders: equal sets in the 13 (workload, flush) pairs where
+  both sides finished.
+- The generated units and the reviser's transcription
+  (`ocapn/research/ts-flush-replay/`) behave identically on 7,810 schedules.
+- Old protocol: `replay/old-protocol.test.ts` (12 tests) replays, with flush
+  on, the two diagrams, REVIEW.md section 5, both replacement runs and the
+  two sampled schedules on which PR #277's rule fails; the object gets `z`
+  before `w` in each. PR #277's rule itself exists only in the transcription
+  (`npm run replay:control`), where the same schedules deliver `w` first.
+
+**Nothing is in progress.** No agent is running; nothing is uncommitted.
+
+**What is next, in the coordinator's order.**
+1. A node revision of `session` for the open hole `session-0006`: require
+   that a vat's turns run in the order queued (the cross-vat order depends
+   on it and SES-TURN-1 leaves it to the embedder), the HOOK-1 wording
+   against the Contract summary, a flush whose target is gone.
+2. A `flush` option on the peer (the peer Contract cannot turn it on; the
+   replay harness reaches it by wrapping the peer's `openSession` call).
+3. One adversarial round and mutation run for the three runtime units,
+   once 1 and 2 are in.
+4. `peer-crossed-dial-requests`: two peers dialling each other at once.
 
 **Open points a successor must know.**
-- Holes open on the new units: `netlayer-tcp-0004`, `session-0003`
-  (two rulings wanted; the flush revision is told to make them),
-  `session-0004` (Contract summary for dependants; same revision).
+- Open holes on the new units: `netlayer-tcp-0004`, `session-0006`,
+  `peer-0001`. 16 open in all, none blocking.
 - Decision records waiting for the owner: 20 `needs-owner` in all. The ones
   that matter: `session-value-layering` (Syrup values and the engine's own
   Refs, no Endo packages; `endo-pass-style-runtime` is still undecided
-  against NODEPS-1), `session-received-flush`, `session-handshake-checks`
-  (abort codes `DUPLICATE_SESSION`, `CROSSED_HELLOS`),
-  `peer-crossed-dial-requests` (a real race when two peers dial each other;
-  the fix proposed is in the engine's handshake), `tcp-connection-ending`,
-  `tcp-no-flow-control`, `peer-gift-table` (unbounded).
-- Method gaps recorded in commit messages today: no `found-by` for a finding
-  made by running an outside suite; the project tsconfig does not cover
-  `conformance/`; the tool wants checks and trace comments for withdrawn
-  requirement IDs; Contract prose that only repeats requirements cannot be
-  added without a full regeneration; a dependant's agents cannot read the
-  requirements a Contract cites by ID.
+  against NODEPS-1), `session-received-flush` (flush as a per-session
+  option, off by default), `session-handshake-checks` (abort codes
+  `DUPLICATE_SESSION`, `CROSSED_HELLOS`), `peer-crossed-dial-requests`,
+  `tcp-connection-ending`, `tcp-no-flow-control`, `peer-gift-table`
+  (unbounded).
+- Not established: the order with flush on for every schedule of handoff,
+  chain, handoffp, pingpong, pingpong3, bounceq and the four-vat scenario
+  on the code (sampled only; the model covers them exhaustively); the
+  model's replacement rule to completion on the four-vat workloads `abcdb`,
+  `abcda`, `abcde` (`abcdc` completed: 25,449,904 states, no error);
+  liveness on promise cycles (`ordering-0028`).
+- `ocapn/research/pr277-proposal/REVISED-TEXT.md` defines "the end of the
+  chain" more narrowly than the model and the engine, which follow a remote
+  promise already known to be resolved. Not aligned yet.
+- Method gaps recorded in commit messages on 2026-12-08: no `found-by` for a
+  finding made by running an outside suite or by the coordinator; the
+  project tsconfig does not cover `conformance/` or `replay/`; the tool
+  wants checks and trace comments for withdrawn requirement IDs; Contract
+  prose that only repeats requirements cannot be added without a full
+  regeneration; a dependant's agents cannot read the requirements a
+  Contract cites by ID.
 - The first design of `session` (one connection) was the coordinator's
   mistake: handoffs and shortening need promises and routing to belong to
   the vat. It cost one regeneration.
 - Still waiting on the owner from before: whether the branch goes to `main`;
   whether to post the PR #277 proposal upstream; the record clean-up (task
-  9); promise-cycle liveness (`ordering-0028`).
+  9); a diagram of the second replacement run.
 
 ## 1. What this project is
 

@@ -67,8 +67,9 @@ None of the twelve needed anything the runtime's surface lacks.
 
 ## Results
 
-Measured on 2026-12-08 against the **generated units** (`gen/session`,
-collected before its own checks were in, and `gen/peer`), 4 cores shared with
+Measured on 2026-12-08 against the **generated units** (`gen/session` as
+collected at 09:33, the same sources later locked with its 247 checks in commit
+1acf249, and `gen/peer`), 4 cores shared with
 other work. The same runs against the transcriptions gave the same tables
 (every verdict, every trace result and every delivery set), and
 `node replay/differential.ts 300` found the two runtimes identical operation
@@ -153,7 +154,28 @@ into receipts; the extra step was not attributed further).
 sampling and shrunk greedily, not by breadth-first search, so their lengths
 are upper bounds.
 
-LONGSECTION
+Longer searches (`npm run replay -- --long`: 1 200 s exhaustive for flush on,
+300 s breadth-first for flush off, then 120 s of sampling; 3 jobs at once, on
+the generated units). Same verdicts everywhere; what the longer budget
+changed is how much is exhaustive:
+
+| workload | flush | engine | method |
+|---|---|---|---|
+| bounce3 | on | kept | **exhaustive**, 167 394 states, 27 816 terminal (499 s) |
+| twolisten | off | kept | **exhaustive**, 32 679 states (83 s) |
+| bouncep | on | kept | **exhaustive**, 1 034 774 states, 127 576 terminal (915 s) |
+| handoff | on | kept | 318 720 states without a loss, then 13 981 sampled runs |
+| chain | on | kept | 431 744 states, then 15 358 sampled runs |
+| handoffp | on | kept | 503 040 states, then 13 598 sampled runs |
+| pingpong | on | kept | 1 626 944 states, then 47 628 sampled runs |
+| pingpong3 | on | kept | 1 765 568 states, then 42 285 sampled runs |
+| bounceq | on | kept | 1 459 968 states, then 45 021 sampled runs |
+| four-vat | on | kept | 308 544 states, then 7 978 sampled runs |
+| handoff, chain, handoffp, four-vat | off | lost | breadth-first found no violation within 6 068 / 25 614 / 26 245 / 22 428 states (the shortest is long); sampling found one |
+
+So with flush on, the order is kept on **every** schedule of `local`, `bounce`,
+`bounce3`, `localchain`, `twolisten` and `bouncep` (exhaustive), and on every
+schedule tried of the other six and of the four-vat scenario.
 
 ### 2. Traces
 
@@ -230,12 +252,31 @@ terminal state of the exhaustive search, continuing past violations.
 | localchain | off | 1 | 1 (681 states) | equal |
 | localchain | on | 1 | 1 (681 states) | equal |
 
-LONGSETS
+With `--long` (generated units) the sets were also obtained, and are equal,
+for `bounce3` (flush off: 5 orders on each side; on: 1), `twolisten` (1 and
+1), `pingpong` with flush off (2) and `bouncep` (off: 2; on: 1, after an
+exhaustive search of 1 034 774 engine states). `pingpong` with flush on did
+not finish on the engine side (1 624 320 states in 1 200 s; the model has 1
+order).
 
-The sets agree wherever both were obtained. For `local` and `localchain` the
-sets have one element (the order is never lost and the deliveries to other
-objects are fixed); `bounce` with flush off is the informative case: both
-sides reach exactly {a: z,w} and {a: w,z}.
+| workload | flush | model | engine | relation |
+|---|---|---|---|---|
+| bounce3 | off | 5 | 5 | equal |
+| bounce3 | on | 1 | 1 | equal |
+| twolisten | off | 1 | 1 | equal |
+| twolisten | on | 1 | 1 | equal |
+| pingpong | off | 2 | 2 | equal |
+| pingpong | on | 1 | unfinished | - |
+| bouncep | off | 2 | 2 | equal |
+| bouncep | on | 1 | 1 | equal |
+
+The sets agree wherever both were obtained: 13 of 14 (workload, flush) pairs,
+in 7 workloads. Most have one element (the order is never lost and the
+deliveries to other objects are fixed); the informative ones are flush off:
+`bounce` (both sides reach exactly {a: z,w} and {a: w,z}), `bounce3` (five
+orders of z, w, w2 at a), `pingpong` and `bouncep` (two each). This is
+equality of the reachable final delivery orders, the strongest statement
+here, for those seven small workloads only.
 
 ### 4. The old protocol's failure modes (`old-protocol.test.ts`, 12 tests, all pass)
 
@@ -277,7 +318,9 @@ verdicts take most of it).
 - **A finite set of scenarios.** Twelve workloads and one four-vat scenario,
   each with two to four vats and three to six messages: the model's bounds,
   not more.
-- **Exhaustive where it finished, sampled elsewhere.** EXHAUSTIVELINE
+- **Exhaustive where it finished, sampled elsewhere.** With flush on, the
+  engine's search is exhaustive for `local`, `bounce`, `localchain`,
+  `twolisten` (default budget) and also `bounce3` and `bouncep` (`--long`).
   Elsewhere the "order kept" verdicts with flush on are from seeded samples
   (thousands of complete runs each) after partial exhaustive searches: no
   loss found, not a proof. The flush-off losses are each shown by a concrete
@@ -288,7 +331,7 @@ verdicts take most of it).
   counterexamples replay on the code with the same deliveries.
 - **Inclusion, partly.** Every trace step the engine could follow led to the
   same deliveries; the steps it could not follow are all model options the
-  engine does not take. Delivery sets were compared for three workloads only.
+  engine does not take. Delivery sets were compared, and are equal, for seven workloads (three in the default run).
 - **No counterpart.** The model's choices of ORD-PROM-2, ORD-PROM-5, ORD-RES-2
   and the resolve-me options are each taken one way by the engine, so the
   traces that exercise the other way cannot be replayed, and nothing here
@@ -298,8 +341,8 @@ verdicts take most of it).
   and never changed a delivery. Session setup, aborts, broken promises,
   `op:get`/`op:index`/`op:untag` and references in message arguments other
   than resolution values are outside both.
-- **The generated session unit was collected before its own checks were
-  in.**
+- **The generated session unit** was measured as collected (09:33); its
+  sources did not change when it was locked afterwards with its checks.
 
 ## What the Contracts did not state
 
