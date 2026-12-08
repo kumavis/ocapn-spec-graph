@@ -53,9 +53,9 @@ fresh; no decision waits for the owner.
 
 | Unit | What it is | State |
 |---|---|---|
-| `netlayer-tcp` | the testing-only TCP transport of the pinned suite | locked, second generation, 112 checks |
-| `session` | the CapTP engine of one vat with several sessions (the id is a leftover of its first, single-connection node): promise shortening by `op:flush` on sessions opened with `flush: true`; `accepted: true` sessions send their start second; a thrown Error's message is sent; `maxValueDepth`; position 0 counted and collected | locked, fourth generation, 257 checks; compared with the third (at `fc32d33`), findings ruled in hole `session-0021` |
-| `peer` | sessions over an abstract transport, sturdyrefs, third-party handoffs in all three roles; `flush` and `maxValueDepth` options; message order (PEER-ORD-1) and crossed dials (PEER-DIAL-7) as properties over interleavings; gifts outlive their gifter session | locked, third generation, 119 checks; compared with the second (at `0749910`), findings ruled in hole `peer-0009` |
+| `netlayer-tcp` | the testing-only TCP transport of the pinned suite | locked, second generation, 132 checks (20 `adv-` tests from its mutation round); adversarial code review: no fault |
+| `session` | the CapTP engine of one vat with several sessions (the id is a leftover of its first, single-connection node): promise shortening by `op:flush` on sessions opened with `flush: true`; `accepted: true` sessions send their start second; a thrown Error's message is sent; `maxValueDepth`; position 0 counted and collected | locked, fourth generation with one correction (hole `session-0023`), 259 checks; adversarial code review done; mutation round in progress |
+| `peer` | sessions over an abstract transport, sturdyrefs, third-party handoffs in all three roles; `flush` and `maxValueDepth` options; message order (PEER-ORD-1) and crossed dials (PEER-DIAL-7) as properties over interleavings; gifts outlive their gifter session | locked, fourth generation, 146 checks; the transport may fail a dial left pending (PEER-DIAL-4); compared clean with the third (at `29e510d`); adversarial code review of the third: no finding; no mutation round yet |
 | `conformance/` | harness, not a unit: serves the runtime to the pinned ocapn-test-suite | `npm run progress`: 24 of 24 |
 | `replay/` | harness, not a unit: the runtime against the `ordering` model, and the old protocol's failing schedules | `npm run replay`: 12 tests pass, every verdict agrees |
 
@@ -66,8 +66,9 @@ not know `op:flush` (flushing is off by default) and never sends
 `op:gc-exports`, so it cannot tell how position 0 is collected.
 
 Every generation passed all its checks the first time its blind code and
-blind checks met. None of the three units has had an adversarial round or a
-mutation run: deferred on purpose until the design stops moving.
+blind checks met. Each unit had an adversarial code review on 2026-12-08
+(owner: "continue"): `netlayer-tcp` and `peer` no fault; `session` one
+(values handed out unfrozen), corrected under the unchanged node.
 
 **The TypeScript against the TLA+ model** (`ocapn/replay/README.md` has the
 tables and what is not established). One harness step is one model action.
@@ -101,15 +102,25 @@ gaps at the pinned draft and are listed apart.
   started.
 
 **Waiting on the owner.**
+- Hole `session-0026`: with flushing on, an answer whose promise was
+  shortened is reported pending until the application calls `whenSettled`
+  (nothing is lost). Document it, or have the engine listen by itself?
+  Recommended: the engine listens, if flushing is to become the default.
+- Hole `session-0024`: n listeners on one large answer cost n squared
+  replies (the protocol's own amplification). Cap listeners or not?
+  Recommended: not; correct the bound in SES-NQ-1 to count what is sent.
 - Whether to post the PR #277 proposal and the gaps upstream; the record
   clean-up (task 9); a diagram of the second replacement run.
 
 **What is next, in the coordinator's order.**
-1. One adversarial round and mutation run for the three runtime units
-   (none has had one).
-2. Next revisions, when a reason to regenerate comes: `session-0022` (say
-   which cases SES-HS-6's property covers; the flush response's import is
-   not held), `peer-0010` (unobservable failure order), `peer-0008`.
+1. Finish the mutation round of `session` (a check adversary was running
+   when this was written: collect its report, port the gap tests as `adv-`
+   tests, re-run survivors, `lock --regenerated`), then one for `peer`.
+2. A clarification revision of `session` (no Contract change): holes
+   `session-0022`, `session-0024` choice 1, `session-0025`, `session-0026`
+   as the owner rules, and promote the two `adv-` tests of `session-0023`.
+   One for `netlayer-tcp`: holes `netlayer-tcp-0004`, `-0007`, and promote
+   the 20 `adv-` tests of `-0008`. `peer-0012` at the peer's next revision.
 3. `ordering` node: ORD-E2E-1's text still calls decision
    `e2e-reference-fifo` "needs-owner"; it is decided. A clarification lock
    of `ordering` re-runs its 622 TLC checks.
@@ -118,8 +129,9 @@ gaps at the pinned draft and are listed apart.
    or for the upstream proposal that withdraws them.
 
 **Open points a successor must know.**
-- 17 holes are open, none blocking. On the runtime units:
-  `netlayer-tcp-0004`, `session-0022`, `peer-0008`, `peer-0010`.
+- 19 holes are open, none blocking. On the runtime units:
+  `netlayer-tcp-0004`, `netlayer-tcp-0007`, `session-0022`,
+  `session-0024`, `session-0025`, `session-0026`, `peer-0012`.
 - The guarantee of ruling 5 (no established session aborted as crossed
   hellos) is the peer's (PEER-DIAL-7), not the engine's alone: with three
   connections or a redundant dial the engine's rules do not give it

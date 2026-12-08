@@ -31,14 +31,14 @@ Known gaps and divergences in the upstream documents are surveyed in
 | `locators` | [spec/nodes/locators.md](spec/nodes/locators.md) | syrup | fresh, 979 tests |
 | `messages` | [spec/nodes/messages.md](spec/nodes/messages.md) | syrup, locators, crypto | fresh, 464 tests |
 | `ordering` | [spec/nodes/ordering.md](spec/nodes/ordering.md) | — | fresh, 622 TLC checks: a TLA+ model of message ordering in 12 workloads, with `op:flush` off (the pinned draft) and on |
-| `netlayer-tcp` | [spec/nodes/netlayer-tcp.md](spec/nodes/netlayer-tcp.md) | messages, locators | fresh, 112 tests: the `tcp-testing-only` transport of the conformance suite |
-| `session` | [spec/nodes/session.md](spec/nodes/session.md) | messages, crypto, locators, syrup | fresh, 257 tests: the CapTP engine of one vat with any number of sessions, with promise shortening by `op:flush` as a per-session option (no I/O; the embedder runs its turns in the order queued) |
-| `peer` | [spec/nodes/peer.md](spec/nodes/peer.md) | session, messages, crypto, locators | fresh, 119 tests: sessions over an abstract transport, sturdyrefs, third-party handoffs as gifter, receiver and exporter; flushing as an option of the peer; the order of messages on one reference, and two peers dialling each other at once, checked over random interleavings |
+| `netlayer-tcp` | [spec/nodes/netlayer-tcp.md](spec/nodes/netlayer-tcp.md) | messages, locators | fresh, 132 tests: the `tcp-testing-only` transport of the conformance suite |
+| `session` | [spec/nodes/session.md](spec/nodes/session.md) | messages, crypto, locators, syrup | fresh, 259 tests: the CapTP engine of one vat with any number of sessions, with promise shortening by `op:flush` as a per-session option (no I/O; the embedder runs its turns in the order queued) |
+| `peer` | [spec/nodes/peer.md](spec/nodes/peer.md) | session, messages, crypto, locators | fresh, 146 tests: sessions over an abstract transport, sturdyrefs, third-party handoffs as gifter, receiver and exporter; flushing as an option of the peer; the order of messages on one reference, and two peers dialling each other at once, checked over random interleavings |
 
 As reported by `npm run spec:status` on 2026-12-08: all eight units fresh;
-133 decisions (84 decided, 49 convention, none waiting for the owner); 110 upstream
-records, all matching their pinned sources; 17 open holes, none blocking,
-142 resolved. Build order: ordering, then syrup → crypto → locators →
+134 decisions (85 decided, 49 convention, none waiting for the owner); 110 upstream
+records, all matching their pinned sources; 19 open holes, none blocking,
+147 resolved. Build order: ordering, then syrup → crypto → locators →
 messages → netlayer-tcp → session → peer.
 
 **Outside measure of progress.** `npm run progress` serves the runtime over
@@ -67,15 +67,18 @@ failure modes: the schedules on which CapTP pull request 277's rule delivers
 out of order keep the order on the runtime with flush on.
 
 The three runtime units were generated on 2026-12-08 by agents that saw
-only the spec (`netlayer-tcp` twice, `peer` three times and `session` four
-times, after their nodes were revised; the last revision applied the
+only the spec (`netlayer-tcp` twice, `peer` and `session` four times each, after their nodes were revised; the last revision applied the
 owner's rulings of 2026-12-08 on the twenty decisions then open). Each generation passed all its checks the first time
-code and checks met. None has had an adversarial review or a mutation run
-yet.
+code and checks met. On 2026-12-08 each had an adversarial code review:
+one fault was found (the session engine handed out two kinds of value
+unfrozen) and corrected; no other requirement was found broken.
+`netlayer-tcp` has a full mutation record, with the 25 gaps it found in
+the checks closed by 20 added tests; the mutation run of `session` is in
+progress and `peer`'s is not started.
 
 Where the pinned drafts are ambiguous or silent and the runtime had to
 choose, the point is recorded as a hole of class `upstream-gap`;
-[`research/upstream-gaps/`](research/upstream-gaps/README.md) lists all 35,
+[`research/upstream-gaps/`](research/upstream-gaps/README.md) lists all 36,
 ordered by how much two implementations would disagree on the wire.
 
 The `ordering` model checks the end-to-end ordering guarantee: with

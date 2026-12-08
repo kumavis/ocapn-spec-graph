@@ -191,3 +191,4 @@ Spec reviser: peer dial-timeout handle	finished	249638	60	10.7
 Check adversary: netlayer-tcp mutation	finished	250841	75	22.5
 Port adversary tests: netlayer-tcp (mutation gaps)	finished	173312	22	4.3
 Implementer: peer, fourth generation (dial timeout)	finished	260422	40	19.3
+Check writer: peer, fourth generation	finished	383494	94	46.1

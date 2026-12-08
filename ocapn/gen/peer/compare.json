@@ -1,0 +1,69 @@
+{
+  "oldRef": "29e510d",
+  "oldCommit": "29e510dbd7d2696593027dde7c5c2b23ff1b3525",
+  "nodeHash": "8d0388efc93a905c7fc773812bc46a7e30a9e4d6bed2815bb9cc303efce83f94",
+  "implHash": "ebe124549b9702859268774e99ea8849ce714e542def6974b14da6b3655a6678",
+  "changed": [
+    "PEER-CLOSE-1",
+    "PEER-DIAL-4",
+    "PEER-DIAL-5",
+    "PEER-DIAL-7",
+    "PEER-NQ-1",
+    "PEER-ORD-1"
+  ],
+  "allChanged": false,
+  "a": {
+    "skipped": "",
+    "cases": 2000,
+    "same": 2000,
+    "explainedTotal": 0,
+    "unexplainedTotal": 0,
+    "explained": [],
+    "unexplained": []
+  },
+  "b": {
+    "expected": [],
+    "findings": []
+  },
+  "c": {
+    "expected": [],
+    "findings": []
+  },
+  "bench": [
+    {
+      "name": "n requests waiting on one dial, then the dial failed",
+      "sizes": [
+        500,
+        4000
+      ],
+      "oldCpuUs": [
+        3782,
+        16810
+      ],
+      "newCpuUs": [
+        2322,
+        17460
+      ],
+      "ratio": 1.0386674598453303,
+      "slowdown": false
+    },
+    {
+      "name": "n deposits on one session",
+      "sizes": [
+        100,
+        800
+      ],
+      "oldCpuUs": [
+        6206,
+        16664
+      ],
+      "newCpuUs": [
+        5619,
+        13053
+      ],
+      "ratio": 0.7833053288526164,
+      "slowdown": false
+    }
+  ],
+  "verdict": "clean"
+}
