@@ -75,6 +75,8 @@ export interface PeerOptions {
   readonly enqueue: (turn: Turn) => void;
   /** Asks the transport to connect to `peer`; it reports the outcome on `connection` (PEER-DIAL-1). */
   readonly dial: (peer: PeerLocator, connection: Connection) => void;
+  /** true: every session this peer opens is opened with the session contract's `flush: true` (PEER-CONN-6). */
+  readonly flush?: boolean;
 }
 
 export interface Peer {
@@ -111,7 +113,10 @@ Observable behaviour that the types do not show:
   calls exactly one of `opened` and `failed`, and after `opened` any number
   of `receive` and `receiveInvalid` and then at most one `closed`; for a
   connection `accept` returned, any number of `receive` and
-  `receiveInvalid` and then at most one `closed`. The application calls the
+  `receiveInvalid` and then at most one `closed`, and never `opened` or
+  `failed`. The embedder runs the turns `options.enqueue` received one at a
+  time, each once, in the order received (PEER-TURN-1 says what holds when
+  they are run in another order). The application calls the
   methods of a `Peer` from turns or while nothing above is running, never
   from inside a method of the vat, of a session, of this peer or of a
   connection. It uses the vat through the session contract's `Vat`
@@ -184,6 +189,12 @@ its *close reason* is the `reason` of its first `close` (PEER-CLOSE-1).
   `generateKeyPair` (PEER-KEY-1) and `generateGiftId` (PEER-GIVE-1), each
   of which calls it once with 32, so the draws happen in the order of those
   events.
+- **PEER-CONN-6** When `options.flush` is `true`, each `openSession` call of
+  PEER-CONN-2, on an accepted or a dialled connection, also passes `flush:
+  true`; otherwise none passes `flush: true`. So a session of this peer
+  sends `op:flush` (session Contract, *Promise shortening*) only when the
+  peer was created with `flush: true` (vectors F2, N2); an `op:flush`
+  received is answered either way.
 
 ### Finding the session with a peer
 
@@ -195,7 +206,8 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
 
 - **PEER-DIAL-1** *Finding* the session for a request for L: if the vat has
   an established session of this peer whose `peerLocation` names the same
-  peer as L, the request runs on it at once; otherwise, if a dial is
+  peer as L, the request runs at once on the first such session in
+  `vat.sessions`; otherwise, if a dial is
   pending whose locator names the same peer as L, the request is appended
   to that dial's requests; otherwise a new dial is created with locator L,
   a new Connection and that one request, and `options.dial(L, connection)`
@@ -300,7 +312,8 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
   any other by returning a promise made broken with `err('unknown bootstrap
   method')`. *Refusing* with a text s below means returning a promise made
   broken with `err(s)`, so the message's answer, if any, is broken with
-  that reason; nothing else changes.
+  that reason; nothing else changes. A call made after X has ended changes
+  no table and uses no count; what it returns is outside the contract.
 - **PEER-EXP-2** `deposit-gift`: unless the arguments are exactly three,
   the second a `Uint8Array` of at most `MAX_GIFT_ID_LENGTH` (1024) bytes and
   the third a Ref (`instanceof Ref`), it refuses with `'bad deposit-gift arguments'`. The gift
@@ -325,7 +338,8 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
   gifter side'`); `verifyEnvelope(G.peerPublicKey, receive.signedGive)`
   (`'bad handoff-give signature'`); `receive.handoffCount` is not among the
   counts used on X (`'handoff count reused'`); no withdrawal waits under (G,
-  `give.giftId`) (`'gift already claimed'`). No other field is checked.
+  `give.giftId`) (`'gift already claimed'`). No other field is checked. A
+  `verifyEnvelope` call that throws counts as its check failing.
 - **PEER-EXP-4** A withdrawal that passes PEER-EXP-3 adds its
   `handoffCount` to the counts used on X. If a gift is held under (G,
   `give.giftId`), it is removed from the table and returned, so the answer
@@ -346,7 +360,8 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
   are dropped; and one *end turn* for X is passed to `options.enqueue`.
 - **PEER-END-2** The end turn for X breaks with `err('gifter session
   ended')` the promise of every withdrawal that was waiting under a key
-  with gifter session X when X ended, in the order those withdrawals were
+  with gifter session X when X ended and that PEER-END-1 did not drop (one
+  received on X itself is dropped), in the order those withdrawals were
   received, and then applies PEER-DIAL-5 when X was opened on a dialled
   Connection.
 
@@ -368,11 +383,13 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
 
 - **PEER-TURN-1** This unit's own turns, the handoff turns of PEER-RCV-1
   and the end turns of PEER-END-1, are passed to `options.enqueue` like the
-  vat's, in the order they are created, and are run by the embedder as the
-  session contract runs a turn: each once, while no method of the vat, of
-  its sessions, of this peer or of its connections and no other turn is
-  running. Each does its work in whatever order the turns are run, with the
-  state when it runs.
+  vat's, in the order they are created. The embedder runs the turns
+  `enqueue` received, the vat's and this unit's, one at a time, each once,
+  in the order received, while no method of the vat, of its sessions, of
+  this peer or of its connections is running. Each turn does its work with
+  the state when it runs, also when turns are run in another order; the
+  order of messages of PEER-ORD-1 is promised only when they are run in the
+  order received.
 - **PEER-DET-1** The sequence of calls this unit makes to `options.dial`,
   `options.enqueue`, `options.random`, `Link.send` and `Link.close`, their
   arguments, and every value its methods return depend only on the
@@ -396,6 +413,50 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
   session, for one exporter that is reached by one dial, then the dial
   opened; and n requests waiting on one dial, then the dial failed.
 
+### Message order
+
+A *network* is a set of peers of this unit whose connections join them in
+pairs: the operations one end passes to its `Link.send` are passed, in the
+order sent, to `receive` of the other end's Connection, and nothing is
+passed to `receiveInvalid`, `closed` or `failed`. Its *events* are: a peer
+running the first of its queued turns; one end receiving the next
+operation sent to it; a pending dial being served (its `opened`, then the
+other peer's `accept`); and the application sending its next message.
+
+- **PEER-ORD-1** *Order on one reference.* In a network whose peers were
+  all created with `flush: true` and run their turns as PEER-TURN-1 says,
+  in the order received, let the application of one peer send on its vat
+  V the messages m1, …, mk (k ≥ 2), in that order, by `vat.send` on one
+  Ref r of V, with or without `answer: true`. Then, in every run of a
+  family below in which no session ends and no `close` is called, whatever
+  event is chosen at each step: for every application object o and all i
+  < j, if o's handler is called with mj's arguments, it was called with
+  mi's arguments before; and once no event is left, one object has
+  received all of m1, …, mk. The families (each starts with the presences
+  it names already held, so their sessions are established, and nothing
+  queued; B, C and D are distinct peers other than V's; *a presence on P
+  of o* is the import Ref P's vat holds for object o of another peer):
+  - (a) r is an object of V, or a presence on V of an object of B;
+  - (b) r is the promise that a send x, `vat.send(t, args, { answer:
+    true })` on V before m1, returned, where t is a presence on V of object
+    `bob` of B, and bob's handler returns, for x: another
+    object of B (b1); a presence on B of an object of V (b2); or a
+    presence on B of an object of C, which reaches V by a handoff (b3);
+  - (c) as (b), but bob's handler sends a message with `answer: true` to a
+    presence on B of an object `carol` of a peer Q, which is V's peer or
+    C, and returns the promise that send returned; carol's handler returns
+    carol itself, a presence on Q of `bob`, or, when Q is C, a presence on
+    C of an object of D: two shortenings, one after the other.
+
+  A case is a family and its choices, k, and the run: at each step one
+  event, drawn at random among those that can happen, the application's
+  sends included (in (b) and (c) the send of x first, then m1 to mk in
+  order), until none can.
+- **PEER-ORD-2** *Without flushing.* PEER-ORD-1 is not promised for peers
+  created without `flush: true`. In the run of family (b2) in vectors N1
+  to N4, flushing off, m2 (`w`) reaches the object before m1 (`z`); in
+  vectors F1 to F4, the same steps with `flush: true`, `z` arrives first.
+
 ## Vectors
 
 Each table below is a script: its rows run in order, in one scope, after
@@ -406,10 +467,11 @@ JavaScript over the names the block below defines. To run a row: set `OUT =
 `digest()` equals the **sha** cell, and, unless it is `-`, that the
 **then** expression is `true`.
 
-The block builds a small network in one process. `mk(name)` makes a peer
-whose location is `loc(name)` (transport `tcp-testing-only`, designator
-`name`, no hints), whose turns go to `TURNS[name]` and whose dials go to
-`DIALS`; its random source returns, on its n-th call (from 1), 32 bytes:
+The block builds a small network in one process. `mk(name, flush)` makes a
+peer whose location is `loc(name)` (transport `tcp-testing-only`,
+designator `name`, no hints), with option `flush` when it is given, whose
+turns go to `TURNS[name]` and whose dials go to `DIALS`; its random source
+returns, on its n-th call (from 1), 32 bytes:
 the character code of `name`'s first character, then n, then zeros
 (`drawn(name, n)`). A connection is two half-connections, numbered from 1
 in creation order; an operation sent on one is recorded in `OUT` and queued
@@ -417,7 +479,8 @@ as `decodeOp(encodeOp(op))`, and a `close()` is recorded and queued as an
 end. `connect(i)` serves the i-th pending dial by calling its connection's
 `opened` and then the other peer's `accept`; `refuse(i, reason)` calls its
 `failed`; `dv(n)` hands the next queued item of half-connection n to its
-receiving connection (`receive`, or `closed` for an end); `go()` runs
+receiving connection (`receive`, or `closed` for an end); `tn(name)` runs
+peer `name`'s queued turns in order until it has none; `go()` runs
 everything until nothing is left, choosing at each step the first queued
 turn of the first peer that has one, else the first pending dial to a peer
 made by `mk`, else the next item of the first half-connection that has one.
@@ -427,7 +490,8 @@ at once, and what `to` emits on that connection is only recorded.
 
 `show` writes an emitted item as `<n>:<from>><to>` and the operation (or
 `close`): `start <key> @<designator>`, `deliver <to> [<args>] <answerPos or
--> <resolveMe or ->`, `abort <reason>`, `gc-exports`, `gc-answers`.
+-> <resolveMe or ->`, `flush <to> <confirm>`, `abort <reason>`,
+`gc-exports`, `gc-answers`.
 Descriptors are `E<k>` (`desc:export`), `A<n>`, `IO<k>`, `IP<k>`; symbols
 `'name`; byte strings `b"..."`; `err("...")` and `void` the records of the
 Contract prose. 32-byte values are named: `a1` is the public key of the key
@@ -500,12 +564,13 @@ function source(name) {
 function reset() {
   OUT = []; P = {}; TURNS = {}; DIALS = []; WIRES = []; NAMES = new Map(); KEYS = []; nwire = 0;
 }
-function mk(name) {
+function mk(name, flush) {
   TURNS[name] = [];
   P[name] = createPeer({
     location: loc(name), random: source(name),
     enqueue: (t) => { TURNS[name].push(t); },
     dial: (peer, conn) => { DIALS.push({ from: name, peer, conn }); },
+    ...(flush === undefined ? {} : { flush }),
   });
   return P[name];
 }
@@ -536,6 +601,8 @@ function deliverOne(w) {
 }
 // Delivers the next queued item of half-connection number n.
 const dv = (n) => deliverOne(WIRES[n - 1]);
+// Runs the queued turns of peer `name`, in order, until it has none.
+function tn(name) { while (TURNS[name].length > 0) TURNS[name].shift()(); }
 // Runs everything until nothing is left: turns first (peers in creation order), then dials to
 // peers in P, then one queued operation of the first half-connection that has one.
 function go() {
@@ -618,6 +685,7 @@ function show(x) {
     case 'op:abort': return `abort ${x.reason}`;
     case 'op:listen': return `listen ${show(x.to)} ${show(x.resolver)}`;
     case 'op:gc-exports': return `gc-exports [${x.exportPositions.join(' ')}] [${x.wireDeltas.join(' ')}]`;
+    case 'op:flush': return `flush ${show(x.to)} ${show(x.confirm)}`;
     case 'op:gc-answers': return `gc-answers [${x.answerPositions.join(' ')}]`;
     default: return '?';
   }
@@ -746,11 +814,35 @@ function digest() {
 | Z2 | `P.a.close('bye'); P.a.close('again')` | `["1:a>b abort bye","1:a>b close"]` | `eb452ae85d1ecfd6` | `P.a.vat.sessions.length === 0 && st('a', v.p2) === 'broken err("bye")'` | PEER-CLOSE-1 |
 | Z3 | `go(); v.p3 = P.a.enliven(sturdyRef(loc('b'), bytes('o'))); v.m = raw('m', SEED_M, 'a'); v.z = raw('z', SEED_G, 'a', 0)` | `["2:b>a close","3:a>m close","4:a>z close"]` | - | `st('a', v.p3) === 'broken err("bye")' && v.m.conn.session === undefined && v.z.conn.session === undefined && P.b.vat.sessions.length === 0` | PEER-CLOSE-2 |
 
+### F: Shortening to the sender's own object, flushing on
+
+| # | step | output | sha | then | IDs |
+|---|---|---|---|---|---|
+| F1 | `mk('a', true); mk('b', true); v.log = []; v.ao = P.a.vat.makeObject((args) => { v.log.push(args[0]); return true; }); P.b.register(bytes('bob'), P.b.vat.makeObject((args) => args[0])); v.pb = P.a.enliven(sturdyRef(loc('b'), bytes('bob'))); go(); v.bob = P.a.vat.settlement(v.pb).value` | `["1:a>b start a1 @a","2:b>a start b1 @b","1:a>b deliver E0 ['fetch b\"bob\"] 0 IO1","2:b>a deliver E1 ['fulfill IO1] - -","2:b>a gc-exports [1] [1]"]` | `59986ecd1de88e38` | `v.bob.type === 'import-object'` | PEER-CONN-6 |
+| F2 | `v.q = P.a.vat.send(v.bob, [v.ao], { answer: true }); dv(1); tn('b')` | `["1:a>b deliver E1 [IO2] 1 IO3","2:b>a flush E3 IO2","2:b>a gc-exports [3] [1]"]` | `08d1a4c83d09d19d` | - | PEER-CONN-6 |
+| F3 | `P.a.vat.send(v.q, ['z']); dv(2); tn('a')` | `["1:a>b deliver A1 [\"z\"] - -","1:a>b deliver E2 ['fulfill IO4] - -","1:a>b gc-exports [2] [1]"]` | `5fed3bdbd402e301` | - | PEER-CONN-6 |
+| F4 | `P.a.vat.send(v.q, ['w']); go()` | `["2:b>a deliver E2 [\"z\"] - -","2:b>a deliver E4 ['fulfill E2] - -","2:b>a gc-exports [4] [1]"]` | `48836dfc4c860401` | `v.log.join() === 'z,w'` | PEER-ORD-1, PEER-ORD-2 |
+
+### N: The same steps, flushing off
+
+| # | step | output | sha | then | IDs |
+|---|---|---|---|---|---|
+| N1 | `mk('a'); mk('b'); v.log = []; v.ao = P.a.vat.makeObject((args) => { v.log.push(args[0]); return true; }); P.b.register(bytes('bob'), P.b.vat.makeObject((args) => args[0])); v.pb = P.a.enliven(sturdyRef(loc('b'), bytes('bob'))); go(); v.bob = P.a.vat.settlement(v.pb).value` | `["1:a>b start a1 @a","2:b>a start b1 @b","1:a>b deliver E0 ['fetch b\"bob\"] 0 IO1","2:b>a deliver E1 ['fulfill IO1] - -","2:b>a gc-exports [1] [1]"]` | `59986ecd1de88e38` | `v.bob.type === 'import-object'` | PEER-CONN-6 |
+| N2 | `v.q = P.a.vat.send(v.bob, [v.ao], { answer: true }); dv(1); tn('b')` | `["1:a>b deliver E1 [IO2] 1 IO3","2:b>a deliver E3 ['fulfill E2] - -","2:b>a gc-exports [3] [1]"]` | `2d7d998c24f8d92e` | - | PEER-CONN-6 |
+| N3 | `P.a.vat.send(v.q, ['z']); dv(2); tn('a')` | `["1:a>b deliver A1 [\"z\"] - -"]` | `4f1f4c4f226abaed` | - | PEER-CONN-6 |
+| N4 | `P.a.vat.send(v.q, ['w']); go()` | `["2:b>a deliver E2 [\"z\"] - -"]` | `61433ec2df167644` | `v.log.join() === 'w,z'` | PEER-ORD-2 |
+
 How they were checked: every row was run on Node v22 against a
 transcription of this node's requirements written for the purpose, built on
-a transcription of the `session` node and on the syrup, locators, crypto
-and messages units, after being extracted back out of this file by a script
-(the block above included). The same transcription, joined to the
+the session, syrup, locators, crypto and messages units, after being
+extracted back out of this file by a script (the block above included).
+PEER-ORD-1 was sampled with the same transcription, k = 3, from 300 to 3000
+runs of random events for each of (a), (b1) to (b3) and five cases of (c),
+m1 to mk sent without and with `answer: true`: with `flush: true` no run
+lost the order or left a message undelivered; with flushing off every
+family but (a) and (b1) lost the order in some runs. A transcription of
+the requirements other than PEER-CONN-6, built on a transcription of the
+`session` node and joined to the
 `netlayer-tcp` unit by about 40 lines of glue (an outbound connection's
 handlers forward to the Connection the `dial` call gave, found when the
 connect promise fulfils, which happens before any operation of it is
@@ -797,6 +889,14 @@ tests of `tests/op_start_session.py` included.
   `peer-own-turns`).
 - `close` aborts every session, fails every pending request and refuses
   later connections (PEER-CLOSE-1, PEER-CLOSE-2; `peer-close`).
+- A peer created with `flush: true` opens every session with flushing on,
+  and one created without it none (PEER-CONN-6; `peer-flush-option`).
+- The embedder runs the peer's turns one at a time in the order queued,
+  and message order is promised only for peers run that way (PEER-TURN-1,
+  PEER-ORD-1; `peer-turn-order`).
+- Messages one vat sends on one reference reach their object in the order
+  sent, promised only where every peer flushes (PEER-ORD-1, PEER-ORD-2;
+  `e2e-reference-fifo`, `ordering-flush-gating`).
 
 ## Open questions
 
@@ -810,3 +910,5 @@ tests of `tests/op_start_session.py` included.
   `peer-receiver-handoff` (PEER-RCV-2), `peer-exporter-checks`
   (PEER-EXP-3, PEER-EXP-5) and `peer-gift-table` (PEER-EXP-2, PEER-EXP-4,
   PEER-END-2), the last including whether the gift table needs a limit.
+- **Q3 (owner):** the ordering guarantee itself, recorded as `needs-owner`
+  in `e2e-reference-fifo` (PEER-ORD-1, PEER-ORD-2).

@@ -2,7 +2,7 @@
 id: peer-turn-order
 kind: decision
 status: convention
-affects: [PEER-TURN-1]
+affects: [PEER-TURN-1, PEER-ORD-1]
 sources: []
 ---
 # The embedder of a peer runs its turns in the order `enqueue` received them

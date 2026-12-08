@@ -2,7 +2,7 @@
 id: ordering-flush-gating
 kind: decision
 status: decided
-affects: [ORD-FL-1, ORD-FL-2, ORD-E2E-1]
+affects: [ORD-FL-1, ORD-FL-2, ORD-E2E-1, PEER-ORD-1, PEER-ORD-2]
 sources: [upstream:captp-pr277-shortening-shortener, upstream:captp-pr277-op-flush]
 ---
 # A vat always handles a received `op:flush` and sends one only on sessions its local configuration enables; the model enables every session or none

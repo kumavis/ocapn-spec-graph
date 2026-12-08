@@ -2,7 +2,7 @@
 id: e2e-reference-fifo
 kind: decision
 status: needs-owner
-affects: [ORD-E2E-1, ORD-P2P-1]
+affects: [ORD-E2E-1, ORD-P2P-1, PEER-ORD-1, PEER-ORD-2]
 sources: [upstream:captp-d05-overview, upstream:netlayers-d05-properties, upstream:captp-d05-op-deliver, upstream:captp-d05-promise-resolver-objects, upstream:model-d05-reference, upstream:ig-d05-pipelining-order]
 ---
 # Messages one vat sends on one reference reach their object in the order sent, also when the reference's path changes

@@ -2,7 +2,7 @@
 id: peer-flush-option
 kind: decision
 status: convention
-affects: [PEER-CONN-2]
+affects: [PEER-CONN-6]
 sources: []
 ---
 # A peer is created with flushing on or off, and opens every one of its sessions that way
