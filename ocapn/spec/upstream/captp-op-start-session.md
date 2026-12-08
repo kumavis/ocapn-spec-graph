@@ -5,7 +5,7 @@ source: ocapn:draft-specifications/CapTP Specification.md
 section: op:start-session
 lines: 487-567
 sha256: 5f16627d665c12212d37b487bee1f6875d7c45f6f5a1a4e8aa2fe4e0fa641f27
-affects: [MSG-REC-1, MSG-REC-2, MSG-CONST-1, MSG-DEC-1, MSG-SIG-1, MSG-SIG-2, MSG-SIG-3, CRYPTO-CMP-1]
+affects: [MSG-REC-1, MSG-REC-2, MSG-CONST-1, MSG-DEC-1, MSG-SIG-1, MSG-SIG-2, MSG-SIG-3, CRYPTO-CMP-1, SES-HS-6]
 ---
 For a new session "a EdDSA key pair should be generated", and both parties
 MUST send

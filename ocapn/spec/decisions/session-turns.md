@@ -5,36 +5,38 @@ status: convention
 affects: [SES-TURN-1, SES-TURN-2, SES-RTE-1, SES-OBJ-1, SES-SET-1]
 sources: [upstream:ig-d05-vats]
 ---
-# Deliveries to local objects and settlement callbacks are turns the engine hands to an `enqueue` function; the embedder runs them, and a delivery turn after the end does nothing
+# Deliveries and settlement callbacks are turns handed to the vat's one `enqueue`; a delivery turn for a message received on a session that has since ended does nothing
 
 ## Decision
 
-The engine never calls a handler, `fetch`, `bootstrapMethods` or a
-settlement callback from inside a Session method. Each delivery to a local
-object, resolver or the bootstrap object, and each settlement callback, is
-a turn passed to `options.enqueue` in the order the requirements create
-them (SES-TURN-1, SES-RTE-1, SES-SET-1); the embedder runs turns one at a
-time when no Session method is running. A delivery turn run after the
-session has ended does nothing; a settlement-callback turn always runs
+The vat has one turn queue: it hands every turn it creates to the one
+`enqueue` function of its options, in the order it creates them, and never
+runs a turn itself (SES-TURN-1). The embedder runs turns one at a time; each
+turn performs its own work whatever order the turns are run in. A delivery
+to a local object or resolver and a settlement callback are turns
+(SES-RTE-1, SES-OBJ-1, SES-SET-1). A message carries the session it was
+received on; its delivery turn does nothing if that session has ended.
+Deliveries the application sent and settlement callbacks always run
 (SES-TURN-2).
 
-Reason: a vat is "an event loop whose messages are queued in a FIFO and
-delivered one at a time" (record `ig-d05-vats`), and the ordering model
-separates a receipt (`Receive`) from the turn that delivers it (`Deliver`)
-and lets several sessions of one vat share one run queue. With turns handed
-out, `receive` maps to one `Receive` step and running a turn to one
-`Deliver` step; an embedder with several sessions passes them one shared
-queue, and a test chooses when each turn runs. Running a handler inside
-`receive` would let it call back into a half-processed receipt, and two
-queued messages could be delivered out of order. Skipping deliveries after
-the end means no handler runs for a session whose results could no longer
-be sent. Only the embedder observes this.
+Reason: the upstream guide describes a vat as one event loop with a queue of
+turns (upstream `ig-d05-vats`), and the project's ordering model has one run
+queue per vat. With the turns handed out, the engine has no asynchrony of
+its own: every effect of one received operation is observable before the
+next, a test can hold several vats and choose what is delivered next, and
+one received operation is one step of the model. The choice is visible only
+to the embedder.
 
 ## Alternatives
 
-- **Run handlers inside `receive`**: SES-TURN-1 is withdrawn; a receipt and
-  its delivery become one step, and a handler's own sends can overtake
-  messages already routed to a promise it resolves.
-- **An internal run queue drained by a `step()` method**: SES-TURN-1 changes
-  the Contract; several sessions of one vat could no longer share one queue
-  in arrival order.
+- **The engine runs deliveries itself, synchronously inside `receive`:**
+  SES-TURN-1 and SES-TURN-2 go. A handler that sends to the object being
+  delivered to re-enters the engine, and the order of effects depends on
+  call depth.
+- **Handlers return JavaScript promises and the engine awaits them:**
+  SES-OBJ-1 changes and the Contract gains asynchronous methods. A test
+  cannot tell when one delivery's effects are complete without a settle
+  point.
+- **Skip the application's own deliveries after any session ends:**
+  SES-TURN-2 changes and vector ZA4 with it. Work the application queued
+  would depend on connections that have nothing to do with it.

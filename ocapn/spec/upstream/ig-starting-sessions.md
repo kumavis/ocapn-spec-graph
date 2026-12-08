@@ -5,7 +5,7 @@ source: ocapn:implementation-guide/Implementation Guide.md
 section: Starting and terminating sessions
 lines: 52-113
 sha256: 09a9bd57c561354ab0891625d591c34602b80666c93b6cef9b28e09af5e7b122
-affects: [MSG-SIG-1, MSG-SIG-2, MSG-SIG-3, MSG-CONST-1, LOC-SYR-4]
+affects: [MSG-SIG-1, MSG-SIG-2, MSG-SIG-3, MSG-CONST-1, LOC-SYR-4, SES-HS-6]
 ---
 Non-normative walk-through. CapTP keeps a single active session between two
 peers. Each side sends

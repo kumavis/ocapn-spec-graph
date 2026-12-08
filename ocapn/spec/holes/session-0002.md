@@ -4,7 +4,7 @@ kind: hole
 about: [SES-REL-1, SES-IMP-2, SES-IMP-3, SES-GC-2]
 found-by: implementer
 class: decision
-status: open
+status: resolved
 evidence: []
 ---
 # An import released by the application and then sent again by the peer comes back as a released Ref whose entry can never be collected
@@ -30,5 +30,14 @@ dead; reference identity per position holds only between releases).
 
 ## Resolution
 
-Open. Not reachable through the conformance suite's tests. To be decided at
-the node's next revision.
+The first choice is taken: a released Ref that the peer sends again in
+`args` is held again and usable again, and the import keeps one Ref per
+live entry. SES-IMP-3 says that an occurrence in `args` clears the Ref's
+released mark; SES-REL-1 says that releasing marks it, that releasing a
+marked Ref does nothing, and that a Ref received again is no longer marked;
+SES-API-7 throws `RELEASED` only for a marked Ref. Vectors GR1 to GR6: the
+Ref released while an obligation is owed (GR3) comes back `===` and usable
+(GR4), is released again (GR5), and the entry is collected with the wire
+count of all three occurrences once the notification is sent (GR6,
+`op:gc-exports([7], [3])`). The choice is recorded in decision
+`session-explicit-release`.

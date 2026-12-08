@@ -9,7 +9,7 @@ sources: [upstream:captp-d05-descriptors]
 
 ## Decision
 
-A Ref of this session gets an export position the first time it is emitted
+A local Ref gets an export position on each session the first time it is written there
 while it has none; positions come from a counter that starts at 1 and grows
 by 1, and a position is never given to another Ref in the same session,
 even after `op:gc-exports` removes it; a Ref whose export was removed gets a

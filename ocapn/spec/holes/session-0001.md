@@ -4,7 +4,7 @@ kind: hole
 about: [SES-VAL-1, SES-API-7, SES-VAL-4, SES-VAL-3, SES-SND-2, SES-OUT-2, SES-SET-1, SES-TURN-1, SES-NQ-2, SES-HS-2, SES-END-2]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 evidence: []
 ---
 # Points the node leaves unstated, reported by the implementer and the check writer at the first generation
@@ -49,4 +49,36 @@ agents independently.
 
 ## Resolution
 
-Open. To be settled at the node's next revision.
+Each point is now a requirement or outside the contract:
+
+- Leaf depth: SES-VAL-1 defines the depth of a Value as the largest number
+  of containers on one path down to a leaf or an empty container (a leaf
+  has depth 0), which is what `collectDescriptors` counts on receipt.
+  Vectors S15 (`[nest(999, 1n)]` accepted by `send`, `[nest(1000, 1n)]`
+  `TOO_DEEP`) and X15 (the same 1000 containers accepted on receipt).
+- Walk order inside structs and records: SES-VAL-1 states the children and
+  walk order itself (a struct entry's key then value, a record's label then
+  fields), and SES-VAL-2 states what a descriptor occurrence is, without
+  pointing at the messages unit's requirements.
+- `send` with `answer: true` to a remote target with unpassable arguments:
+  SES-SND-2 returns a new promise broken with `err('unpassable value')`;
+  vector HK5.
+- `fetch` throwing: SES-BOOT-1 breaks the answer with `err('handler
+  failed')`; vector HB11.
+- SES-SET-1: the settlement is taken when the callback turn is enqueued and
+  releasing the Ref before the turn runs does not change it (vectors SR2,
+  SR3); a pending import-promise whose entry is gone gets no `op:listen`
+  and keeps the callback until it is resolved, which only its session's end
+  does (vectors SR4, SR5).
+- SES-TURN-1: each turn performs the delivery or callback it was created
+  for, in whatever order the embedder runs the turns; vector B11 runs two
+  turns in reverse.
+- SES-NQ-2: no stack overflow for a Value of any depth; vectors S15 (a
+  Value 100,000 deep throws `TOO_DEEP` on `send`) and X16 (aborts with
+  `INVALID_MESSAGE` on receipt).
+- SES-HS-2, `verifyStartSession` or `samePeer` throwing: outside the
+  contract (closed world). The Contract assumes every received `Op` is
+  deep-equal to one the messages decoders return and every embedder locator
+  valid, and for such arguments neither function throws (messages and
+  locators contracts).
+- Row H3 now cites SES-HS-5 and SES-ERR-2.

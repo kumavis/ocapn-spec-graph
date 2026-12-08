@@ -2,14 +2,14 @@
 id: session-handshake-checks
 kind: decision
 status: needs-owner
-affects: [SES-API-1, SES-HS-1, SES-HS-2, SES-HS-3, SES-HS-4]
+affects: [SES-API-1, SES-HS-1, SES-HS-2, SES-HS-3, SES-HS-4, SES-HS-6]
 sources: [upstream:captp-d05-establishing-connection, upstream:captp-op-start-session, upstream:ig-starting-sessions]
 ---
 # Each side sends its `op:start-session` at once; the peer's is refused for a bad signature, for this side's own key, or for a location other than the one dialed
 
 ## Decision
 
-`createSession` sends this side's `op:start-session` before it returns,
+`openSession` sends this side's `op:start-session` before it returns,
 without waiting for the peer's (SES-API-1). The peer's `op:start-session` is
 checked in this order: the location signature, by `verifyStartSession`,
 which also refuses a small-order or otherwise invalid key (`BAD_SIGNATURE`);
@@ -34,6 +34,18 @@ does not mention. Checking the dialed peer's identity is beyond the draft
 whose designator is the peer's key lets the session refuse a different peer
 answering at the dialed address. A peer observes the abort reason.
 
+One session per peer (SES-HS-6). After the checks of SES-HS-2, a session
+whose peer location is the same peer as a live established session of the
+vat is aborted with `DUPLICATE_SESSION` (the draft: "if one does exist the
+new session should be aborted"). A handshaking session the vat dialed to
+that peer is crossed hellos: the public identifiers of the dialing side of
+each connection (this side's key on its outbound session, the peer's key on
+the inbound one) are compared with `comparePublicIds`, and the connection of
+the lower one is aborted with `CROSSED_HELLOS` (the draft: "The lower of the
+two has its connection aborted"). On equal identifiers the inbound session
+is aborted. Peers observe the two codes. The vat sees all its sessions, so
+the rule is stated here and needs no layer above.
+
 ## Alternatives
 
 - **Wait for the peer's `op:start-session` before sending ours**: SES-API-1
@@ -43,3 +55,9 @@ answering at the dialed address. A peer observes the abort reason.
   handshake is accepted and the Session ID is computed from one key twice.
 - **No `expectedPeer` check**: HB4 establishes the session; identity is
   left to the netlayer alone.
+- **Leave duplicate and crossed connections to the layer above:** SES-HS-6
+  goes, and that layer needs a way into the handshake before a session is
+  established. The pinned suite's two crossed-hellos tests then depend on a
+  unit that does not exist yet.
+- **Abort the losing connection without a code:** SES-HS-6 changes. A peer
+  cannot tell a crossed connection from another fault.

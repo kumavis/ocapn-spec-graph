@@ -12,26 +12,33 @@ upstream:
   - ocapn-test-suite:tests/op_listen.py
   - ocapn-test-suite:tests/op_gc.py
   - ocapn-test-suite:tests/op_abort.py
+  - ocapn-test-suite:tests/third_party_handoffs.py
 ---
-# CapTP session engine: one connection between two peers, from handshake to abort
+# CapTP session engine: one vat and its sessions, from handshake to abort
 
-This unit is the CapTP state machine for one connection, in the dialect the
-`messages` unit encodes (the CapTP draft pinned at d05fd19). It performs the
-handshake, serves the bootstrap object at position 0 and its `fetch` method,
-delivers `op:deliver` messages to objects the embedder supplies as plain
-functions, keeps the import, export and answer tables, pipelines messages on
-answers and on remote promises, answers `op:listen`, notifies resolvers,
-counts references for `op:gc-exports` and `op:gc-answers`, and ends the
-session on `op:abort`. It does no I/O and has no clock or randomness: the
-embedder hands it decoded operations one at a time, receives the operations
-it emits through a sink, and runs the turns it enqueues. Values are Syrup
+This unit is the CapTP state machine of one vat, in the dialect the
+`messages` unit encodes (the CapTP draft pinned at d05fd19). A vat holds
+local objects, promises and resolvers, one turn queue, and any number of
+sessions, one per connection to a peer. On each session it performs the
+handshake (refusing a duplicate session and settling crossed hellos), serves
+a bootstrap object at position 0 and its `fetch` method, delivers
+`op:deliver` messages to objects the embedder supplies as plain functions,
+keeps the session's import, export and answer tables, pipelines messages on
+answers and on remote promises, forwards messages from one session to
+another, answers `op:listen`, notifies resolvers, counts references for
+`op:gc-exports` and `op:gc-answers`, and ends the session on `op:abort`. It
+does no I/O and has no clock or randomness: the embedder hands each session
+decoded operations one at a time, receives the operations it emits through
+that session's sink, and runs the turns the vat enqueues. Values are Syrup
 values in which references appear as this unit's `Ref` objects. Third-party
-handoffs, `op:flush`, crossed or duplicate connections and the passable-value
-layer are outside it; the seams it leaves for them are the `bootstrapMethods`
-option, handoff descriptors carried through values unchanged, and `Ref`
-objects owned by one session. One `receive` call corresponds to one `Receive`
-step of the `ordering` model, one turn to one `Deliver` step, a `send` to an
-`AppSend`, and the `op:listen` a `whenSettled` call sends to a `Listen`.
+handoffs, `op:flush` and the passable-value layer are outside it; the seams
+it leaves for handoffs are the `bootstrapMethods` option of each session
+and two hooks of the vat, one asked what to write in place of a reference
+imported on another session, one asked what to put in place of a received
+handoff descriptor. A vat corresponds to a vat of the `ordering` model and
+a session to its two channels with one peer: one `receive` call to one
+`Receive` step, one turn to one `Deliver` step, a `send` to an `AppSend`,
+and the `op:listen` a `whenSettled` call sends to a `Listen`.
 
 ## Contract
 
@@ -42,7 +49,7 @@ import type { Op, DescSigEnvelope, DescHandoffGive, DescHandoffReceive } from '.
 
 // ---------- Values ----------
 
-/** The handoff descriptors, carried through values unchanged (SES-VAL-2, SES-VAL-3). */
+/** The handoff descriptors (SES-VAL-2, SES-VAL-3, SES-HOOK-1, SES-HOOK-2). */
 export type HandoffDesc = DescSigEnvelope | DescHandoffGive | DescHandoffReceive;
 
 export type Value =
@@ -78,7 +85,7 @@ export declare const MAX_VALUE_DEPTH: 1000;
 
 export type RefType = 'object' | 'promise' | 'resolver' | 'import-object' | 'import-promise' | 'question';
 
-/** A reference. Created only by a Session; belongs to that Session (SES-API-4). */
+/** A reference. Created only by a Vat or its Sessions; belongs to that Vat (SES-API-4). */
 export declare class Ref {
   private constructor();
   readonly type: RefType;
@@ -100,29 +107,42 @@ export declare class SessionError extends Error {
   constructor(code: SessionErrorCode, message: string);
 }
 
-// ---------- Session ----------
+// ---------- Vat and sessions ----------
 
 /** An object's behaviour: called in a turn with the message's arguments; returns the result. */
 export type Handler = (args: ValueList) => Value;
 
-/** A unit of work the engine hands to `enqueue`; the embedder calls it later (SES-TURN-1). */
+/** A unit of work the vat hands to `enqueue`; the embedder calls it later (SES-TURN-1). */
 export type Turn = () => void;
+
+/** Asked what to write on session `to` in place of `ref`, a Ref of session `from` (SES-HOOK-1). */
+export type ExportHook = (ref: Ref, from: Session, to: Session) => HandoffDesc | undefined;
+
+/** Asked what to put in place of `desc`, received on `session` (SES-HOOK-2). */
+export type ImportHook = (desc: HandoffDesc, session: Session) => Value | undefined;
+
+export interface VatOptions {
+  /** Receives every turn the vat creates, in order (SES-TURN-1). */
+  readonly enqueue: (turn: Turn) => void;
+  readonly exportHook?: ExportHook;
+  readonly importHook?: ImportHook;
+}
 
 export interface SessionOptions {
   /** This side's per-session key pair. */
   readonly keyPair: KeyPair;
   /** This side's acceptable-location. */
   readonly location: PeerLocator;
-  /** Receives every operation the engine sends, in order (SES-OUT-1). */
+  /** Receives every operation the engine sends on this session, in order (SES-OUT-1). */
   readonly output: (op: Op) => void;
-  /** Receives every turn the engine creates, in order (SES-TURN-1). */
-  readonly enqueue: (turn: Turn) => void;
-  /** The peer this side dialed, if any (SES-HS-2). */
+  /** The peer this side dialed, if any (SES-HS-2, SES-HS-6). */
   readonly expectedPeer?: PeerLocator;
-  /** Resolves a swiss number for the bootstrap object's `fetch` (SES-BOOT-1). */
+  /** Resolves a swiss number for this session's bootstrap object's `fetch` (SES-BOOT-1). */
   readonly fetch?: (swissNum: Uint8Array) => Ref | undefined;
-  /** Handles bootstrap messages other than `fetch` (SES-BOOT-2). */
+  /** Handles this session's bootstrap messages other than `fetch` (SES-BOOT-2). */
   readonly bootstrapMethods?: Handler;
+  /** Called once when the session becomes established (SES-HS-3). */
+  readonly onEstablished?: () => void;
   /** Called once when the session ends (SES-END-1). */
   readonly onEnd?: (reason: string) => void;
 }
@@ -154,6 +174,13 @@ export interface Session {
 
   /** The peer's bootstrap object, `import-object` position 0. */
   bootstrap(): Ref;
+}
+
+export interface Vat {
+  /** The sessions that have not ended, in the order they were opened (SES-API-8). */
+  readonly sessions: readonly Session[];
+  openSession(options: SessionOptions): Session;
+
   makeObject(handler: Handler): Ref;
   makePromise(): { readonly promise: Ref; readonly resolver: Ref };
   resolve(resolver: Ref, value: Value): void;
@@ -164,7 +191,7 @@ export interface Session {
   release(ref: Ref): void;
 }
 
-export declare function createSession(options: SessionOptions): Session;
+export declare function createVat(options: VatOptions): Vat;
 ```
 
 Observable behaviour that the types do not show:
@@ -172,57 +199,71 @@ Observable behaviour that the types do not show:
 - **Closed world.** What this Contract and the Requirements do not state is
   outside the contract: callers must not depend on it and checks must not
   assert it (decision `closed-world-contracts`). The embedder is trusted:
-  its arguments are assumed to be genuine values of their declared types,
-  acyclic, and, apart from the faults SessionError reports, valid for the
-  dependency contracts (a valid locator, an `Op` deep-equal to one the
-  messages decoders return, strings that syrup `encode` accepts). The peer is
-  not trusted: every operation `receive` accepts is inside the contract,
-  whatever its positions and contents.
-- **Throws.** A Session method throws only a `SessionError` (`instanceof
-  SessionError`, `instanceof Error`) with the code the requirements give;
-  `message` is not part of the contract. `receive`, `receiveInvalid`,
-  `abort`, `disconnected`, `release` (except `FOREIGN_REF`) and the turns
-  never throw on their own account: a peer's fault is answered by
-  `op:abort` (SES-ERR-2), and an exception thrown by a `Handler`, `fetch` or
-  `bootstrapMethods` breaks the promise for its result (SES-OBJ-2). What a
-  settlement callback throws propagates out of the turn that called it,
-  unchanged, after the engine's state for that turn is complete. If
-  `output`, `enqueue` or `onEnd` throws, or calls a method of the session,
-  the behaviour is outside the contract.
+  its arguments and what its functions return are assumed to be genuine
+  values of their declared types, acyclic, and, apart from the faults
+  SessionError reports, valid for the dependency contracts (a valid
+  locator, an `Op` deep-equal to one the messages decoders return, strings
+  that syrup `encode` accepts). The peer is not trusted: every operation
+  `receive` accepts is inside the contract, whatever its positions and
+  contents.
+- **Throws.** A method of a Vat or a Session throws only a `SessionError`
+  (`instanceof SessionError`, `instanceof Error`) with the code the
+  requirements give; `message` is not part of the contract. `openSession`,
+  `receive`, `receiveInvalid`, `abort`, `disconnected`, `release` (except
+  `FOREIGN_REF`) and the turns never throw on their own account: a peer's
+  fault is answered by `op:abort` (SES-ERR-2), and an exception thrown by a
+  `Handler`, `fetch` or `bootstrapMethods` breaks the promise for its result
+  (SES-OBJ-2, SES-BOOT-1). What a settlement callback throws propagates out
+  of the turn that called it, unchanged, after the engine's state for that
+  turn is complete. If `output`, `enqueue`, `onEnd`, `onEstablished` or a
+  hook throws, or `output`, `enqueue` or `onEnd` calls a method of the vat
+  or of one of its sessions, the behaviour is outside the contract.
 - **Re-entrancy.** Handlers, `fetch`, `bootstrapMethods` and settlement
-  callbacks run only inside turns (SES-TURN-1) and may call every Session
-  method. The engine never calls them from inside a Session method.
+  callbacks run only inside turns (SES-TURN-1) and may call every method of
+  the vat and its sessions. `onEstablished` is called as the last action
+  of a `receive` call (SES-HS-3) and may call every method too. The hooks
+  are called inside methods and turns and may call only what SES-HOOK-3
+  lists. Inside a method the engine calls no embedder function other than
+  `output`, `enqueue`, the hooks, `onEstablished` and `onEnd`.
 - **Values.** The engine reads a `Value` by SES-VAL-1. Every Value it hands
-  out (handler arguments, settlement values and reasons) is deeply frozen
-  except its `Uint8Array`s, which are not to be mutated. `Ref` objects are
-  compared by identity (`===`). Whether a container or byte array handed out
-  is a new object or one of the received operation is outside the contract.
+  out (handler arguments, settlement values and reasons, the Values passed
+  to the hooks) is deeply frozen except its `Uint8Array`s, which are not to
+  be mutated. `Ref` and `Session` objects are compared by identity (`===`).
+  Whether a container or byte array handed out is a new object or one of
+  the received operation is outside the contract.
 - **Determinism.** The sequence of `output`, `enqueue`, `fetch`,
-  `bootstrapMethods` and `onEnd` calls, their arguments, and every value a
-  method returns depend only on the options, the sequence of method calls
-  and turns, and what the embedder's functions return (DET-1).
+  `bootstrapMethods`, hook, `onEstablished` and `onEnd` calls, their
+  arguments, and every value a method returns depend only on the options,
+  the sequence of method calls and turns, and what the embedder's functions
+  return (DET-1).
 - **Resources.** SES-NQ-1 to SES-NQ-3.
 
 ## Requirements
 
 ### Surface
 
-- **SES-API-1** `createSession(options)` returns a new Session in state
-  `'handshaking'`. Before it returns, it calls `options.output` exactly once,
-  with an operation deep-equal to `buildStartSession(options.keyPair.privateKey,
-  options.location)`, and calls no other option.
+- **SES-API-1** `createVat(options)` returns a new Vat with no sessions and
+  calls no option. `vat.openSession(options)` returns a new Session of that
+  vat in state `'handshaking'`. Before it returns, it calls `options.output`
+  exactly once, with an operation deep-equal to
+  `buildStartSession(options.keyPair.privateKey, options.location)`, and
+  calls no other embedder function.
 - **SES-API-2** `sessionId`, `peerPublicKey` and `peerLocation` are
   `undefined` until the session becomes established and are then set once
   (SES-HS-3), also after it ends. `endReason` is `undefined` until the
   session ends and is then the reason SES-END-1 gives. `state` moves only
   from `'handshaking'` to `'established'`, and from either to `'ended'`.
-- **SES-API-3** `send` and `bootstrap` throw `NOT_ESTABLISHED` in state
-  `'handshaking'` and `ENDED` in state `'ended'`, before any other check.
-  Every other method may be called in every state, with the effects the
-  requirements give for that state.
-- **SES-API-4** Every `Ref` belongs to the Session that created it. A method
-  given a Ref of another Session as its `target`, `resolver` or `ref`
-  argument, or anywhere inside a Value argument, throws `FOREIGN_REF`.
+- **SES-API-3** `bootstrap()` throws `NOT_ESTABLISHED` in state
+  `'handshaking'` and `ENDED` in state `'ended'`. Every other method of a
+  Session or of the Vat may be called whatever the state of each session,
+  with the effects the requirements give for those states.
+- **SES-API-4** Every `Ref` belongs to the Vat that created it or whose
+  Session created it. A Ref of type `'import-object'`, `'import-promise'`
+  or `'question'` also belongs to the Session that created it, *its
+  session*; a Ref of type `'object'`, `'promise'` or `'resolver'` is
+  *local*. A method given a Ref of another Vat as its `target`, `resolver`
+  or `ref` argument, or anywhere inside a Value argument, throws
+  `FOREIGN_REF`.
 - **SES-API-5** `new SessionError(code, message)` is an `Error` with `name
   === 'SessionError'` and the given `code` and `message`.
 - **SES-API-6** `makeObject(handler)` returns a new Ref of type `'object'`
@@ -230,15 +271,17 @@ Observable behaviour that the types do not show:
   frozen object holding a new unresolved Ref of type `'promise'` and a new
   Ref of type `'resolver'` that resolves it (SES-RSV-1).
 - **SES-API-7** Checks of `send`, `resolve` and `breakPromise` are made in
-  this order, and the first failure is thrown before any effect: the state
-  (SES-API-3, `send` only); the target or resolver Ref (`FOREIGN_REF`, then
-  `RELEASED` for a Ref the application released, SES-REL-1, then, for
-  `resolve` and `breakPromise`, `NOT_RESOLVER` unless its type is
-  `'resolver'`); then the Value argument (`args`, `value`, `reason`) by a
-  depth-first pre-order walk (SES-VAL-1), the first Ref of another session
-  (`FOREIGN_REF`) or released by the application (`RELEASED`) in walk order,
-  and after the walk `TOO_DEEP` if its depth exceeds `MAX_VALUE_DEPTH`.
-  `whenSettled` and `settlement` check their Ref as the target is checked.
+  this order, and the first failure is thrown before any effect: the target
+  or resolver Ref (`FOREIGN_REF`, then `RELEASED` for a Ref marked released
+  by the application, SES-REL-1, then, for `resolve` and `breakPromise`,
+  `NOT_RESOLVER` unless its type is `'resolver'`); then the Value argument
+  (`args`, `value`, `reason`) by a walk of the whole Value in walk order
+  (SES-VAL-1), the first Ref of another Vat (`FOREIGN_REF`) or marked
+  released (`RELEASED`) in walk order, and after the walk `TOO_DEEP` if its
+  depth exceeds `MAX_VALUE_DEPTH`. `whenSettled` and `settlement` check
+  their Ref as the target is checked.
+- **SES-API-8** `vat.sessions` is a new frozen array of the vat's Sessions
+  whose state is not `'ended'`, in the order `openSession` created them.
 
 ### Values
 
@@ -248,40 +291,48 @@ Observable behaviour that the types do not show:
   `'struct'` or `'record'`; a handoff descriptor if it is an object whose
   `type` is `'desc:sig-envelope'`, `'desc:handoff-give'` or
   `'desc:handoff-receive'`; otherwise a boolean, bigint, number, string or
-  symbol leaf. Lists, structs and records are containers, with the children
-  of MSG-WALK-1; references and handoff descriptors are leaves. A Value has
-  depth 1 and a child its parent's depth plus 1; `MAX_VALUE_DEPTH` is 1000.
-- **SES-VAL-2** *Incoming values.* The Value the engine makes from a
-  received `args` list is that list with every descriptor occurrence
-  (MSG-WALK-2) replaced, in walk order: `desc:import-object k` and
-  `desc:import-promise k` by the import Ref of SES-IMP-1; `desc:export 0` by
-  this session's bootstrap object, a Ref of type `'object'` (always the same
-  Ref); `desc:export k`
-  (k ≥ 1) by the Ref exported at k (SES-EXP-1); `desc:answer n` by the
-  answer promise at n (SES-DLV-2); a handoff descriptor by the typed
-  descriptor `collectDescriptors` returns for it. Everything else is kept:
-  lists, structs and records with the same children in the same order, and
-  every leaf deep-equal to the received one.
-- **SES-VAL-3** *Outgoing values.* The Syrup value the engine emits for a
-  Value is that Value with every Ref replaced by `descToSyrup` of its
-  descriptor (SES-EXP-1, SES-EXP-2) and every handoff descriptor replaced by
-  `descToSyrup` of it, in walk order, containers rebuilt with the same
-  children in order, leaves kept. Export positions are allocated and counts
-  incremented in that walk order, and only once the whole Value is known to
-  be passable (SES-EXP-3).
+  symbol leaf. Lists, structs and records are containers; references and
+  handoff descriptors are leaves. A container's children, in order, are a
+  list's elements, each struct entry's key and then its value in entry
+  order, and a record's label and then its fields; *walk order* is
+  depth-first pre-order over children. The depth of a Value is the largest
+  number of containers on one path from it down to a leaf or an empty
+  container: a leaf has depth 0, `[]` depth 1, and 1000 nested lists around
+  `1n` depth 1000. `MAX_VALUE_DEPTH` is 1000.
+- **SES-VAL-2** *Incoming values.* The Value the engine makes from an
+  `args` list received on session S is that list with every descriptor
+  occurrence replaced, in walk order. An occurrence is a record reached in
+  walk order whose label is the symbol of one of the seven descriptor types
+  (the records `collectDescriptors` returns); its contents are not walked.
+  `desc:import-object k` and `desc:import-promise k` become S's import Ref
+  of SES-IMP-1; `desc:export 0` becomes S's bootstrap object, a local Ref of
+  type `'object'` (always the same Ref for S); `desc:export k` (k ≥ 1) the
+  Ref exported on S at k (SES-EXP-1); `desc:answer n` S's answer promise at
+  n (SES-DLV-2); a handoff descriptor what SES-HOOK-2 gives. Everything
+  else is kept: lists, structs and records with the same children in the
+  same order, and every leaf deep-equal to the received one.
+- **SES-VAL-3** *Writing a Value on session S.* The Syrup value the engine
+  emits on S for a Value passable on S (SES-EXP-3) is that Value with, in
+  walk order, every local Ref and every Ref of S replaced by `descToSyrup`
+  of its descriptor (SES-EXP-1, SES-EXP-2), every Ref of another session by
+  `descToSyrup` of the descriptor the export hook gave for that occurrence
+  (SES-HOOK-1), and every handoff descriptor by `descToSyrup` of it;
+  containers are rebuilt with the same children in order, leaves kept.
+  Export positions are allocated and counts incremented in that walk order,
+  and only once the whole Value is known to be passable on S.
 - **SES-VAL-4** A Value a Handler returns, or `fetch` returns, that contains
-  a Ref of another session or is deeper than `MAX_VALUE_DEPTH` is not used:
-  the message's answer promise, if any, is broken with `err('unpassable
+  a Ref of another Vat or is deeper than `MAX_VALUE_DEPTH` is not used: the
+  message's answer promise, if any, is broken with `err('unpassable
   value')`.
 
 ### Imports and exports
 
-- **SES-IMP-1** *Import entries.* For each position k the engine keeps at
+- **SES-IMP-1** *Import entries.* For each position k each session keeps at
   most one import entry, of kind `'import-object'` or `'import-promise'`,
-  holding one Ref of that type. A received `desc:import-object k` or
-  `desc:import-promise k` uses the live entry for k, or creates one of its
-  kind with a new Ref. Position 0 always has an entry of kind
-  `'import-object'` (the peer's bootstrap object, the Ref `bootstrap()`
+  holding one Ref of that type whose session it is. A `desc:import-object
+  k` or `desc:import-promise k` received on S uses S's live entry for k, or
+  creates one of its kind with a new Ref. Position 0 always has an entry of
+  kind `'import-object'` (the peer's bootstrap object, the Ref `bootstrap()`
   returns), which is never removed. An occurrence whose kind differs from
   the live entry's, or from an earlier occurrence of k in the same
   operation, is the fault `IMPORT_KIND` (SES-ERR-2).
@@ -292,25 +343,30 @@ Observable behaviour that the types do not show:
 - **SES-IMP-3** *Counts.* An import entry k ≥ 1 counts its *wire count*:
   1 for each occurrence of k received, in `args`, in `resolveMe` or in an
   `op:listen` resolver, including several occurrences in one operation. An
-  occurrence in `args` marks the entry *held by the application*; each
-  occurrence as `resolveMe` or as an `op:listen` resolver adds one
-  *obligation*, removed when the notification it asks for is sent
+  occurrence in `args` marks the entry *held by the application* and, if
+  its Ref is marked released by the application (SES-REL-1), clears that
+  mark. Each occurrence as `resolveMe` or as an `op:listen` resolver adds
+  one *obligation*, removed when the notification it asks for is sent
   (SES-NOT-1) or the session ends. Position 0 has no count, hold or
   obligations.
-- **SES-EXP-1** *Exports.* The engine emits a Ref of type `'object'` or
-  `'resolver'` of this session as `desc:import-object e` and one of type
+- **SES-EXP-1** *Exports.* The engine writes a local Ref of type `'object'`
+  or `'resolver'` on session S as `desc:import-object e` and one of type
   `'promise'` as `desc:import-promise e`, where e is the Ref's live export
-  position or, if it has none, a new one: the export counter, which starts
-  at 1 and grows by 1 for each new export, is never reused in the session.
-  Each such emission adds 1 to the export's count. This session's bootstrap
-  object is emitted as `desc:import-object 0`, uncounted.
-- **SES-EXP-2** The engine emits an import Ref whose entry is live as
-  `desc:export k`, and a question Ref whose answer position n is live
-  (SES-SND-2, SES-REL-2) as `desc:answer n`. Neither changes a count.
-- **SES-EXP-3** *Passable.* A Value is passable when none of its Refs is an
-  import Ref whose entry has been removed or a question whose answer
-  position is no longer live. Where the requirements emit a Value that is
-  not passable, they say what is done instead.
+  position on S or, if it has none there, a new one: each session's export
+  counter starts at 1, grows by 1 for each new export of that session, and
+  is never reused in it. Each such write adds 1 to the export's count on S.
+  S's bootstrap object is written on S as `desc:import-object 0`,
+  uncounted; on another session it is written as any local object is.
+- **SES-EXP-2** The engine writes on S an import Ref of S whose entry is
+  live as `desc:export k`, and a question of S whose answer position n is
+  live (SES-SND-2, SES-REL-2) as `desc:answer n`. Neither changes a count.
+- **SES-EXP-3** *Live and passable.* A Ref is *live* when it is local, an
+  import Ref whose entry has not been removed, or a question whose answer
+  position is live. A Value is *passable on session S* when each of its
+  Refs is local, is a live Ref of S, or is a live Ref of another session
+  that has not ended for which the export hook gives a descriptor
+  (SES-HOOK-1). Where the requirements write a Value that is not passable,
+  they say what is done instead.
 
 ### Receiving `op:deliver`
 
@@ -326,11 +382,11 @@ Observable behaviour that the types do not show:
 - **SES-DLV-2** *Effects*, in this order: the import occurrences of `args`
   are counted in walk order (SES-IMP-3), then `resolveMe`'s; the arguments
   become a frozen ValueList (SES-VAL-2); if `answerPos` is a number n or
-  `resolveMe` is not `false`, a new answer promise is created (a Ref of type
-  `'promise'`), recorded as the answer at n when there is one, and given the
-  resolver of `resolveMe` as its first listener (SES-NOT-1); then the
-  message, with that answer promise if any, is routed to the Ref `to` names
-  (SES-RTE-1).
+  `resolveMe` is not `false`, a new answer promise is created (a local Ref
+  of type `'promise'`), recorded as the session's answer at n when there is
+  one, and given the resolver of `resolveMe` as its first listener
+  (SES-NOT-1); then the message, with that answer promise if any, is routed
+  to the Ref `to` names (SES-RTE-1) as a message *received on* the session.
 - **SES-DLV-3** An answer position n stays live from the `op:deliver` that
   creates it until an `op:gc-answers` listing n (SES-GC-7); the answer
   promise itself is unaffected by that removal.
@@ -339,7 +395,7 @@ Observable behaviour that the types do not show:
 
 - **SES-RTE-1** *Routing* a message (a ValueList and an optional answer
   promise) to a Ref r: let e be End(r) (SES-PRM-4).
-  - e is a Ref of type `'object'` or `'resolver'` (the bootstrap object
+  - e is a Ref of type `'object'` or `'resolver'` (a bootstrap object
     included): one delivery turn for (e, message) is enqueued.
   - e is a pending `'promise'`: the message is appended to its queue.
   - e is a `'promise'`, question or import-promise broken with reason x:
@@ -347,26 +403,28 @@ Observable behaviour that the types do not show:
   - e is fulfilled with a value that is not a Ref: the answer, if any, is
     broken with `err('not a reference')`.
   - e is an import-object Ref, or a pending question or import-promise
-    (a *remote target*): if the session has ended, the
-    answer is broken with `err(endReason)`; else if e is not passable, with
-    `err('released reference')`; else if the arguments are not passable,
-    with `err('unpassable value')`; otherwise the message is sent to the
-    peer by SES-RTE-2.
-- **SES-RTE-2** *Sending to the peer.* Without an answer promise, the engine
-  emits `op:deliver(desc(e), args, false, false)`, where desc(e) is the typed
-  form of e's descriptor (SES-EXP-2) and `args` the converted arguments
-  (SES-VAL-3). With one, it creates a
-  question exactly as `send` with `answer: true` does (SES-SND-2), and then
-  fulfills the answer promise with that question (SES-PRM-1).
-- **SES-TURN-1** *Turns.* The engine calls `enqueue(turn)` once for each
+    (a *remote target*), of session T: if T has ended, the answer is broken
+    with `err(endReason)` of T; else if e is not live (SES-EXP-3), with
+    `err('released reference')`; else if the arguments are not passable on
+    T, with `err('unpassable value')`; otherwise the message is sent on T
+    by SES-RTE-2, whatever session it was received on.
+- **SES-RTE-2** *Sending to a peer.* Without an answer promise, the engine
+  emits on T `op:deliver(desc(e), args, false, false)`, where desc(e) is the
+  typed form of e's descriptor (SES-EXP-2) and `args` the arguments written
+  on T (SES-VAL-3). With one, it creates a question on T exactly as `send`
+  with `answer: true` does (SES-SND-2), and then fulfills the answer promise
+  with that question (SES-PRM-1).
+- **SES-TURN-1** *Turns.* The vat calls its `enqueue(turn)` once for each
   turn the requirements create, in the order they create them, and never
   runs a turn itself. The embedder runs each turn at most once, by calling
-  it with no argument, while no other Session method or turn of this
-  session is running. A turn's effects depend on the session's state when
-  it runs.
-- **SES-TURN-2** A delivery turn that runs after the session has ended does
-  nothing. A settlement-callback turn (SES-SET-1) runs its callback in every
-  state.
+  it with no argument, while no method of the vat or of its sessions and
+  no other turn of the vat is running. Each turn performs the delivery or
+  callback it was created for, in whatever order the embedder runs the
+  turns, with effects that depend on the state when it runs.
+- **SES-TURN-2** A delivery turn for a message received on a session that
+  has ended when the turn runs does nothing. A delivery turn for a message
+  the application sent, and a settlement-callback turn (SES-SET-1), run in
+  every state of every session.
 - **SES-OBJ-1** A delivery turn to an object calls its handler once with the
   message's frozen ValueList and, if the message has an answer promise,
   fulfills it with the returned Value (SES-PRM-1), subject to SES-VAL-4. A
@@ -374,21 +432,29 @@ Observable behaviour that the types do not show:
 - **SES-OBJ-2** If the handler throws, whatever it throws, the answer
   promise, if any, is broken with `err('handler failed')`; the exception
   does not leave the turn.
+- **SES-RTE-3** *Forwarding order.* SES-RTE-2 passes the operation to T's
+  `output` during the routing, so a message received on one session and
+  routed to a remote target of T follows on T every operation T emitted
+  before it and precedes every operation emitted after it. The messages
+  queued on a promise are routed in queue order when it resolves, before
+  its listeners are notified (SES-PRM-1).
 
 ### Bootstrap object
 
-- **SES-BOOT-1** A delivery turn to the bootstrap object with arguments
-  `[symbol('fetch'), s]`, where s is a `Uint8Array`, calls `options.fetch(s)`
-  once (if `fetch` is absent, the result is `undefined`); a returned Ref
-  fulfills the answer promise, if any (subject to SES-VAL-4), and
-  `undefined` breaks it with `err('unknown swiss number')`. Arguments whose
-  first element is `symbol('fetch')` but that are not exactly two elements
-  with a `Uint8Array` second break it with `err('bad fetch arguments')`,
-  without calling `fetch`.
-- **SES-BOOT-2** Any other delivery to the bootstrap object is handled by
-  `options.bootstrapMethods` as a handler (SES-OBJ-1, SES-OBJ-2), or, when
-  it is absent, breaks the answer promise, if any, with `err('unknown
-  bootstrap method')`.
+- **SES-BOOT-1** A delivery turn to the bootstrap object of session S with
+  arguments `[symbol('fetch'), s]`, where s is a `Uint8Array`, calls S's
+  `options.fetch(s)` once (if `fetch` is absent, the result is
+  `undefined`); a returned Ref fulfills the answer promise, if any (subject
+  to SES-VAL-4), `undefined` breaks it with `err('unknown swiss number')`,
+  and a `fetch` that throws, whatever it throws, breaks it with
+  `err('handler failed')`. Arguments whose first element is
+  `symbol('fetch')` but that are not exactly two elements with a
+  `Uint8Array` second break it with `err('bad fetch arguments')`, without
+  calling `fetch`.
+- **SES-BOOT-2** Any other delivery to the bootstrap object of S is handled
+  by S's `options.bootstrapMethods` as a handler (SES-OBJ-1, SES-OBJ-2),
+  or, when it is absent, breaks the answer promise, if any, with
+  `err('unknown bootstrap method')`.
 
 ### Promises and resolvers
 
@@ -410,7 +476,7 @@ Observable behaviour that the types do not show:
 - **SES-PRM-4** *End.* End(r) starts at r and, while the current Ref is a
   promise-kind Ref fulfilled with a Ref, moves to that Ref. A question or
   import-promise is fulfilled or broken only through its resolver
-  (SES-RSV-1, SES-SND-2, SES-SET-1) or when the session ends (SES-END-3).
+  (SES-RSV-1, SES-SND-2, SES-SET-1) or when its session ends (SES-END-3).
 - **SES-RSV-1** A resolver's promise is the `'promise'` it was made with by
   `makePromise`, or the question or import-promise an internal resolver was
   made for (SES-SND-2, SES-SET-1). A delivery turn to a resolver: arguments
@@ -425,20 +491,21 @@ Observable behaviour that the types do not show:
 ### Notifying listeners
 
 - **SES-NOT-1** *Notification.* A listener is a peer resolver: the import
-  entry k of a `resolveMe` (SES-DLV-2) or of an `op:listen` resolver. To
-  notify it about a Ref r in state `'established'`, let e be End(r):
+  entry k of a session S given as the `resolveMe` of an `op:deliver`
+  (SES-DLV-2) or the resolver of an `op:listen` received on S. To notify it
+  about a Ref r while S has not ended, let e be End(r):
   - e is a pending `'promise'`: the listener is registered on e instead;
-  - e is broken with x: the engine emits `op:deliver(desc:export k,
+  - e is broken with x: the engine emits on S `op:deliver(desc:export k,
     [symbol('break'), x], false, false)`;
   - e is fulfilled with a non-Ref Value x: it emits `[symbol('fulfill'), x]`
     the same way;
   - otherwise (an object, a resolver, an import Ref, a pending question or
-    import-promise): it emits `[symbol('fulfill'), e]`.
-  If the Value to emit is not passable, `[symbol('break'), err('unpassable
-  value')]` is emitted instead. After emitting, one obligation of entry k is
-  removed (SES-GC-2). A listener registered on e is notified about e again
-  when e is resolved (SES-PRM-1). In state `'ended'` a notification does
-  nothing.
+    import-promise, of any session): it emits `[symbol('fulfill'), e]`.
+  The list is written on S (SES-VAL-3); if it is not passable on S,
+  `[symbol('break'), err('unpassable value')]` is emitted instead. After
+  emitting, one obligation of entry k is removed (SES-GC-2). A listener
+  registered on e is notified about e again when e is resolved
+  (SES-PRM-1). After S has ended a notification does nothing.
 - **SES-LSN-1** A received `op:listen` in state `'established'` is checked:
   `to` as in SES-DLV-1, then `resolver` by SES-IMP-1; a fault aborts the
   session. Otherwise the resolver's occurrence is counted (SES-IMP-3) and
@@ -453,15 +520,19 @@ Observable behaviour that the types do not show:
   message `args` (a frozen copy of the list) with no answer promise to
   `target` (SES-RTE-1) and returns `undefined`.
 - **SES-SND-2** `send(target, args, { answer: true })`: when End(target) is
-  a remote target (SES-RTE-1) and is passable, the engine creates
-  a question: it takes the next answer position n (a counter starting at 0,
-  growing by 1 for each question, never reused in the session), creates a
-  new Ref of type `'question'` and a new internal resolver Ref for it,
-  converts `args` (SES-VAL-3), allocates the resolver's export position
-  (SES-EXP-1), and emits `op:deliver(desc(End(target)), args, n, desc:import-object e)`,
-  where e is the resolver's position; it returns the question. Otherwise it
-  creates a new `'promise'` Ref, routes the message with it as the answer
-  promise (SES-RTE-1) and returns it.
+  a live remote target (SES-RTE-1) whose session T has not ended and `args`
+  is passable on T, the engine creates a question on T: it takes T's next
+  answer position n (a counter of each session, starting at 0, growing by 1
+  for each question, never reused in the session), creates a new Ref of
+  type `'question'` of T and a new internal resolver Ref for it, writes
+  `args` on T (SES-VAL-3), allocates the resolver's export position on T
+  (SES-EXP-1), and emits on T `op:deliver(desc(End(target)), args, n,
+  desc:import-object e)`, where e is the resolver's position; it returns the
+  question. When End(target) is such a remote target and `args` is not
+  passable on T, it returns a new `'promise'` Ref broken with
+  `err('unpassable value')`. Otherwise it creates a new `'promise'` Ref,
+  routes the message with it as the answer promise (SES-RTE-1) and returns
+  it.
 - **SES-SND-3** The internal resolver of a question resolves the question
   (SES-RSV-1) when the peer delivers to it. Answer position n is live from
   the question's creation until the question is released (SES-REL-2).
@@ -471,12 +542,14 @@ Observable behaviour that the types do not show:
 - **SES-SET-1** `whenSettled(r, callback)`: let e be End(r). If e is a pending
   `'promise'`, question or import-promise, the callback is registered on e,
   and SES-SET-1 is applied again to e with the same callback when e is
-  resolved (SES-PRM-1); when e is an import-promise on which
-  this session has not yet listened, the engine first emits `op:listen
-  (desc:export k, desc:import-object e2, false)` with a new internal resolver
-  for e at export position e2 (one listen per import-promise in the
-  session). Otherwise one settlement-callback turn is enqueued that calls
-  `callback(settlement(r))`.
+  resolved (SES-PRM-1); when e is an import-promise on which the vat has
+  not yet listened, whose entry is live and whose session is established,
+  the engine first emits on that session `op:listen (desc:export k,
+  desc:import-object e2, false)` with a new internal resolver for e at
+  export position e2 (one listen per import-promise). Otherwise one
+  settlement-callback turn is enqueued that calls `callback` with
+  `settlement(r)` taken when the turn is enqueued; releasing r before the
+  turn runs does not change it.
 - **SES-SET-2** `settlement(r)` returns a new frozen object: with e =
   End(r), `{ state: 'broken', reason }` if e is broken, `{ state:
   'fulfilled', value }` with the fulfilling Value if e is fulfilled with a
@@ -486,11 +559,11 @@ Observable behaviour that the types do not show:
 
 ### Release and garbage collection
 
-- **SES-REL-1** `release(r)` for an import Ref k ≥ 1 of this session not yet
-  released marks it released by the application: it clears the entry's
-  application hold, then applies SES-GC-2. Releasing it again, releasing
-  the Ref of position 0, and releasing a Ref of type `'object'`,
-  `'promise'` or `'resolver'` do nothing.
+- **SES-REL-1** `release(r)` for an import Ref k ≥ 1 not marked released by
+  the application marks it so: it clears its entry's application hold, if
+  the entry is live, then applies SES-GC-2. Releasing a Ref marked released,
+  releasing the Ref of position 0, and releasing a local Ref do nothing. A
+  Ref received again in `args` is no longer marked (SES-IMP-3).
 - **SES-REL-2** `release(q)` for a question not yet released marks it
   released and, if its answer position n is live and the session is
   established, emits `op:gc-answers([n])`; n is then no longer live. A
@@ -528,11 +601,12 @@ Observable behaviour that the types do not show:
 - **SES-ERR-2** *Aborting for a peer fault* with code c: the engine emits
   `op:abort(c)` and ends the session with reason c (SES-END-1), with no
   other effect of the faulty operation. The codes are those of SES-HS-2,
-  SES-HS-4, SES-HS-5, SES-DLV-1, SES-LSN-1, SES-GC-6, SES-GC-7, SES-ERR-1 and
-  SES-ERR-4: `BAD_SIGNATURE`, `SAME_KEY`, `WRONG_PEER`, `NOT_STARTED`,
-  `UNEXPECTED_START`, `UNKNOWN_EXPORT`, `UNKNOWN_ANSWER`, `ANSWER_IN_USE`,
-  `IMPORT_KIND`, `INVALID_MESSAGE`, `GC_UNKNOWN_EXPORT`, `GC_DELTA`,
-  `GC_UNKNOWN_ANSWER`, `UNSUPPORTED_FLUSH`.
+  SES-HS-4 to SES-HS-6, SES-DLV-1, SES-LSN-1, SES-GC-6, SES-GC-7, SES-ERR-1
+  and SES-ERR-4: `BAD_SIGNATURE`, `SAME_KEY`, `WRONG_PEER`, `NOT_STARTED`,
+  `UNEXPECTED_START`, `DUPLICATE_SESSION`, `CROSSED_HELLOS`,
+  `UNKNOWN_EXPORT`, `UNKNOWN_ANSWER`, `ANSWER_IN_USE`, `IMPORT_KIND`,
+  `INVALID_MESSAGE`, `GC_UNKNOWN_EXPORT`, `GC_DELTA`, `GC_UNKNOWN_ANSWER`,
+  `UNSUPPORTED_FLUSH`.
 - **SES-ERR-3** A received operation is either applied whole or, when one of
   its checks fails, not applied at all: no count, table, promise or turn
   changes before the abort.
@@ -552,15 +626,28 @@ Observable behaviour that the types do not show:
   `SAME_KEY`; when `options.expectedPeer` is given,
   `samePeer(op.acceptableLocation, options.expectedPeer)` false is
   `WRONG_PEER`. A fault aborts the session.
-- **SES-HS-3** Otherwise the session becomes `'established'`, with
-  `peerPublicKey` the op's `sessionPubkey`, `peerLocation` its
-  `acceptableLocation` and `sessionId` equal to the crypto contract's
-  `sessionId(publicId(options.keyPair.publicKey), publicId(peerPublicKey))`;
-  nothing is emitted.
+- **SES-HS-3** Otherwise, unless SES-HS-6 aborts it, the session becomes
+  `'established'`, with `peerPublicKey` the op's `sessionPubkey`,
+  `peerLocation` its `acceptableLocation` and `sessionId` equal to the
+  crypto contract's `sessionId(publicId(options.keyPair.publicKey),
+  publicId(peerPublicKey))`; nothing is emitted on it, and
+  `options.onEstablished()`, if given, is called as the last action of the
+  `receive` call.
 - **SES-HS-4** In state `'handshaking'`, a received `op:abort` ends the
   session (SES-END-1), and any other operation is `NOT_STARTED`.
 - **SES-HS-5** In state `'established'`, a received `op:start-session` is
   `UNEXPECTED_START`.
+- **SES-HS-6** *One session per peer.* When a received `op:start-session`
+  passes SES-HS-2 on session N, with location L and key K, the vat's other
+  sessions that have not ended are examined, in the order they were
+  opened. If one of them is established and its `peerLocation` is the same
+  peer as L (`samePeer`), N is aborted with `DUPLICATE_SESSION`. Otherwise
+  each one O in state `'handshaking'` that was opened with an
+  `expectedPeer` that is the same peer as L (*crossed hellos*) is compared:
+  if `comparePublicIds(publicId(O's keyPair.publicKey), publicId(K))` is
+  -1, O is ended as `O.abort('CROSSED_HELLOS')` ends it (SES-END-2) and
+  the next one is examined; otherwise N is aborted with `CROSSED_HELLOS`
+  and no other session is examined.
 
 ### Ending
 
@@ -573,10 +660,11 @@ Observable behaviour that the types do not show:
 - **SES-END-2** `abort(reason)` in a state other than `'ended'` emits
   `op:abort(reason)` and ends the session with that reason. A received
   `op:abort` and `disconnected()` emit nothing.
-- **SES-END-3** On ending, every pending question not released by the
-  application and every pending import-promise is broken with
-  `err(reason)`, in the order their Refs were created (SES-PRM-1). Local
-  promises, their queues and the answers are left as they are.
+- **SES-END-3** On ending, every pending question of the session not
+  released by the application and every pending import-promise of the
+  session is broken with `err(reason)`, in the order their Refs were
+  created (SES-PRM-1). Local promises, their queues, the answers and the
+  vat's other sessions are left as they are.
 - **SES-END-4** Settlement callbacks registered on a Ref that ending breaks
   are enqueued by SES-PRM-1 and SES-SET-1 like any other.
 - **SES-END-5** After the session has ended, `receive`, `receiveInvalid`,
@@ -585,24 +673,58 @@ Observable behaviour that the types do not show:
 
 ### Output
 
-- **SES-OUT-1** Every operation is passed to `output` in the order the
-  requirements emit it, synchronously inside the method call or turn that
-  emits it, as a typed `Op` that `opToSyrup` accepts; descriptors in its
-  typed fields and in `args` are those SES-EXP-1 and SES-EXP-2 give.
+- **SES-OUT-1** Every operation is emitted on one session and passed to its
+  `output`, synchronously inside the method call or turn that emits it, as
+  a typed `Op` that `opToSyrup` accepts; descriptors in its typed fields
+  and in `args` are those SES-EXP-1, SES-EXP-2 and SES-HOOK-1 give. An
+  operation about an import entry, export, answer or question is emitted on
+  the session it belongs to, a reply to a received operation on the session
+  that received it, and a message to a remote target on that target's
+  session (SES-RTE-2). Across all sessions of a vat, operations are passed
+  to the `output`s in the order the requirements emit them.
 - **SES-OUT-2** `err(s)` is `record(symbol('desc:error'), [s])` and `VOID`
   is `record(symbol('void'), [])`. No other break reason is generated by
   the engine than those the requirements name.
 
+### Handoff seams
+
+- **SES-HOOK-1** *A Ref of another session.* When the engine checks whether
+  a Value is passable on session S and every Ref in it is local, a live Ref
+  of S, or a live Ref of another session that has not ended, it calls the
+  vat's `exportHook(r, T, S)` for each occurrence of a Ref r of another
+  session T, in walk order, before any export position is allocated for the
+  Value and before the operation that carries it is emitted. A returned
+  descriptor is written in that occurrence's place (SES-VAL-3). When the
+  hook is absent or returns `undefined`, the Value is not passable on S
+  and the hook is not called for the later occurrences. The hook is called
+  once per occurrence for each Value the requirements write: the check and
+  the write use the same descriptors.
+- **SES-HOOK-2** *A received handoff descriptor.* When SES-VAL-2 meets a
+  handoff descriptor in `args` received on S, the engine calls the vat's
+  `importHook(d, S)` with the typed descriptor `collectDescriptors` returns
+  for it, in walk order, after the operation's checks and its import counts
+  (SES-DLV-2). A returned Value is put in the descriptor's place; when the
+  hook is absent or returns `undefined`, the typed descriptor is. A
+  returned Value that holds a Ref of another Vat, or that makes the
+  arguments deeper than `MAX_VALUE_DEPTH`, is outside the contract.
+- **SES-HOOK-3** *What a hook may call.* Inside a hook, the embedder may
+  call `makeObject`, `makePromise`, `settlement`, `vat.sessions`, the
+  properties and `bootstrap()` of every session, and `send` with a target
+  whose End is a remote target of a session other than the one the hook was
+  called for (S above); such a `send` takes effect at once, so an operation
+  it emits on its session precedes there every operation emitted after the
+  hook returns. Any other call made inside a hook is outside the contract.
+
 ### Resources
 
-- **SES-NQ-1** The total time of all method calls and turns of one session,
-  not counting time inside the embedder's functions, is O(N log N), where N
-  is the total size of the received operations and of the Values passed in,
-  plus the number of calls and turns. In particular following End through a
-  chain of fulfilled promises does not cost time linear in the chain's
-  length on every use.
-- **SES-NQ-2** No method or turn overflows the stack for a Value up to
-  `MAX_VALUE_DEPTH` deep or a promise chain of any length.
+- **SES-NQ-1** The total time of all method calls and turns of one vat and
+  its sessions, not counting time inside the embedder's functions, is
+  O(N log N), where N is the total size of the received operations and of
+  the Values passed in, plus the number of calls and turns. In particular
+  following End through a chain of fulfilled promises does not cost time
+  linear in the chain's length on every use.
+- **SES-NQ-2** No method or turn overflows the stack for a Value of any
+  depth or a promise chain of any length.
 - **SES-NQ-3** The NQ-1 scaling tests for this unit cover, at n and 8n: n
   messages pipelined on one pending answer, then resolved; a chain of n
   answers each fulfilled with the previous one (through a handler that
@@ -612,16 +734,17 @@ Observable behaviour that the types do not show:
 ## Vectors
 
 Each table below is a script: its rows run in order, in one scope, against
-the session `S` that `setup()` creates, with `v` an empty object per script
-for naming values. Every cell is JavaScript over the names defined in the
-two blocks below. To run a row: set `OUT = []`, run the **step**, check that
-`OUT` deep-equals (`assert.deepStrictEqual`) the **output** list of
-operations, then, unless it is `-`, that the **then** expression is `true`.
-In scripts HB, X and ZA every row is independent: an HB row creates its own
-session in its step; an X or ZA row is preceded by `setup(); rx(START_P);`
-and an emptied `v`, and only what its step emits is compared. The rows also
-pin the export positions (SES-EXP-1), answer positions (SES-SND-2) and
-emission order (SES-OUT-1) they show.
+the vat `V` and its sessions `S` and `T` that `setup()` and `open2()`
+create, with `v` an empty object per script for naming values. Every cell
+is JavaScript over the names defined in the two blocks below. To run a row:
+set `OUT = []`, run the **step**, check that `OUT` deep-equals
+(`assert.deepStrictEqual`) the **output** list of operations (those emitted
+on `T` wrapped by `t`), then, unless it is `-`, that the **then**
+expression is `true`. In scripts HB, X, ZA and CH every row is independent:
+an HB or CH row creates its own vat in its step; an X or ZA row is preceded
+by `setup(); rx(START_P);` and an emptied `v`, and only what its step emits
+is compared. The rows also pin the export positions (SES-EXP-1), answer
+positions (SES-SND-2) and emission order (SES-OUT-1) they show.
 
 Notation (`symbol(n)` is `Symbol.for(n)`; operation helpers build typed
 operations as the messages decoders return them):
@@ -629,7 +752,7 @@ operations as the messages decoders return them):
 ```js
 // From the dependency contracts: symbol, record (syrup); peerLocator, samePeer (locators);
 // keyPairFromSeed, publicId, sessionId (crypto); buildStartSession, descFromSyrup, descToSyrup (messages).
-// From this unit: createSession, Ref, SessionError. From node:util: isDeepStrictEqual.
+// From this unit: createVat, Ref, SessionError. From node:util: isDeepStrictEqual.
 const hex = (h) => Uint8Array.from(h.match(/../g) ?? [], (b) => parseInt(b, 16));
 const toHex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 const bytes = (s) => new TextEncoder().encode(s);
@@ -641,6 +764,7 @@ const A = (n) => record(symbol('desc:answer'), [BigInt(n)]);
 const IO = (k) => record(symbol('desc:import-object'), [BigInt(k)]);
 const IP = (k) => record(symbol('desc:import-promise'), [BigInt(k)]);
 const td = (d) => descFromSyrup(d);
+const t = (op) => ({ T: op });
 const deliver = (to, args, answerPos, resolveMe) =>
   ({ type: 'op:deliver', to: td(to), args, answerPos, resolveMe: resolveMe === false ? false : td(resolveMe) });
 const listen = (to, resolver, wantsPartial = false) => ({ type: 'op:listen', to: td(to), resolver: td(resolver), wantsPartial });
@@ -649,6 +773,7 @@ const gcA = (answerPositions) => ({ type: 'op:gc-answers', answerPositions });
 const abort = (reason) => ({ type: 'op:abort', reason });
 const get = (receiver, fieldName, newAnswerPos) => ({ type: 'op:get', receiver: td(receiver), fieldName, newAnswerPos });
 const flush = (to, confirm) => ({ type: 'op:flush', to: td(to), confirm: td(confirm) });
+const nest = (n, x) => { for (let i = 0; i < n; i++) x = [x]; return x; };
 const SEED_S = '0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20';
 const SEED_P = '9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60';
 const SEED_X = '4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb';
@@ -659,56 +784,73 @@ const LOC_X = peerLocator('tcp-testing-only', 'peer-x');
 const START_S = buildStartSession(kp(SEED_S).privateKey, LOC_S);
 const START_P = buildStartSession(kp(SEED_P).privateKey, LOC_P);
 const START_X = buildStartSession(kp(SEED_X).privateKey, LOC_P);
+const START_C = buildStartSession(kp(SEED_X).privateKey, LOC_X);
 const GIVE = descToSyrup({ type: 'desc:handoff-give', receiverKey: kp(SEED_P).publicKey, exporterLocation: LOC_X,
   session: hex('11'.repeat(32)), gifterSide: hex('22'.repeat(32)), giftId: bytes('gift') });
 const throwsCode = (f, code) => { try { f(); return false; } catch (e) { return e instanceof SessionError && e.code === code; } };
 ```
 
+The public identifiers of the three keys order as `kp(SEED_X)` <
+`kp(SEED_P)` < `kp(SEED_S)` by `comparePublicIds` (the crossed-hellos rows
+of script CH rest on it).
+
 Harness: `run()` runs queued turns first in, first out, including the turns
 they enqueue (SES-TURN-1); `rec(label)` is a settlement callback that
 records what it is called with; the fixtures are the objects `fetch` finds
 by the ASCII text of the swiss number (`builder`, `pair`, `greeter`,
-`echo-gc` and the car factory are the conformance suite's objects).
+`echo-gc` and the car factory are the conformance suite's objects). `T` is
+a second session of the same vat, with the same key pair and location as
+`S`.
 
 ```js
-let OUT = [];      // operations passed to `output` since the step began
+let OUT = [];      // operations passed to an `output` since the step began; T's wrapped by t()
 let TURNS = [];    // turns passed to `enqueue`, not yet run
-let ENDS = [];     // reasons passed to `onEnd`
+let ENDS = [];     // reasons passed to `onEnd`, T's prefixed with 'T:'
 let SETTLED = [];  // [label, settlement] pairs recorded by `rec(label)` callbacks
-let S;             // the session under test
+let HOOKS = [];    // [hook name, ...its arguments] for each call of a hook a row installs
+let V, S, T;       // the vat under test and two of its sessions
+const FIX = new Map();
 const run = () => { while (TURNS.length > 0) TURNS.shift()(); };
 const rx = (op) => S.receive(op);
+const rxT = (op) => T.receive(op);
 const rec = (label) => (s) => { SETTLED.push([label, s]); };
-function setup(extra = {}) {
-  TURNS = []; ENDS = []; SETTLED = [];
-  const fixtures = new Map();
-  S = createSession({
-    keyPair: kp(SEED_S), location: LOC_S,
+const fetch = (swiss) => FIX.get(new TextDecoder().decode(swiss));
+function setup(extra = {}, vatExtra = {}) {
+  TURNS = []; ENDS = []; SETTLED = []; HOOKS = []; FIX.clear();
+  V = createVat({ enqueue: (turn) => { TURNS.push(turn); }, ...vatExtra });
+  S = V.openSession({
+    keyPair: kp(SEED_S), location: LOC_S, fetch,
     output: (op) => { OUT.push(op); },
-    enqueue: (turn) => { TURNS.push(turn); },
-    fetch: (swiss) => fixtures.get(new TextDecoder().decode(swiss)),
     onEnd: (reason) => { ENDS.push(reason); },
     ...extra,
   });
-  const factory = S.makeObject((args) => {
+  const factory = V.makeObject((args) => {
     const s = args[0];
     if (Array.isArray(s) && s.length === 2 && typeof s[0] === 'symbol' && typeof s[1] === 'symbol') {
       const text = `Vroom! I am a ${Symbol.keyFor(s[0])} ${Symbol.keyFor(s[1])} car!`;
-      return S.makeObject(() => text);
+      return V.makeObject(() => text);
     }
     throw new Error('bad car');
   });
-  fixtures.set('echo', S.makeObject((args) => args));
-  fixtures.set('echo-gc', S.makeObject((args) => { for (const a of args) if (a instanceof Ref) S.release(a); return args; }));
-  fixtures.set('greeter', S.makeObject((args) => {
-    const q = S.send(args[0], ['Hello'], { answer: true });
-    S.release(q); S.release(args[0]);
+  FIX.set('echo', V.makeObject((args) => args));
+  FIX.set('echo-gc', V.makeObject((args) => { for (const a of args) if (a instanceof Ref) V.release(a); return args; }));
+  FIX.set('greeter', V.makeObject((args) => {
+    const q = V.send(args[0], ['Hello'], { answer: true });
+    V.release(q); V.release(args[0]);
     return true;
   }));
-  fixtures.set('builder', S.makeObject(() => factory));
-  fixtures.set('pair', S.makeObject(() => { const p = S.makePromise(); return [p.promise, p.resolver]; }));
-  fixtures.set('first', S.makeObject((args) => args[0]));
-  fixtures.set('boom', S.makeObject(() => { throw new Error('boom'); }));
+  FIX.set('builder', V.makeObject(() => factory));
+  FIX.set('pair', V.makeObject(() => { const p = V.makePromise(); return [p.promise, p.resolver]; }));
+  FIX.set('first', V.makeObject((args) => args[0]));
+  FIX.set('boom', V.makeObject(() => { throw new Error('boom'); }));
+}
+function open2(extra = {}) {
+  T = V.openSession({
+    keyPair: kp(SEED_S), location: LOC_S, fetch,
+    output: (op) => { OUT.push(t(op)); },
+    onEnd: (reason) => { ENDS.push('T:' + reason); },
+    ...extra,
+  });
 }
 ```
 
@@ -717,13 +859,16 @@ transcription of this node's requirements written for the purpose over the
 syrup, locators, crypto and messages units, after being extracted back out
 of this file by a script (the two blocks above included). The Session ID in
 H2 was recomputed independently in Python from the RFC 8032 key derivation
-of `cryptography` and the conformance suite's `CapTPPublicKey` encoding. The
-same transcription, served over TCP by a 50-line program with the messages
-frame decoder and the harness's fixtures under the suite's swiss numbers,
-passed every test of the pinned conformance suite's `tests/op_deliver.py`,
-`op_listen.py`, `op_gc.py` and `op_abort.py`, and the three tests of
-`op_start_session.py` that do not need a second session (its two
-crossed-hellos tests need the multi-session layer).
+of `cryptography` and the conformance suite's `CapTPPublicKey` encoding, and
+the order of the three public identifiers was computed with the crypto
+unit's `publicId` and `comparePublicIds`. The same transcription, served
+over TCP by a program with the messages frame decoder and the harness's
+fixtures under the suite's swiss numbers, passed every test of the pinned
+conformance suite's `tests/op_deliver.py`, `op_listen.py`, `op_gc.py`,
+`op_abort.py` and `op_start_session.py`, crossed hellos included; with a
+handoff layer of about 70 lines written against this Contract alone (the
+two hooks, `bootstrapMethods`, `sessions`, `onEstablished`), it also passed
+every test of `tests/third_party_handoffs.py`.
 
 ### H: Handshake
 
@@ -731,7 +876,7 @@ crossed-hellos tests need the multi-session layer).
 |---|---|---|---|---|
 | H1 | `setup()` | `[START_S]` | `S.state === 'handshaking' && S.sessionId === undefined` | SES-API-1, SES-API-2, SES-HS-1 |
 | H2 | `rx(START_P)` | `[]` | `S.state === 'established' && toHex(S.sessionId) === '6b4945ae97aafaf9b819bb8332aef3c33095d804e4e0909146af376728df14ab' && samePeer(S.peerLocation, LOC_P)` | SES-HS-3 |
-| H3 | `rx(START_P)` | `[abort('UNEXPECTED_START')]` | `S.state === 'ended' && ENDS.join() === 'UNEXPECTED_START'` | SES-HS-5, SES-END-2 |
+| H3 | `rx(START_P)` | `[abort('UNEXPECTED_START')]` | `S.state === 'ended' && ENDS.join() === 'UNEXPECTED_START'` | SES-HS-5, SES-ERR-2 |
 
 ### HB: Handshake failures (each row a fresh session)
 
@@ -745,7 +890,9 @@ crossed-hellos tests need the multi-session layer).
 | HB6 | `setup(); rx(deliver(E(0), [], false, false))` | `[START_S, abort('NOT_STARTED')]` | - | SES-HS-4 |
 | HB7 | `setup(); rx(abort('bye')); rx(START_P)` | `[START_S]` | `S.state === 'ended' && S.endReason === 'bye' && ENDS.join() === 'bye'` | SES-HS-4, SES-END-1 |
 | HB8 | `setup(); S.receiveInvalid(new Error('frame'))` | `[START_S, abort('INVALID_MESSAGE')]` | - | SES-ERR-1 |
-| HB9 | `setup()` | `[START_S]` | `throwsCode(() => S.bootstrap(), 'NOT_ESTABLISHED') && throwsCode(() => S.send(S.makeObject(() => 1n), []), 'NOT_ESTABLISHED') && new SessionError('ENDED', 'm').name === 'SessionError'` | SES-API-3, SES-API-5 |
+| HB9 | `setup()` | `[START_S]` | `throwsCode(() => S.bootstrap(), 'NOT_ESTABLISHED') && new SessionError('ENDED', 'm').name === 'SessionError' && V.sessions.length === 1 && V.sessions[0] === S` | SES-API-3, SES-API-5, SES-API-8 |
+| HB10 | `setup({ onEstablished: () => { ENDS.push('up:' + S.state); } }); rx(START_P)` | `[START_S]` | `ENDS.join() === 'up:established'` | SES-HS-3 |
+| HB11 | `setup({ fetch: () => { throw new Error('f'); } }); rx(START_P); rx(deliver(E(0), [sym('fetch'), bytes('echo')], false, IO(1))); run()` | `[START_S, deliver(E(1), [sym('break'), err('handler failed')], false, false), gcE([1], [1])]` | - | SES-BOOT-1 |
 
 ### B: Bootstrap and delivery
 
@@ -761,6 +908,7 @@ crossed-hellos tests need the multi-session layer).
 | B8 | `rx(deliver(E(0), [sym('withdraw-gift')], false, IO(4))); run()` | `[deliver(E(4), [sym('break'), err('unknown bootstrap method')], false, false), gcE([4], [1])]` | - | SES-BOOT-2 |
 | B9 | `rx(deliver(E(0), [sym('fetch'), bytes('boom')], 6, false)); rx(deliver(A(6), [], false, IO(5))); run()` | `[deliver(E(5), [sym('break'), err('handler failed')], false, false), gcE([5], [1])]` | - | SES-OBJ-2, SES-PRM-2 |
 | B10 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], false, IO(6))); run()` | `[deliver(E(6), [sym('fulfill'), IO(1)], false, false), gcE([6], [1])]` | - | SES-EXP-1 |
+| B11 | `rx(deliver(E(1), ['x'], false, IO(7))); rx(deliver(E(1), ['y'], false, IO(8))); TURNS.reverse(); run()` | `[deliver(E(8), [sym('fulfill'), ['y']], false, false), gcE([8], [1]), deliver(E(7), [sym('fulfill'), ['x']], false, false), gcE([7], [1])]` | - | SES-TURN-1 |
 
 ### BS: Bootstrap seam and handoff descriptors
 
@@ -844,7 +992,7 @@ crossed-hellos tests need the multi-session layer).
 |---|---|---|---|---|
 | X1 | `rx(deliver(E(9), [], false, false))` | `[abort('UNKNOWN_EXPORT')]` | - | SES-ERR-2 |
 | X2 | `rx(deliver(A(9), [], false, false))` | `[abort('UNKNOWN_ANSWER')]` | - | SES-ERR-2 |
-| X3 | `rx(deliver(E(0), [IO(3), E(9)], false, IO(4)))` | `[abort('UNKNOWN_EXPORT')]` | `throwsCode(() => S.send(S.makeObject(() => 1n), []), 'ENDED')` | SES-ERR-2, SES-ERR-3 |
+| X3 | `rx(deliver(E(0), [IO(3), E(9)], false, IO(4)))` | `[abort('UNKNOWN_EXPORT')]` | `throwsCode(() => S.bootstrap(), 'ENDED') && V.sessions.length === 0` | SES-ERR-2, SES-ERR-3, SES-API-3 |
 | X4 | `rx(deliver(E(0), [IO(3), IP(3)], false, false))` | `[abort('IMPORT_KIND')]` | - | SES-ERR-2, SES-IMP-1 |
 | X5 | `rx(deliver(E(0), [IP(0)], false, false))` | `[abort('IMPORT_KIND')]` | - | SES-ERR-2, SES-IMP-1 |
 | X6 | `rx(deliver(E(0), [IO(3)], false, IP(3)))` | `[abort('IMPORT_KIND')]` | - | SES-ERR-2 |
@@ -856,6 +1004,8 @@ crossed-hellos tests need the multi-session layer).
 | X12 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], 3, false)); rx(gcA([3, 3]))` | `[abort('GC_UNKNOWN_ANSWER')]` | - | SES-GC-7 |
 | X13 | `rx(get(E(0), 'x', 1)); rx(listen(A(1), IO(2)))` | `[deliver(E(2), [sym('break'), err('unsupported operation')], false, false), gcE([2], [1])]` | - | SES-ERR-4 |
 | X14 | `rx(listen(E(0), IP(0)))` | `[abort('IMPORT_KIND')]` | - | SES-ERR-2 |
+| X15 | `rx(deliver(E(0), [nest(999, 1n)], false, false)); run()` | `[]` | `S.state === 'established'` | SES-DLV-1, SES-VAL-1 |
+| X16 | `rx(deliver(E(0), [nest(100000, 1n)], false, false))` | `[abort('INVALID_MESSAGE')]` | - | SES-DLV-1, SES-NQ-2 |
 
 ### L: op:listen and resolver objects
 
@@ -910,18 +1060,19 @@ crossed-hellos tests need the multi-session layer).
 |---|---|---|---|---|
 | S1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
 | S2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
-| S3 | `v.q = S.send(S.bootstrap(), [sym('fetch'), bytes('car')], { answer: true })` | `[deliver(E(0), [sym('fetch'), bytes('car')], 0, IO(1))]` | `v.q.type === 'question'` | SES-SND-1, SES-SND-2 |
-| S4 | `S.whenSettled(v.q, rec('q')); S.whenSettled(v.q, rec('q2'))` | `[]` | `TURNS.length === 0` | SES-SET-1 |
+| S3 | `v.q = V.send(S.bootstrap(), [sym('fetch'), bytes('car')], { answer: true })` | `[deliver(E(0), [sym('fetch'), bytes('car')], 0, IO(1))]` | `v.q.type === 'question'` | SES-SND-1, SES-SND-2 |
+| S4 | `V.whenSettled(v.q, rec('q')); V.whenSettled(v.q, rec('q2'))` | `[]` | `TURNS.length === 0` | SES-SET-1 |
 | S5 | `rx(deliver(E(1), [sym('fulfill'), IO(4)], false, false)); run()` | `[]` | `SETTLED.length === 2 && SETTLED[0][0] === 'q' && SETTLED[0][1].state === 'fulfilled' && SETTLED[0][1].value.type === 'import-object' && SETTLED[1][1].value === SETTLED[0][1].value` | SES-RSV-1, SES-SET-1, SES-IMP-2, SES-SND-3 |
-| S6 | `S.send(v.q, [sym('hi')])` | `[deliver(E(4), [sym('hi')], false, false)]` | - | SES-SND-1, SES-RTE-1, SES-PRM-4 |
-| S7 | `v.q2 = S.send(v.q, [v.q, S.bootstrap()], { answer: true })` | `[deliver(E(4), [A(0), E(0)], 1, IO(2))]` | `S.settlement(v.q2).state === 'pending'` | SES-SND-2, SES-EXP-2, SES-VAL-1 |
-| S8 | `S.release(v.q); S.release(v.q)` | `[gcA([0])]` | `throwsCode(() => S.send(v.q, []), 'RELEASED')` | SES-REL-2, SES-API-7 |
-| S9 | `S.release(SETTLED[0][1].value); S.release(S.bootstrap())` | `[gcE([4], [1])]` | - | SES-REL-1, SES-GC-4 |
-| S10 | `v.o = S.makeObject((args) => args[0]); v.p = S.send(v.o, [7n], { answer: true })` | `[]` | `TURNS.length === 1 && v.p.type === 'promise' && v.o.type === 'object' && Object.isFrozen(S.makePromise())` | SES-SND-1, SES-API-6 |
-| S11 | `run()` | `[]` | `S.settlement(v.p).state === 'fulfilled' && S.settlement(v.p).value === 7n` | SES-OBJ-1, SES-SET-2 |
-| S12 | `v.p3 = S.send(v.p, [], { answer: true })` | `[]` | `S.settlement(v.p3).state === 'broken' && isDeepStrictEqual(S.settlement(v.p3).reason, err('not a reference'))` | SES-RTE-1 |
-| S13 | `v.T = createSession({ keyPair: kp(SEED_X), location: LOC_X, output: () => {}, enqueue: () => {} })` | `[]` | `throwsCode(() => S.send(v.T.makeObject(() => 1n), []), 'FOREIGN_REF') && throwsCode(() => S.send(v.o, [v.T.makeObject(() => 1n)]), 'FOREIGN_REF')` | SES-API-4, SES-API-7 |
-| S14 | `v.o2 = S.makeObject(() => v.T.makeObject(() => 1n)); v.p4 = S.send(v.o2, [], { answer: true }); run()` | `[]` | `isDeepStrictEqual(S.settlement(v.p4), { state: 'broken', reason: err('unpassable value') })` | SES-VAL-4, SES-OBJ-1 |
+| S6 | `V.send(v.q, [sym('hi')])` | `[deliver(E(4), [sym('hi')], false, false)]` | - | SES-SND-1, SES-RTE-1, SES-PRM-4 |
+| S7 | `v.q2 = V.send(v.q, [v.q, S.bootstrap()], { answer: true })` | `[deliver(E(4), [A(0), E(0)], 1, IO(2))]` | `V.settlement(v.q2).state === 'pending'` | SES-SND-2, SES-EXP-2, SES-VAL-1 |
+| S8 | `V.release(v.q); V.release(v.q)` | `[gcA([0])]` | `throwsCode(() => V.send(v.q, []), 'RELEASED')` | SES-REL-2, SES-API-7 |
+| S9 | `V.release(SETTLED[0][1].value); V.release(S.bootstrap())` | `[gcE([4], [1])]` | - | SES-REL-1, SES-GC-4 |
+| S10 | `v.o = V.makeObject((args) => args[0]); v.p = V.send(v.o, [7n], { answer: true })` | `[]` | `TURNS.length === 1 && v.p.type === 'promise' && v.o.type === 'object' && Object.isFrozen(V.makePromise())` | SES-SND-1, SES-API-6 |
+| S11 | `run()` | `[]` | `V.settlement(v.p).state === 'fulfilled' && V.settlement(v.p).value === 7n` | SES-OBJ-1, SES-SET-2 |
+| S12 | `v.p3 = V.send(v.p, [], { answer: true })` | `[]` | `V.settlement(v.p3).state === 'broken' && isDeepStrictEqual(V.settlement(v.p3).reason, err('not a reference'))` | SES-RTE-1 |
+| S13 | `v.W = createVat({ enqueue: () => {} })` | `[]` | `throwsCode(() => V.send(v.W.makeObject(() => 1n), []), 'FOREIGN_REF') && throwsCode(() => V.send(v.o, [v.W.makeObject(() => 1n)]), 'FOREIGN_REF') && throwsCode(() => V.release(v.W.makeObject(() => 1n)), 'FOREIGN_REF')` | SES-API-4, SES-API-7 |
+| S14 | `v.o2 = V.makeObject(() => v.W.makeObject(() => 1n)); v.p4 = V.send(v.o2, [], { answer: true }); run()` | `[]` | `isDeepStrictEqual(V.settlement(v.p4), { state: 'broken', reason: err('unpassable value') })` | SES-VAL-4, SES-OBJ-1 |
+| S15 | `V.send(v.o, [nest(999, 1n)]); run()` | `[]` | `throwsCode(() => V.send(v.o, [nest(1000, 1n)]), 'TOO_DEEP') && throwsCode(() => V.send(v.o, [nest(100000, 1n)]), 'TOO_DEEP')` | SES-VAL-1, SES-API-7, SES-NQ-2 |
 
 ### SL: Listening on a remote promise
 
@@ -929,8 +1080,8 @@ crossed-hellos tests need the multi-session layer).
 |---|---|---|---|---|
 | SL1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
 | SL2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
-| SL3 | `v.q = S.send(S.bootstrap(), [sym('fetch'), bytes('p')], { answer: true }); rx(deliver(E(1), [sym('fulfill'), IP(6)], false, false)); run()` | `[deliver(E(0), [sym('fetch'), bytes('p')], 0, IO(1))]` | `S.settlement(v.q).state === 'pending'` | SES-SND-2 |
-| SL4 | `S.whenSettled(v.q, rec('q')); S.whenSettled(v.q, rec('q2'))` | `[listen(E(6), IO(2))]` | - | SES-SET-1 |
+| SL3 | `v.q = V.send(S.bootstrap(), [sym('fetch'), bytes('p')], { answer: true }); rx(deliver(E(1), [sym('fulfill'), IP(6)], false, false)); run()` | `[deliver(E(0), [sym('fetch'), bytes('p')], 0, IO(1))]` | `V.settlement(v.q).state === 'pending'` | SES-SND-2 |
+| SL4 | `V.whenSettled(v.q, rec('q')); V.whenSettled(v.q, rec('q2'))` | `[listen(E(6), IO(2))]` | - | SES-SET-1 |
 | SL5 | `rx(deliver(E(2), [sym('fulfill'), 'done'], false, false)); run()` | `[]` | `SETTLED.map((x) => x[0] + ':' + x[1].value).join() === 'q:done,q2:done'` | SES-RSV-1, SES-SET-1 |
 
 ### Z: Ending
@@ -939,34 +1090,107 @@ crossed-hellos tests need the multi-session layer).
 |---|---|---|---|---|
 | Z1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
 | Z2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
-| Z3 | `v.q = S.send(S.bootstrap(), [sym('x')], { answer: true }); S.whenSettled(v.q, rec('q'))` | `[deliver(E(0), [sym('x')], 0, IO(1))]` | - | SES-SND-2 |
+| Z3 | `v.q = V.send(S.bootstrap(), [sym('x')], { answer: true }); V.whenSettled(v.q, rec('q'))` | `[deliver(E(0), [sym('x')], 0, IO(1))]` | - | SES-SND-2 |
 | Z4 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], false, IO(3))); rx(abort('bye'))` | `[]` | `S.state === 'ended' && ENDS.join() === 'bye' && TURNS.length === 2` | SES-END-1, SES-END-3 |
 | Z5 | `run()` | `[]` | `SETTLED.length === 1 && isDeepStrictEqual(SETTLED[0][1], { state: 'broken', reason: err('bye') })` | SES-END-3, SES-END-4, SES-TURN-2 |
-| Z6 | `rx(START_P); S.abort('again'); S.disconnected(); S.release(v.q)` | `[]` | `throwsCode(() => S.send(v.q, []), 'ENDED') && ENDS.length === 1` | SES-END-5 |
+| Z6 | `rx(START_P); S.abort('again'); S.disconnected(); V.release(v.q)` | `[]` | `throwsCode(() => S.bootstrap(), 'ENDED') && ENDS.length === 1` | SES-END-5 |
 
 ### ZA: Ending from this side (each row a fresh established session)
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
 | ZA1 | `S.abort('done')` | `[abort('done')]` | `S.state === 'ended' && S.endReason === 'done'` | SES-END-2 |
-| ZA2 | `v.q = S.send(S.bootstrap(), [], { answer: true }); S.disconnected()` | `[deliver(E(0), [], 0, IO(1))]` | `S.endReason === 'disconnected' && isDeepStrictEqual(S.settlement(v.q), { state: 'broken', reason: err('disconnected') })` | SES-END-1, SES-END-3 |
+| ZA2 | `v.q = V.send(S.bootstrap(), [], { answer: true }); S.disconnected()` | `[deliver(E(0), [], 0, IO(1))]` | `S.endReason === 'disconnected' && isDeepStrictEqual(V.settlement(v.q), { state: 'broken', reason: err('disconnected') })` | SES-END-1, SES-END-3 |
+| ZA3 | `v.b = S.bootstrap(); S.abort('x'); v.a = V.send(v.b, [], { answer: true })` | `[abort('x')]` | `isDeepStrictEqual(V.settlement(v.a), { state: 'broken', reason: err('x') }) && V.send(v.b, []) === undefined` | SES-API-3, SES-RTE-1 |
+| ZA4 | `S.abort('x'); v.o = V.makeObject(() => 5n); v.p = V.send(v.o, [], { answer: true }); run()` | `[abort('x')]` | `V.settlement(v.p).value === 5n` | SES-TURN-2 |
+| ZA5 | `FIX.set('mark', V.makeObject(() => { v.m = 1; return 1n; })); rx(deliver(E(0), [sym('fetch'), bytes('mark')], false, IO(1))); run(); rx(deliver(E(1), [], false, false)); S.abort('x'); run()` | `[deliver(E(1), [sym('fulfill'), IO(1)], false, false), gcE([1], [1]), abort('x')]` | `v.m === undefined && TURNS.length === 0` | SES-TURN-2 |
+
+### M: One local object exported on two sessions
+
+| # | step | output | then | IDs |
+|---|---|---|---|---|
+| M1 | `setup(); rx(START_P); open2(); rxT(START_C)` | `[START_S, t(START_S)]` | `T.state === 'established' && V.sessions.length === 2 && V.sessions[1] === T && samePeer(T.peerLocation, LOC_X)` | SES-API-1, SES-API-8 |
+| M2 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], false, IO(0))); rxT(deliver(E(0), [sym('fetch'), bytes('echo')], false, IO(0))); run()` | `[deliver(E(0), [sym('fulfill'), IO(1)], false, false), t(deliver(E(0), [sym('fulfill'), IO(1)], false, false))]` | - | SES-EXP-1, SES-OUT-1 |
+| M3 | `rxT(gcE([1], [1])); rx(deliver(E(1), ['a'], false, IO(2))); run()` | `[deliver(E(2), [sym('fulfill'), ['a']], false, false), gcE([2], [1])]` | - | SES-EXP-1, SES-GC-5 |
+| M4 | `rxT(deliver(E(1), [], false, false))` | `[t(abort('UNKNOWN_EXPORT'))]` | `T.state === 'ended' && S.state === 'established' && V.sessions.length === 1 && ENDS.join() === 'T:UNKNOWN_EXPORT'` | SES-GC-5, SES-END-3, SES-API-8 |
+| M5 | `rx(deliver(E(1), ['b'], false, IO(3))); run()` | `[deliver(E(3), [sym('fulfill'), ['b']], false, false), gcE([3], [1])]` | - | SES-END-3 |
+| M6 | `open2(); rxT(START_C); FIX.set('keep', V.makeObject((args) => { v.b = args[0]; return true; })); rx(deliver(E(0), [sym('fetch'), bytes('keep')], 5, false)); rx(deliver(A(5), [E(0)], false, false)); run(); V.send(T.bootstrap(), [v.b])` | `[t(START_S), t(deliver(E(0), [IO(1)], false, false))]` | `v.b.type === 'object' && V.sessions.length === 2` | SES-VAL-2, SES-EXP-1, SES-HS-6 |
+
+### FW: A promise exported to one peer, fulfilled with an import from another (no hooks)
+
+| # | step | output | then | IDs |
+|---|---|---|---|---|
+| FW1 | `setup(); rx(START_P); open2(); rxT(START_C); v.p = V.makePromise(); FIX.set('p', v.p.promise); FIX.set('res', V.makeObject((args) => { V.resolve(v.p.resolver, args[0]); return VOID; }))` | `[START_S, t(START_S)]` | - | SES-API-1 |
+| FW2 | `rx(deliver(E(0), [sym('fetch'), bytes('p')], 0, false)); rx(deliver(A(0), [sym('m1')], false, false)); rx(deliver(A(0), [sym('m2')], 1, false)); rx(listen(A(0), IO(1))); run()` | `[]` | `V.settlement(v.p.promise).state === 'pending'` | SES-RTE-1, SES-PRM-1 |
+| FW3 | `rxT(deliver(E(0), [sym('fetch'), bytes('res')], 0, false)); rxT(deliver(A(0), [IO(5)], false, false)); run()` | `[t(deliver(E(5), [sym('m1')], false, false)), t(deliver(E(5), [sym('m2')], 0, IO(1))), deliver(E(1), [sym('break'), err('unpassable value')], false, false), gcE([1], [1])]` | - | SES-RTE-1, SES-RTE-2, SES-RTE-3, SES-PRM-1, SES-NOT-1, SES-EXP-3, SES-HOOK-1 |
+| FW4 | `rx(deliver(A(0), [sym('m3')], false, false)); rx(deliver(A(1), [sym('m4')], false, false))` | `[t(deliver(E(5), [sym('m3')], false, false)), t(deliver(A(0), [sym('m4')], false, false))]` | - | SES-RTE-1, SES-RTE-3, SES-EXP-2 |
+| FW5 | `rx(listen(A(1), IO(2)))` | `[deliver(E(2), [sym('break'), err('unpassable value')], false, false), gcE([2], [1])]` | - | SES-NOT-1, SES-EXP-3 |
+| FW6 | `rxT(abort('bye')); rx(deliver(A(0), [sym('m5')], false, IO(3))); run()` | `[deliver(E(3), [sym('break'), err('bye')], false, false), gcE([3], [1])]` | `S.state === 'established' && T.state === 'ended' && ENDS.join() === 'T:bye'` | SES-RTE-1, SES-END-3 |
+
+### HK: The hooks, declining and answering
+
+| # | step | output | then | IDs |
+|---|---|---|---|---|
+| HK1 | `setup({}, { exportHook: (ref, from, to) => { HOOKS.push(['export', ref, from, to]); return v.out ? v.out(ref, from) : undefined; }, importHook: (desc, session) => { HOOKS.push(['import', desc, session]); return v.in; } }); rx(START_P); open2(); rxT(START_C)` | `[START_S, t(START_S)]` | - | SES-API-1 |
+| HK2 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], 0, false)); rx(deliver(A(0), [GIVE, 'x'], false, IO(1))); run()` | `[deliver(E(1), [sym('fulfill'), [GIVE, 'x']], false, false), gcE([1], [1])]` | `HOOKS.length === 1 && HOOKS[0][0] === 'import' && HOOKS[0][1].type === 'desc:handoff-give' && HOOKS[0][2] === S` | SES-HOOK-2, SES-VAL-2 |
+| HK3 | `v.pp = V.makePromise(); v.in = v.pp.promise; rx(deliver(A(0), [GIVE], false, IO(2))); run()` | `[deliver(E(2), [sym('fulfill'), [IP(1)]], false, false), gcE([2], [1])]` | `HOOKS.length === 2` | SES-HOOK-2, SES-EXP-1 |
+| HK4 | `FIX.set('keep', V.makeObject((args) => { v.r = args[0]; return true; })); rxT(deliver(E(0), [sym('fetch'), bytes('keep')], 0, false)); rxT(deliver(A(0), [IO(5)], false, false)); run()` | `[]` | `v.r.type === 'import-object' && HOOKS.length === 2` | SES-API-4 |
+| HK5 | `v.a = V.send(S.bootstrap(), [sym('hi'), v.r], { answer: true })` | `[]` | `isDeepStrictEqual(V.settlement(v.a), { state: 'broken', reason: err('unpassable value') }) && HOOKS.length === 3 && HOOKS[2][1] === v.r && HOOKS[2][2] === T && HOOKS[2][3] === S` | SES-SND-2, SES-HOOK-1 |
+| HK6 | `v.out = (ref, from) => { V.send(from.bootstrap(), [sym('deposit-gift'), bytes('gift'), ref]); return td(GIVE); }; v.a = V.send(S.bootstrap(), [sym('hi'), v.r], { answer: true })` | `[t(deliver(E(0), [sym('deposit-gift'), bytes('gift'), E(5)], false, false)), deliver(E(0), [sym('hi'), GIVE], 0, IO(2))]` | `v.a.type === 'question' && HOOKS.length === 4` | SES-HOOK-1, SES-HOOK-3, SES-SND-2, SES-VAL-3 |
+| HK7 | `rx(listen(E(1), IO(3))); V.resolve(v.pp.resolver, v.r)` | `[t(deliver(E(0), [sym('deposit-gift'), bytes('gift'), E(5)], false, false)), deliver(E(3), [sym('fulfill'), GIVE], false, false), gcE([3], [1])]` | `HOOKS.length === 5` | SES-HOOK-1, SES-NOT-1 |
+| HK8 | `rxT(abort('bye')); rx(listen(E(1), IO(4)))` | `[deliver(E(4), [sym('break'), err('unpassable value')], false, false), gcE([4], [1])]` | `HOOKS.length === 5` | SES-HOOK-1, SES-EXP-3 |
+
+### CH: One session per peer (each row a fresh vat)
+
+| # | step | output | then | IDs |
+|---|---|---|---|---|
+| CH1 | `setup({ expectedPeer: LOC_P }); open2(); rxT(START_X)` | `[START_S, t(START_S), t(abort('CROSSED_HELLOS'))]` | `S.state === 'handshaking' && T.endReason === 'CROSSED_HELLOS' && ENDS.join() === 'T:CROSSED_HELLOS'` | SES-HS-6 |
+| CH2 | `setup({ keyPair: kp(SEED_X), expectedPeer: LOC_P }); open2(); rxT(START_P)` | `[buildStartSession(kp(SEED_X).privateKey, LOC_S), t(START_S), abort('CROSSED_HELLOS')]` | `S.endReason === 'CROSSED_HELLOS' && T.state === 'established' && V.sessions.length === 1 && V.sessions[0] === T` | SES-HS-6, SES-HS-3 |
+| CH3 | `setup(); rx(START_P); open2(); rxT(START_X)` | `[START_S, t(START_S), t(abort('DUPLICATE_SESSION'))]` | `S.state === 'established' && T.endReason === 'DUPLICATE_SESSION'` | SES-HS-6, SES-ERR-2 |
+| CH4 | `setup({ expectedPeer: LOC_P }); open2(); S.abort('x'); rxT(START_X)` | `[START_S, t(START_S), abort('x')]` | `T.state === 'established'` | SES-HS-6 |
+| CH5 | `setup(); open2(); rxT(START_X)` | `[START_S, t(START_S)]` | `T.state === 'established' && S.state === 'handshaking'` | SES-HS-6 |
+
+### GR: A released import received again
+
+| # | step | output | then | IDs |
+|---|---|---|---|---|
+| GR1 | `setup(); rx(START_P); FIX.set('drop', V.makeObject((args) => { v.d = args[0]; V.release(args[0]); return true; })); FIX.set('keep', V.makeObject((args) => { v.r = args[0]; return true; }))` | `[START_S]` | - | SES-HS-3 |
+| GR2 | `rx(deliver(E(0), [sym('fetch'), bytes('pair')], 0, false)); rx(deliver(A(0), [], false, IO(1))); run()` | `[deliver(E(1), [sym('fulfill'), [IP(1), IO(2)]], false, false), gcE([1], [1])]` | - | SES-EXP-1 |
+| GR3 | `rx(listen(E(1), IO(7))); rx(deliver(E(0), [sym('fetch'), bytes('drop')], 1, false)); rx(deliver(A(1), [IO(7)], false, false)); run()` | `[]` | `throwsCode(() => V.settlement(v.d), 'RELEASED')` | SES-REL-1, SES-GC-1 |
+| GR4 | `rx(deliver(E(0), [sym('fetch'), bytes('keep')], 2, false)); rx(deliver(A(2), [IO(7)], false, false)); run()` | `[]` | `v.r === v.d && V.settlement(v.r).state === 'fulfilled'` | SES-IMP-2, SES-IMP-3, SES-REL-1 |
+| GR5 | `V.release(v.r)` | `[]` | `throwsCode(() => V.send(v.r, []), 'RELEASED')` | SES-REL-1, SES-GC-1 |
+| GR6 | `rx(deliver(E(2), [sym('fulfill'), 1n], false, false)); run()` | `[deliver(E(7), [sym('fulfill'), 1n], false, false), gcE([7], [3])]` | - | SES-GC-2, SES-IMP-3 |
+
+### SR: Settlement callbacks and released Refs
+
+| # | step | output | then | IDs |
+|---|---|---|---|---|
+| SR1 | `setup(); rx(START_P); FIX.set('keep', V.makeObject((args) => { v.r = args[0]; return true; }))` | `[START_S]` | - | SES-HS-3 |
+| SR2 | `rx(deliver(E(0), [sym('fetch'), bytes('keep')], 0, false)); rx(deliver(A(0), [IO(4)], false, false)); run(); V.whenSettled(v.r, rec('r')); V.release(v.r)` | `[gcE([4], [1])]` | `TURNS.length === 1` | SES-SET-1, SES-REL-1 |
+| SR3 | `run()` | `[]` | `SETTLED.length === 1 && SETTLED[0][1].state === 'fulfilled' && SETTLED[0][1].value === v.r` | SES-SET-1 |
+| SR4 | `v.p = V.makePromise(); rx(deliver(A(0), [IP(6)], false, false)); run(); V.resolve(v.p.resolver, v.r); V.release(v.r); V.whenSettled(v.p.promise, rec('p'))` | `[gcE([6], [1])]` | `TURNS.length === 0 && V.settlement(v.p.promise).state === 'pending'` | SES-SET-1 |
+| SR5 | `rx(abort('bye')); run()` | `[]` | `SETTLED.length === 2 && SETTLED[1][0] === 'p' && isDeepStrictEqual(SETTLED[1][1], { state: 'broken', reason: err('bye') })` | SES-END-3, SES-END-4 |
 
 ## Decisions
 
 - Values are Syrup values with `Ref` objects for references, objects are
   plain handler functions, and the unit uses no npm package (SES-VAL-1 to
   SES-VAL-3, SES-OBJ-1, SES-API-6; `session-value-layering`).
-- Every Ref belongs to one session, and handoff descriptors pass through
-  values unchanged, as the seam for third-party handoffs (SES-API-4,
-  SES-API-7, SES-VAL-2, SES-VAL-3; `session-refs-per-session`).
-- References are released by an explicit `release`, and resolver-only
-  imports by the engine after their notification (SES-REL-1, SES-REL-2,
-  SES-GC-1 to SES-GC-3; `session-explicit-release`).
+- Every Ref belongs to one vat, imports and questions also to their
+  session; a Ref of another session is written through the export hook and
+  a received handoff descriptor is replaced through the import hook, as the
+  seams for third-party handoffs (SES-API-4, SES-API-7, SES-VAL-2,
+  SES-VAL-3, SES-EXP-3, SES-HOOK-1 to SES-HOOK-3;
+  `session-refs-per-session`).
+- References are released by an explicit `release`, resolver-only imports
+  by the engine after their notification, and a released import received
+  again is held again (SES-REL-1, SES-REL-2, SES-IMP-3, SES-GC-1 to
+  SES-GC-3; `session-explicit-release`).
 - Every received import descriptor, resolvers included, counts toward the
   wire-delta, and position 0 is never counted or collected (SES-IMP-3,
   SES-GC-1, SES-GC-4, SES-GC-5, SES-EXP-1; `session-wire-delta-counting`).
-- Export positions start at 1, are allocated at first emission and never
-  reused (SES-EXP-1, SES-GC-5; `session-positions`).
+- Export positions start at 1 in each session, are allocated at first
+  emission and never reused (SES-EXP-1, SES-GC-5; `session-positions`).
 - Each question carries an answer position, counted from 0 and never
   reused, and a resolver (SES-SND-2, SES-SND-3, SES-RTE-2, SES-SET-1;
   `session-questions-carry-resolver`).
@@ -977,18 +1201,20 @@ crossed-hellos tests need the multi-session layer).
 - A resolver accepts exactly `fulfill` or `break` with one argument,
   resolves once and answers `VOID`; `wantsPartial` has no effect (SES-RSV-1,
   SES-LSN-2; `session-resolver-messages`).
-- Deliveries and settlement callbacks are turns handed to `enqueue`, and a
-  delivery turn after the end does nothing (SES-TURN-1, SES-TURN-2;
-  `session-turns`).
+- Deliveries and settlement callbacks are turns handed to the vat's
+  `enqueue`, and a delivery turn for a message received on a session that
+  has ended does nothing (SES-TURN-1, SES-TURN-2; `session-turns`).
 - Engine-made break reasons are `desc:error` records with fixed texts
   (SES-OUT-2, SES-OBJ-2, SES-BOOT-1, SES-BOOT-2, SES-RSV-1, SES-VAL-4,
   SES-END-3; `session-break-reasons`).
 - A message malformed for the session's state aborts it with its code as
   the reason and no other effect (SES-ERR-1 to SES-ERR-3, SES-DLV-1,
   SES-LSN-1, SES-GC-6, SES-GC-7; `session-peer-faults`).
-- This side's `op:start-session` is sent at creation; the peer's is refused
-  for a bad signature, this side's own key, or a peer other than the one
-  dialed (SES-API-1, SES-HS-1 to SES-HS-4; `session-handshake-checks`).
+- A session's `op:start-session` is sent when it is opened; the peer's is
+  refused for a bad signature, this side's own key, a peer other than the
+  one dialed, a peer the vat already has an established session with, and
+  on the losing side of crossed hellos (SES-API-1, SES-HS-1 to SES-HS-4,
+  SES-HS-6; `session-handshake-checks`).
 - A Value nests at most 1000 containers (SES-VAL-1, SES-VAL-4, SES-DLV-1,
   SES-API-7, SES-NQ-2; `session-value-depth`).
 - A received `op:flush` aborts the session (SES-ERR-4;
@@ -1015,8 +1241,8 @@ crossed-hellos tests need the multi-session layer).
 - **Q3 (owner):** the wire-facing choices recorded as `needs-owner`:
   `session-wire-delta-counting` (SES-IMP-3, SES-GC-4),
   `session-peer-faults` (SES-ERR-2), `session-handshake-checks`
-  (SES-HS-2), `session-promise-propagation` (SES-PRM-1, SES-NOT-1),
-  `session-questions-carry-resolver` (SES-SND-2),
+  (SES-HS-2, SES-HS-6), `session-promise-propagation` (SES-PRM-1,
+  SES-NOT-1), `session-questions-carry-resolver` (SES-SND-2),
   `session-resolver-messages` (SES-RSV-1), `session-break-reasons`
   (SES-OUT-2), `session-pipelining-ops` (SES-ERR-4) and
   `session-value-depth` (SES-VAL-1).
