@@ -132,25 +132,27 @@ function serveConnection(mod: SessionModule, location: PeerLocator, conn: TcpCon
   const session = mod.createSession({
     keyPair: generateKeyPair(),
     location,
-    // An op emitted after the connection ended (e.g. the op:abort of
-    // receiveInvalid after a frame error) has nowhere to go.
+    // An op emitted after the connection ended has nowhere to go.
     output: (op) => { if (conn.open) conn.send(op); },
     enqueue: (turn) => { turns.push(turn); },
     fetch: (swiss) => objects.get(Buffer.from(swiss).toString('latin1')),
     // SES-END-1: the session is over; end the connection (pending bytes,
-    // such as our op:abort, are written first: TCP-END-3).
+    // such as our op:abort, are written first: TCP-END-5).
     onEnd: () => { conn.close(); },
   });
   objects = testObjects(session, isRef, (t) => { turns.push(t); });
 
   return {
     onOp: (op) => { session.receive(op); drain(); },
+    // TCP-RECV-6: the connection can still send here, so the op:abort the
+    // session emits for an undecodable operation (SES-ERR-1) reaches the peer.
+    onFrameError: (error) => { session.receiveInvalid(error); drain(); },
     onClose: (info: CloseInfo) => {
       switch (info.reason) {
-        case 'truncated': // the peer's last operation could not be decoded
-        case 'frame-error':
-          session.receiveInvalid(info.reason === 'frame-error' ? info.error : info);
+        case 'truncated': // the peer stopped in the middle of an operation
+          session.receiveInvalid(info);
           break;
+        case 'frame-error': // already told through onFrameError
         case 'handler-error': // a fault of this glue, not of the peer
           console.error('conformance server: handler error:', info.error);
           session.disconnected();
