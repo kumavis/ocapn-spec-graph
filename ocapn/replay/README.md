@@ -352,9 +352,10 @@ verdicts take most of it).
   peer's import of its session module (`load.ts`, `session-shim.ts`). The
   peer node now has `flush` on `createPeer` (PEER-CONN-6), and the harness
   passes it to the generated peer; the shim acts only for the transcription
-  of the peer, which has no such option. The tests, the 30-run differential
-  and the verdicts and traces of `bounce` and `pingpong` were re-run that
-  way against the peer's second generation: same results.
+  of the peer, which has no such option. The whole of `npm run replay` was
+  re-run that way against the peer's second generation as locked (380 s):
+  12 tests pass, 24 of 24 verdicts agree, the 88 traces give 31, 45 and 12
+  as above, and the six delivery sets are equal.
 - **What a turn is.** Turns are opaque closures; neither Contract says how
   many turns a receipt or a turn enqueues, or which is which. The trace
   translation can identify only turns that deliver to an application object.
