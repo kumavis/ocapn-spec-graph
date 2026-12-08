@@ -56,13 +56,26 @@ const trace = (id: number, what: string, x?: unknown): void => {
 
 // ---------- Joining the netlayer and the peer ----------
 
-/** The peer's view of a netlayer connection. */
-function linkOf(conn: TcpConnection, id: number): Link {
+/** The peer's view of a netlayer connection. `closedByPeer` runs when the peer closes the link. */
+function linkOf(conn: TcpConnection, id: number, closedByPeer?: () => void): Link {
   return {
     // An op emitted after the connection ended has nowhere to go.
     send: (op: Op) => { trace(id, '<-', op); if (conn.open) conn.send(op); },
-    close: () => { trace(id, 'close'); conn.close(); },
+    // Nothing here calls into the peer: `close` runs inside one of its methods.
+    close: () => { trace(id, 'close'); conn.close(); closedByPeer?.(); },
   };
+}
+
+// ---------- The dial timeout ----------
+
+// The protocol states no timeout (decision `peer-dial-timeout`, hole `peer-0011`); this one is
+// this embedder's. When the peer closes a dialled link, its dial may still be pending: its own
+// session lost to crossed hellos, and the requests wait for the connection that was kept
+// (PEER-DIAL-5). If that connection never comes, this ends the wait. `failed` does nothing when
+// the dial was served meanwhile (PEER-DIAL-4), so the timer is never cancelled.
+const DIAL_TIMEOUT_MS = Number(process.env['OCAPN_DIAL_TIMEOUT_MS'] ?? 30_000);
+function giveUpLater(connection: Connection, id: number): void {
+  setTimeout(() => { trace(id, 'dial timeout'); connection.failed('dial timed out'); drain(); }, DIAL_TIMEOUT_MS).unref();
 }
 
 /** Netlayer handlers that report a connection's events to the peer's `Connection`. */
@@ -113,7 +126,8 @@ const peer: Peer = createPeer({
   dial: (location, connection) => {
     netlayer.connect(location).then(
       (conn) => {
-        if (conn.open) { dialled.set(conn, connection); connection.opened(linkOf(conn, ids.get(conn) ?? 0)); }
+        const id = ids.get(conn) ?? 0;
+        if (conn.open) { dialled.set(conn, connection); connection.opened(linkOf(conn, id, () => giveUpLater(connection, id))); }
         else connection.failed('connection closed');
         drain();
       },

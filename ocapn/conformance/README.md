@@ -90,6 +90,14 @@ Nothing fails. Notes on what the tests exercise:
   session passed to the requester's session becomes a `deposit-gift` and a
   signed handoff-give).
 
+Dial timeout: when the peer closes a link it dialled, the server waits 30
+seconds (`OCAPN_DIAL_TIMEOUT_MS`) and then calls `failed('dial timed out')`
+on that dial's Connection. The call does nothing unless the dial is still
+pending, which happens only when its session lost to crossed hellos and the
+connection that was kept never became established (PEER-DIAL-4,
+PEER-DIAL-5). The protocol states no timeout; the number is this server's
+(decision `peer-dial-timeout`).
+
 Seen once, harmless: under heavy load the server was stopped before it had
 noticed that the runners' idle connections had gone, and `peer.close` sent
 them `op:abort shutdown`. The results are not affected.
