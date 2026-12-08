@@ -255,23 +255,24 @@ Observable behaviour that the types do not show:
   received `args` list is that list with every descriptor occurrence
   (MSG-WALK-2) replaced, in walk order: `desc:import-object k` and
   `desc:import-promise k` by the import Ref of SES-IMP-1; `desc:export 0` by
-  this session's bootstrap object, a Ref of type `'object'`; `desc:export k`
+  this session's bootstrap object, a Ref of type `'object'` (always the same
+  Ref); `desc:export k`
   (k ≥ 1) by the Ref exported at k (SES-EXP-1); `desc:answer n` by the
   answer promise at n (SES-DLV-2); a handoff descriptor by the typed
   descriptor `collectDescriptors` returns for it. Everything else is kept:
   lists, structs and records with the same children in the same order, and
   every leaf deep-equal to the received one.
 - **SES-VAL-3** *Outgoing values.* The Syrup value the engine emits for a
-  Value is that Value with every Ref replaced by its descriptor
-  (SES-EXP-1, SES-EXP-2) and every handoff descriptor replaced by
+  Value is that Value with every Ref replaced by `descToSyrup` of its
+  descriptor (SES-EXP-1, SES-EXP-2) and every handoff descriptor replaced by
   `descToSyrup` of it, in walk order, containers rebuilt with the same
   children in order, leaves kept. Export positions are allocated and counts
   incremented in that walk order, and only once the whole Value is known to
   be passable (SES-EXP-3).
 - **SES-VAL-4** A Value a Handler returns, or `fetch` returns, that contains
   a Ref of another session or is deeper than `MAX_VALUE_DEPTH` is not used:
-  the promise for the result is broken with `err('unpassable value')`
-  (SES-OBJ-2 names the promise).
+  the message's answer promise, if any, is broken with `err('unpassable
+  value')`.
 
 ### Imports and exports
 
@@ -410,8 +411,10 @@ Observable behaviour that the types do not show:
   promise-kind Ref fulfilled with a Ref, moves to that Ref. A question or
   import-promise is fulfilled or broken only through its resolver
   (SES-RSV-1, SES-SND-2, SES-SET-1) or when the session ends (SES-END-3).
-- **SES-RSV-1** A delivery turn to a resolver: arguments `[symbol('fulfill'),
-  x]` resolve its promise fulfilled with x, `[symbol('break'), x]` broken
+- **SES-RSV-1** A resolver's promise is the `'promise'` it was made with by
+  `makePromise`, or the question or import-promise an internal resolver was
+  made for (SES-SND-2, SES-SET-1). A delivery turn to a resolver: arguments
+  `[symbol('fulfill'), x]` resolve its promise fulfilled with x, `[symbol('break'), x]` broken
   with x (SES-PRM-1, a no-op if it is already resolved), and the message's
   answer promise, if any, is fulfilled with `VOID`; any other arguments
   break the answer promise, if any, with `err('bad resolver message')` and
@@ -542,8 +545,7 @@ Observable behaviour that the types do not show:
 ### Handshake
 
 - **SES-HS-1** The only operation this side sends before the peer's
-  `op:start-session` is accepted is its own (SES-API-1) and, on a fault,
-  `op:abort`.
+  `op:start-session` is accepted is its own (SES-API-1) and `op:abort`.
 - **SES-HS-2** In state `'handshaking'`, a received `op:start-session` is
   checked in this order: `verifyStartSession(op)` false is `BAD_SIGNATURE`;
   a `sessionPubkey` byte-equal to `options.keyPair.publicKey` is
@@ -727,7 +729,7 @@ crossed-hellos tests need the multi-session layer).
 
 | # | step | output | then | IDs |
 |---|---|---|---|---|
-| H1 | `setup()` | `[START_S]` | `S.state === 'handshaking' && S.sessionId === undefined` | SES-HS-1, SES-API-2 |
+| H1 | `setup()` | `[START_S]` | `S.state === 'handshaking' && S.sessionId === undefined` | SES-API-1, SES-API-2, SES-HS-1 |
 | H2 | `rx(START_P)` | `[]` | `S.state === 'established' && toHex(S.sessionId) === '6b4945ae97aafaf9b819bb8332aef3c33095d804e4e0909146af376728df14ab' && samePeer(S.peerLocation, LOC_P)` | SES-HS-3 |
 | H3 | `rx(START_P)` | `[abort('UNEXPECTED_START')]` | `S.state === 'ended' && ENDS.join() === 'UNEXPECTED_START'` | SES-HS-5, SES-END-2 |
 
@@ -743,7 +745,7 @@ crossed-hellos tests need the multi-session layer).
 | HB6 | `setup(); rx(deliver(E(0), [], false, false))` | `[START_S, abort('NOT_STARTED')]` | - | SES-HS-4 |
 | HB7 | `setup(); rx(abort('bye')); rx(START_P)` | `[START_S]` | `S.state === 'ended' && S.endReason === 'bye' && ENDS.join() === 'bye'` | SES-HS-4, SES-END-1 |
 | HB8 | `setup(); S.receiveInvalid(new Error('frame'))` | `[START_S, abort('INVALID_MESSAGE')]` | - | SES-ERR-1 |
-| HB9 | `setup()` | `[START_S]` | `throwsCode(() => S.bootstrap(), 'NOT_ESTABLISHED') && throwsCode(() => S.send(S.makeObject(() => 1n), []), 'NOT_ESTABLISHED')` | SES-API-3 |
+| HB9 | `setup()` | `[START_S]` | `throwsCode(() => S.bootstrap(), 'NOT_ESTABLISHED') && throwsCode(() => S.send(S.makeObject(() => 1n), []), 'NOT_ESTABLISHED') && new SessionError('ENDED', 'm').name === 'SessionError'` | SES-API-3, SES-API-5 |
 
 ### B: Bootstrap and delivery
 
@@ -751,10 +753,10 @@ crossed-hellos tests need the multi-session layer).
 |---|---|---|---|---|
 | B1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
 | B2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
-| B3 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], false, IO(0)))` | `[]` | `TURNS.length === 1` | SES-DLV-1, SES-BOOT-1 |
-| B4 | `run()` | `[deliver(E(0), [sym('fulfill'), IO(1)], false, false)]` | - | SES-BOOT-1, SES-NOT-1, SES-EXP-1, SES-GC-4 |
-| B5 | `rx(deliver(E(1), ['foo', 1n, false, bytes('bar'), ['baz']], false, IO(1))); run()` | `[deliver(E(1), [sym('fulfill'), ['foo', 1n, false, bytes('bar'), ['baz']]], false, false), gcE([1], [1])]` | - | SES-OBJ-1, SES-NOT-1, SES-GC-3 |
-| B6 | `rx(deliver(E(0), [sym('fetch'), bytes('nope')], 5, false)); run(); rx(listen(A(5), IO(2)))` | `[deliver(E(2), [sym('break'), err('unknown swiss number')], false, false), gcE([2], [1])]` | - | SES-BOOT-1, SES-LSN-1 |
+| B3 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], false, IO(0)))` | `[]` | `TURNS.length === 1` | SES-DLV-1, SES-BOOT-1, SES-TURN-1 |
+| B4 | `run()` | `[deliver(E(0), [sym('fulfill'), IO(1)], false, false)]` | - | SES-BOOT-1, SES-NOT-1, SES-EXP-1, SES-GC-4, SES-TURN-1, SES-OUT-1 |
+| B5 | `rx(deliver(E(1), ['foo', 1n, false, bytes('bar'), ['baz']], false, IO(1))); run()` | `[deliver(E(1), [sym('fulfill'), ['foo', 1n, false, bytes('bar'), ['baz']]], false, false), gcE([1], [1])]` | - | SES-OBJ-1, SES-NOT-1, SES-GC-2, SES-GC-3 |
+| B6 | `rx(deliver(E(0), [sym('fetch'), bytes('nope')], 5, false)); run(); rx(listen(A(5), IO(2)))` | `[deliver(E(2), [sym('break'), err('unknown swiss number')], false, false), gcE([2], [1])]` | - | SES-BOOT-1, SES-LSN-1, SES-OUT-2 |
 | B7 | `rx(deliver(E(0), [sym('fetch')], false, IO(3))); run()` | `[deliver(E(3), [sym('break'), err('bad fetch arguments')], false, false), gcE([3], [1])]` | - | SES-BOOT-1 |
 | B8 | `rx(deliver(E(0), [sym('withdraw-gift')], false, IO(4))); run()` | `[deliver(E(4), [sym('break'), err('unknown bootstrap method')], false, false), gcE([4], [1])]` | - | SES-BOOT-2 |
 | B9 | `rx(deliver(E(0), [sym('fetch'), bytes('boom')], 6, false)); rx(deliver(A(6), [], false, IO(5))); run()` | `[deliver(E(5), [sym('break'), err('handler failed')], false, false), gcE([5], [1])]` | - | SES-OBJ-2, SES-PRM-2 |
@@ -765,7 +767,7 @@ crossed-hellos tests need the multi-session layer).
 | # | step | output | then | IDs |
 |---|---|---|---|---|
 | BS1 | `setup({ bootstrapMethods: (args) => { v.seen = args; return BigInt(args.length); } }); rx(START_P)` | `[START_S]` | - | SES-HS-1 |
-| BS2 | `rx(deliver(E(0), [sym('withdraw-gift'), GIVE], false, IO(1))); run()` | `[deliver(E(1), [sym('fulfill'), 2n], false, false), gcE([1], [1])]` | `v.seen[1].type === 'desc:handoff-give' && Object.isFrozen(v.seen)` | SES-BOOT-2, SES-VAL-2 |
+| BS2 | `rx(deliver(E(0), [sym('withdraw-gift'), GIVE], false, IO(1))); run()` | `[deliver(E(1), [sym('fulfill'), 2n], false, false), gcE([1], [1])]` | `v.seen[1].type === 'desc:handoff-give' && Object.isFrozen(v.seen)` | SES-BOOT-2, SES-VAL-2, SES-DLV-2 |
 | BS3 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], false, false)); rx(deliver(E(0), [sym('fetch'), bytes('echo')], false, IO(2))); run()` | `[deliver(E(2), [sym('fulfill'), IO(1)], false, false), gcE([2], [1])]` | - | SES-BOOT-1 |
 | BS4 | `rx(deliver(E(1), [GIVE, 'x'], false, IO(3))); run()` | `[deliver(E(3), [sym('fulfill'), [GIVE, 'x']], false, false), gcE([3], [1])]` | - | SES-VAL-2, SES-VAL-3 |
 
@@ -779,7 +781,7 @@ crossed-hellos tests need the multi-session layer).
 | P4 | `rx(deliver(A(0), [], 1, IO(1)))` | `[]` | - | SES-DLV-1, SES-RTE-1 |
 | P5 | `rx(deliver(A(1), [[sym('red'), sym('zoomracer')]], 2, IO(2)))` | `[]` | - | SES-RTE-1 |
 | P6 | `rx(deliver(A(2), [], false, IO(3)))` | `[]` | `TURNS.length === 1` | SES-RTE-1 |
-| P7 | `run()` | `[deliver(E(0), [sym('fulfill'), IO(1)], false, false), deliver(E(1), [sym('fulfill'), IO(2)], false, false), gcE([1], [1]), deliver(E(2), [sym('fulfill'), IO(3)], false, false), gcE([2], [1]), deliver(E(3), [sym('fulfill'), 'Vroom! I am a red zoomracer car!'], false, false), gcE([3], [1])]` | - | SES-PRM-1, SES-RTE-1, SES-NOT-1, SES-GC-3 |
+| P7 | `run()` | `[deliver(E(0), [sym('fulfill'), IO(1)], false, false), deliver(E(1), [sym('fulfill'), IO(2)], false, false), gcE([1], [1]), deliver(E(2), [sym('fulfill'), IO(3)], false, false), gcE([2], [1]), deliver(E(3), [sym('fulfill'), 'Vroom! I am a red zoomracer car!'], false, false), gcE([3], [1])]` | - | SES-PRM-1, SES-RTE-1, SES-NOT-1, SES-GC-3, SES-DLV-2, SES-OUT-1 |
 
 ### PB: Pipelining through a broken answer
 
@@ -798,7 +800,7 @@ crossed-hellos tests need the multi-session layer).
 | G2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | G3 | `rx(deliver(E(0), [sym('fetch'), bytes('greeter')], false, IO(0))); run()` | `[deliver(E(0), [sym('fulfill'), IO(1)], false, false)]` | - | SES-BOOT-1 |
 | G4 | `rx(deliver(E(1), [IO(5)], false, false)); run()` | `[deliver(E(5), ['Hello'], 0, IO(2)), gcA([0]), gcE([5], [1])]` | - | SES-SND-2, SES-REL-1, SES-REL-2, SES-GC-1 |
-| G5 | `rx(deliver(E(2), [sym('fulfill'), 'Hello'], false, false)); run()` | `[]` | - | SES-RSV-1 |
+| G5 | `rx(deliver(E(2), [sym('fulfill'), 'Hello'], false, false)); run()` | `[]` | - | SES-RSV-1, SES-SND-3 |
 | G6 | `rx(gcE([2], [1]))` | `[]` | - | SES-GC-5 |
 | G7 | `rx(deliver(E(2), [], false, false))` | `[abort('UNKNOWN_EXPORT')]` | - | SES-GC-5, SES-ERR-2 |
 
@@ -809,10 +811,11 @@ crossed-hellos tests need the multi-session layer).
 | GE1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
 | GE2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | GE3 | `rx(deliver(E(0), [sym('fetch'), bytes('echo-gc')], false, IO(0))); run()` | `[deliver(E(0), [sym('fulfill'), IO(1)], false, false)]` | - | SES-BOOT-1 |
-| GE4 | `rx(deliver(E(1), [IO(7), IO(7), IO(7), IO(7)], false, false)); run()` | `[gcE([7], [4])]` | - | SES-GC-1, SES-IMP-1 |
+| GE4 | `rx(deliver(E(1), [IO(7), IO(7), IO(7), IO(7)], false, false)); run()` | `[gcE([7], [4])]` | - | SES-GC-1, SES-IMP-1, SES-IMP-3 |
 | GE5 | `rx(deliver(E(1), [IO(7)], false, false)); rx(deliver(E(1), [IO(7)], false, false)); run()` | `[gcE([7], [2])]` | - | SES-GC-1 |
-| GE6 | `rx(deliver(E(1), [IO(7)], false, false)); run(); rx(deliver(E(1), [IO(7)], false, false)); run()` | `[gcE([7], [1]), gcE([7], [1])]` | - | SES-GC-1, SES-IMP-2 |
+| GE6 | `rx(deliver(E(1), [IO(7)], false, false)); run(); rx(deliver(E(1), [IO(7)], false, false)); run()` | `[gcE([7], [1]), gcE([7], [1])]` | - | SES-GC-1, SES-GC-2, SES-IMP-2 |
 | GE7 | `rx(deliver(E(1), [IO(0), IO(0)], false, false)); run()` | `[]` | - | SES-GC-4 |
+| GE8 | `rx(deliver(E(1), [IO(7)], false, IO(8))); run()` | `[gcE([7], [1]), deliver(E(8), [sym('break'), err('unpassable value')], false, false), gcE([8], [1])]` | - | SES-EXP-3, SES-NOT-1, SES-GC-3 |
 
 ### GX: Export counts and GC faults
 
@@ -831,7 +834,7 @@ crossed-hellos tests need the multi-session layer).
 |---|---|---|---|---|
 | GA1 | `setup()` | `[START_S]` | `S.state === 'handshaking'` | SES-HS-1, SES-HS-3 |
 | GA2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
-| GA3 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], 3, false)); run(); rx(gcA([3]))` | `[]` | - | SES-GC-7 |
+| GA3 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], 3, false)); run(); rx(gcA([3]))` | `[]` | - | SES-GC-7, SES-DLV-3 |
 | GA4 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], 3, false)); rx(deliver(E(0), [sym('fetch'), bytes('echo')], 4, false))` | `[]` | - | SES-GC-7, SES-DLV-1 |
 | GA5 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], 4, false))` | `[abort('ANSWER_IN_USE')]` | - | SES-ERR-2 |
 
@@ -909,15 +912,16 @@ crossed-hellos tests need the multi-session layer).
 | S2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | S3 | `v.q = S.send(S.bootstrap(), [sym('fetch'), bytes('car')], { answer: true })` | `[deliver(E(0), [sym('fetch'), bytes('car')], 0, IO(1))]` | `v.q.type === 'question'` | SES-SND-1, SES-SND-2 |
 | S4 | `S.whenSettled(v.q, rec('q')); S.whenSettled(v.q, rec('q2'))` | `[]` | `TURNS.length === 0` | SES-SET-1 |
-| S5 | `rx(deliver(E(1), [sym('fulfill'), IO(4)], false, false)); run()` | `[]` | `SETTLED.length === 2 && SETTLED[0][0] === 'q' && SETTLED[0][1].state === 'fulfilled' && SETTLED[0][1].value.type === 'import-object' && SETTLED[1][1].value === SETTLED[0][1].value` | SES-RSV-1, SES-SET-1, SES-IMP-2 |
-| S6 | `S.send(v.q, [sym('hi')])` | `[deliver(E(4), [sym('hi')], false, false)]` | - | SES-SND-1, SES-RTE-1 |
-| S7 | `v.q2 = S.send(v.q, [v.q, S.bootstrap()], { answer: true })` | `[deliver(E(4), [A(0), E(0)], 1, IO(2))]` | `S.settlement(v.q2).state === 'pending'` | SES-SND-2, SES-EXP-2 |
-| S8 | `S.release(v.q); S.release(v.q)` | `[gcA([0])]` | `throwsCode(() => S.send(v.q, []), 'RELEASED')` | SES-REL-2 |
+| S5 | `rx(deliver(E(1), [sym('fulfill'), IO(4)], false, false)); run()` | `[]` | `SETTLED.length === 2 && SETTLED[0][0] === 'q' && SETTLED[0][1].state === 'fulfilled' && SETTLED[0][1].value.type === 'import-object' && SETTLED[1][1].value === SETTLED[0][1].value` | SES-RSV-1, SES-SET-1, SES-IMP-2, SES-SND-3 |
+| S6 | `S.send(v.q, [sym('hi')])` | `[deliver(E(4), [sym('hi')], false, false)]` | - | SES-SND-1, SES-RTE-1, SES-PRM-4 |
+| S7 | `v.q2 = S.send(v.q, [v.q, S.bootstrap()], { answer: true })` | `[deliver(E(4), [A(0), E(0)], 1, IO(2))]` | `S.settlement(v.q2).state === 'pending'` | SES-SND-2, SES-EXP-2, SES-VAL-1 |
+| S8 | `S.release(v.q); S.release(v.q)` | `[gcA([0])]` | `throwsCode(() => S.send(v.q, []), 'RELEASED')` | SES-REL-2, SES-API-7 |
 | S9 | `S.release(SETTLED[0][1].value); S.release(S.bootstrap())` | `[gcE([4], [1])]` | - | SES-REL-1, SES-GC-4 |
-| S10 | `v.o = S.makeObject((args) => args[0]); v.p = S.send(v.o, [7n], { answer: true })` | `[]` | `TURNS.length === 1 && v.p.type === 'promise'` | SES-SND-1 |
+| S10 | `v.o = S.makeObject((args) => args[0]); v.p = S.send(v.o, [7n], { answer: true })` | `[]` | `TURNS.length === 1 && v.p.type === 'promise' && v.o.type === 'object' && Object.isFrozen(S.makePromise())` | SES-SND-1, SES-API-6 |
 | S11 | `run()` | `[]` | `S.settlement(v.p).state === 'fulfilled' && S.settlement(v.p).value === 7n` | SES-OBJ-1, SES-SET-2 |
 | S12 | `v.p3 = S.send(v.p, [], { answer: true })` | `[]` | `S.settlement(v.p3).state === 'broken' && isDeepStrictEqual(S.settlement(v.p3).reason, err('not a reference'))` | SES-RTE-1 |
-| S13 | `v.T = createSession({ keyPair: kp(SEED_X), location: LOC_X, output: () => {}, enqueue: () => {} })` | `[]` | `throwsCode(() => S.send(v.T.makeObject(() => 1n), []), 'FOREIGN_REF') && throwsCode(() => S.send(v.o, [v.T.makeObject(() => 1n)]), 'FOREIGN_REF')` | SES-API-4 |
+| S13 | `v.T = createSession({ keyPair: kp(SEED_X), location: LOC_X, output: () => {}, enqueue: () => {} })` | `[]` | `throwsCode(() => S.send(v.T.makeObject(() => 1n), []), 'FOREIGN_REF') && throwsCode(() => S.send(v.o, [v.T.makeObject(() => 1n)]), 'FOREIGN_REF')` | SES-API-4, SES-API-7 |
+| S14 | `v.o2 = S.makeObject(() => v.T.makeObject(() => 1n)); v.p4 = S.send(v.o2, [], { answer: true }); run()` | `[]` | `isDeepStrictEqual(S.settlement(v.p4), { state: 'broken', reason: err('unpassable value') })` | SES-VAL-4, SES-OBJ-1 |
 
 ### SL: Listening on a remote promise
 
@@ -937,7 +941,7 @@ crossed-hellos tests need the multi-session layer).
 | Z2 | `rx(START_P)` | `[]` | `S.state === 'established'` | SES-HS-1, SES-HS-3 |
 | Z3 | `v.q = S.send(S.bootstrap(), [sym('x')], { answer: true }); S.whenSettled(v.q, rec('q'))` | `[deliver(E(0), [sym('x')], 0, IO(1))]` | - | SES-SND-2 |
 | Z4 | `rx(deliver(E(0), [sym('fetch'), bytes('echo')], false, IO(3))); rx(abort('bye'))` | `[]` | `S.state === 'ended' && ENDS.join() === 'bye' && TURNS.length === 2` | SES-END-1, SES-END-3 |
-| Z5 | `run()` | `[]` | `SETTLED.length === 1 && isDeepStrictEqual(SETTLED[0][1], { state: 'broken', reason: err('bye') })` | SES-END-3, SES-END-4 |
+| Z5 | `run()` | `[]` | `SETTLED.length === 1 && isDeepStrictEqual(SETTLED[0][1], { state: 'broken', reason: err('bye') })` | SES-END-3, SES-END-4, SES-TURN-2 |
 | Z6 | `rx(START_P); S.abort('again'); S.disconnected(); S.release(v.q)` | `[]` | `throwsCode(() => S.send(v.q, []), 'ENDED') && ENDS.length === 1` | SES-END-5 |
 
 ### ZA: Ending from this side (each row a fresh established session)
@@ -947,11 +951,72 @@ crossed-hellos tests need the multi-session layer).
 | ZA1 | `S.abort('done')` | `[abort('done')]` | `S.state === 'ended' && S.endReason === 'done'` | SES-END-2 |
 | ZA2 | `v.q = S.send(S.bootstrap(), [], { answer: true }); S.disconnected()` | `[deliver(E(0), [], 0, IO(1))]` | `S.endReason === 'disconnected' && isDeepStrictEqual(S.settlement(v.q), { state: 'broken', reason: err('disconnected') })` | SES-END-1, SES-END-3 |
 
-
 ## Decisions
 
-DECISIONS_PLACEHOLDER
+- Values are Syrup values with `Ref` objects for references, objects are
+  plain handler functions, and the unit uses no npm package (SES-VAL-1 to
+  SES-VAL-3, SES-OBJ-1, SES-API-6; `session-value-layering`).
+- Every Ref belongs to one session, and handoff descriptors pass through
+  values unchanged, as the seam for third-party handoffs (SES-API-4,
+  SES-API-7, SES-VAL-2, SES-VAL-3; `session-refs-per-session`).
+- References are released by an explicit `release`, and resolver-only
+  imports by the engine after their notification (SES-REL-1, SES-REL-2,
+  SES-GC-1 to SES-GC-3; `session-explicit-release`).
+- Every received import descriptor, resolvers included, counts toward the
+  wire-delta, and position 0 is never counted or collected (SES-IMP-3,
+  SES-GC-1, SES-GC-4, SES-GC-5, SES-EXP-1; `session-wire-delta-counting`).
+- Export positions start at 1, are allocated at first emission and never
+  reused (SES-EXP-1, SES-GC-5; `session-positions`).
+- Each question carries an answer position, counted from 0 and never
+  reused, and a resolver (SES-SND-2, SES-SND-3, SES-RTE-2, SES-SET-1;
+  `session-questions-carry-resolver`).
+- A resolved promise routes its queue at once, before notifying listeners;
+  a listener is told at settlement or given a promise of its own side
+  (SES-PRM-1, SES-RTE-1, SES-RTE-2, SES-NOT-1, SES-LSN-1, SES-SET-1;
+  `session-promise-propagation`).
+- A resolver accepts exactly `fulfill` or `break` with one argument,
+  resolves once and answers `VOID`; `wantsPartial` has no effect (SES-RSV-1,
+  SES-LSN-2; `session-resolver-messages`).
+- Deliveries and settlement callbacks are turns handed to `enqueue`, and a
+  delivery turn after the end does nothing (SES-TURN-1, SES-TURN-2;
+  `session-turns`).
+- Engine-made break reasons are `desc:error` records with fixed texts
+  (SES-OUT-2, SES-OBJ-2, SES-BOOT-1, SES-BOOT-2, SES-RSV-1, SES-VAL-4,
+  SES-END-3; `session-break-reasons`).
+- A message malformed for the session's state aborts it with its code as
+  the reason and no other effect (SES-ERR-1 to SES-ERR-3, SES-DLV-1,
+  SES-LSN-1, SES-GC-6, SES-GC-7; `session-peer-faults`).
+- This side's `op:start-session` is sent at creation; the peer's is refused
+  for a bad signature, this side's own key, or a peer other than the one
+  dialed (SES-API-1, SES-HS-1 to SES-HS-4; `session-handshake-checks`).
+- A Value nests at most 1000 containers (SES-VAL-1, SES-VAL-4, SES-DLV-1,
+  SES-API-7, SES-NQ-2; `session-value-depth`).
+- A received `op:flush` aborts the session (SES-ERR-4;
+  `session-received-flush`).
+- A received `op:get`, `op:index` or `op:untag` creates its answer broken
+  (SES-ERR-4; `session-pipelining-ops`).
+- The engine follows the pinned draft's shapes through the messages unit
+  (`target-pre-september-drafts`) and, without `op:flush`, its promise
+  shortening (`ordering-pinned-draft-no-flush`); positions may be 0
+  (`positions-allow-zero`), and the GC operations are the plural ones
+  (`gc-ops-plural-equal-lists`).
 
 ## Open questions
 
-QUESTIONS_PLACEHOLDER
+- **Q1 (owner): the value layer.** Whether the runtime's values stay Syrup
+  values with `Ref`s or become `@endo/pass-style` passables changes the
+  Contract's `Value`, `Ref` and `Handler` and the SES-VAL and SES-OBJ
+  requirements (`session-value-layering`, and `endo-pass-style-runtime`
+  against NODEPS-1).
+- **Q2 (owner): `op:flush` received.** Aborting departs from
+  `ordering-flush-gating`'s rule that a vat handles every `op:flush` it
+  receives; handling it replaces SES-ERR-4 and X9
+  (`session-received-flush`).
+- **Q3 (owner):** the wire-facing choices recorded as `needs-owner`:
+  `session-wire-delta-counting` (SES-IMP-3, SES-GC-4),
+  `session-peer-faults` (SES-ERR-2), `session-handshake-checks`
+  (SES-HS-2), `session-promise-propagation` (SES-PRM-1, SES-NOT-1),
+  `session-questions-carry-resolver` (SES-SND-2),
+  `session-resolver-messages` (SES-RSV-1), `session-break-reasons`
+  (SES-OUT-2), `session-pipelining-ops` (SES-ERR-4) and
+  `session-value-depth` (SES-VAL-1).
