@@ -50,8 +50,9 @@ when a promise is shortened: the runtime follows the pinned draft there,
 with no `op:flush` yet, so the order loss the `ordering` model shows with
 flush off is still present in the code.
 
-The three runtime units were each generated twice or once on 2026-12-08 by
-agents that saw only the spec, and each passed all its checks the first time
+The three runtime units were generated on 2026-12-08 by agents that saw
+only the spec (`netlayer-tcp` and `session` twice, after their nodes were
+revised; `peer` once). Each generation passed all its checks the first time
 code and checks met. None has had an adversarial review or a mutation run
 yet.
 
