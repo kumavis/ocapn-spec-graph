@@ -178,3 +178,4 @@ Check writer: peer, second generation	finished	318295	80	38.5
 Recorder: upstream spec ambiguities for session, peer, netlayer-tcp	finished	304192	90	12.4
 Spec reviser: session, owner rulings (accepting side, error message, depth option, position 0)	finished	381195	61	13.8
 Spec reviser: peer, owner rulings (accepted connections, gifts outlive sessions, crossed dials)	finished	328703	77	15.1
+Implementer: session, fourth generation (owner rulings)	finished	335833	52	31.5
