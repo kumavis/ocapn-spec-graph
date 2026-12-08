@@ -2,21 +2,23 @@
 id: tcp-handler-exceptions
 kind: decision
 status: convention
-affects: [TCP-CONN-2, TCP-RECV-4, TCP-END-4]
+affects: [TCP-CONN-2, TCP-RECV-4, TCP-RECV-7, TCP-END-6]
 sources: []
 ---
-# An exception from `onOp` ends the connection with reason `handler-error`; one from `onConnection` destroys the connection, rejecting `connect` with it for an outbound one; one from `onClose` is not handled
+# An exception from `onOp` or `onFrameError` ends the connection with reason `handler-error`; one from `onConnection` destroys the connection, rejecting `connect` with it for an outbound one; one from `onClose` is not handled
 
 ## Decision
 
 If `onOp` throws, the connection ends with `{ reason: 'handler-error', error }`
 carrying the thrown value, no later operation is delivered, and the
-connection closes as every non-socket end does (TCP-RECV-4). If
+connection closes as every non-socket end does (TCP-RECV-4). The same holds
+when `onFrameError` throws, and the frames it sent before throwing are still
+written (TCP-RECV-7). If
 `onConnection` throws, the connection's socket is destroyed and no handler is
 ever called for it; for an outbound connection `connect` rejects with the
 thrown value, unchanged, and for an inbound one the value is discarded, the
 peer seeing only the connection close (TCP-CONN-2). What happens when
-`onClose` throws is outside the contract (TCP-END-4).
+`onClose` throws is outside the contract (TCP-END-6).
 
 Reason: the handlers run inside socket callbacks, where a thrown value would
 otherwise become an uncaught exception in the process; ending the one

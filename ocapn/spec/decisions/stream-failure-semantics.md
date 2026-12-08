@@ -2,7 +2,7 @@
 id: stream-failure-semantics
 kind: decision
 status: convention
-affects: [SYRUP-STREAM-2, SYRUP-STREAM-3, SYRUP-STREAM-5, SYRUP-STREAM-9, SYRUP-OPT-3, MSG-FRAME-5, MSG-FRAME-6, MSG-FRAME-8, MSG-FRAME-10, TCP-RECV-3]
+affects: [SYRUP-STREAM-2, SYRUP-STREAM-3, SYRUP-STREAM-5, SYRUP-STREAM-9, SYRUP-OPT-3, MSG-FRAME-5, MSG-FRAME-6, MSG-FRAME-8, MSG-FRAME-10, TCP-RECV-6]
 sources: []
 ---
 # A failing stream `push` delivers the values completed before the fault, then throws; afterwards the decoder rethrows that identical error, and a non-`Uint8Array` chunk throws `TypeError` without failing it

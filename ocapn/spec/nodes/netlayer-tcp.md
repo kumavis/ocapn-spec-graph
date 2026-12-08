@@ -118,10 +118,10 @@ Observable behaviour that the types do not show:
   never throw, and the promise of `TcpNetlayer.close` never rejects. Every
   other failure, on a connection that is already established, reaches the
   embedder only through `onFrameError` and the `CloseInfo` given to
-  `onClose`. A `TcpError`'s `code`
-  is fixed by the requirements; its `message` is not part of the contract,
-  and neither is anything about the `Error` objects Node reports (their
-  class, `code` or `message`) beyond `instanceof Error`.
+  `onClose`. A `TcpError`'s `code` is fixed by the requirements; its
+  `message` is not part of the contract, and neither is anything about the
+  `Error` objects Node reports (their class, `code` or `message`) beyond
+  `instanceof Error`.
 - **When handlers run.** The unit calls `onConnection`, `onOp`,
   `onFrameError` and `onClose` only from Node's event callbacks, never
   synchronously inside a call the embedder made into the unit (TCP-CONN-1,
@@ -273,8 +273,8 @@ Observable behaviour that the types do not show:
   operation, in the order delivered: the order in which the peer sent the
   frames. Which operations are delivered, the `MessageError` of TCP-RECV-6
   and the `CloseInfo` of TCP-END-1 and TCP-RECV-6 do not depend on how the
-  bytes are split into chunks. Bytes
-  received after the connection has ended are discarded.
+  bytes are split into chunks. Bytes received after the connection has ended
+  are discarded.
 - **TCP-RECV-2** An operation the decoder completes after the connection has
   ended is not passed to `onOp`: when a handler ends the connection (by
   `close()` or by throwing) while later frames of the same chunk are
@@ -296,8 +296,9 @@ Observable behaviour that the types do not show:
   it sends is written before the end of stream (TCP-END-5). When that call
   returns with the connection still open, or at once when there is no
   `onFrameError`, the connection ends with `{ reason: 'frame-error', error
-  }`, `error` being that object; when the call has ended it by `close()`,
-  the `CloseInfo` stays `{ reason: 'local' }` (TCP-CONN-3). A `MessageError`
+  }`, `error` being that object; when the call has ended it by `close()` on
+  it or on its netlayer, the `CloseInfo` stays `{ reason: 'local' }`
+  (TCP-CONN-3). A `MessageError`
   that `push` throws after an `onOp` call has ended the connection is not
   reported: `onFrameError` is not called. The unit writes no byte of its
   own in response.
@@ -537,6 +538,27 @@ Further rows on one inbound connection `c` from `N` with a plain peer:
 | X18 | `c.close()`; then the `send` of X16's invalid `op:get` | throws `TcpError` `CONNECTION_CLOSED` (not the `MessageError`) | TCP-SEND-2 |
 | X19 | X15's peer: after the unit's end of stream arrives at the peer, `c.open` and `c.send(B)` | `c.open === false`; `send` throws `TcpError` `CONNECTION_CLOSED` | TCP-CONN-3, TCP-SEND-2 |
 
+Frame errors told to `onFrameError`, and peers that write after the unit's
+end of stream. As in the first X table, except that the *handlers* column
+may give `rec`'s handlers an `onFrameError`, which records its argument and
+then does what the column says (without such an entry they have none). *fe*
+is the list of `onFrameError` arguments. In X25 to X27 the plain peer has
+`allowHalfOpen: true`, and "writes after the end" means: once the unit's end
+of stream has reached it and `onClose` has been called, `write(fB ‖ 'zz')`
+three times, waiting for each write's callback and a `setImmediate`, then
+`write(fB)`, then `end()`.
+
+| ID | peer | handlers | outcome | IDs |
+|---|---|---|---|---|
+| X20 | `write(fA ‖ 'x')`, then waits | `onFrameError` calls `conn.send(B)` | ops `[A]`; fe is one `MessageError` with `code` `FRAME_SYNTAX`; `onOp`, `onFrameError` and `onClose` are called in that order; close is `{ reason: 'frame-error', error }` with `error` the fe object (`===`); the peer gets `fB`, then end of stream | TCP-RECV-6, TCP-END-5, TCP-END-6 |
+| X21 | `write('12:<5\'op:zz1"x>')` | `onFrameError` calls `conn.send(A)`, then `conn.close()` | fe is one `MessageError` with `code` `UNKNOWN_OP`; close is `{ reason: 'local' }`; the peer gets `fA`, then end of stream | TCP-RECV-6, TCP-CONN-3 |
+| X22 | `write('1:t')` | `onFrameError` calls `conn.send(B)`, then throws `E` (an `Error`) | fe has one element; close is `{ reason: 'handler-error', error: E }` (`error === E`); the peer gets `fB`, then end of stream | TCP-RECV-7 |
+| X23 | `write(fA ‖ 'x')` | `onOp` calls `conn.close()`; `onFrameError` does nothing | ops `[A]`; fe is `[]`; close is `{ reason: 'local' }`; the peer gets nothing | TCP-RECV-2, TCP-RECV-6 |
+| X24 | `write(fA ‖ '17:<8\'op')`, then `end()` | `onFrameError` does nothing | ops `[A]`; fe is `[]`; close is `{ reason: 'truncated', pending: 8 }` | TCP-END-1 |
+| X25 | `write(fA)`, then writes after the end | `onOp` calls `conn.close()` | ops `[A]`; close is `{ reason: 'local' }`; the peer gets nothing; none of its writes fails, it reports no `'error'`, and its socket closes with `hadError` false | TCP-END-5 |
+| X26 | `write('1:t')`, then writes after the end | `onFrameError` calls `conn.send(A)` | close is `frame-error`, `NOT_RECORD`; the peer gets `fA`; none of its writes fails, it reports no `'error'`, and its socket closes with `hadError` false | TCP-RECV-6, TCP-END-5 |
+| X27 | (the connection first does `send(A)`, then `close()`) does not end its side until `onClose` has been called; then, once the unit's end of stream has reached it, `end()` | — | `onClose` is called, with `{ reason: 'local' }`, while the peer has not ended its side; the peer gets `fA`, then end of stream, and its socket closes with no `'error'` | TCP-END-6 |
+
 ### O — outbound connections and closing the netlayer
 
 | ID | steps | outcome | IDs |
@@ -546,6 +568,9 @@ Further rows on one inbound connection `c` from `N` with a plain peer:
 | O3 | `S = N('server')`; `C = N('client')` whose `onConnection` throws `E`; `C.connect(S.location)` | rejects with `E` itself; `S`'s connection then ends (`end`, or `socket-error`) | TCP-CONN-2 |
 | O4 | `S = N('server')` whose `onConnection` throws; a plain peer connects | the plain peer's socket closes | TCP-CONN-2 |
 | O5 | `S = N('server')`; `C = N('client')` whose `onConnection` calls `conn.send(A)` before returning handlers; `C.connect(S.location)`; then `await C.close()` | `S` ops `[A]`, then `S`'s `CloseInfo` is `{ reason: 'end' }` | TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2 |
+| O6 | `N`; a plain peer with `allowHalfOpen: true` connects and never ends its side; on its connection `c`, `c.close()`; once `onClose` has been called and the peer has received end of stream, `await N.close()` | fulfils while the peer has not ended its side | TCP-END-5, TCP-CLOSE-2 |
+| O7 | `N`; `N.close()`, not awaited; then a plain peer connects to `127.0.0.1:P` | the peer's socket emits `'error'` (the attempt is refused) and `rec` is never called; the promise of `close()` fulfils | TCP-CLOSE-2 |
+| Q1 | `N`; a plain peer connects and calls `pause()` at once; on its connection `c`: `c.send(H)`, where `H` is `G` with `args: [h]` and `h` is a `Uint8Array` of 67108864 bytes 0x61; `c.close()`; `q = N.close()`; after two `setImmediate` turns, the peer calls `resume()` | before the peer resumes, `onClose` has not been called and `q` has not fulfilled; the peer then gets exactly the bytes of `frame(H)` (67108919 bytes), then end of stream; `onClose` is called with `{ reason: 'local' }` and `q` fulfils | TCP-SEND-3, TCP-END-6, TCP-CLOSE-2 |
 | P1 | in a child Node process: `a = N('a')`, `b = N('b')`; `a.connect(b.location)` and `b.connect(a.location)`, one `send(A)` on each; a plain peer of the child's own connects to `a`; `await a.close()`, `await b.close()`; the child destroys its plain peer and returns from its module without calling `process.exit` | the child exits by itself with code 0 | TCP-CLOSE-2, TCP-CLOSE-3 |
 | P2 | `await listenTcp({ host: '127.0.0.1', port: Q, designator: 'd' }, rec)` where `Q` was the port of a netlayer whose `close()` has fulfilled | fulfils (the port is free again) | TCP-CLOSE-3 |
 
@@ -565,18 +590,22 @@ Further rows on one inbound connection `c` from `N` with a plain peer:
 - Dialling needs a non-empty `host` and a canonical decimal `port` from 1 to
   65535, ignores other hints and the designator, and always opens a new
   connection (TCP-DIAL-1, TCP-DIAL-4; `tcp-dial-hints`).
-- Every end but a socket error flushes queued frames, ends the stream and
-  closes the socket without waiting for the peer; there is no half-open
-  connection and the unit writes no `op:abort` (TCP-RECV-3, TCP-END-1 to
-  TCP-END-3, TCP-CLOSE-1, TCP-CLOSE-2; `tcp-connection-ending`).
+- A frame error is told to `onFrameError` while the connection can still
+  send; every end but a socket error flushes queued frames, ends the stream
+  and keeps the socket, discarding what arrives, until the peer ends its side
+  or the netlayer is closed; `onClose` does not wait for the peer; there is
+  no half-open connection and the unit writes no `op:abort` of its own
+  (TCP-RECV-6, TCP-RECV-7, TCP-END-1, TCP-END-2, TCP-END-5, TCP-END-6,
+  TCP-CLOSE-1, TCP-CLOSE-2; `tcp-connection-ending`).
 - There is no flow control, connection limit or timeout (TCP-SEND-3,
   TCP-RECV-5, TCP-RES-2; `tcp-no-flow-control`).
-- An `onOp` exception ends its connection; an `onConnection` exception
-  destroys the connection and rejects `connect` for an outbound one
-  (TCP-CONN-2, TCP-RECV-4, TCP-END-4; `tcp-handler-exceptions`).
+- An `onOp` or `onFrameError` exception ends its connection; an
+  `onConnection` exception destroys the connection and rejects `connect`
+  for an outbound one (TCP-CONN-2, TCP-RECV-4, TCP-RECV-7, TCP-END-6;
+  `tcp-handler-exceptions`).
 - A frame decoder that fails delivers the operations completed before the
   fault and then throws, which is why those operations reach `onOp` before
-  the `frame-error` (TCP-RECV-3; `stream-failure-semantics`).
+  the frame error (TCP-RECV-6; `stream-failure-semantics`).
 - What the contract and requirements do not state is outside the contract
   (`closed-world-contracts`).
 
@@ -584,8 +613,8 @@ Further rows on one inbound connection `c` from `N` with a plain peer:
 
 - The location's hints and the dialling rule: `tcp-location-hints`,
   `tcp-dial-hints` (TCP-LOC-1, TCP-LISTEN-1, TCP-DIAL-1, TCP-DIAL-4).
-- Whether a framing fault should leave the connection writable so that the
-  session can send `op:abort`: `tcp-connection-ending` (TCP-RECV-3,
-  TCP-END-3).
+- How a connection ends, and how long a socket waits for the peer's end of
+  stream: `tcp-connection-ending` (TCP-RECV-6, TCP-END-5, TCP-END-6,
+  TCP-CLOSE-2).
 - Flow control, connection limits and timeouts: `tcp-no-flow-control`
   (TCP-SEND-3, TCP-RECV-5, TCP-RES-2).

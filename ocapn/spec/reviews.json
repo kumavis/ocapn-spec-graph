@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "records": {
+    "tcp-no-flow-control": {
+      "links": {
+        "TCP-RECV-5": "6ae3d332907763fc002d97bc3f178a6ccecc07d7fe009330eb7a5fc25f984bc7",
+        "TCP-RES-2": "ad4b44ce0cf878d4bde689926864f20f8647aa7136d5f088ec9f706ff38169c0",
+        "TCP-SEND-3": "333701b8e841acbe3d3286cf05a34f70f955f1e1cebb34b874a1300bd91925ff"
+      },
+      "review": {
+        "by": "spec-reviser",
+        "reason": "read against TCP-SEND-3 (now: queued bytes written before end of stream even to a non-reading peer, which holds back onClose and netlayer.close), TCP-RECV-5 and TCP-RES-2: unlimited queue, no pausing, no timer still hold as written",
+        "at": "2026-12-08T07:06:12.119Z"
+      }
+    }
+  }
+}

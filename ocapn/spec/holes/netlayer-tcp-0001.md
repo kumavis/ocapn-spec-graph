@@ -4,7 +4,7 @@ kind: hole
 about: [TCP-CONN-3, TCP-END-2, TCP-END-3, TCP-END-4, TCP-ERR-1, TCP-LISTEN-1, TCP-CLOSE-2, TCP-RECV-5, TCP-RES-1]
 found-by: implementer
 class: clarification
-status: open
+status: resolved
 evidence: []
 ---
 # Points the node leaves unstated, reported by the implementer and the check writer at the first generation
@@ -55,6 +55,34 @@ What no check tests:
 
 ## Resolution
 
-Open. To be settled at the node's next revision: state the first three
-points as requirements or as outside the contract, and say in the vectors'
-harness section that the plain peer uses Node's default.
+Settled at the node's revision, point by point:
+
+- A socket that closes while the connection is open with neither end of
+  stream nor error: its `CloseInfo` is outside the contract; `onClose` is
+  still called once (TCP-END-2, TCP-END-6).
+- A peer that never reads: queued bytes are always written before the end of
+  stream, so such a peer holds back `onClose` and `netlayer.close()` until
+  it reads (TCP-SEND-3, TCP-END-6, TCP-CLOSE-2); vector Q1.
+- TCP-ERR-1: whether `cause` is an own property when it is `undefined` is
+  outside the contract (TCP-ERR-1).
+- `host: 'localhost'`: already stated by TCP-LOC-1 (the location deep-equals
+  `peerLocator` with `options.host`) and vector L2.
+- The socket of a connection whose `onConnection` threw is among those
+  `netlayer.close()` waits for (TCP-CLOSE-2).
+- `port: -0` is an integer from 0 to 65535 and equals 0 (TCP-LISTEN-1,
+  TCP-LOC-1); vector L6.
+- A connection attempted after `netlayer.close()` returns is refused
+  (TCP-CLOSE-2); vector O7.
+- The vectors' plain peer uses Node's default `allowHalfOpen: false` unless
+  a row says otherwise (harness note).
+- `onClose` timing is now stated by what a check can observe (TCP-END-6;
+  X17, X20, X27); the discarding of queued bytes after a socket error is
+  outside the contract (TCP-END-2).
+- TCP-RES-1's memory bound stays a requirement (constraint NQ-1); a check
+  can measure it through the heap.
+- TCP-LISTEN-1 item 5 for a host that does not resolve stays a
+  requirement; no vector pins it, since the result depends on the resolver.
+- TCP-RECV-5: the harness says that no check may assume one `write` arrives
+  as one chunk.
+- That comparison cases do not await promises is a property of the target's
+  comparison interface, not of this node.

@@ -2,19 +2,21 @@
 id: netlayer-session-interface
 kind: decision
 status: convention
-affects: [TCP-LISTEN-1, TCP-DIAL-2, TCP-CONN-1, TCP-SEND-1, TCP-RECV-1]
+affects: [TCP-LISTEN-1, TCP-DIAL-2, TCP-CONN-1, TCP-SEND-1, TCP-RECV-1, TCP-RECV-6]
 sources: []
 ---
-# The TCP netlayer exchanges decoded operations with its embedder through one `onConnection` callback that returns an `onOp`/`onClose` pair, for both directions
+# The TCP netlayer exchanges decoded operations with its embedder through one `onConnection` callback that returns the connection's handlers (`onOp`, `onClose` and an optional `onFrameError`), for both directions
 
 ## Decision
 
 The embedder gives `listenTcp` one `onConnection` callback. The unit calls it
 once for every connection, inbound when it is accepted and outbound when
 `connect` has established it, before any byte of that connection is read,
-and the callback returns the connection's two handlers: `onOp`, called with
-each decoded operation (a messages `Op`) in arrival order, and `onClose`,
-called once with a `CloseInfo` (TCP-CONN-1, TCP-RECV-1). The embedder sends
+and the callback returns the connection's handlers: `onOp`, called with
+each decoded operation (a messages `Op`) in arrival order; `onClose`,
+called once with a `CloseInfo` (TCP-CONN-1, TCP-RECV-1); and, optionally,
+`onFrameError`, called with the decoder's error for a frame it rejects,
+while the connection can still send (TCP-RECV-6). The embedder sends
 with `send(op)`, giving a messages `Op`, which the unit frames with the
 messages `frame` function (TCP-SEND-1). `connect` fulfils with the same
 connection object `onConnection` received (TCP-DIAL-2). `listenTcp` and
