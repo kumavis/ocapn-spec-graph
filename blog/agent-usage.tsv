@@ -173,3 +173,4 @@ Implementer: session, third generation (shortening with op:flush)	finished	33902
 Check writer: session, third generation	finished	436060	65	57.1
 Replay harness: the runtime against the TLA+ model	finished	392904	145	140.7
 Spec reviser: peer flush option, turn order, message order	finished	264997	65	9.5
+Implementer: peer, second generation (flush option, message order)	finished	224270	33	10.0
