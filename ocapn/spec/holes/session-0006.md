@@ -57,3 +57,6 @@ The others:
 Open. The first point is to be ruled at the node's next revision; it does
 not block: the conformance harness and the replay harness run turns in the
 order queued.
+
+The peer node now states the first point for its embedder (PEER-TURN-1,
+PEER-ORD-1; decision `peer-turn-order`). The session node is unchanged.

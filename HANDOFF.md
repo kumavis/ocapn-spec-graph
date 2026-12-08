@@ -43,15 +43,16 @@ until behaviour exists. All three questions are answered below.
 |---|---|---|
 | `netlayer-tcp` | the testing-only TCP transport of the pinned suite | locked, second generation, 112 checks; compared clean with the first |
 | `session` | the CapTP engine of one vat with several sessions (the id is a leftover of its first, single-connection node), with promise shortening by `op:flush` under the project's rule (SES-FL-1 to -6) on sessions opened with `flush: true` | locked, third generation, 247 checks; the comparison's two findings are the changed requirement (hole `session-0005`) |
-| `peer` | sessions over an abstract transport, sturdyrefs, third-party handoffs as gifter, receiver and exporter | locked, first generation, 107 checks; rechecked against the third `session` |
+| `peer` | sessions over an abstract transport, sturdyrefs, third-party handoffs as gifter, receiver and exporter; `flush` option on `createPeer` (PEER-CONN-6); the order of messages on one reference as a property over interleavings of several peers (PEER-ORD-1) | locked, second generation, 117 checks; compared clean with the first (at `1887d11`) |
 | `conformance/` | harness, not a unit: serves the runtime to the pinned ocapn-test-suite | `npm run progress`: 24 of 24 |
 | `replay/` | harness, not a unit: the runtime against the `ordering` model, and the old protocol's failing schedules | `npm run replay`: 12 tests pass, every verdict agrees |
 
 The outside measure of progress is `npm run progress` in `ocapn/`: the
 pinned ocapn-test-suite, 24 tests. History of the score against generated
 code: 15 (first slice), 16 (netlayer endings fixed), 18 (engine with several
-sessions), 24 (peer with handoffs). It stayed 24 with the third `session`.
-The suite does not know `op:flush`; flushing is off by default.
+sessions), 24 (peer with handoffs). It stayed 24 with the third `session`
+and the second `peer`. The suite does not know `op:flush`; flushing is off
+by default.
 
 Every generation passed all its checks the first time its blind code and
 blind checks met. None of the three units has had an adversarial round or a
@@ -83,19 +84,19 @@ of ORD-WL-1 and the four-vat scenario are written as engine scenarios.
 **Nothing is in progress.** No agent is running; nothing is uncommitted.
 
 **What is next, in the coordinator's order.**
-1. A node revision of `session` for the open hole `session-0006`: require
-   that a vat's turns run in the order queued (the cross-vat order depends
-   on it and SES-TURN-1 leaves it to the embedder), the HOOK-1 wording
-   against the Contract summary, a flush whose target is gone.
-2. A `flush` option on the peer (the peer Contract cannot turn it on; the
-   replay harness reaches it by wrapping the peer's `openSession` call).
-3. One adversarial round and mutation run for the three runtime units,
-   once 1 and 2 are in.
-4. `peer-crossed-dial-requests`: two peers dialling each other at once.
+1. One adversarial round and mutation run for the three runtime units
+   (none has had one).
+2. `peer-crossed-dial-requests`: two peers dialling each other at once.
+3. At the next revision of `session`: hole `session-0006` (the turn order
+   is now the peer embedder's duty, decision `peer-turn-order`, but the
+   session node still leaves it open; the HOOK-1 wording; a flush whose
+   target is gone) and the two engine facts the peer relies on that the
+   session Contract does not state (hole `peer-0001`, Resolution). At the
+   next revision of `peer`: hole `peer-0002`.
 
 **Open points a successor must know.**
 - Open holes on the new units: `netlayer-tcp-0004`, `session-0006`,
-  `peer-0001`. 16 open in all, none blocking.
+  `peer-0002`. 16 open in all, none blocking.
 - Decision records waiting for the owner: 20 `needs-owner` in all. The ones
   that matter: `session-value-layering` (Syrup values and the engine's own
   Refs, no Endo packages; `endo-pass-style-runtime` is still undecided

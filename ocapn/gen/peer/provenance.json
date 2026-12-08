@@ -1,5 +1,189 @@
 {
   "files": {
+    "check/close.test.ts": {
+      "sha256": "fa4ea12795ed513fc632d9dbda657314a8127dd2d28d2dd7107fe73907632f28",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/compare.ts": {
+      "sha256": "bc5cf166d21bdc1a3350cc294514958a034944f35caf95acd032bc626e271ef1",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/conn.test.ts": {
+      "sha256": "b63cd5cd36501c47272c8cd1cb6619c2e72803cf9b61a529700017784bdc72f9",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/dial.test.ts": {
+      "sha256": "229db0200fa03740fd8e9a791da8b2badd86da21fbcb383519bb9bf9ef7b3207",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/exporter-model.ts": {
+      "sha256": "6527e49c3b2a8d24eaa2a15186210f6bc862fb3b7fecda4124d7358e882e2947",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/exporter.test.ts": {
+      "sha256": "ef6662ce0d98737286b5a95d9193a6042ae58e6aeb1d8873479991f014a42f31",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/extract-vectors.ts": {
+      "sha256": "fb01e5fd85cf5c9f57f87f512f902c18daa11ed6deadeb1c6eec226c0e6951d8",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/gifter.test.ts": {
+      "sha256": "c3ad99906e263130ef3a394350c056c49b2190eab3a3b7c8eac43ba146efd7e1",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/net.ts": {
+      "sha256": "1123fe1d8cc4252699d5d033f8c7d1ab1e30e008c8d602dc5736781aed4690ff",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/nq-scenarios.ts": {
+      "sha256": "1a4c0c53adaf84a846615e89357bbcddea46904ba2404593a3a51315a4092090",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/nq.test.ts": {
+      "sha256": "db7d416df98d8e886a555a4d67c33a868b0e7886b73eb43349f892531077ecf2",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/ord-2.test.ts": {
+      "sha256": "79d0532f0dc4c009cfe7f26cb6ea2629b2a09a14908a9283c1965cdf26c231c9",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/ord-a.test.ts": {
+      "sha256": "9240f2936006a2c32da4ececd78cec329d861692bbb567dab35f2c3f7397e06a",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/ord-b.test.ts": {
+      "sha256": "14b921a9d4d80ab927b6e0ad0674d5b3f44dc336720d379d94819a76a646092c",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/ord-c-c.test.ts": {
+      "sha256": "98917aeea862f05beec45138c6a6eaa53b4c8908a17e446bd96c538ebea338ac",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/ord-c-v.test.ts": {
+      "sha256": "596cb58bd5a82f6300687d43a7ed654f590a954e6d29ba0fce14a39456bf2b14",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/ord-net.ts": {
+      "sha256": "b612c17f981461602cef899db54a89c3c86566c229c79deaae1fb024b2b6e844",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/receiver.test.ts": {
+      "sha256": "d2647dc1d481a09132747ba0d9ddffbad48a0d5aae92ba4fd2fe0d6424b4fbe4",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/ref.test.ts": {
+      "sha256": "fd87daa855cc4462b482c0f0fd2d6ee64f8f5a10545c7b4d7bb63cabfa355de6",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/turn-det.test.ts": {
+      "sha256": "99005ba29288c9a5ce5bf68fca9fe966e03a05d53a2cab8fd3c2fd0f71ede3c5",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/vector-harness.ts": {
+      "sha256": "6abd4dc0d163a236bc4ad3903d31bf956ee80d83488139b741b6061b9e58423c",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/vectors-data.ts": {
+      "sha256": "06600eb13b51d06f8aa18c501396972ffe50a1122c6268a9604f065205834a1d",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
+    "check/vectors.test.ts": {
+      "sha256": "9e5a884ad54bf089cb53c0503c36ab3fdb2e4789cc3f801a9ea34dbcb12f7f8c",
+      "role": "check-writer",
+      "model": null,
+      "brief": null,
+      "view": "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987",
+      "at": "2026-12-08T12:27:55.463Z"
+    },
     "index.ts": {
       "sha256": "67412bcee8d8896e97f96a078934b4388f058e6c8cc80c090de9c96a54251e06",
       "role": "implementer",
@@ -34,6 +218,101 @@
     }
   },
   "views": {
+    "4cbd7261563d763f5f9609dc43360957d1967808916ec91cd3a9facb25469987": {
+      "role": "check-writer",
+      "unit": "peer",
+      "created": "2026-12-08T11:48:56.669Z",
+      "files": {
+        "context/README.md": "d650d9b85bdd4253e35698314cc43ff69ad4741b2881892a240695ffbb0c8b3c",
+        "context/briefs/check-writer.md": "e8a16f8057d7346b74789c9b49ab2343ab260a3030122fc876e7f038475df29b",
+        "context/decisions/closed-world-contracts.md": "d78759b6a665af316885b2dbeb867d60ce6a1e11e2b977f5d661a93e1b413f02",
+        "context/decisions/e2e-reference-fifo.md": "8bc52539cc46c683545284e2ba02526b39812653a74b1a736a4c7c5dcac6bb27",
+        "context/decisions/ordering-flush-gating.md": "4b3a0349368a17ed41c3e48f784b53e96e05e6755d861ee108fc079c582c72bb",
+        "context/decisions/peer-close.md": "e72b61defae019dab5e336996f436a9296cfc93af0f752bb850c0a2b77f57fca",
+        "context/decisions/peer-crossed-dial-requests.md": "8f5ce6c94964b2eeb65c6654b4518d267a7d29e34ea04c93e6231478a5ffa4a3",
+        "context/decisions/peer-dial-requests.md": "3019f5183487f4107a166ce86b81aea1a48b2bd97e0809af69bea150153d4dc0",
+        "context/decisions/peer-enliven-promise.md": "caf84099a7c8702c180143dbd0285a50b5f3ffea9e37214354252f4f2e43366b",
+        "context/decisions/peer-exporter-checks.md": "f0cfa96698df16b54c1e7d9ae92057410435361f8978314aca0808168747b6df",
+        "context/decisions/peer-flush-option.md": "bcb6f4faffddc2ce43d47db13353dc9def55152994930bc393a081ad71e858f4",
+        "context/decisions/peer-gift-table.md": "a160f74bf8f70be908b3b44ad4d593c8ddd03e8ce6bd9cb9d7ff16af8075331e",
+        "context/decisions/peer-gifter-handoff.md": "0a71cc885c16ce9543eebf2ab2fe7485e569c740e55dc8c1552f43e2d86a3479",
+        "context/decisions/peer-own-turns.md": "e6dccf7a94d2297d57c75b5f9d600529e9cfddd6c4c5a4092e6557c6a862252b",
+        "context/decisions/peer-owns-vat.md": "1fb1e39cbb8faeab42b488073a26141faa8297fc1eab00260aa8549762d35605",
+        "context/decisions/peer-receiver-handoff.md": "5bd1ea056ef38b09bcef4abf5c08af6f7ebd38e44575c83882e648086a6ae3b0",
+        "context/decisions/peer-session-key-pairs.md": "63ca500154611ea13fc42052b8b124dc2bf484c7ddae620b3477b06f1bf04320",
+        "context/decisions/peer-transport-interface.md": "9466c3ec1c0800d36e0638440d0349d2c73af49c891f9eeb3b29652f8d995837",
+        "context/decisions/peer-turn-order.md": "a4671be955749eedf7832aa0751b80cb7473d64f3cbbc2f2972273d8aed081c2",
+        "context/method/README.md": "769219289d8e54cae6f09966a0589263cc2dbda7625e6e0ed50275d26913aeee",
+        "context/target/README.md": "958e2334ad77ec6798c9071dc746501a45d8830691d237c58a1c359a4592c49c",
+        "context/target/briefs/check-writer.md": "db787144fa483a46f912f91843f8287a7e7cb67a2f4dda180a07ebef88bf76d0",
+        "context/upstream/captp-d05-deposit-gift.md": "05e61c0c87a803391194bfa55e1ee968ce8e8c7d5bb3e2377cb9f475516871c9",
+        "context/upstream/captp-d05-handoff-exporter.md": "785a240fca9cd81df1c9cdefb025ba2aa72d829824b8ccee024c1b55ed4ba7e8",
+        "context/upstream/captp-d05-handoff-gifter.md": "188c6fe4867ee162611ec58beba8311c4cbd6d0d9d31063b35f219b8040e04b9",
+        "context/upstream/captp-d05-handoff-receive.md": "f29bb7b429951b93b09b60013b5aa67056b80e65ed499d9e917f2f9d6a13275a",
+        "context/upstream/captp-d05-handoff-receiver.md": "27f5093ba654583bade407d283fb5e303032d222fa1f7f2449d0bc5b6391e0cd",
+        "context/upstream/captp-d05-receiving-handoff-receive.md": "2265417c27e3073a1ad5b2f86a70031cacb4c45d4452bbac7584243190c405bd",
+        "context/upstream/captp-d05-withdraw-gift.md": "a51a95e4e8794d99b26ab53c7dad0f939a03cf29c50a2058accb54101f7a6151",
+        "context/upstream/captp-op-start-session.md": "53cebcac972f0eecc9431b8fb243b2f522171e3659baef3e9c6277135a649cc0",
+        "context/upstream/ig-sturdyrefs.md": "815c185811370faf8c8ca1faeb8de3d53d760ff2361ac720d2f65d8d3500f9d4",
+        "gen/crypto/bytes.ts": "50966fe4c2c698335a34300bbad029230245ebfdf1c491111a74b3fd7e5f28b9",
+        "gen/crypto/ed25519.ts": "ebacfd1070d946b0e8586466e5690ceaf24575130295a8f7521fc9be256921b0",
+        "gen/crypto/errors.ts": "d6f5ce746a88382c5034a90a71319193122d6a89ef12266422efc476740c88bc",
+        "gen/crypto/ids.ts": "01f8f68501cedb19194686ac0be2bad8a409758642955e9bbdc814c366040771",
+        "gen/crypto/index.ts": "7171359b305c0619560efd092e676f54fa3d02d5fa19a3ea47d5c8a0fd541fc9",
+        "gen/crypto/keys.ts": "f4507f6efb5ebcbcbbb2faed3f66f3d18e35c8f9a7bf82c319a5252136053670",
+        "gen/crypto/random.ts": "6a6f1e3a37a74912125e9309e596d9a3be696cf2823b7e70a1dc3c82e530b332",
+        "gen/crypto/sign.ts": "bcf861dfdcfe666f03a7e0cdf0fe91b2e4161c470b0da9868838f0e1bc3f2b80",
+        "gen/crypto/wire.ts": "ad5375b775fb05daa6486b886d54fc94df7d5657139ad7d2ba34a521e06aa447",
+        "gen/locators/base64url.ts": "b0468aba73cd6797ab0b9b2688bacd2b68973fd7ea1e65b0894509834ba56c87",
+        "gen/locators/errors.ts": "99e3d1e9cc4b6aaabfbe74e59067b218a497414d2f94bd27b34123937a66e73c",
+        "gen/locators/identity.ts": "c961140852e3bd0ac73c79826f05e20152bbbd9f1bc0885e75fbb5f2806f6028",
+        "gen/locators/index.ts": "d04f3d6f5c726c14d8cb80f1ae10db11bd4e518fc8e8ac88521fdd10a4c3c72a",
+        "gen/locators/syrup-form.ts": "3220be001c46101e0d5858375ecf9d72898536fc7641687e6a7c090358983f41",
+        "gen/locators/text.ts": "9d5c15dbc780d0b83c637531e927095c0e9dc9cfb4f01ec232e243df8e5734a8",
+        "gen/locators/uri.ts": "9a29f4e88f72a6ba63b097a0237549204910ed56b984b4c4f0a436cacbac9f9f",
+        "gen/locators/values.ts": "40f96a0be2d2b9f3e2d03f7d9814d67fc19c77bcf89daf4de0e27d2802ed6073",
+        "gen/messages/desc.ts": "5469472fd63fe599472aaf6e9446687b1d68f8554201adda189e4f7e16981f7c",
+        "gen/messages/errors.ts": "92e4f8b0fb898037f3d0b8895b33d7d9517b82f7da235d23a9af5b1f837fed39",
+        "gen/messages/fields.ts": "23be7ef5c36aa075f7591d02c1986af5d22cb96f63a1a4c124930d0f8e375188",
+        "gen/messages/frame.ts": "358e7b5328ffad1bacc66967fd1329a03dbf8391170f103bd2426cdaf87bbe1a",
+        "gen/messages/index.ts": "07149b502b8b138b86ddc3cfcf7fe17128f1167d68d226b0c647a6c6fbaec532",
+        "gen/messages/ops.ts": "ec93f7c876687e4dc8308a05108c2f8d51c376cbbba8610bdb4ea77db503f44c",
+        "gen/messages/options.ts": "4dfaadec7e11ad795082d67cd77f9b46d5c4babaef28e2ee577d434571419439",
+        "gen/messages/sign.ts": "78d4b209702ad3d041a9b47d4bdc14e106e49ad6c17d0e8db8e56d1ba1f4cf29",
+        "gen/messages/walk.ts": "1e6cae6c53fe87e0bbfece6e811794de71a06dfdb7c93a89773a5444c2929311",
+        "gen/session/errors.ts": "fc1765aaf6a510fd2288f230bb049af91019a3645be69bf0ad20608a50f688ed",
+        "gen/session/index.ts": "24935059eb238cc18c0447ea42b7568973e0de4d4838f5439dfab96bae058f6b",
+        "gen/session/ref.ts": "19e9f6c48d9f50164afe94ee1e1d8cab23e02fdd564328e834eb5bdf040b7df5",
+        "gen/session/session.ts": "99b949b6a705d8274a992e41ac240a97c4ab870d3cdfcb59de8d2ba66f400d8c",
+        "gen/session/types.ts": "f620955750ae4f9325051859e6ba22e0372ee89aa9c2a6a97ff66de5d1f2b23b",
+        "gen/session/value.ts": "c7214a83dcb85bd6cdc8ae2d2731e1807b8e3a6e7caf15d7daf133b0e5b021a5",
+        "gen/session/vat.ts": "050404df5f9ec8572581582082dc767713cdf8f2aa69599f15619ee31c5cab75",
+        "gen/syrup/core.ts": "556892bf109edfe67cfca0b77e5992a0ce7366cf04a3718131f3bf18322d2c7f",
+        "gen/syrup/decode.ts": "6ff4c57e81492c2f9d695a78432c38df11c0a3895f0a98869473e5ade7512bcc",
+        "gen/syrup/encode.ts": "7b56c02ded0c51c20520b13d8c69abadccc24c4fbb5fe04ce5bc794d7e6b11ed",
+        "gen/syrup/helpers.ts": "a630398667bea21be8f4f0401f921f9fd26f41ea9a65316e134748fd88c63d27",
+        "gen/syrup/index.ts": "827d8a14b722e8027e184faa94fce913f91e1ef4bcc11ff82fbe9611b5a278c1",
+        "gen/syrup/options.ts": "c05b7e25049b42498c669a3400a30105df1ce79bc6b6e7a109871b3a03150d9e",
+        "gen/syrup/stream.ts": "91ef8a91e2f5ee412f649ac810b9fa3d8e1fe463fd6ab08a267f8c053d5a1a57",
+        "gen/syrup/types.ts": "ad2245ab893eafc48c4327f68d6ae1d446a27efb4544db9a62163a0d778e0513",
+        "node_modules": "79f896fde98bd049cb199636a02295f78eed9cb716c7705b8f8dc901bf97a7aa",
+        "package.json": "a869f6a70eb32f3992b2d11a38205d1daba2d757a84caaf9d08328e10e9b8d14",
+        "spec/config.json": "57b28dccf897d14d08ffac4f66ccb6f22559f0b1dbc3409825d8d2048f056d4e",
+        "spec/constraints/boundaries.md": "06e007dbfcc0685df131512d2de6556b86fda98f7049d6dc346013ded52005f7",
+        "spec/constraints/deterministic.md": "4a17ecb85968bdd8d7bf4a60e9c37885f7acc90c4cf31de0ee57995b86ebbeaf",
+        "spec/constraints/no-deps.md": "69d4519d5cd46c218fda14b71caf7864ef4e2a8b4438851413a58e1ffb5a82f4",
+        "spec/constraints/non-quadratic.md": "932085b834e4e9b3b555d56cbc16d1c98b5fe78f873041a0111bd8864d3ebb24",
+        "spec/constraints/traceability.md": "03fbd6dbef82c663a3f8d45912597c02f34423ee369f67d5da72726ece974ca7",
+        "spec/constraints/typescript.md": "6a578c11a812d162a51f1f96405505969f3c9faa978a8b63b05f3fb6664066e2",
+        "spec/nodes/crypto.md": "7a1a20d7cb0470730e2558456a0a7a5b1a72ed7f16eb74b6c44d29a027a9c869",
+        "spec/nodes/locators.md": "e5a539f09a63f89f3d50c7ffcd4642e9a508e3eb7e1d398d67a12ca00fd10961",
+        "spec/nodes/messages.md": "6deca587f8cae93463bfd4ae30d8127a01190e3e76e9a74be262cc7dfa9b85ad",
+        "spec/nodes/peer.md": "fe066ba8ee6234404107279dd602c6dd7e6e3a7d735c4fb6bf5858047f4f4715",
+        "spec/nodes/session.md": "ed74231c7e7c74d1d417f25a4483c51b9b23e478c02e4328f7db1d601ee47ef9",
+        "spec/nodes/syrup.md": "62f6ae2d0e17df019305cd1ccc5c86831d0901d8e5537edc92cdfd61b22aff32",
+        "tsconfig.json": "7d59692cec21f41e92c14e33a8652df74b923815fb48f956a657c0ef8e664639"
+      }
+    },
     "7cf07ccd5975cbbc8d481bea7af6774f9831491b57cddcaf3c0ffb1dfcc4244f": {
       "role": "implementer",
       "unit": "peer",

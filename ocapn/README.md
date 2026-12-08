@@ -33,12 +33,12 @@ Known gaps and divergences in the upstream documents are surveyed in
 | `ordering` | [spec/nodes/ordering.md](spec/nodes/ordering.md) | — | fresh, 622 TLC checks: a TLA+ model of message ordering in 12 workloads, with `op:flush` off (the pinned draft) and on |
 | `netlayer-tcp` | [spec/nodes/netlayer-tcp.md](spec/nodes/netlayer-tcp.md) | messages, locators | fresh, 112 tests: the `tcp-testing-only` transport of the conformance suite |
 | `session` | [spec/nodes/session.md](spec/nodes/session.md) | messages, crypto, locators, syrup | fresh, 247 tests: the CapTP engine of one vat with any number of sessions, with promise shortening by `op:flush` as a per-session option (no I/O; the embedder runs its turns) |
-| `peer` | [spec/nodes/peer.md](spec/nodes/peer.md) | session, messages, crypto, locators | fresh, 107 tests: sessions over an abstract transport, sturdyrefs, third-party handoffs as gifter, receiver and exporter |
+| `peer` | [spec/nodes/peer.md](spec/nodes/peer.md) | session, messages, crypto, locators | fresh, 117 tests: sessions over an abstract transport, sturdyrefs, third-party handoffs as gifter, receiver and exporter; flushing as an option of the peer, and the order of messages on one reference checked over random interleavings of several peers |
 
 As reported by `npm run spec:status` on 2026-12-08: all eight units fresh;
-131 decisions (64 decided, 47 convention, 20 needs-owner); 110 upstream
+133 decisions (64 decided, 49 convention, 20 needs-owner); 110 upstream
 records, all matching their pinned sources; 16 open holes, none blocking,
-116 resolved. Build order: ordering, then syrup → crypto → locators →
+117 resolved. Build order: ordering, then syrup → crypto → locators →
 messages → netlayer-tcp → session → peer.
 
 **Outside measure of progress.** `npm run progress` serves the runtime over
@@ -47,10 +47,13 @@ TCP ([`conformance/`](conformance/README.md): the three runtime units and
 [ocapn-test-suite](https://github.com/ocapn/ocapn-test-suite) against it. On
 2026-12-08 it passes 24 of 24 tests. The suite does not test message order
 when a promise is shortened, and it does not know `op:flush`: the runtime
-sends `op:flush` only on a session opened with `flush: true`, which is off
-by default (decision `ordering-flush-gating`), and the peer has no option
-to turn it on yet. With flush off the runtime follows the pinned draft and
-loses the order where the `ordering` model does.
+sends `op:flush` only for a peer created with `flush: true`, which is off
+by default (decisions `ordering-flush-gating`, `peer-flush-option`). With
+flush off the runtime follows the pinned draft and loses the order where
+the `ordering` model does. With flush on, the peer's own checks (PEER-ORD-1)
+find the order kept in 8,000 random interleavings of two to four peers,
+handoffs and two shortenings in a row included; the embedder must run each
+peer's turns in the order queued (decision `peer-turn-order`).
 
 **The runtime against the model.** `npm run replay`
 ([`replay/`](replay/README.md)) drives the generated runtime through the
@@ -64,8 +67,8 @@ failure modes: the schedules on which CapTP pull request 277's rule delivers
 out of order keep the order on the runtime with flush on.
 
 The three runtime units were generated on 2026-12-08 by agents that saw
-only the spec (`netlayer-tcp` twice and `session` three times, after their
-nodes were revised; `peer` once). Each generation passed all its checks the first time
+only the spec (`netlayer-tcp` and `peer` twice and `session` three times,
+after their nodes were revised). Each generation passed all its checks the first time
 code and checks met. None has had an adversarial review or a mutation run
 yet.
 

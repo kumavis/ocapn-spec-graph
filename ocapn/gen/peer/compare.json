@@ -1,0 +1,220 @@
+{
+  "oldRef": "1887d11",
+  "oldCommit": "1887d113ca904c85b99e240a3372cb4f55f43739",
+  "nodeHash": "987bba98294738058454d6f83a2998990af06a3fa4c989f4fd3651f2a2223431",
+  "implHash": "2727102660c7635b7a55fa062fa59e50eb7c0cecb1837b230ba69e032b266c6b",
+  "changed": [
+    "PEER-CONN-6",
+    "PEER-DIAL-1",
+    "PEER-END-2",
+    "PEER-EXP-1",
+    "PEER-EXP-3",
+    "PEER-ORD-1",
+    "PEER-ORD-2",
+    "PEER-TURN-1"
+  ],
+  "allChanged": false,
+  "a": {
+    "skipped": "",
+    "cases": 2000,
+    "same": 1955,
+    "explainedTotal": 45,
+    "unexplainedTotal": 0,
+    "explained": [
+      "vectors F",
+      "ord 24 c Q=V:bob k5 no-answer flush seed 84713948",
+      "ord 67 b b2 k4 answer flush seed 241193615",
+      "ord 86 c Q=V:carol k5 no-answer flush seed 394697174",
+      "ord 104 c Q=V:bob k5 no-answer flush seed 342331847",
+      "ord 117 b b2 k5 answer flush seed 29177445",
+      "ord 214 b b3 k5 no-answer flush seed 2065120905",
+      "ord 317 c Q=V:bob k5 no-answer flush seed 1599576522",
+      "ord 337 c Q=V:bob k4 answer flush seed 688340620",
+      "ord 437 c Q=C:bob k4 answer flush seed 754254327",
+      "ord 476 c Q=V:bob k4 no-answer flush seed 1719205372",
+      "ord 496 c Q=C:carol k4 no-answer flush seed 959538765",
+      "ord 535 b b2 k3 no-answer flush seed 1114421647",
+      "ord 566 c Q=V:bob k5 answer flush seed 868932466",
+      "ord 576 c Q=C:dave k4 answer flush seed 1553003920",
+      "ord 587 b b3 k4 answer flush seed 685202142",
+      "ord 677 b b2 k3 answer flush seed 1060490722",
+      "ord 726 b b2 k5 answer flush seed 1660151698",
+      "ord 727 c Q=C:dave k5 answer flush seed 1863984941",
+      "ord 787 c Q=V:bob k5 no-answer flush seed 72730994",
+      "ord 804 c Q=C:bob k5 no-answer flush seed 1348602796",
+      "ord 876 c Q=V:carol k4 answer flush seed 1852457305",
+      "ord 916 c Q=V:carol k5 answer flush seed 921802930",
+      "ord 1075 c Q=V:bob k5 answer flush seed 1831072306",
+      "ord 1085 b b3 k3 answer flush seed 1977231437",
+      "ord 1196 b b2 k4 answer flush seed 1294468884",
+      "ord 1204 c Q=V:bob k5 answer flush seed 284058505",
+      "ord 1296 c Q=V:bob k4 no-answer flush seed 2138526758",
+      "ord 1304 c Q=C:dave k5 answer flush seed 1759406194",
+      "ord 1326 b b2 k5 no-answer flush seed 1204909486",
+      "ord 1334 c Q=C:bob k4 answer flush seed 698094738",
+      "ord 1364 c Q=V:bob k3 answer flush seed 380060590",
+      "ord 1384 c Q=C:bob k4 no-answer flush seed 1770181711",
+      "ord 1405 b b3 k5 no-answer flush seed 647559039",
+      "ord 1425 b b2 k4 answer flush seed 1969379553",
+      "ord 1427 c Q=C:bob k5 answer flush seed 163015878",
+      "ord 1475 b b2 k5 answer flush seed 1364201915",
+      "ord 1577 c Q=V:bob k4 no-answer flush seed 2121622211",
+      "ord 1645 c Q=C:bob k4 no-answer flush seed 2145541040",
+      "ord 1667 c Q=V:bob k5 answer flush seed 1998355613",
+      "ord 1766 c Q=V:bob k4 no-answer flush seed 638733899",
+      "ord 1777 b b3 k5 answer flush seed 1923772267",
+      "ord 1857 b b2 k2 answer flush seed 1687610367",
+      "ord 1874 b b2 k4 answer flush seed 717197593",
+      "ord 1916 c Q=V:carol k5 answer flush seed 1952674567"
+    ],
+    "unexplained": []
+  },
+  "b": {
+    "expected": [],
+    "findings": []
+  },
+  "c": {
+    "expected": [
+      {
+        "name": "PEER-CONN-6: an op:flush received is answered whether or not the peer was created with flush: true",
+        "file": "gen/peer/check/conn.test.ts",
+        "ids": [
+          "PEER-CONN-6"
+        ]
+      },
+      {
+        "name": "PEER-CONN-6: flush: true reaches every session, accepted and dialled; without it no session of the peer sends op:flush",
+        "file": "gen/peer/check/conn.test.ts",
+        "ids": [
+          "PEER-CONN-6"
+        ]
+      },
+      {
+        "name": "PEER-ORD-1: family (b2), k 2..5, with and without answer, 1000 random interleavings",
+        "file": "gen/peer/check/ord-b.test.ts",
+        "ids": [
+          "PEER-ORD-1"
+        ]
+      },
+      {
+        "name": "PEER-ORD-1: family (b3), k 2..5, with and without answer, 1000 random interleavings",
+        "file": "gen/peer/check/ord-b.test.ts",
+        "ids": [
+          "PEER-ORD-1"
+        ]
+      },
+      {
+        "name": "PEER-ORD-1: family (c), Q=C:bob, k 2..5, with and without answer, 600 random interleavings",
+        "file": "gen/peer/check/ord-c-c.test.ts",
+        "ids": [
+          "PEER-ORD-1"
+        ]
+      },
+      {
+        "name": "PEER-ORD-1: family (c), Q=C:carol, k 2..5, with and without answer, 600 random interleavings",
+        "file": "gen/peer/check/ord-c-c.test.ts",
+        "ids": [
+          "PEER-ORD-1"
+        ]
+      },
+      {
+        "name": "PEER-ORD-1: family (c), Q=C:dave, k 2..5, with and without answer, 600 random interleavings",
+        "file": "gen/peer/check/ord-c-c.test.ts",
+        "ids": [
+          "PEER-ORD-1"
+        ]
+      },
+      {
+        "name": "PEER-ORD-1: family (c), Q=V:bob, k 2..5, with and without answer, 600 random interleavings",
+        "file": "gen/peer/check/ord-c-v.test.ts",
+        "ids": [
+          "PEER-ORD-1"
+        ]
+      },
+      {
+        "name": "PEER-ORD-1: family (c), Q=V:carol, k 2..5, with and without answer, 600 random interleavings",
+        "file": "gen/peer/check/ord-c-v.test.ts",
+        "ids": [
+          "PEER-ORD-1"
+        ]
+      },
+      {
+        "name": "PEER-CONN-6: vector F2",
+        "file": "gen/peer/check/vectors.test.ts",
+        "ids": [
+          "PEER-CONN-6"
+        ]
+      },
+      {
+        "name": "PEER-CONN-6: vector F3",
+        "file": "gen/peer/check/vectors.test.ts",
+        "ids": [
+          "PEER-CONN-6"
+        ]
+      },
+      {
+        "name": "PEER-ORD-1, PEER-ORD-2: vector F4",
+        "file": "gen/peer/check/vectors.test.ts",
+        "ids": [
+          "PEER-ORD-1",
+          "PEER-ORD-2"
+        ]
+      }
+    ],
+    "findings": []
+  },
+  "bench": [
+    {
+      "name": "PEER-NQ-2 deposits then withdrawals",
+      "sizes": [
+        12,
+        96
+      ],
+      "oldCpuUs": [
+        8880,
+        56169
+      ],
+      "newCpuUs": [
+        9074,
+        49440
+      ],
+      "ratio": 0.8802008225177589,
+      "slowdown": false
+    },
+    {
+      "name": "PEER-NQ-2 gives then dial",
+      "sizes": [
+        12,
+        96
+      ],
+      "oldCpuUs": [
+        9267,
+        60095
+      ],
+      "newCpuUs": [
+        8673,
+        58440
+      ],
+      "ratio": 0.9724602712372078,
+      "slowdown": false
+    },
+    {
+      "name": "PEER-NQ-2 requests then dial failed",
+      "sizes": [
+        200,
+        1600
+      ],
+      "oldCpuUs": [
+        1418,
+        5524
+      ],
+      "newCpuUs": [
+        1375,
+        5817
+      ],
+      "ratio": 1.0530412744388125,
+      "slowdown": false
+    }
+  ],
+  "verdict": "clean"
+}
