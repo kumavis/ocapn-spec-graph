@@ -2,7 +2,7 @@
 id: frame-as-syrup-bytearray
 kind: decision
 status: decided
-affects: [MSG-FRAME-1, MSG-FRAME-2, MSG-FRAME-3, MSG-FRAME-4, MSG-FRAME-7]
+affects: [MSG-FRAME-1, MSG-FRAME-2, MSG-FRAME-3, MSG-FRAME-4, MSG-FRAME-7, TCP-SEND-1, TCP-RECV-1]
 sources: [upstream:minutes-2026-04-message-framing, upstream:ts-captp-socket, upstream:ts-netstring]
 ---
 # On a stream netlayer each message is one Syrup ByteArray, `<length>:<one record>`, read by a strict header parser

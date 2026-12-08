@@ -2,7 +2,7 @@
 id: closed-world-contracts
 kind: decision
 status: decided
-affects: [syrup, crypto, locators, messages]
+affects: [syrup, crypto, locators, messages, netlayer-tcp]
 sources: []
 ---
 # What a node's contract and requirements do not state is outside the contract, and arguments are assumed to be genuine values of their declared types

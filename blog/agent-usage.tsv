@@ -150,3 +150,4 @@ Draft proposal: revised PR 277 text and reasoning	finished	219204	34	7.1
 Check of the run under the replacement text	finished	124877	12	6.4
 Check of the second run under the replacement text	finished	133643	14	5.2
 Model check of concurrent shortening on more than two vats (resumed blind-check agent)	finished	478611	56	143.1
+Spec author: netlayer-tcp node (first runtime slice)	finished	292548	63	16.6
