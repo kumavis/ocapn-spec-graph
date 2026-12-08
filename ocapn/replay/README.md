@@ -356,6 +356,13 @@ verdicts take most of it).
   re-run that way against the peer's second generation as locked (380 s):
   12 tests pass, 24 of 24 verdicts agree, the 88 traces give 31, 45 and 12
   as above, and the six delivery sets are equal.
+- **Joining two peers** (changed later on 2026-12-08). An accepted
+  connection's session now sends its `op:start-session` second (PEER-CONN-2),
+  so two generated peers cannot be joined by two accepted connections. For
+  the generated peer, one side of each pair dials: it enlivens an object the
+  other registers for that only, in setup, before step 0. The whole of
+  `npm run replay` was re-run on the session's fourth and the peer's third
+  generation (387 s): the same results.
 - **What a turn is.** Turns are opaque closures; neither Contract says how
   many turns a receipt or a turn enqueues, or which is which. The trace
   translation can identify only turns that deliver to an application object.

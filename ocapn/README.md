@@ -32,13 +32,13 @@ Known gaps and divergences in the upstream documents are surveyed in
 | `messages` | [spec/nodes/messages.md](spec/nodes/messages.md) | syrup, locators, crypto | fresh, 464 tests |
 | `ordering` | [spec/nodes/ordering.md](spec/nodes/ordering.md) | — | fresh, 622 TLC checks: a TLA+ model of message ordering in 12 workloads, with `op:flush` off (the pinned draft) and on |
 | `netlayer-tcp` | [spec/nodes/netlayer-tcp.md](spec/nodes/netlayer-tcp.md) | messages, locators | fresh, 112 tests: the `tcp-testing-only` transport of the conformance suite |
-| `session` | [spec/nodes/session.md](spec/nodes/session.md) | messages, crypto, locators, syrup | fresh, 247 tests: the CapTP engine of one vat with any number of sessions, with promise shortening by `op:flush` as a per-session option (no I/O; the embedder runs its turns) |
-| `peer` | [spec/nodes/peer.md](spec/nodes/peer.md) | session, messages, crypto, locators | fresh, 117 tests: sessions over an abstract transport, sturdyrefs, third-party handoffs as gifter, receiver and exporter; flushing as an option of the peer, and the order of messages on one reference checked over random interleavings of several peers |
+| `session` | [spec/nodes/session.md](spec/nodes/session.md) | messages, crypto, locators, syrup | fresh, 257 tests: the CapTP engine of one vat with any number of sessions, with promise shortening by `op:flush` as a per-session option (no I/O; the embedder runs its turns in the order queued) |
+| `peer` | [spec/nodes/peer.md](spec/nodes/peer.md) | session, messages, crypto, locators | fresh, 119 tests: sessions over an abstract transport, sturdyrefs, third-party handoffs as gifter, receiver and exporter; flushing as an option of the peer; the order of messages on one reference, and two peers dialling each other at once, checked over random interleavings |
 
 As reported by `npm run spec:status` on 2026-12-08: all eight units fresh;
-133 decisions (64 decided, 49 convention, 20 needs-owner); 110 upstream
-records, all matching their pinned sources; 16 open holes, none blocking,
-117 resolved. Build order: ordering, then syrup → crypto → locators →
+133 decisions (84 decided, 49 convention, none waiting for the owner); 110 upstream
+records, all matching their pinned sources; 17 open holes, none blocking,
+142 resolved. Build order: ordering, then syrup → crypto → locators →
 messages → netlayer-tcp → session → peer.
 
 **Outside measure of progress.** `npm run progress` serves the runtime over
@@ -51,7 +51,7 @@ sends `op:flush` only for a peer created with `flush: true`, which is off
 by default (decisions `ordering-flush-gating`, `peer-flush-option`). With
 flush off the runtime follows the pinned draft and loses the order where
 the `ordering` model does. With flush on, the peer's own checks (PEER-ORD-1)
-find the order kept in 8,000 random interleavings of two to four peers,
+find the order kept in 16,000 random interleavings of two to four peers,
 handoffs and two shortenings in a row included; the embedder must run each
 peer's turns in the order queued (decision `peer-turn-order`).
 
@@ -67,10 +67,16 @@ failure modes: the schedules on which CapTP pull request 277's rule delivers
 out of order keep the order on the runtime with flush on.
 
 The three runtime units were generated on 2026-12-08 by agents that saw
-only the spec (`netlayer-tcp` and `peer` twice and `session` three times,
-after their nodes were revised). Each generation passed all its checks the first time
+only the spec (`netlayer-tcp` twice, `peer` three times and `session` four
+times, after their nodes were revised; the last revision applied the
+owner's rulings of 2026-12-08 on the twenty decisions then open). Each generation passed all its checks the first time
 code and checks met. None has had an adversarial review or a mutation run
 yet.
+
+Where the pinned drafts are ambiguous or silent and the runtime had to
+choose, the point is recorded as a hole of class `upstream-gap`;
+[`research/upstream-gaps/`](research/upstream-gaps/README.md) lists all 35,
+ordered by how much two implementations would disagree on the wire.
 
 The `ordering` model checks the end-to-end ordering guarantee: with
 `op:flush` on it holds in all 12 workloads under the concurrent-shortening
