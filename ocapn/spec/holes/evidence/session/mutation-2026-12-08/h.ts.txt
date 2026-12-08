@@ -1,0 +1,70 @@
+// Helpers of the gap tests. The unit under test is loaded by absolute path:
+// GEN (env) is a `gen/` directory, default the project's; a materialized mutant
+// tree's `gen/` is given as GEN to run the same test against the mutant.
+const GEN = process.env['GEN'] ?? '/home/user/ocapn-spec-graph/ocapn/gen';
+
+export const U: any = await import(`${GEN}/session/index.ts`);
+const syrup: any = await import(`${GEN}/syrup/index.ts`);
+const loc: any = await import(`${GEN}/locators/index.ts`);
+const crypto: any = await import(`${GEN}/crypto/index.ts`);
+const msgs: any = await import(`${GEN}/messages/index.ts`);
+
+export const { createVat, Ref, SessionError } = U;
+export const { symbol, record } = syrup;
+export const { peerLocator, samePeer } = loc;
+export const { keyPairFromSeed, publicId, comparePublicIds } = crypto;
+export const { buildStartSession, descFromSyrup, descToSyrup } = msgs;
+
+const hex = (h: string): Uint8Array => Uint8Array.from(h.match(/../g) ?? [], (b) => parseInt(b, 16));
+export const bytes = (s: string): Uint8Array => new TextEncoder().encode(s);
+export const sym = (s: string): symbol => symbol(s);
+export const err = (s: string): unknown => record(symbol('desc:error'), [s]);
+export const VOID = record(symbol('void'), []);
+export const E = (k: number): unknown => record(symbol('desc:export'), [BigInt(k)]);
+export const A = (n: number): unknown => record(symbol('desc:answer'), [BigInt(n)]);
+export const IO = (k: number): unknown => record(symbol('desc:import-object'), [BigInt(k)]);
+export const IP = (k: number): unknown => record(symbol('desc:import-promise'), [BigInt(k)]);
+export const td = (d: unknown): any => descFromSyrup(d);
+export const deliver = (to: unknown, args: unknown[], answerPos: number | false, resolveMe: unknown): any =>
+  ({ type: 'op:deliver', to: td(to), args, answerPos, resolveMe: resolveMe === false ? false : td(resolveMe) });
+export const listen = (to: unknown, resolver: unknown): any => ({ type: 'op:listen', to: td(to), resolver: td(resolver), wantsPartial: false });
+export const gcE = (exportPositions: number[], wireDeltas: number[]): any => ({ type: 'op:gc-exports', exportPositions, wireDeltas });
+export const gcA = (answerPositions: number[]): any => ({ type: 'op:gc-answers', answerPositions });
+export const abortOp = (reason: string): any => ({ type: 'op:abort', reason });
+export const flushOp = (to: unknown, confirm: unknown): any => ({ type: 'op:flush', to: td(to), confirm: td(confirm) });
+
+export const SEED_S = '0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20';
+export const SEED_P = '9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60';
+export const SEED_X = '4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb';
+export const kp = (seed: string): any => keyPairFromSeed(hex(seed));
+export const LOC_S = peerLocator('tcp-testing-only', 'session-s', [['host', '127.0.0.1'], ['port', '4001']]);
+export const LOC_P = peerLocator('tcp-testing-only', 'peer-p', [['host', '127.0.0.1'], ['port', '4002']]);
+export const LOC_X = peerLocator('tcp-testing-only', 'peer-x');
+export const START_S = buildStartSession(kp(SEED_S).privateKey, LOC_S);
+export const START_P = buildStartSession(kp(SEED_P).privateKey, LOC_P);
+export const START_X = buildStartSession(kp(SEED_X).privateKey, LOC_P);
+export const START_C = buildStartSession(kp(SEED_X).privateKey, LOC_X);
+
+/** A vat with a turn queue and a recorder of what each session emits. */
+export function world(vatExtra: Record<string, unknown> = {}) {
+  const turns: (() => void)[] = [];
+  const out: unknown[] = [];
+  const ends: string[] = [];
+  const V = createVat({ enqueue: (t: () => void) => { turns.push(t); }, ...vatExtra });
+  const open = (name: string, extra: Record<string, unknown> = {}) => V.openSession({
+    keyPair: kp(SEED_S), location: LOC_S,
+    output: (op: unknown) => { out.push({ [name]: op }); },
+    onEnd: (r: string) => { ends.push(name + ':' + r); },
+    ...extra,
+  });
+  const run = () => { for (let i = 0; i < turns.length; i++) turns[i]!(); turns.length = 0; };
+  const take = () => out.splice(0);
+  return { V, open, run, take, turns, out, ends };
+}
+
+export function deeplyFrozen(x: unknown, seen = new Set<unknown>()): boolean {
+  if (typeof x !== 'object' || x === null || x instanceof Uint8Array || seen.has(x)) return true;
+  seen.add(x);
+  if (!Object.isFrozen(x)) return false;
+  return Object.values(x).every((v) => deeplyFrozen(v, seen));
+}

@@ -1,0 +1,464 @@
+[
+  {
+    "id": "S01",
+    "file": "session.ts",
+    "find": "    let ok = false;\n    try {",
+    "replace": "    if (this.opts.accepted === true) this.emit(buildStartSession(this.opts.keyPair.privateKey, this.opts.location));\n    let ok = false;\n    try {",
+    "note": "accepted session sends its start as soon as the peer start arrives, before the checks (SES-HS-3, SES-HS-1, SES-API-1)"
+  },
+  {
+    "id": "S02",
+    "file": "session.ts",
+    "find": "    // Second pass: crossed hellos, unless this session is dialled.\n",
+    "replace": "    if (this.opts.accepted === true) this.emit(buildStartSession(this.opts.keyPair.privateKey, this.opts.location));\n",
+    "note": "accepted start emitted before the crossed-hellos pass (and not after): a winner emits its start before the aborts of the sessions it beat (SES-HS-6)"
+  },
+  {
+    "id": "S03",
+    "file": "session.ts",
+    "find": "    if ((vat.established.get(key) ?? 0) > 0) { this.fault('DUPLICATE_SESSION'); return; }",
+    "replace": "    if (this.opts.accepted !== true && (vat.established.get(key) ?? 0) > 0) { this.fault('DUPLICATE_SESSION'); return; }",
+    "note": "duplicate-session check skipped for accepted sessions (SES-HS-6)"
+  },
+  {
+    "id": "S04",
+    "file": "session.ts",
+    "find": "opts.expectedPeer !== undefined && opts.accepted !== true ? peerKey(opts.expectedPeer) : undefined;",
+    "replace": "opts.expectedPeer !== undefined ? peerKey(opts.expectedPeer) : undefined;",
+    "note": "a session opened with accepted: true and an expectedPeer is treated as dialled (SES-HS-6)"
+  },
+  {
+    "id": "S05",
+    "file": "session.ts",
+    "find": "    if (this.dialKey === undefined) {\n      const dialled",
+    "replace": "    if (this.opts.expectedPeer === undefined) {\n      const dialled",
+    "note": "crossed-hellos pass skipped for any session with an expectedPeer, accepted or not (SES-HS-6)"
+  },
+  {
+    "id": "S06",
+    "file": "session.ts",
+    "find": "            this.fault('CROSSED_HELLOS');\n            return;\n          }\n        }\n      }\n    }",
+    "replace": "            this.fault('CROSSED_HELLOS');\n          }\n        }\n        if (this.st === 'ended') return;\n      }\n    }",
+    "note": "after losing to one dialled session the later ones are still examined (and may be aborted) (SES-HS-6: no other session is examined)"
+  },
+  {
+    "id": "S07",
+    "file": "session.ts",
+    "find": "      if (n > 0) vat.established.set(this.estKey, n);\n      else vat.established.delete(this.estKey);",
+    "replace": "      if (n > 0) vat.established.set(this.estKey, n);",
+    "note": "an ended established session still counts as established with its peer (stale cache): DUPLICATE_SESSION for a new one (SES-HS-6)"
+  },
+  {
+    "id": "S08",
+    "file": "session.ts",
+    "find": "    if (this.dialKey !== undefined) vat.undial(this, this.dialKey);\n    this.st = 'established';",
+    "replace": "    this.st = 'established';",
+    "note": "a dialled session stays in the dialling set once established (and after it ends): later accepted sessions are compared with it (SES-HS-6: only handshaking dialled ones)"
+  },
+  {
+    "id": "S09",
+    "file": "session.ts",
+    "find": "computeSessionId(publicId(this.opts.keyPair.publicKey), publicId(op.sessionPubkey))",
+    "replace": "computeSessionId(publicId(op.sessionPubkey), publicId(this.opts.keyPair.publicKey))",
+    "note": "sessionId arguments swapped (SES-HS-3)"
+  },
+  {
+    "id": "S10",
+    "file": "session.ts",
+    "find": "    if (compareBytes(op.sessionPubkey, this.opts.keyPair.publicKey) === 0) { this.fault('SAME_KEY'); return; }\n    const expected = this.opts.expectedPeer;\n    if (expected !== undefined && !samePeer(op.acceptableLocation, expected)) { this.fault('WRONG_PEER'); return; }",
+    "replace": "    const expected = this.opts.expectedPeer;\n    if (expected !== undefined && !samePeer(op.acceptableLocation, expected)) { this.fault('WRONG_PEER'); return; }\n    if (compareBytes(op.sessionPubkey, this.opts.keyPair.publicKey) === 0) { this.fault('SAME_KEY'); return; }",
+    "note": "SAME_KEY checked after WRONG_PEER (SES-HS-2 order when both faults coincide)"
+  },
+  {
+    "id": "S11",
+    "file": "session.ts",
+    "find": "      const n = (vat.established.get(this.estKey) ?? 1) - 1;",
+    "replace": "      const n = 0;",
+    "note": "ending one of two established sessions with the same peer forgets both (SES-HS-6 first pass)"
+  },
+  {
+    "id": "S12",
+    "file": "session.ts",
+    "find": "    entry.wire = 1;\n    entry.held = true;",
+    "replace": "    entry.held = true;",
+    "note": "the position-0 import entry starts with wire count 0 (SES-IMP-3, SES-GC-4)"
+  },
+  {
+    "id": "S13",
+    "file": "session.ts",
+    "find": "    entry.wire = 1;\n    entry.held = true;",
+    "replace": "    entry.wire = 1;",
+    "note": "the position-0 import entry is not held by the application at establishment (SES-IMP-3, SES-GC-4)"
+  },
+  {
+    "id": "S14",
+    "file": "vat.ts",
+    "find": "      if (x !== undefined) x.count++;\n      else S.exports.set(0, { ref: s, count: 1 });",
+    "replace": "      if (x !== undefined) x.count++;",
+    "note": "export 0 is never made live again once removed (SES-EXP-1, SES-GC-5)"
+  },
+  {
+    "id": "S15",
+    "file": "session.ts",
+    "find": "      if (count === 0) {\n        this.exports.delete(pos);",
+    "replace": "      if (count === 0 && pos !== 0) {\n        this.exports.delete(pos);",
+    "note": "export 0 is never removed by op:gc-exports (SES-GC-4, SES-GC-5)"
+  },
+  {
+    "id": "S16",
+    "file": "session.ts",
+    "find": "    if (this.st === 'ended' || this.bootImport === undefined) throw",
+    "replace": "    if (this.st === 'ended' || this.bootImport === undefined || this.bootImport.entry === undefined) throw",
+    "note": "bootstrap() throws once its entry was collected (SES-GC-4: returns the same Ref)"
+  },
+  {
+    "id": "S17",
+    "file": "vat.ts",
+    "find": "    if (s.bootOf === S) {",
+    "replace": "    if (s.bootOf !== undefined) {",
+    "note": "a bootstrap object written on another session as position 0 of that session (SES-EXP-1)"
+  },
+  {
+    "id": "S18",
+    "file": "session.ts",
+    "find": "    let entry = this.imports.get(d.position);\n    if (entry === undefined) {",
+    "replace": "    let entry = this.imports.get(d.position);\n    if (entry === undefined && d.position === 0 && this.bootImport !== undefined) {\n      entry = new ImportEntry(0, 'import-object', this.bootImport);\n      this.bootImport.entry = entry;\n      this.imports.set(0, entry);\n    }\n    if (entry === undefined) {",
+    "note": "position 0 re-received after collection revives the old bootstrap Ref instead of a new one (SES-GC-4, SES-IMP-2)"
+  },
+  {
+    "id": "S20",
+    "file": "vat.ts",
+    "find": "    if (r.resolves !== undefined) this.resolveP(r.resolves, true, f.ref);",
+    "replace": "    if (r.resolves !== undefined && r.resolves.type === 'promise') this.resolveP(r.resolves, true, f.ref);",
+    "note": "the Holder keeps forwarding to a question/import-promise after answering a flush (SES-FL-4)"
+  },
+  {
+    "id": "S21",
+    "file": "vat.ts",
+    "find": "      this.notify(conf.session, m.flushResp, conf.target, true);",
+    "replace": "      this.notify(conf.session, m.flushResp, conf.target, false);",
+    "note": "the flush response is treated as an ordinary notification: may flush again for one fulfilment, waits at a pending promise (SES-FL-5)"
+  },
+  {
+    "id": "S22",
+    "file": "vat.ts",
+    "find": "    if (!response && e.type === 'promise' && e.state === PENDING && e.waiters !== undefined) {",
+    "replace": "    if (e.type === 'promise' && e.state === PENDING && e.waiters !== undefined) {",
+    "note": "the flush response waits at a pending local promise instead of passing it (SES-FL-5, SES-FL-6)"
+  },
+  {
+    "id": "S24",
+    "file": "vat.ts",
+    "find": "    const e = end(r);\n    if (!response &&",
+    "replace": "    const e = response ? r : end(r);\n    if (!response &&",
+    "note": "the flush response passes the flush target as recorded, not its End when the turn runs (SES-FL-5)"
+  },
+  {
+    "id": "S25",
+    "file": "session.ts",
+    "find": "    if (conf !== undefined && isResponse) conf.outstanding = false;",
+    "replace": "",
+    "note": "the flush never stops being outstanding (SES-FL-5 FLUSH_ANSWERED)"
+  },
+  {
+    "id": "S26",
+    "file": "session.ts",
+    "find": "        && (a1.label === IMPORT_OBJECT_LABEL || a1.label === IMPORT_PROMISE_LABEL);",
+    "replace": "        && a1.label !== Symbol.for('desc:export') && a1.label !== Symbol.for('desc:answer');",
+    "note": "a flush response may carry a handoff descriptor (BAD_FLUSH_RESPONSE relaxed, SES-FL-5)"
+  },
+  {
+    "id": "S27",
+    "file": "session.ts",
+    "find": "      const good = op.args.length === 2 &&",
+    "replace": "      const good = op.args.length >= 2 &&",
+    "note": "a flush response with extra arguments accepted (SES-FL-5)"
+  },
+  {
+    "id": "S28",
+    "file": "session.ts",
+    "find": "        const e = this.countImport(d, !isResponse);",
+    "replace": "        const e = this.countImport(d, true);",
+    "note": "the import of a flush response counted as held, never collected (SES-FL-5, SES-IMP-3, hole session-0022)"
+  },
+  {
+    "id": "S29",
+    "file": "vat.ts",
+    "find": "    const f = this.newPromise();\n    S.breakable.push(f);",
+    "replace": "    const f = this.newPromise();",
+    "note": "the flush-turn promise is not broken when its session ends (SES-END-3)"
+  },
+  {
+    "id": "S30",
+    "file": "vat.ts",
+    "find": "    this.notify(S, entry, r2, false);\n  }",
+    "replace": "    this.notify(S, entry, f, false);\n  }",
+    "note": "the flush turn confirms with the new promise instead of its resolver (SES-FL-3)"
+  },
+  {
+    "id": "S31",
+    "file": "session.ts",
+    "find": "    const entry = this.countImport(op.confirm, false);\n    this.vat.enqueueTurn(() => { this.vat.flushTurn(this, r, entry); });",
+    "replace": "    const entry = this.countImport(op.confirm, false);\n    this.vat.flushTurn(this, r, entry);",
+    "note": "op:flush answered inside receive instead of in a turn (SES-FL-3, SES-TURN-1)"
+  },
+  {
+    "id": "S32",
+    "file": "vat.ts",
+    "find": "    if (!response && S.opts.flush === true && entry.pos >= 1 && isRemoteTarget(e)) {",
+    "replace": "    if (!response && S.opts.flush === true && entry.pos >= 1 && isRemoteTarget(e) && e.session !== S) {",
+    "note": "flush only toward other sessions; a listener for an import of its own session is told (SES-NOT-1, SES-FL-1)"
+  },
+  {
+    "id": "S33",
+    "file": "vat.ts",
+    "find": "      this.sendFlush(S, entry, e);\n      this.dropObligation(entry);",
+    "replace": "      this.sendFlush(S, entry, e);",
+    "note": "flushing a listener does not remove its obligation (SES-NOT-1, SES-GC-3)"
+  },
+  {
+    "id": "S40",
+    "file": "session.ts",
+    "find": "    if (op.resolveMe !== false && !this.kindOk(kinds, op.resolveMe)) { this.fault('IMPORT_KIND'); return; }\n",
+    "replace": "",
+    "note": "resolveMe kind checked only after the message was routed (an effect before the check) (SES-DLV-1, SES-ERR-3)"
+  },
+  {
+    "id": "S42",
+    "file": "session.ts",
+    "find": "    if (!this.kindOk(new Map(), op.confirm)) { this.fault('IMPORT_KIND'); return; }\n    const entry = this.countImport(op.confirm, false);\n    this.vat.enqueueTurn(() => { this.vat.flushTurn(this, r, entry); });",
+    "replace": "    const ok = this.kindOk(new Map(), op.confirm);\n    const entry = this.countImport(op.confirm, false);\n    this.vat.enqueueTurn(() => { this.vat.flushTurn(this, r, entry); });\n    if (!ok) { this.fault('IMPORT_KIND'); return; }",
+    "note": "op:flush turn enqueued before the confirm check (SES-FL-3, SES-ERR-3)"
+  },
+  {
+    "id": "S43",
+    "file": "session.ts",
+    "find": "      if (!this.answers.has(pos) || seen.has(pos)) { this.fault('GC_UNKNOWN_ANSWER'); return; }",
+    "replace": "      if (!this.answers.has(pos)) { this.fault('GC_UNKNOWN_ANSWER'); return; }\n      if (seen.has(pos)) { this.fault('GC_UNKNOWN_EXPORT'); return; }",
+    "note": "a duplicate gc-answers position reported with the wrong code (SES-GC-7)"
+  },
+  {
+    "id": "S45",
+    "file": "session.ts",
+    "find": "    if (op.resolveMe !== false && !this.kindOk(kinds, op.resolveMe)) { this.fault('IMPORT_KIND'); return; }",
+    "replace": "    if (op.resolveMe !== false && !this.kindOk(new Map(), op.resolveMe)) { this.fault('IMPORT_KIND'); return; }",
+    "note": "resolveMe kind not compared with an earlier occurrence in args (SES-IMP-1, SES-DLV-1)"
+  },
+  {
+    "id": "S46",
+    "file": "session.ts",
+    "find": "    const expected = live !== undefined ? live.kind : kinds.get(d.position);",
+    "replace": "    const expected = kinds.get(d.position);",
+    "note": "import kind compared only within the operation, not with the live entry (SES-IMP-1)"
+  },
+  {
+    "id": "S47",
+    "file": "session.ts",
+    "find": "      const cur = left.get(pos) ?? x.count;",
+    "replace": "      const cur = x.count;",
+    "note": "GC_DELTA checked against the full count, not what remains after earlier entries of the operation (SES-GC-6)"
+  },
+  {
+    "id": "S50",
+    "file": "session.ts",
+    "find": "      if (r.state === PENDING && !(r.type === 'question' && r.released)) vat.resolveP(r, false, why);",
+    "replace": "      if (r.state === PENDING) vat.resolveP(r, false, why);",
+    "note": "ending breaks questions the application released too (SES-END-3)"
+  },
+  {
+    "id": "S51",
+    "file": "session.ts",
+    "find": "    for (const r of this.breakable) {",
+    "replace": "    for (const r of [...this.breakable].reverse()) {",
+    "note": "ending breaks the pending promises in reverse creation order (SES-END-3)"
+  },
+  {
+    "id": "S52",
+    "file": "vat.ts",
+    "find": "    if (m.from !== undefined && m.from.st === 'ended') return;",
+    "replace": "    if (m.from !== undefined && m.from.st === 'ended' && m.answer === undefined) return;",
+    "note": "a delivery turn for a received message with an answer runs after its session ended (SES-TURN-2)"
+  },
+  {
+    "id": "S53",
+    "file": "vat.ts",
+    "find": "        else if (p.link !== undefined) this.route(p, m);",
+    "replace": "        else if (p.link !== undefined) this.route(p, { ...m, from: undefined });",
+    "note": "a message that waited at a promise loses its received-on session (SES-TURN-2)"
+  },
+  {
+    "id": "S54",
+    "file": "vat.ts",
+    "find": "    if (T.st === 'ended') { this.breakAnswer(m, err(T.reason ?? '')); return; }\n    if (!isLive(e)) { this.breakAnswer(m, err('released reference')); return; }",
+    "replace": "    if (!isLive(e)) { this.breakAnswer(m, err('released reference')); return; }\n    if (T.st === 'ended') { this.breakAnswer(m, err(T.reason ?? '')); return; }",
+    "note": "released-reference checked before the ended session (SES-RTE-1 order)"
+  },
+  {
+    "id": "S55",
+    "file": "session.ts",
+    "find": "    this.st = 'ended';\n    this.reason = reason;\n    vat.open.delete(this);",
+    "replace": "    this.st = 'ended';\n    this.reason = reason;",
+    "note": "an ended session stays in vat.sessions (SES-API-8, SES-END-1)"
+  },
+  {
+    "id": "S56",
+    "file": "session.ts",
+    "find": "    const why = err(reason);\n    for (const r of this.breakable) {",
+    "replace": "    const why = err(reason);\n    const onEnd0 = this.opts.onEnd;\n    if (onEnd0 !== undefined) { onEnd0(reason); return; }\n    for (const r of this.breakable) {",
+    "note": "onEnd called before END-3 breaks (and breaks skipped when onEnd given) (SES-END-1 order)"
+  },
+  {
+    "id": "S57",
+    "file": "session.ts",
+    "find": "  disconnected(): void {\n    this.endSession('disconnected');",
+    "replace": "  disconnected(): void {\n    this.emit({ type: 'op:abort', reason: 'disconnected' });\n    this.endSession('disconnected');",
+    "note": "disconnected() emits an op:abort (SES-END-2)"
+  },
+  {
+    "id": "S58",
+    "file": "vat.ts",
+    "find": "    if (S.st === 'ended') return;\n    const e = end(r);",
+    "replace": "    const e = end(r);",
+    "note": "a notification after the session ended still registers/flushes (SES-NOT-1)"
+  },
+  {
+    "id": "S60",
+    "file": "vat.ts",
+    "find": "    else this.resolveP(m.answer, true, c);",
+    "replace": "    else this.resolveP(m.answer, true, result);",
+    "note": "a handler result is used as returned, not as a frozen copy (Contract Values, SES-OBJ-1)"
+  },
+  {
+    "id": "S61",
+    "file": "vat.ts",
+    "find": "    this.resolveP(r.resolves, fulfilled, copy);",
+    "replace": "    this.resolveP(r.resolves, fulfilled, v);",
+    "note": "resolve/breakPromise keep the caller's Value unfrozen (Contract Values, SES-SET-2)"
+  },
+  {
+    "id": "S62",
+    "file": "values.ts",
+    "find": "    return Object.freeze({ kind: 'record', label: kids[0]!, fields: Object.freeze(kids.slice(1)) } as const);\n  }\n  return Object.freeze(kids);\n}\n\n/** Rebuilds a Value container as a Syrup",
+    "replace": "    return Object.freeze({ kind: 'record', label: kids[0]!, fields: kids.slice(1) } as const);\n  }\n  return Object.freeze(kids);\n}\n\n/** Rebuilds a Value container as a Syrup",
+    "note": "record fields not frozen in Values copied from the application (Contract Values)"
+  },
+  {
+    "id": "S63",
+    "file": "values.ts",
+    "find": "      for (let i = 0; i + 1 < kids.length; i += 2) entries.push(Object.freeze([kids[i]!, kids[i + 1]!] as const));\n      return Object.freeze({ kind: 'struct', entries: Object.freeze(entries) } as const);\n    }\n    return Object.freeze({ kind: 'record', label: kids[0]!, fields: Object.freeze(kids.slice(1)) } as const);\n  }\n  return Object.freeze(kids);\n}\n\n/** Rebuilds a Value container as a Syrup",
+    "replace": "      for (let i = 0; i + 1 < kids.length; i += 2) entries.push([kids[i]!, kids[i + 1]!] as const);\n      return Object.freeze({ kind: 'struct', entries: Object.freeze(entries) } as const);\n    }\n    return Object.freeze({ kind: 'record', label: kids[0]!, fields: Object.freeze(kids.slice(1)) } as const);\n  }\n  return Object.freeze(kids);\n}\n\n/** Rebuilds a Value container as a Syrup",
+    "note": "struct entry pairs not frozen in Values copied from the application (Contract Values)"
+  },
+  {
+    "id": "S64",
+    "file": "values.ts",
+    "find": "      for (let i = 0; i + 1 < kids.length; i += 2) entries.push(Object.freeze([kids[i]!, kids[i + 1]!] as const));\n      return Object.freeze({ kind: 'struct', entries: Object.freeze(entries) } as const);\n    }\n    return Object.freeze({ kind: 'record', label: kids[0]!, fields: Object.freeze(kids.slice(1)) } as const);\n  }\n  return Object.freeze(kids);\n}\n\n// ---------- Break",
+    "replace": "      for (let i = 0; i + 1 < kids.length; i += 2) entries.push([kids[i]!, kids[i + 1]!] as const);\n      return Object.freeze({ kind: 'struct', entries: Object.freeze(entries) } as const);\n    }\n    return Object.freeze({ kind: 'record', label: kids[0]!, fields: Object.freeze(kids.slice(1)) } as const);\n  }\n  return Object.freeze(kids);\n}\n\n// ---------- Break",
+    "note": "struct entry pairs not frozen in received Values (Contract Values, SES-VAL-2)"
+  },
+  {
+    "id": "S65",
+    "file": "values.ts",
+    "find": "  const hints = h === false ? false : Object.freeze(h.map((e) => Object.freeze([e[0], e[1]] as const)));",
+    "replace": "  const hints = h === false ? false : Object.freeze(h.map((e) => [e[0], e[1]] as const));",
+    "note": "hint pairs of a copied handoff descriptor's locator not frozen (Contract Values)"
+  },
+  {
+    "id": "S66",
+    "file": "values.ts",
+    "find": "    signedGive: Object.freeze({ type: 'desc:sig-envelope', signed: frozenGive(e.signed), signature: e.signature } as const),",
+    "replace": "    signedGive: e,",
+    "note": "the signed give inside a handoff-receive kept as the application's object (Contract Values)"
+  },
+  {
+    "id": "S67",
+    "file": "vat.ts",
+    "find": "    const s = this.settlementOf(r);\n    this.enqueueFn(() => { cb(s); });",
+    "replace": "    this.enqueueFn(() => { cb(this.settlementOf(r)); });",
+    "note": "settlement-callback turn reads the settlement when it runs, not when enqueued (SES-SET-1)"
+  },
+  {
+    "id": "S68",
+    "file": "vat.ts",
+    "find": "      if (e.state === FULFILLED) return Object.freeze({ state: 'fulfilled', value: e.value } as const);",
+    "replace": "      if (e.state === FULFILLED) return { state: 'fulfilled', value: e.value } as const;",
+    "note": "a fulfilled settlement object not frozen (SES-SET-2)"
+  },
+  {
+    "id": "S70",
+    "file": "vat.ts",
+    "find": "    if (ok && v instanceof Ref && end(st(v)) === p) {",
+    "replace": "    if (ok && v instanceof Ref && st(v) === p) {",
+    "note": "promise cycle detected only for a direct self-fulfilment (SES-PRM-3)"
+  },
+  {
+    "id": "S71",
+    "file": "vat.ts",
+    "find": "      if (e.type === 'import-promise' && !e.listened && e.entry",
+    "replace": "      if (e.type === 'import-promise' && e.entry",
+    "note": "one op:listen per whenSettled instead of one per import-promise (SES-SET-1)"
+  },
+  {
+    "id": "S72",
+    "file": "vat.ts",
+    "find": "    const args = asSyrupList(this.commitWrite(T, plan));\n    const ec = this.exportLocal(T, r);",
+    "replace": "    const ec = this.exportLocal(T, r);\n    const args = asSyrupList(this.commitWrite(T, plan));",
+    "note": "the question's resolver export allocated before the args are written (SES-SND-2 order of export positions)"
+  },
+  {
+    "id": "S73",
+    "file": "vat.ts",
+    "find": "      if (T === undefined || T.st === 'ended' || !isLive(s)) return undefined;\n      needHook = true;\n    }",
+    "replace": "      if (T === undefined || T.st === 'ended') return undefined;\n      needHook = true;\n      const hk = this.exportHook;\n      if (hk !== undefined && isLive(s) && hk(r, T, S) === undefined) return undefined;\n      if (!isLive(s)) return undefined;\n    }",
+    "note": "export hook called during the liveness walk: before a later dead Ref makes the value unpassable, and twice per occurrence (SES-HOOK-1)"
+  },
+  {
+    "id": "S74",
+    "file": "vat.ts",
+    "find": "    if (a.length >= 1 && a[0] === SYM_FETCH) {",
+    "replace": "    if (a.length === 2 && a[0] === SYM_FETCH) {",
+    "note": "[fetch] with the wrong arity goes to bootstrapMethods instead of bad fetch arguments (SES-BOOT-1)"
+  },
+  {
+    "id": "S75",
+    "file": "vat.ts",
+    "find": "    const np = S.nextExport++;\n    S.exports.set(np, { ref: s, count: 1 });",
+    "replace": "    const np = pos !== undefined ? pos : S.nextExport++;\n    S.exports.set(np, { ref: s, count: 1 });",
+    "note": "a collected export position reused for the same Ref (SES-EXP-1: never reused)"
+  },
+  {
+    "id": "S76",
+    "file": "vat.ts",
+    "find": "      if (s.answerLive && T !== undefined && T.st === 'established') {\n        s.answerLive = false;",
+    "replace": "      if (s.answerLive && T !== undefined && T.st === 'established') {",
+    "note": "a released question's answer position stays live (SES-REL-2, SES-EXP-2)"
+  },
+  {
+    "id": "S77",
+    "file": "vat.ts",
+    "find": "    if (code !== undefined) throw new SessionError(code, code === 'FOREIGN_REF' ? 'a Ref of another vat' : 'a released Ref');\n    if (depth > this.depthLimit)",
+    "replace": "    if (depth > this.depthLimit) throw new SessionError('TOO_DEEP', 'the value is too deep');\n    if (code !== undefined) throw new SessionError(code, code === 'FOREIGN_REF' ? 'a Ref of another vat' : 'a released Ref');\n    if (depth > this.depthLimit)",
+    "note": "TOO_DEEP checked before the Ref faults of the walk (SES-API-7 order)"
+  },
+  {
+    "id": "S80",
+    "file": "session.ts",
+    "find": "    if (held) {\n      entry.held = true;\n      entry.ref.released = false;\n    } else {",
+    "replace": "    if (held) {\n      if (!entry.ref.released) entry.held = true;\n    } else {",
+    "note": "an import received again in args after release stays released and unheld (SES-IMP-3, SES-REL-1)"
+  },
+  {
+    "id": "S81",
+    "file": "vat.ts",
+    "find": "    const e = end(t);\n    const T = e.session;\n    if (isRemoteTarget(e) && isLive(e) && T !== undefined && T.st !== 'ended') {",
+    "replace": "    const e = end(t);\n    const T = e.session;\n    if (isRemoteTarget(e) && T !== undefined && T.st !== 'ended') {",
+    "note": "send with answer to a dead remote target creates a question anyway (SES-SND-2, SES-RTE-1)"
+  },
+  {
+    "id": "S82",
+    "file": "vat.ts",
+    "find": "      if (T === S) {\n        if (!isLive(s)) return undefined;\n        continue;\n      }",
+    "replace": "      if (T === S) continue;",
+    "note": "a dead Ref of the target session counted as passable (SES-EXP-3)"
+  }
+]

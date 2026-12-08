@@ -1,0 +1,109 @@
+// Gap tests: passable values and the export hook (SES-EXP-3, SES-HOOK-1, SES-NOT-1).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  world, START_P, START_C, E, A, IO, IP, deliver, listen, sym, bytes, err, td, gcE, kp, peerLocator, buildStartSession,
+} from './h.ts';
+
+test('SES-NOT-1, SES-EXP-3: a listener told about a promise fulfilled with a collected import of its own session gets break unpassable value', () => {
+  const w = world();
+  let r: unknown;
+  const keep = w.V.makeObject((args: unknown[]) => { r = args[0]; return true; });
+  const S = w.open('S', { fetch: () => keep });
+  S.receive(START_P);
+  S.receive(deliver(E(0), [sym('fetch'), bytes('keep')], 0, false));
+  w.run();
+  S.receive(deliver(A(0), [IO(4)], false, false));
+  w.run();
+  const p = w.V.makePromise();
+  w.V.resolve(p.resolver, r);
+  w.V.send(S.bootstrap(), [p.promise]);
+  w.take();
+  w.V.release(r);
+  assert.deepEqual(w.take(), [{ S: gcE([4], [1]) }]);
+  S.receive(listen(E(1), IO(5)));
+  assert.deepEqual(w.take(), [
+    { S: deliver(E(5), [sym('break'), err('unpassable value')], false, false) },
+    { S: gcE([5], [1]) },
+  ]);
+});
+
+test('SES-HOOK-1, SES-EXP-3: a Value holding a live Ref of session T and then a Ref of an ended session U is unpassable on S and calls no hook', () => {
+  const calls: unknown[] = [];
+  const w = world({ exportHook: (ref: unknown) => { calls.push(ref); return td(record_give()); } });
+  const refs: Record<string, unknown> = {};
+  const mk = (name: string) => w.V.makeObject((args: unknown[]) => { refs[name] = args[0]; return true; });
+  const keepT = mk('t');
+  const keepU = mk('u');
+  const S = w.open('S');
+  const T = w.open('T', { fetch: () => keepT });
+  const U = w.open('U', { fetch: () => keepU });
+  S.receive(START_P);
+  T.receive(START_C);
+  U.receive(buildStartSession(kp('aa'.repeat(32)).privateKey, peerLocator('tcp-testing-only', 'peer-y')));
+  assert.equal(U.state, 'established');
+  T.receive(deliver(E(0), [sym('fetch'), bytes('k')], 0, false));
+  U.receive(deliver(E(0), [sym('fetch'), bytes('k')], 0, false));
+  w.run();
+  T.receive(deliver(A(0), [IO(4)], false, false));
+  U.receive(deliver(A(0), [IO(4)], false, false));
+  w.run();
+  U.disconnected();
+  const a = w.V.send(S.bootstrap(), [refs['t'], refs['u']], { answer: true });
+  w.run();
+  assert.equal(calls.length, 0, 'the export hook was called');
+  assert.equal(w.V.settlement(a).state, 'broken');
+});
+
+import { descToSyrup, LOC_X } from './h.ts';
+function record_give(): unknown {
+  return descToSyrup({
+    type: 'desc:handoff-give', receiverKey: kp('bb'.repeat(32)).publicKey, exporterLocation: LOC_X,
+    session: new Uint8Array(32).fill(1), gifterSide: new Uint8Array(32).fill(2), giftId: bytes('g'),
+  });
+}
+void IP;
+
+test('SES-RTE-1, SES-HOOK-1: a message to a remote target of an ended session writes nothing there, so its Refs of another session call no export hook', () => {
+  const calls: unknown[] = [];
+  const w = world({ exportHook: (ref: unknown) => { calls.push(ref); return td(record_give()); } });
+  let u: unknown;
+  const keepU = w.V.makeObject((args: unknown[]) => { u = args[0]; return true; });
+  const S = w.open('S');
+  const U = w.open('U', { fetch: () => keepU });
+  S.receive(START_P);
+  U.receive(START_C);
+  U.receive(deliver(E(0), [sym('fetch'), bytes('k')], 0, false));
+  w.run();
+  U.receive(deliver(A(0), [IO(4)], false, false));
+  w.run();
+  const b = S.bootstrap();
+  S.abort('x');
+  w.V.send(b, [u]);
+  const a = w.V.send(b, [u], { answer: true });
+  w.run();
+  assert.equal(calls.length, 0, 'the export hook was called');
+  assert.equal(w.V.settlement(a).state, 'broken');
+});
+
+test('SES-NOT-1, SES-HOOK-1: a listener of a session that has ended is not notified: resolving its promise with a Ref of another session calls no export hook', () => {
+  const calls: unknown[] = [];
+  const w = world({ exportHook: (ref: unknown) => { calls.push(ref); return td(record_give()); } });
+  let u: unknown;
+  const keepU = w.V.makeObject((args: unknown[]) => { u = args[0]; return true; });
+  const p = w.V.makePromise();
+  const S = w.open('S', { fetch: () => p.promise });
+  const U = w.open('U', { fetch: () => keepU });
+  S.receive(START_P);
+  U.receive(START_C);
+  U.receive(deliver(E(0), [sym('fetch'), bytes('k')], 0, false));
+  w.run();
+  U.receive(deliver(A(0), [IO(4)], false, false));
+  S.receive(deliver(E(0), [sym('fetch'), bytes('p')], 0, false));
+  w.run();
+  S.receive(listen(A(0), IO(6))); // registered on p
+  S.abort('x');
+  w.V.resolve(p.resolver, u);
+  w.run();
+  assert.equal(calls.length, 0, 'the export hook was called');
+});

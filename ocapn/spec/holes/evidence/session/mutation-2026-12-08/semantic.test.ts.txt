@@ -1,0 +1,63 @@
+// Gap tests for semantic mutants: the flush response's End (SES-FL-5), promise cycles through a chain
+// (SES-PRM-3), the order of export positions of a question (SES-SND-2, SES-VAL-3), and export positions never reused (SES-EXP-1).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  world, START_P, START_C, E, A, IO, deliver, sym, bytes, err, gcE, flushOp, symbol,
+} from './h.ts';
+
+test('SES-FL-5, SES-FL-6: the flush response passes End of the flush target taken when its turn runs, past a promise the target was fulfilled with since', () => {
+  const w = world();
+  let T: any;
+  const fwd = w.V.makeObject(() => w.V.send(T.bootstrap(), [sym('y1')], { answer: true }));
+  const S = w.open('S', { flush: true, fetch: () => fwd });
+  S.receive(START_P);
+  T = w.open('T');
+  T.receive(START_C);
+  S.receive(deliver(E(0), [sym('fetch'), bytes('fwd')], 0, false));
+  S.receive(deliver(A(0), [], 1, IO(1)));
+  w.run();
+  T.receive(flushOp(E(1), IO(7)));   // T's peer flushes the question y1: it is fulfilled with a new promise f
+  w.run();
+  T.receive(deliver(E(2), [sym('fulfill'), E(0)], false, false)); // f fulfilled with T's bootstrap object
+  w.run();
+  w.take();
+  S.receive(deliver(E(1), [sym('fulfill'), IO(3)], false, false)); // the response to S's flush
+  w.run();
+  const out = w.take() as any[];
+  const op = out[0].S;
+  assert.equal(op.type, 'op:deliver');
+  assert.equal(op.args[0], sym('fulfill'));
+  assert.equal(op.args[1].label, symbol('desc:import-object'), 'End(e) is T\'s bootstrap object, a local object');
+});
+
+test('SES-PRM-3, SES-PRM-1: fulfilling p with q, which is fulfilled with p, breaks p with promise cycle', () => {
+  const w = world();
+  const p = w.V.makePromise();
+  const q = w.V.makePromise();
+  w.V.resolve(q.resolver, p.promise);
+  w.V.resolve(p.resolver, q.promise);
+  assert.deepEqual(w.V.settlement(p.promise), { state: 'broken', reason: err('promise cycle') });
+});
+
+test('SES-SND-2, SES-VAL-3, SES-EXP-1: a question\'s args are written before its resolver\'s export position is allocated', () => {
+  const w = world();
+  const S = w.open('S');
+  S.receive(START_P);
+  w.take();
+  const o = w.V.makeObject(() => true);
+  w.V.send(S.bootstrap(), [o], { answer: true });
+  assert.deepEqual(w.take(), [{ S: deliver(E(0), [IO(1)], 0, IO(2)) }]);
+});
+
+test('SES-EXP-1, SES-GC-5: a Ref written again after its export was collected gets a new position, never the old one', () => {
+  const w = world();
+  const S = w.open('S');
+  S.receive(START_P);
+  const o = w.V.makeObject(() => true);
+  w.V.send(S.bootstrap(), [o]);
+  S.receive(gcE([1], [1]));
+  w.take();
+  w.V.send(S.bootstrap(), [o]);
+  assert.deepEqual(w.take(), [{ S: deliver(E(0), [IO(2)], false, false) }]);
+});

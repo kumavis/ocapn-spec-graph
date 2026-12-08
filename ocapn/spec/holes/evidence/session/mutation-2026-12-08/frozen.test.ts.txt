@@ -1,0 +1,68 @@
+// Gap tests: the Contract's "Values" rule (every Value handed out is deeply
+// frozen except its Uint8Arrays) on the paths the blind checks do not reach.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  world, deeplyFrozen, START_P, E, deliver, sym, bytes, kp, SEED_P, peerLocator, descToSyrup, symbol,
+} from './h.ts';
+
+const LOC_H = peerLocator('tcp-testing-only', 'peer-h', [['host', '10.0.0.1'], ['port', '9']]);
+const give = () => ({
+  type: 'desc:handoff-give', receiverKey: kp(SEED_P).publicKey, exporterLocation: LOC_H,
+  session: new Uint8Array(32).fill(0x11), gifterSide: new Uint8Array(32).fill(0x22), giftId: bytes('gift'),
+});
+const receiveDesc = () => ({
+  type: 'desc:handoff-receive', receivingSession: new Uint8Array(32).fill(3), receivingSide: new Uint8Array(32).fill(4),
+  handoffCount: 1, signedGive: { type: 'desc:sig-envelope', signed: give(), signature: new Uint8Array(64).fill(5) },
+});
+
+test('SES-OBJ-1, SES-SET-2 (Contract Values): the Value a handler returns is handed out deeply frozen as the answer\'s settlement value', () => {
+  const w = world();
+  const o = w.V.makeObject(() => [['inner'], { kind: 'record', label: sym('r'), fields: ['f'] }]);
+  const a = w.V.send(o, [], { answer: true });
+  w.run();
+  const s = w.V.settlement(a);
+  assert.equal(s.state, 'fulfilled');
+  assert.ok(deeplyFrozen(s), 'the settlement value is not deeply frozen');
+});
+
+test('SES-RSV-1, SES-SET-2 (Contract Values): a record and a struct the application resolves with are handed out deeply frozen', () => {
+  const w = world();
+  const p = w.V.makePromise();
+  w.V.resolve(p.resolver, [
+    { kind: 'record', label: sym('r'), fields: ['f', ['g']] },
+    { kind: 'struct', entries: [['k', ['v']]] },
+  ]);
+  const s = w.V.settlement(p.promise);
+  assert.ok(deeplyFrozen(s), 'the settlement value is not deeply frozen');
+});
+
+test('SES-SND-1, SES-OBJ-1 (Contract Values): a struct sent by the application reaches the handler deeply frozen', () => {
+  const w = world();
+  let got: unknown;
+  const o = w.V.makeObject((args: unknown) => { got = args; return true; });
+  w.V.send(o, [{ kind: 'struct', entries: [['k', 'v']] }]);
+  w.run();
+  assert.ok(deeplyFrozen(got), 'the handler\'s arguments are not deeply frozen');
+});
+
+test('SES-VAL-2, SES-OBJ-1 (Contract Values): a struct received in args reaches the handler deeply frozen', () => {
+  let got: unknown;
+  const w = world();
+  const S = w.open('S', { bootstrapMethods: (args: unknown) => { got = args; return true; } });
+  S.receive(START_P);
+  S.receive(deliver(E(0), [{ kind: 'struct', entries: [['k', 'v'], [sym('s'), ['x']]] }], false, false));
+  w.run();
+  assert.ok(got !== undefined);
+  assert.ok(deeplyFrozen(got), 'the handler\'s arguments are not deeply frozen');
+});
+
+test('SES-RSV-1, SES-SET-2 (Contract Values): a handoff-give with location hints and a handoff-receive the application passes are handed out deeply frozen', () => {
+  const w = world();
+  const p = w.V.makePromise();
+  w.V.resolve(p.resolver, [give(), receiveDesc()]);
+  const s = w.V.settlement(p.promise);
+  assert.ok(deeplyFrozen(s), 'the settlement value is not deeply frozen');
+});
+
+void descToSyrup; void symbol;
