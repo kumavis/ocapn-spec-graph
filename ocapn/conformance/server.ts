@@ -86,7 +86,8 @@ function testObjects(S: Session, isRef: (v: Value) => v is Ref, later: (t: Turn)
     if (!Array.isArray(pair) || pair.length !== 2 || !pair.every((s) => typeof s === 'symbol')) {
       throw new Error('car factory: expected [color, model] symbols');
     }
-    const text = `Vroom! I am a ${Symbol.keyFor(pair[0])} ${Symbol.keyFor(pair[1])} car!`;
+    const [color, model] = pair as [symbol, symbol];
+    const text = `Vroom! I am a ${Symbol.keyFor(color)} ${Symbol.keyFor(model)} car!`;
     return S.makeObject(() => text);
   });
 

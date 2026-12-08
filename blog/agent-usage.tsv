@@ -155,3 +155,4 @@ Spec author: session node (first runtime slice)	finished	486207	77	28.4
 Implementer: netlayer-tcp	finished	152251	27	5.7
 Check writer: netlayer-tcp	finished	241108	61	22.0
 Implementer: session	finished	242722	40	15.1
+Conformance harness and progress script	finished	179774	48	9.9
