@@ -163,3 +163,4 @@ Spec reviser: session to a vat with several sessions	finished	410763	66	24.3
 Check writer: netlayer-tcp, second generation	finished	271671	63	35.2
 Implementer: session, second generation (vat with several sessions)	finished	266408	40	15.4
 Spec author: peer node (dialling, sturdyrefs, third-party handoffs)	finished	426498	76	23.8
+Conformance harness adapted to the vat engine	finished	172317	43	14.9
