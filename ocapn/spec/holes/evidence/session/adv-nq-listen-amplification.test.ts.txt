@@ -1,0 +1,46 @@
+// SES-NQ-1 / NQ-1: a peer that sends one op:deliver of n elements (echoed into an
+// answer by the session's bootstrapMethods) and then n small op:listen on that
+// answer makes the engine re-walk and re-write the n-element value for every
+// listener: Theta(n^2) engine time for O(n) input.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+const G = '/home/user/ocapn-spec-graph/ocapn/gen';
+const { symbol, record } = await import(G + '/syrup/index.ts');
+const { peerLocator } = await import(G + '/locators/index.ts');
+const { keyPairFromSeed } = await import(G + '/crypto/index.ts');
+const { buildStartSession } = await import(G + '/messages/index.ts');
+const { createVat } = await import(G + '/session/index.ts');
+
+const kp = (n: number) => keyPairFromSeed(new Uint8Array(32).fill(n));
+const loc = (d: string) => peerLocator('tcp-testing-only', d, false);
+const START_P = buildStartSession(kp(2).privateKey, loc('peer-p'));
+
+function trial(n: number): number {
+  const turns: (() => void)[] = [];
+  const vat = createVat({ enqueue: (t) => { turns.push(t); } });
+  const S = vat.openSession({
+    keyPair: kp(1), location: loc('me'), output: () => {},
+    bootstrapMethods: (args) => args, // an object that returns what it is given
+  });
+  S.receive(START_P);
+  const big = Array.from({ length: n }, (_, i) => BigInt(i));
+  // deliver(desc:export 0, big, answerPos 0, false)
+  S.receive({ type: 'op:deliver', to: { type: 'desc:export', position: 0 }, args: big, answerPos: 0, resolveMe: false } as any);
+  for (const t of turns.splice(0)) t();
+  const t0 = process.cpuUsage();
+  for (let k = 1; k <= n; k++) {
+    S.receive({ type: 'op:listen', to: { type: 'desc:answer', position: 0 },
+      resolver: { type: 'desc:import-object', position: k }, wantsPartial: false } as any);
+  }
+  const d = process.cpuUsage(t0);
+  return d.user + d.system;
+}
+
+test('SES-NQ-1, NQ-1: n op:listen on an answer fulfilled with an n-element list cost O(n log n), not O(n^2)', () => {
+  trial(300); // warm-up
+  const n = 1000;
+  const a = Math.min(trial(n), trial(n));
+  const b = Math.min(trial(8 * n), trial(8 * n));
+  const ratio = b / a;
+  assert.ok(ratio < 24, `time ratio at n=${n} and 8n is ${ratio.toFixed(1)} (${(a / 1000).toFixed(1)} ms vs ${(b / 1000).toFixed(1)} ms)`);
+});

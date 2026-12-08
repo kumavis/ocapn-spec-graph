@@ -1,0 +1,49 @@
+// Contract, "Values": every Value the engine hands out (handler arguments,
+// settlement values and reasons, the Values passed to the hooks) is deeply
+// frozen except its Uint8Arrays. Two Values handed out are not: a Value an
+// import hook returned, placed in a handler's arguments (SES-HOOK-2, SES-VAL-2),
+// and a handoff descriptor the application passed to resolve() or send().
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+const G = '/home/user/ocapn-spec-graph/ocapn/gen';
+const { peerLocator } = await import(G + '/locators/index.ts');
+const { keyPairFromSeed } = await import(G + '/crypto/index.ts');
+const { buildStartSession, descToSyrup } = await import(G + '/messages/index.ts');
+const { createVat } = await import(G + '/session/index.ts');
+
+const kp = (n: number) => keyPairFromSeed(new Uint8Array(32).fill(n));
+const loc = (d: string) => peerLocator('tcp-testing-only', d, false);
+const START_P = buildStartSession(kp(2).privateKey, loc('peer-p'));
+const giveDesc = () => ({
+  type: 'desc:handoff-give' as const, receiverKey: kp(2).publicKey, exporterLocation: loc('peer-x'),
+  session: new Uint8Array(32).fill(0x11), gifterSide: new Uint8Array(32).fill(0x22), giftId: new Uint8Array([1, 2]),
+});
+
+/** Deeply frozen except Uint8Arrays. */
+function deeplyFrozen(x: unknown, seen = new Set<unknown>()): boolean {
+  if (typeof x !== 'object' || x === null || x instanceof Uint8Array || seen.has(x)) return true;
+  seen.add(x);
+  if (!Object.isFrozen(x)) return false;
+  return Object.values(x as object).every((v) => deeplyFrozen(v, seen));
+}
+
+test('SES-HOOK-2, SES-VAL-2: a Value the import hook returned is deeply frozen in the handler\'s arguments', () => {
+  const turns: (() => void)[] = [];
+  let args: unknown;
+  const vat = createVat({ enqueue: (t) => { turns.push(t); }, importHook: () => ['from the hook', ['inner']] });
+  const S = vat.openSession({ keyPair: kp(1), location: loc('me'), output: () => {}, bootstrapMethods: (a) => { args = a; return true; } });
+  S.receive(START_P);
+  S.receive({ type: 'op:deliver', to: { type: 'desc:export', position: 0 }, args: [descToSyrup(giveDesc())], answerPos: false, resolveMe: false } as any);
+  for (const t of turns.splice(0)) t();
+  assert.deepEqual(args, [['from the hook', ['inner']]]);
+  assert.ok(deeplyFrozen(args), 'the handler\'s arguments are not deeply frozen: the hook\'s list is handed out unfrozen');
+});
+
+test('SES-SET-2, SES-RSV-1: a settlement value holding a handoff descriptor the application passed is deeply frozen', () => {
+  const vat = createVat({ enqueue: () => {} });
+  const { promise, resolver } = vat.makePromise();
+  vat.resolve(resolver, [giveDesc()]);
+  const s = vat.settlement(promise);
+  assert.equal(s.state, 'fulfilled');
+  assert.ok(deeplyFrozen(s), 'settlement value is not deeply frozen: the descriptor object is handed out as given, unfrozen');
+});
