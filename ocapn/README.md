@@ -33,12 +33,12 @@ Known gaps and divergences in the upstream documents are surveyed in
 | `ordering` | [spec/nodes/ordering.md](spec/nodes/ordering.md) | — | fresh, 622 TLC checks: a TLA+ model of message ordering in 12 workloads, with `op:flush` off (the pinned draft) and on |
 | `netlayer-tcp` | [spec/nodes/netlayer-tcp.md](spec/nodes/netlayer-tcp.md) | messages, locators | fresh, 132 tests: the `tcp-testing-only` transport of the conformance suite |
 | `session` | [spec/nodes/session.md](spec/nodes/session.md) | messages, crypto, locators, syrup | fresh, 312 tests: the CapTP engine of one vat with any number of sessions, with promise shortening by `op:flush` as a per-session option (no I/O; the embedder runs its turns in the order queued) |
-| `peer` | [spec/nodes/peer.md](spec/nodes/peer.md) | session, messages, crypto, locators | fresh, 146 tests: sessions over an abstract transport, sturdyrefs, third-party handoffs as gifter, receiver and exporter; flushing as an option of the peer; the order of messages on one reference, and two peers dialling each other at once, checked over random interleavings |
+| `peer` | [spec/nodes/peer.md](spec/nodes/peer.md) | session, messages, crypto, locators | fresh, 153 tests: sessions over an abstract transport, sturdyrefs, third-party handoffs as gifter, receiver and exporter; flushing as an option of the peer; the order of messages on one reference, and two peers dialling each other at once, checked over random interleavings |
 
 As reported by `npm run spec:status` on 2026-12-08: all eight units fresh;
 134 decisions (85 decided, 49 convention, none waiting for the owner); 110 upstream
-records, all matching their pinned sources; 20 open holes, none blocking,
-148 resolved. Build order: ordering, then syrup → crypto → locators →
+records, all matching their pinned sources; 21 open holes, none blocking,
+149 resolved. Build order: ordering, then syrup → crypto → locators →
 messages → netlayer-tcp → session → peer.
 
 **Outside measure of progress.** `npm run progress` serves the runtime over
@@ -72,10 +72,10 @@ owner's rulings of 2026-12-08 on the twenty decisions then open). Each generatio
 code and checks met. On 2026-12-08 each had an adversarial code review:
 one fault was found (the session engine handed out two kinds of value
 unfrozen) and corrected; no other requirement was found broken.
-`netlayer-tcp` and `session` each have a full mutation record
+Each of the three has a full mutation record
 (`gen/<unit>/mutation.json`): every mechanical mutant run, every survivor
-classified, and the gaps found in the checks (25 and 71) closed by added
-`adv-` tests (20 and 53). The mutation run of `peer` is in progress.
+classified, and the gaps found in the checks (25, 71 and 15) closed by
+added `adv-` tests (20, 53 and 7).
 
 Where the pinned drafts are ambiguous or silent and the runtime had to
 choose, the point is recorded as a hole of class `upstream-gap`;

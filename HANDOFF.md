@@ -55,7 +55,7 @@ fresh; no decision waits for the owner.
 |---|---|---|
 | `netlayer-tcp` | the testing-only TCP transport of the pinned suite | locked, second generation, 132 checks (20 `adv-` tests from its mutation round); adversarial code review: no fault |
 | `session` | the CapTP engine of one vat with several sessions (the id is a leftover of its first, single-connection node): promise shortening by `op:flush` on sessions opened with `flush: true`; `accepted: true` sessions send their start second; a thrown Error's message is sent; `maxValueDepth`; position 0 counted and collected | locked, fourth generation with one correction (hole `session-0023`), 312 checks (55 `adv-` tests); adversarial code review done; mutation round done, 71 gaps closed (hole `session-0027`) |
-| `peer` | sessions over an abstract transport, sturdyrefs, third-party handoffs in all three roles; `flush` and `maxValueDepth` options; message order (PEER-ORD-1) and crossed dials (PEER-DIAL-7) as properties over interleavings; gifts outlive their gifter session | locked, fourth generation, 146 checks; the transport may fail a dial left pending (PEER-DIAL-4); compared clean with the third (at `29e510d`); adversarial code review of the fourth: no fault, but its large runs did not finish on a loaded machine; mutation round in progress |
+| `peer` | sessions over an abstract transport, sturdyrefs, third-party handoffs in all three roles; `flush` and `maxValueDepth` options; message order (PEER-ORD-1) and crossed dials (PEER-DIAL-7) as properties over interleavings; gifts outlive their gifter session | locked, fourth generation; the transport may fail a dial left pending (PEER-DIAL-4); 153 checks (7 `adv-` tests); compared clean with the third (at `29e510d`); adversarial code review of the fourth: no fault (its large fuzz runs were completed afterwards by the coordinator, no failure); mutation round done, 15 gaps closed (hole `peer-0013`) |
 | `conformance/` | harness, not a unit: serves the runtime to the pinned ocapn-test-suite | `npm run progress`: 24 of 24 |
 | `replay/` | harness, not a unit: the runtime against the `ordering` model, and the old protocol's failing schedules | `npm run replay`: 12 tests pass, every verdict agrees |
 
@@ -113,20 +113,16 @@ gaps at the pinned draft and are listed apart.
   clean-up (task 9); a diagram of the second replacement run.
 
 **What is next, in the coordinator's order.**
-1. Finish the mutation round of `peer` (a check adversary was running
-   when this was written: collect its report, record a check-gap hole,
-   copy its `--extra` file and killing tests into
-   `spec/holes/evidence/peer/`, commit `mutation.json`, port the tests as
-   `adv-` tests with a `port-tests` workspace, re-run the survivors with
-   `mutate peer --only <ids> --extra <file>`, `lock --regenerated`), as
-   was done for `netlayer-tcp` and `session`. Then, on a quiet machine,
-   repeat the large fuzz runs the fourth-generation peer review could not
-   finish.
+1. Nothing is half done. Each runtime unit has, on its current code, an
+   adversarial code review and a closed mutation round.
 2. A clarification revision of `session` (no Contract change): holes
    `session-0022`, `session-0024` choice 1, `session-0025`, `session-0026`
    as the owner rules, and promote the two `adv-` tests of `session-0023`.
    One for `netlayer-tcp`: holes `netlayer-tcp-0004`, `-0007`, and promote
-   the 20 `adv-` tests of `-0008`. `peer-0012` at the peer's next revision.
+   the 20 `adv-` tests of `-0008`. For `peer`: holes `peer-0012` and
+   `peer-0014` (the second changes code: the application's own withdrawal
+   is to be broken by its gifter's end turn), and promote the 7 `adv-`
+   tests of `peer-0013`.
 3. `ordering` node: ORD-E2E-1's text still calls decision
    `e2e-reference-fifo` "needs-owner"; it is decided. A clarification lock
    of `ordering` re-runs its 622 TLC checks.
@@ -134,10 +130,32 @@ gaps at the pinned draft and are listed apart.
    `session-value-layering`); `op:get`, `op:index`, `op:untag` wait for it
    or for the upstream proposal that withdraws them.
 
+**Session report, 2026-12-08** (what was done, what it cost, what it
+found; `blog/agent-usage.tsv` has every agent's figures).
+- Built: `netlayer-tcp` (2 generations), `session` (4), `peer` (4), the
+  conformance and replay harnesses. Outside measure 15, 16, 18, 24, then
+  24 at every later step.
+- The owner ruled on twenty decisions; six changed behaviour and are in
+  the code. Thirty-six ambiguities of the pinned texts are recorded.
+- Every generation passed its blind checks at first meeting. That did not
+  mean the code was right or the checks strong: the adversarial reviews
+  found one code fault (values handed out unfrozen, `session`) that no
+  blind check caught, and the mutation rounds found 111 faults the checks
+  would have passed (25, 71, 15), now closed by 80 added tests.
+- What the owner's attention changed: one question ("is it?") removed a
+  wrong first row from the gaps index; one ("what text says otherwise?")
+  showed that the only text against ruling 15 is the non-normative guide.
+- Coordinator's mistakes: starting two mutation runs beside a code review
+  starved the review (its large runs were redone afterwards); an index was
+  built from older records without re-reading the pinned text.
+- Agents for the runtime work (the usage table from "Spec author:
+  netlayer-tcp node" on): 47 with reported figures, 13.3 million tokens.
+
 **Open points a successor must know.**
-- 20 holes are open, none blocking. On the runtime units:
+- 21 holes are open, none blocking. On the runtime units:
   `netlayer-tcp-0004`, `netlayer-tcp-0007`, `session-0022`,
-  `session-0024`, `session-0025`, `session-0026`, `peer-0012`.
+  `session-0024`, `session-0025`, `session-0026`, `peer-0012`,
+  `peer-0014`.
 - The guarantee of ruling 5 (no established session aborted as crossed
   hellos) is the peer's (PEER-DIAL-7), not the engine's alone: with three
   connections or a redundant dial the engine's rules do not give it
