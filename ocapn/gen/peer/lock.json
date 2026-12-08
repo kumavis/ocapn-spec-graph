@@ -1,0 +1,101 @@
+{
+  "id": "peer",
+  "nodeHash": "043959128231ce65dbdae63e96ae59ee445fda0ec19b8b272d35a853c6bce3cf",
+  "requirements": {
+    "PEER-API-1": "7ac5270f5dfa4460be91fccb723ee5e2b56d4bc1923030496b7a1d3ec998a363",
+    "PEER-CLOSE-1": "2e96b9dd6b78de704117f155375c7cfae3eee1a4d854a94d55305bdb0e380e13",
+    "PEER-CLOSE-2": "183f46b04dc5cb35e5a41661389d5c1819f8d1ea5e47e35a5796e5d3d1d8bf3b",
+    "PEER-CONN-1": "f89a00d2c5763bce616f61cc7d09921335b9b4afb203c1dcf081e8ea5ac36730",
+    "PEER-CONN-2": "ddfcdfda4c8f131f6283b3fa7c65626cdb9b53c19381930509edc2f737a15a29",
+    "PEER-CONN-3": "4401f4016cc60aae649b9e8927181ff02e88e1439d1181e2ee0b3e3447a75aff",
+    "PEER-CONN-4": "5d0e508defbfe554ad17b87e6998bb222a7fdb20db34c6c262b7a3e6e3082814",
+    "PEER-CONN-5": "2b653183d70196a43f64af935b66333ac7169bfa8c779e77a32e4f3bf63d6217",
+    "PEER-DET-1": "53207a01b0aed7543fb1e68a993b1dc84f77ddb3141bca6d1b4045f76d56f200",
+    "PEER-DIAL-1": "4aa59ee6e0b3f065d70ae7777d8265617afaa362edd17fcbfdf1a8f1c7ca0288",
+    "PEER-DIAL-2": "f174ad3b4a029045417a41d7be5e03223d36e3afd336585fbe61de8bd7fb337e",
+    "PEER-DIAL-3": "e6809ae08b5715309eb2c6f4324bd21f4e271bd27b3212c5a4f92f64825b2ec6",
+    "PEER-DIAL-4": "5702d84fc16e28f6cc964da72601a3e784e7c2cb9654eebc2bd4c89b867b4e3f",
+    "PEER-DIAL-5": "44b1d62bcddd7612a7d76b377402204f8025873d4459ebfad2791615bf90887d",
+    "PEER-DIAL-6": "82a5a8ce925fafcdba431ab3671e932031c579d8d34dd0916f1c0ac7fb5ca71a",
+    "PEER-END-1": "632d5d13a1089ec58601817ae06dc6c19cda75fe66aaae547932519d8dcdd184",
+    "PEER-END-2": "a345d3b7aed1348dbf27c2181253bcd1ae77b0d0737b5a359e12e69624007596",
+    "PEER-EXP-1": "bedfe0d4a1230e82cea8f6b01b94471763e768b05e7a014e365f44b0c193aad9",
+    "PEER-EXP-2": "9c6284176782cc0629c6b484959ea990120284788852029a996ea287cf6fe486",
+    "PEER-EXP-3": "9d9e0f991886b3a329c2427bf28857cc6db08c3776d5203b3273e57e72b51882",
+    "PEER-EXP-4": "67053f2461b8d725926825c2ee513a1bcc25a0c62f1d33a643244993ccdc8b11",
+    "PEER-EXP-5": "c46eabf8bc8d593ccc09a32fb154b6184b19bda060d84cf564f3c376ab7db1fb",
+    "PEER-GIVE-1": "5dabb555ebb7f84251ab1854680d79179bc999cf3adccad6cb4891e4a6b2f54a",
+    "PEER-GIVE-2": "8abbcb407b774a4ae4bd50ffa7d4b2cfb64e0209b1cb5d2ef04a850c25b7fb04",
+    "PEER-KEY-1": "c1d1b94c79da42aa077ba1594cb49579e4a214ddd806bf9a8edbc903d42d1ef4",
+    "PEER-KEY-2": "a8c40c36c6dde52d6ea15628b9e6fe56c7f593278d52c6868e0c9b499ed776e2",
+    "PEER-NQ-1": "00e82aa4137c3c81a772672374c42ebd1982abe885d4eaf633a64ebbffa5613b",
+    "PEER-NQ-2": "bb6cac026700b1eb78c3a2c864725aebb80356f4e4eb07ea15e9c3a07e24831b",
+    "PEER-RCV-1": "efa9416ca78f3c1da66e423163e6013214efeafb6114aea8e10d6b6b298ce1af",
+    "PEER-RCV-2": "92da4b52a92d15d5867ee153c602698a1b75bda4fbdf110442fd9a262659f366",
+    "PEER-RCV-3": "f3ed9006f338f443402d6f14c2155729e6721da1fe6d8eb40879099676c87023",
+    "PEER-RCV-4": "07606bfce312bda188eb9a8e7ffdc53ebd17e6799797e9cde00f8d95d7818681",
+    "PEER-REF-1": "b8aa845cc99ea4715c5570577b77210cd2631b5b2258d0729bdf7d0d30121c93",
+    "PEER-REF-2": "72b0b461f36b9dbbe83820eb75d926d686b3cefeffd69dee1a9ffa7784a491bb",
+    "PEER-REF-3": "cb280bd108c5fc3d644f721e9f7a8cd50406922abc09d289817e70d87b29edcf",
+    "PEER-TURN-1": "5b23c796018bce27ff3ae2f9ace781e254e6825e7e304eecac2eccc82a1d64fa"
+  },
+  "sections": {
+    "contract": "de7e4959b046baa43fd0791d66e849674b94af2e83b0d4925c6f0e74c2b47df9",
+    "vectors": "957f7ceae21a17ee4f26793fa16dd677fa606bb5af2f19baf90b9a9afcc8f316",
+    "other": "c367b10707773ed184d4d43da3940855c5466cc9c896deea1e3b9647d88b8307"
+  },
+  "deps": {
+    "crypto": {
+      "contract": "a9435b6958063dc0236546165f4dbf51b2cbc2fc1331f68a1fa2470e7d2bab47",
+      "node": "ba90b7d8a641b9748a629dd8026499be17e11d924546cb9cc8161c34c361e3cf"
+    },
+    "locators": {
+      "contract": "66c284c830dd8b7d9f8f63bec176f406536a5e0f1ea488d03f0b4682e906cd97",
+      "node": "bc84a5195c2f5506b9a6dbf6ed9110feddebcf7f120036d7802f60da93f6da0b"
+    },
+    "messages": {
+      "contract": "3f3011412c06e6800d2a0e19baafa2997e2987457ee475b062dda21c321a3881",
+      "node": "7a1b81d341f5babdd9427df2c5af65fd30238d8d4ae251ab990036246bbbd4c9"
+    },
+    "session": {
+      "contract": "a4dc252db445284d0b25e39630af245099aaa1aa3816bd69e9845523577ab374",
+      "node": "ce10f2b5859df231e25d45dd6a68860e078bdfc9d7f6773f9e2a24ea1c206aa2"
+    },
+    "syrup": {
+      "contract": "b2ec3da81637441b7d5be8a0fb94102f6fa371be1fdfb972d5b29b96bfac1ec6",
+      "node": "8c729c6dbc34f7d8909baf0ae251645c23ac2e97e21799969d8adbd9a242fee8"
+    }
+  },
+  "constraints": {
+    "boundaries": "06e007dbfcc0685df131512d2de6556b86fda98f7049d6dc346013ded52005f7",
+    "deterministic": "4a17ecb85968bdd8d7bf4a60e9c37885f7acc90c4cf31de0ee57995b86ebbeaf",
+    "no-deps": "69d4519d5cd46c218fda14b71caf7864ef4e2a8b4438851413a58e1ffb5a82f4",
+    "non-quadratic": "932085b834e4e9b3b555d56cbc16d1c98b5fe78f873041a0111bd8864d3ebb24",
+    "traceability": "03fbd6dbef82c663a3f8d45912597c02f34423ee369f67d5da72726ece974ca7",
+    "typescript": "6a578c11a812d162a51f1f96405505969f3c9faa978a8b63b05f3fb6664066e2"
+  },
+  "files": {
+    "bytes.ts": "dc63f4ac2172e786011a6d96981a9017fa6e437fbf25d6128f98f3453688ae0c",
+    "check/compare.ts": "552917367fbf6988ff8aa3e0aa1e43f74c417de36260ce64cb12e1d1465628b5",
+    "check/exporter-model.ts": "458d0ec1d09eaf190e3e5f10e5d0e7fb59cc0b53b7c70b83c934c09e3eb3de28",
+    "check/exporter.test.ts": "222c9eb0a9152c70c99b6910d23e55f959c535645bb1c986b7f3b1987c41d479",
+    "check/gifter-model.ts": "b3e649ccd8e889bcea82c2190457db83e2def289ec264ab5a1217e82836afbd5",
+    "check/gifter.test.ts": "6adc4625ecaa299c7684003fa01bb4421445900ef4d562862469937b2a4612fd",
+    "check/net.ts": "b3ce69a5a334b2a89bb8398fead96c815ad63d80e0a558e25ecd476b7290fd16",
+    "check/nq.test.ts": "1a3f485dc9ce55749dd57bc7489998c8dda1d481d004bffbe9f804b43e6299dc",
+    "check/peer.test.ts": "9c32654f765e02825aa097ba239e12b492427215e7a91bbb319223aec58570ce",
+    "check/receiver-model.ts": "70bdf168688018ac34850067b094e2ecf4069d9c103ce65936942e21ab55e062",
+    "check/receiver.test.ts": "a748fc9cb8feb9533176bb5f0e1937e8dcf5d5f9f6ade408bd58fbe9a87c4d43",
+    "check/scenarios.ts": "8cc2b34124d1b7084ca386985ffdff1c906d0d6fdf9381b67344eb8db46c9d28",
+    "check/vector-runner.ts": "42063ebe2db774f8ab2129c74dc158beaeb16f6f02e087fc083edf643ff8a1b4",
+    "check/vectors.test.ts": "ce3ef82fb2727c054a082044ed979707a98d7bf6a65941329f1d83d77aa791fd",
+    "check/vectors.ts": "abaffdb2ca8594b64b6e344a58b139ae5db0ad94f78241b1a6c10e669d18457c",
+    "index.ts": "e81b07c286423aba32d5b6b90c00ae76e230395b7111dd41110e74d3c36d61e0",
+    "peer.ts": "5b87798604c2a2ffc63c686550a5d6988f07f2ca9026c1feabde5823d8cb3b74",
+    "types.ts": "555debe7e0b8ebfa2e354df87fe5babd0de2e96ef6ce5637850ba904dbf78555"
+  },
+  "generation": {
+    "patches": 0,
+    "changed": []
+  }
+}

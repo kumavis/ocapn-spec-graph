@@ -1,8 +1,10 @@
 # OCapN in TypeScript
 
 An implementation of [OCapN](https://github.com/ocapn/ocapn) (Object
-Capability Network) wire formats: Syrup encoding, the cryptographic
-identifiers, peer locators and sturdyrefs, and the CapTP message codec. It is
+Capability Network): the wire formats (Syrup encoding, the cryptographic
+identifiers, peer locators and sturdyrefs, the CapTP message codec) and a
+CapTP runtime (a session engine, a peer that dials, serves sturdyrefs and
+does third-party handoffs, and a testing-only TCP transport). It is
 built with the spec-graph workflow in [`../workflow`](../workflow/README.md):
 `spec/` is the source and the only documentation, and everything in `gen/` is
 generated from it and never edited by hand.
@@ -29,12 +31,29 @@ Known gaps and divergences in the upstream documents are surveyed in
 | `locators` | [spec/nodes/locators.md](spec/nodes/locators.md) | syrup | fresh, 979 tests |
 | `messages` | [spec/nodes/messages.md](spec/nodes/messages.md) | syrup, locators, crypto | fresh, 464 tests |
 | `ordering` | [spec/nodes/ordering.md](spec/nodes/ordering.md) | — | fresh, 622 TLC checks: a TLA+ model of message ordering in 12 workloads, with `op:flush` off (the pinned draft) and on |
+| `netlayer-tcp` | [spec/nodes/netlayer-tcp.md](spec/nodes/netlayer-tcp.md) | messages, locators | fresh, 112 tests: the `tcp-testing-only` transport of the conformance suite |
+| `session` | [spec/nodes/session.md](spec/nodes/session.md) | messages, crypto, locators, syrup | fresh, 249 tests: the CapTP engine of one vat with any number of sessions (no I/O; the embedder runs its turns) |
+| `peer` | [spec/nodes/peer.md](spec/nodes/peer.md) | session, messages, crypto, locators | fresh, 107 tests: sessions over an abstract transport, sturdyrefs, third-party handoffs as gifter, receiver and exporter |
 
-As reported by `npm run spec:status` on 2026-12-07: all five units fresh; 98
-decisions (64 decided, 33 convention, 1 needs-owner); 110 upstream records,
-all matching their pinned sources on 2026-12-06; 13 open holes, none
-blocking, 108 resolved. Build order: ordering, then syrup → crypto →
-locators → messages.
+As reported by `npm run spec:status` on 2026-12-08: all eight units fresh;
+131 decisions (64 decided, 47 convention, 20 needs-owner); 110 upstream
+records, all matching their pinned sources; 17 open holes, none blocking,
+113 resolved. Build order: ordering, then syrup → crypto → locators →
+messages → netlayer-tcp → session → peer.
+
+**Outside measure of progress.** `npm run progress` serves the runtime over
+TCP ([`conformance/`](conformance/README.md): the three runtime units and
+185 lines of glue) and runs the pinned
+[ocapn-test-suite](https://github.com/ocapn/ocapn-test-suite) against it. On
+2026-12-08 it passes 24 of 24 tests. The suite does not test message order
+when a promise is shortened: the runtime follows the pinned draft there,
+with no `op:flush` yet, so the order loss the `ordering` model shows with
+flush off is still present in the code.
+
+The three runtime units were each generated twice or once on 2026-12-08 by
+agents that saw only the spec, and each passed all its checks the first time
+code and checks met. None has had an adversarial review or a mutation run
+yet.
 
 The `ordering` model checks the end-to-end ordering guarantee: with
 `op:flush` on it holds in all 12 workloads under the concurrent-shortening
@@ -42,7 +61,7 @@ rule of decision `ordering-flush-concurrent-shortening`, which departs from
 CapTP pull request 277; with `op:flush` off it is violated, as expected, in
 the nine workloads whose reference changes path.
 
-Each TypeScript unit has a full mutation record (`gen/<unit>/mutation.json`):
+Each of the four wire-format units has a full mutation record (`gen/<unit>/mutation.json`):
 every mechanical mutant run, every survivor classified, and the checks that
 kill the survivors found to be gaps added as `adv-` checks on 2026-12-06.
 
@@ -53,6 +72,7 @@ From this directory (after `npm install` at the repository root):
 ```
 npm run spec:status          # which units are stale, and why
 npm run check                # typecheck, constraint checks and tests of every unit
+npm run progress             # the pinned conformance suite against the runtime: passed/24
 npm run spec:holes           # open holes; -- --owner for what needs the owner
 npm run spec:impact -- <id>  # what a decision, record or requirement affects
 npm run spec:trace -- <ID>   # requirement <-> code and tests
