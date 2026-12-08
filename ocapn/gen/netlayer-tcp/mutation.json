@@ -1,7 +1,7 @@
 {
   "implHash": "30535681230d03e40b3a570e85035885fd2eab0e5ddf763f418a712cc27fd1ba",
-  "checkHash": "1b74c836af659eb6ace2e01a7033180ee78e0c4a6da5a9aef0653bf16f3d9ad4",
-  "baselineMs": 3026,
+  "checkHash": "7247167d6359bd601d0b4b307c4d4c614264498af04d1a542539ae7ba6b050fd",
+  "baselineMs": 6217,
   "operators": {
     "cmp": 29,
     "num": 18,
@@ -15,122 +15,18 @@
   "generated": 147,
   "mutants": [
     {
-      "id": "guard-062eb6cc",
-      "file": "connection.ts",
-      "line": 56,
-      "op": "guard",
-      "original": "return this.#open;",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer",
-        "TCP-CONN-1: onConnection gets each connection once, open, before any other handler; handlers run outside calls into the unit"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
       "id": "S17",
       "file": "connection.ts",
       "line": 69,
       "op": "extra",
       "original": "      this.#socket.destroy();\n      return { threw: true, error };",
       "replacement": "      this.#socket.end();\n      return { threw: true, error };",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-CONN-2 (destroys the socket): ending instead leaves it half open; a half-open peer's writes are taken silently. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/conn2-destroys-socket.test.ts."
-    },
-    {
-      "id": "guard-53b267e0",
-      "file": "connection.ts",
-      "line": 70,
-      "op": "guard",
-      "original": "return { threw: true, error };",
-      "replacement": "",
       "outcome": "killed",
       "killedBy": [
-        "TCP-CONN-2: O3 an outbound onConnection that throws rejects connect with the thrown value; the server side ends"
+        "TCP-CONN-2: after an inbound onConnection throws, the socket is destroyed: a half-open peer that writes gets an error and its socket closes"
       ],
       "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-7d0c21a8",
-      "file": "connection.ts",
-      "line": 73,
-      "op": "guard",
-      "original": "return { threw: false };",
-      "replacement": "",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "S23",
-      "file": "connection.ts",
-      "line": 78,
-      "op": "extra",
-      "original": "    if (!this.#open) throw new TcpError('CONNECTION_CLOSED', 'the connection is closed');\n    const bytes = frame(op);",
-      "replacement": "    const bytes = frame(op);\n    if (!this.#open) throw new TcpError('CONNECTION_CLOSED', 'the connection is closed');",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-2: X18 send on a closed connection throws CONNECTION_CLOSED before frame is tried"
-      ],
-      "class": null,
-      "note": "TCP-SEND-2: frame tried before the open check"
-    },
-    {
-      "id": "cond-438eea5f",
-      "file": "connection.ts",
-      "line": 78,
-      "op": "cond",
-      "original": "!this.#open",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-9857c2e2",
-      "file": "connection.ts",
-      "line": 78,
-      "op": "cond",
-      "original": "!this.#open",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CONN-3, TCP-SEND-2: X19 after the peer ends, open is false and send throws CONNECTION_CLOSED",
-        "TCP-SEND-2: X18 send on a closed connection throws CONNECTION_CLOSED before frame is tried"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-21697b1f",
-      "file": "connection.ts",
-      "line": 78,
-      "op": "guard",
-      "original": "if (!this.#open) throw new TcpError('CONNECTION_CLOSED', 'the connection is closed');",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CONN-3, TCP-SEND-2: X19 after the peer ends, open is false and send throws CONNECTION_CLOSED",
-        "TCP-SEND-2: X18 send on a closed connection throws CONNECTION_CLOSED before frame is tried"
-      ],
-      "class": null,
-      "note": ""
+      "note": "TCP-CONN-2: socket ended instead of destroyed when onConnection throws"
     },
     {
       "id": "S22",
@@ -139,10 +35,12 @@
       "op": "extra",
       "original": "    const bytes = frame(op);\n    // req",
       "replacement": "    const bytes = frame(op);\n    if (this.#socket.writableNeedDrain) return;\n    // req",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-SEND-3 (never discards a frame because the socket is not ready): frames dropped while writableNeedDrain. Killed by test 3 of /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/more-gaps.test.ts."
+      "outcome": "killed",
+      "killedBy": [
+        "TCP-SEND-3: frames sent while the socket cannot take them are queued, not discarded (64 MiB to a paused peer)"
+      ],
+      "class": null,
+      "note": "TCP-SEND-3: a frame discarded when the socket is not ready"
     },
     {
       "id": "S19",
@@ -151,171 +49,12 @@
       "op": "extra",
       "original": "    // req: TCP-CLOSE-1\n    this.#end({ reason: 'local' });",
       "replacement": "    // req: TCP-CLOSE-1\n    this.#end(((globalThis as any).__tcpLocal ??= Object.freeze({ reason: 'local' })));",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-END-6 (a new frozen CloseInfo): one shared frozen { reason: 'local' } for every connection. Killed by test 2 of /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/more-gaps.test.ts."
-    },
-    {
-      "id": "cond-5f07c3e6",
-      "file": "connection.ts",
-      "line": 97,
-      "op": "cond",
-      "original": "!this.#open",
-      "replacement": "true",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-ff1ccfc0",
-      "file": "connection.ts",
-      "line": 97,
-      "op": "cond",
-      "original": "!this.#open",
-      "replacement": "false",
       "outcome": "killed",
       "killedBy": [
-        "TCP-RECV-6, TCP-CONN-3: X21 onFrameError sends then closes: the CloseInfo stays local"
+        "TCP-END-6: the CloseInfo of each connection is a new object, also for { reason: local }"
       ],
       "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-61875415",
-      "file": "connection.ts",
-      "line": 97,
-      "op": "guard",
-      "original": "if (!this.#open) return;",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-RECV-6, TCP-CONN-3: X21 onFrameError sends then closes: the CloseInfo stays local"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "S05",
-      "file": "connection.ts",
-      "line": 99,
-      "op": "extra",
-      "original": "    this.#info = Object.freeze(info);\n    // req: TCP-END-5 — queued bytes are written, then our end of stream\n    this.#socket.end();",
-      "replacement": "    this.#info = Object.freeze(info);\n    // req: TCP-END-5 — queued bytes are written, then our end of stream\n    this.#socket.destroy();",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-END-3, TCP-END-5: (withdrawn) under its replacement the socket is kept until the peer ends its side",
-        "TCP-END-5: X25 a peer that writes after the unit ends gets no error; its bytes are discarded",
-        "TCP-RECV-6, TCP-END-5: X26 after a frame error and an answer, writes after the end get no error"
-      ],
-      "class": null,
-      "note": "TCP-END-5: queued frames dropped at the end (destroy instead of end)"
-    },
-    {
-      "id": "S10",
-      "file": "connection.ts",
-      "line": 99,
-      "op": "extra",
-      "original": "    this.#info = Object.freeze(info);\n    // req: TCP-END-5",
-      "replacement": "    this.#info = Object.freeze(info);\n    process.nextTick(() => this.#notifyClose());\n    // req: TCP-END-5",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it"
-      ],
-      "class": null,
-      "note": "TCP-END-6: onClose called before the queued bytes are written (every end path)"
-    },
-    {
-      "id": "call-50308966",
-      "file": "connection.ts",
-      "line": 99,
-      "op": "call",
-      "original": "Object.freeze(info)",
-      "replacement": "(info)",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer",
-        "TCP-CONN-1: onConnection gets each connection once, open, before any other handler; handlers run outside calls into the unit"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "S21",
-      "file": "connection.ts",
-      "line": 106,
-      "op": "extra",
-      "original": "    if (!this.#open || this.#handlers === null) return;",
-      "replacement": "    if (this.#handlers === null) return;",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-RECV-2, TCP-CLOSE-1: X13 onOp closes the connection; the later op is dropped",
-        "TCP-RECV-2, TCP-RECV-4, TCP-END-5: X12 onOp throws: handler-error with the thrown value; later ops dropped"
-      ],
-      "class": null,
-      "note": "TCP-RECV-2: operations completed after the end still passed to onOp"
-    },
-    {
-      "id": "cmp-84ddc438",
-      "file": "connection.ts",
-      "line": 106,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-50b9f2a8",
-      "file": "connection.ts",
-      "line": 106,
-      "op": "cond",
-      "original": "!this.#open || this.#handlers === null",
-      "replacement": "true",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-fc7c14e3",
-      "file": "connection.ts",
-      "line": 106,
-      "op": "cond",
-      "original": "!this.#open || this.#handlers === null",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-RECV-2, TCP-CLOSE-1: X13 onOp closes the connection; the later op is dropped",
-        "TCP-RECV-2, TCP-RECV-4, TCP-END-5: X12 onOp throws: handler-error with the thrown value; later ops dropped"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-2532c5bb",
-      "file": "connection.ts",
-      "line": 106,
-      "op": "guard",
-      "original": "if (!this.#open || this.#handlers === null) return;",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-RECV-2, TCP-CLOSE-1: X13 onOp closes the connection; the later op is dropped",
-        "TCP-RECV-2, TCP-RECV-4, TCP-END-5: X12 onOp throws: handler-error with the thrown value; later ops dropped"
-      ],
-      "class": null,
-      "note": ""
+      "note": "TCP-END-6: CloseInfo not new: a shared frozen {reason:'local'} for every connection"
     },
     {
       "id": "S13",
@@ -324,10 +63,12 @@
       "op": "extra",
       "original": "      this.#end({ reason: 'handler-error', error });\n    }\n  }",
       "replacement": "      this.#end({ reason: 'handler-error', error });\n      this.#notifyClose();\n    }\n  }",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-END-6 after an onOp throw (TCP-RECV-4). Killed by test 2 of /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/end6-onclose-waits-for-queued-bytes.test.ts."
+      "outcome": "killed",
+      "killedBy": [
+        "TCP-END-6, TCP-RECV-4: after onOp throws, onClose waits until what onOp sent is written"
+      ],
+      "class": null,
+      "note": "TCP-END-6: onClose after an onOp throw called inside the data event, before queued bytes are written"
     },
     {
       "id": "S20",
@@ -336,22 +77,12 @@
       "op": "extra",
       "original": "    if (!this.#open) return;\n    try {\n      this.#decoder.push(chunk);",
       "replacement": "    try {\n      this.#decoder.push(chunk);",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "Same as guard-dd3d9bbc: TCP-RECV-1, TCP-RECV-6, TCP-RES-1. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/recv1-discard-after-end.test.ts."
-    },
-    {
-      "id": "cond-63a6f835",
-      "file": "connection.ts",
-      "line": 118,
-      "op": "cond",
-      "original": "!this.#open",
-      "replacement": "true",
-      "outcome": "timeout",
-      "killedBy": [],
+      "outcome": "killed",
+      "killedBy": [
+        "TCP-RECV-1, TCP-RECV-6, TCP-RES-1: bytes that arrive after the end are discarded, not held by a decoder"
+      ],
       "class": null,
-      "note": ""
+      "note": "TCP-RECV-1/TCP-END-5: bytes after the end still pushed to the decoder"
     },
     {
       "id": "cond-8040eb8b",
@@ -360,10 +91,12 @@
       "op": "cond",
       "original": "!this.#open",
       "replacement": "false",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "Same as guard-dd3d9bbc: TCP-RECV-1, TCP-RECV-6, TCP-RES-1. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/recv1-discard-after-end.test.ts."
+      "outcome": "killed",
+      "killedBy": [
+        "TCP-RECV-1, TCP-RECV-6, TCP-RES-1: bytes that arrive after the end are discarded, not held by a decoder"
+      ],
+      "class": null,
+      "note": ""
     },
     {
       "id": "guard-dd3d9bbc",
@@ -372,64 +105,9 @@
       "op": "guard",
       "original": "if (!this.#open) return;",
       "replacement": "",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-RECV-1 (bytes received after the end are discarded), TCP-RECV-6 (no later byte is pushed to the decoder), TCP-RES-1: after the end the decoder keeps buffering what the peer writes (68 MB held for 64 MiB written after a local close). Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/recv1-discard-after-end.test.ts."
-    },
-    {
-      "id": "S03",
-      "file": "connection.ts",
-      "line": 123,
-      "op": "extra",
-      "original": "      if (!this.#open) return;\n      this.#onFrameError(error);",
-      "replacement": "      this.#onFrameError(error);",
       "outcome": "killed",
       "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-RECV-2, TCP-RECV-6: X23 onOp closes before the faulty bytes: onFrameError is not called"
-      ],
-      "class": null,
-      "note": "TCP-RECV-6: frame error after onOp ended the connection still reported"
-    },
-    {
-      "id": "cond-33b3696a",
-      "file": "connection.ts",
-      "line": 123,
-      "op": "cond",
-      "original": "!this.#open",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-RECV-2, TCP-RECV-6: X23 onOp closes before the faulty bytes: onFrameError is not called"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-49d6d2f4",
-      "file": "connection.ts",
-      "line": 123,
-      "op": "cond",
-      "original": "!this.#open",
-      "replacement": "true",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-f8b9e286",
-      "file": "connection.ts",
-      "line": 123,
-      "op": "guard",
-      "original": "if (!this.#open) return;",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-RECV-2, TCP-RECV-6: X23 onOp closes before the faulty bytes: onFrameError is not called"
+        "TCP-RECV-1, TCP-RECV-6, TCP-RES-1: bytes that arrive after the end are discarded, not held by a decoder"
       ],
       "class": null,
       "note": ""
@@ -441,46 +119,12 @@
       "op": "extra",
       "original": "    this.#onFrameError(error);\n    }",
       "replacement": "    queueMicrotask(() => this.#onFrameError(error));\n    }",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-RECV-6 (onFrameError synchronously in the same event, connection still open): deferred to a microtask, it runs after a close() that onOp queued, with open false. Killed by test 1 of /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/more-gaps.test.ts."
-    },
-    {
-      "id": "cmp-1abf5a03",
-      "file": "connection.ts",
-      "line": 130,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-RECV-1, TCP-RECV-6: X5 a length above the default maxFrameBytes is FRAME_TOO_LARGE",
-        "TCP-RECV-1, TCP-RECV-6: X6 the netlayer frameOptions reach the decoder (maxFrameBytes 10)",
-        "TCP-RECV-3, TCP-RECV-6, TCP-RECV-7: (withdrawn) its replacements let the embedder send after a frame error",
-        "TCP-RECV-6, TCP-CONN-3: X21 onFrameError sends then closes: the CloseInfo stays local"
+        "TCP-RECV-6: onFrameError is called synchronously in the event, before a microtask that onOp queued in that event"
       ],
       "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-80f74980",
-      "file": "connection.ts",
-      "line": 130,
-      "op": "cond",
-      "original": "!(error instanceof MessageError) || handlers === null",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-RECV-1, TCP-RECV-6: X5 a length above the default maxFrameBytes is FRAME_TOO_LARGE",
-        "TCP-RECV-1, TCP-RECV-6: X6 the netlayer frameOptions reach the decoder (maxFrameBytes 10)",
-        "TCP-RECV-3, TCP-RECV-6, TCP-RECV-7: (withdrawn) its replacements let the embedder send after a frame error",
-        "TCP-RECV-6, TCP-CONN-3: X21 onFrameError sends then closes: the CloseInfo stays local"
-      ],
-      "class": null,
-      "note": ""
+      "note": "TCP-RECV-6: onFrameError not synchronous in the event (deferred)"
     },
     {
       "id": "cond-9cbbdd83",
@@ -507,110 +151,6 @@
       "note": "Unreachable (same branch as cond-9cbbdd83: push throws only MessageError and handlers is set before any byte is read, TCP-CONN-1)."
     },
     {
-      "id": "S01",
-      "file": "connection.ts",
-      "line": 137,
-      "op": "extra",
-      "original": "    const onFrameError = handlers.onFrameError;\n    if (onFrameError !== undefined) {",
-      "replacement": "    const onFrameError = handlers.onFrameError;\n    this.#end({ reason: 'frame-error', error });\n    if (onFrameError !== undefined) {",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-RECV-3, TCP-RECV-6, TCP-RECV-7: (withdrawn) its replacements let the embedder send after a frame error",
-        "TCP-RECV-6, TCP-CONN-3: X21 onFrameError sends then closes: the CloseInfo stays local",
-        "TCP-RECV-6, TCP-END-5, TCP-END-6: X20 onFrameError sends; order onOp, onFrameError, onClose; error is the same object",
-        "TCP-RECV-6, TCP-END-5: X26 after a frame error and an answer, writes after the end get no error"
-      ],
-      "class": null,
-      "note": "TCP-RECV-6: onFrameError told after the connection has ended (cannot send)"
-    },
-    {
-      "id": "cmp-f44b9c9a",
-      "file": "connection.ts",
-      "line": 138,
-      "op": "cmp",
-      "original": "!==",
-      "replacement": "===",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-RECV-1, TCP-RECV-6: X5 a length above the default maxFrameBytes is FRAME_TOO_LARGE",
-        "TCP-RECV-1, TCP-RECV-6: X6 the netlayer frameOptions reach the decoder (maxFrameBytes 10)",
-        "TCP-RECV-3, TCP-RECV-6, TCP-RECV-7: (withdrawn) its replacements let the embedder send after a frame error",
-        "TCP-RECV-6, TCP-CONN-3: X21 onFrameError sends then closes: the CloseInfo stays local"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-256db865",
-      "file": "connection.ts",
-      "line": 138,
-      "op": "cond",
-      "original": "onFrameError !== undefined",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-RECV-3, TCP-RECV-6, TCP-RECV-7: (withdrawn) its replacements let the embedder send after a frame error",
-        "TCP-RECV-6, TCP-CONN-3: X21 onFrameError sends then closes: the CloseInfo stays local",
-        "TCP-RECV-6, TCP-END-5, TCP-END-6: X20 onFrameError sends; order onOp, onFrameError, onClose; error is the same object",
-        "TCP-RECV-6, TCP-END-5: X26 after a frame error and an answer, writes after the end get no error"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-83de92a7",
-      "file": "connection.ts",
-      "line": 138,
-      "op": "cond",
-      "original": "onFrameError !== undefined",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-RECV-1, TCP-RECV-6: X5 a length above the default maxFrameBytes is FRAME_TOO_LARGE",
-        "TCP-RECV-1, TCP-RECV-6: X6 the netlayer frameOptions reach the decoder (maxFrameBytes 10)",
-        "TCP-RECV-6, TCP-END-5: X4 a frame error without onFrameError ends the connection; the peer gets end of stream",
-        "TCP-RECV-6: X10 an unknown op label is UNKNOWN_OP"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "S02",
-      "file": "connection.ts",
-      "line": 140,
-      "op": "extra",
-      "original": "        onFrameError(error);\n      } catch (thrown) {",
-      "replacement": "        void onFrameError;\n      } catch (thrown) {",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-RECV-3, TCP-RECV-6, TCP-RECV-7: (withdrawn) its replacements let the embedder send after a frame error",
-        "TCP-RECV-6, TCP-CONN-3: X21 onFrameError sends then closes: the CloseInfo stays local",
-        "TCP-RECV-6, TCP-END-5, TCP-END-6: X20 onFrameError sends; order onOp, onFrameError, onClose; error is the same object",
-        "TCP-RECV-6, TCP-END-5: X26 after a frame error and an answer, writes after the end get no error"
-      ],
-      "class": null,
-      "note": "TCP-RECV-6: onFrameError never called"
-    },
-    {
-      "id": "S04",
-      "file": "connection.ts",
-      "line": 143,
-      "op": "extra",
-      "original": "        this.#end({ reason: 'handler-error', error: thrown });\n        return;",
-      "replacement": "        this.#end({ reason: 'frame-error', error });\n        return;",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-RECV-7: X22 onFrameError sends then throws: handler-error, and what it sent is written"
-      ],
-      "class": null,
-      "note": "TCP-RECV-7: onFrameError throw reported as frame-error (wrong reason when two coincide)"
-    },
-    {
       "id": "guard-e6d53f12",
       "file": "connection.ts",
       "line": 144,
@@ -629,34 +169,12 @@
       "op": "extra",
       "original": "    this.#end({ reason: 'frame-error', error });\n  }",
       "replacement": "    this.#end({ reason: 'frame-error', error });\n    this.#notifyClose();\n  }",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-END-6 (onClose once the queued bytes are written): after a frame error onClose comes before what onFrameError sent is written. Killed by test 1 of /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/end6-onclose-waits-for-queued-bytes.test.ts (Q1 covers close() only)."
-    },
-    {
-      "id": "S24",
-      "file": "connection.ts",
-      "line": 152,
-      "op": "extra",
-      "original": "    this.#peerEnded = true;\n    if (this.#open) {",
-      "replacement": "    this.#peerEnded = true;\n    if (this.#open && !this.#socket.writable) {",
-      "outcome": "timeout",
-      "killedBy": [],
+      "outcome": "killed",
+      "killedBy": [
+        "TCP-END-6, TCP-RECV-6: after a frame error, onClose waits until what onFrameError sent is written"
+      ],
       "class": null,
-      "note": "TCP-END-1: a half-closed peer keeps the connection open for sending"
-    },
-    {
-      "id": "cond-320a6de9",
-      "file": "connection.ts",
-      "line": 153,
-      "op": "cond",
-      "original": "this.#open",
-      "replacement": "false",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
+      "note": "TCP-END-6: onClose after a frame error called at once, before what onFrameError sent is written"
     },
     {
       "id": "cond-9e562c33",
@@ -689,98 +207,12 @@
       "op": "extra",
       "original": "      this.#end(pending === 0 ? { reason: 'end' } : { reason: 'truncated', pending });\n    }",
       "replacement": "      this.#end(pending === 0 ? { reason: 'end' } : { reason: 'truncated', pending });\n      this.#notifyClose();\n    }",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-END-6 after the peer's end of stream (TCP-END-1). Killed by test 3 of /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/end6-onclose-waits-for-queued-bytes.test.ts."
-    },
-    {
-      "id": "cmp-35c57ed4",
-      "file": "connection.ts",
-      "line": 156,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer",
-        "TCP-CONN-2: O3 an outbound onConnection that throws rejects connect with the thrown value; the server side ends",
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)"
+        "TCP-END-6, TCP-END-1: after the peer ends its side, onClose waits until the queued bytes are written"
       ],
       "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-a8cdf3a1",
-      "file": "connection.ts",
-      "line": 156,
-      "op": "cond",
-      "original": "pending === 0",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer",
-        "TCP-CONN-2: O3 an outbound onConnection that throws rejects connect with the thrown value; the server side ends",
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-b2614268",
-      "file": "connection.ts",
-      "line": 156,
-      "op": "cond",
-      "original": "pending === 0",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-END-1: X24 a truncated stream is not told to onFrameError",
-        "TCP-END-1: X3 end of stream inside a frame is truncated with the pending count"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "num-91b166bd",
-      "file": "connection.ts",
-      "line": 156,
-      "op": "num",
-      "original": "0",
-      "replacement": "1",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer",
-        "TCP-CONN-2: O3 an outbound onConnection that throws rejects connect with the thrown value; the server side ends",
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "num-d547c654",
-      "file": "connection.ts",
-      "line": 156,
-      "op": "num",
-      "original": "0",
-      "replacement": "(-1)",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer",
-        "TCP-CONN-2: O3 an outbound onConnection that throws rejects connect with the thrown value; the server side ends",
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)"
-      ],
-      "class": null,
-      "note": ""
+      "note": "TCP-END-6: onClose on the peer's end called at once, before queued bytes are written"
     },
     {
       "id": "S15",
@@ -789,10 +221,12 @@
       "op": "extra",
       "original": "    if (this.#open) {\n      // req: TCP-END-2",
       "replacement": "    {\n      // req: TCP-END-2",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-CONN-3, as cond-9f08453e. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/conn3-error-after-local.test.ts."
+      "outcome": "killed",
+      "killedBy": [
+        "TCP-CONN-3, TCP-END-2: a reset that arrives after close(), while queued bytes are still unwritten, leaves the CloseInfo local"
+      ],
+      "class": null,
+      "note": "TCP-CONN-3: a socket error after a local end overwrites the CloseInfo"
     },
     {
       "id": "cond-9f08453e",
@@ -801,35 +235,9 @@
       "op": "cond",
       "original": "this.#open",
       "replacement": "true",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-CONN-3 (later events do not change the CloseInfo): a reset arriving after close() while queued bytes are unwritten turns 'local' into 'socket-error'. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/conn3-error-after-local.test.ts."
-    },
-    {
-      "id": "cond-e47b8c0d",
-      "file": "connection.ts",
-      "line": 162,
-      "op": "cond",
-      "original": "this.#open",
-      "replacement": "false",
       "outcome": "killed",
       "killedBy": [
-        "TCP-END-2: X11 a reset by the peer ends the connection with socket-error"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "call-25143ca2",
-      "file": "connection.ts",
-      "line": 165,
-      "op": "call",
-      "original": "Object.freeze({ reason: 'socket-error', error: err })",
-      "replacement": "({ reason: 'socket-error', error: err })",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-END-2: X11 a reset by the peer ends the connection with socket-error"
+        "TCP-CONN-3, TCP-END-2: a reset that arrives after close(), while queued bytes are still unwritten, leaves the CloseInfo local"
       ],
       "class": null,
       "note": ""
@@ -847,42 +255,18 @@
       "note": "net.Socket emits 'error' from destroy(err), so the socket is already destroyed; TCP-END-2 unchanged."
     },
     {
-      "id": "S09",
-      "file": "connection.ts",
-      "line": 172,
-      "op": "extra",
-      "original": "    this.#finished = true;\n    // req: TCP-END-6 — once ended and the queued bytes are written, not waiting for the peer\n    this.#notifyClose();",
-      "replacement": "    this.#finished = true;\n    // req: TCP-END-6 — once ended and the queued bytes are written, not waiting for the peer\n    if (this.#peerEnded) this.#notifyClose();",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": "TCP-END-6: onClose waits for the peer's end of stream"
-    },
-    {
       "id": "S25",
       "file": "connection.ts",
       "line": 172,
       "op": "extra",
       "original": "    this.#finished = true;\n    // req: TCP-END-6 — once ended and the queued bytes are written, not waiting for the peer\n    this.#notifyClose();\n    this.#maybeRelease();",
       "replacement": "    this.#finished = true;\n    // req: TCP-END-6 — once ended and the queued bytes are written, not waiting for the peer\n    this.#notifyClose();",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-CLOSE-2 (release once queued bytes are written, without waiting for the peer's end): a socket still flushing at netlayer.close() is not released when flushed. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/close2-release-after-flush.test.ts."
-    },
-    {
-      "id": "cond-2adef01c",
-      "file": "connection.ts",
-      "line": 179,
-      "op": "cond",
-      "original": "this.#open",
-      "replacement": "true",
       "outcome": "killed",
       "killedBy": [
-        "TCP-END-2: X11 a reset by the peer ends the connection with socket-error"
+        "TCP-CLOSE-2, TCP-END-5: close() fulfils once queued bytes are written, while the peer never ends its side"
       ],
       "class": null,
-      "note": ""
+      "note": "TCP-CLOSE-2: after netlayer.close(), a socket whose bytes were still queued is not released once written; waits for the peer"
     },
     {
       "id": "cond-dece771b",
@@ -981,310 +365,6 @@
       "note": "Node auto-destroys a half-open socket once both sides have ended (checked), so the explicit destroy on the peer's end is redundant; TCP-END-5 release unchanged."
     },
     {
-      "id": "S07",
-      "file": "connection.ts",
-      "line": 193,
-      "op": "extra",
-      "original": "!this.#open && this.#finished && (",
-      "replacement": "!this.#open && (",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it"
-      ],
-      "class": null,
-      "note": "TCP-CLOSE-2/TCP-END-5: socket released before the queued bytes are written"
-    },
-    {
-      "id": "S08",
-      "file": "connection.ts",
-      "line": 193,
-      "op": "extra",
-      "original": "(this.#peerEnded || this.#owner.closing)",
-      "replacement": "(true || this.#peerEnded || this.#owner.closing)",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-END-3, TCP-END-5: (withdrawn) under its replacement the socket is kept until the peer ends its side",
-        "TCP-END-5: X25 a peer that writes after the unit ends gets no error; its bytes are discarded",
-        "TCP-RECV-6, TCP-END-5: X26 after a frame error and an answer, writes after the end get no error"
-      ],
-      "class": null,
-      "note": "TCP-END-5: socket released before the peer's end of stream (first-generation fault)"
-    },
-    {
-      "id": "cond-7765f6f8",
-      "file": "connection.ts",
-      "line": 193,
-      "op": "cond",
-      "original": "!this.#open && this.#finished && (this.#peerEnded || this.#owner.closing)",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-END-5, TCP-CLOSE-2: O6 close() fulfils while a closed connection's peer never ends its side",
-        "TCP-RES-2: listening, dialling, sending, receiving, every kind of end and closing start no timer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-d2be18f2",
-      "file": "connection.ts",
-      "line": 193,
-      "op": "cond",
-      "original": "!this.#open && this.#finished && (this.#peerEnded || this.#owner.closing)",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-END-3, TCP-END-5: (withdrawn) under its replacement the socket is kept until the peer ends its side",
-        "TCP-END-5: X25 a peer that writes after the unit ends gets no error; its bytes are discarded",
-        "TCP-RECV-6, TCP-END-5: X26 after a frame error and an answer, writes after the end get no error"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "S11",
-      "file": "connection.ts",
-      "line": 201,
-      "op": "extra",
-      "original": "    if (this.#closeNotified || this.#discarded",
-      "replacement": "    if (this.#discarded",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer",
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)"
-      ],
-      "class": null,
-      "note": "TCP-END-6: onClose called twice (finish and close)"
-    },
-    {
-      "id": "cmp-0b2f4c1a",
-      "file": "connection.ts",
-      "line": 201,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cmp-acc2b941",
-      "file": "connection.ts",
-      "line": 201,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-1805186a",
-      "file": "connection.ts",
-      "line": 201,
-      "op": "cond",
-      "original": "this.#closeNotified || this.#discarded || handlers === null || info === null",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer",
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-76c5bce5",
-      "file": "connection.ts",
-      "line": 201,
-      "op": "cond",
-      "original": "this.#closeNotified || this.#discarded || handlers === null || info === null",
-      "replacement": "true",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-ddd292d4",
-      "file": "connection.ts",
-      "line": 201,
-      "op": "guard",
-      "original": "if (this.#closeNotified || this.#discarded || handlers === null || info === null) return;",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer",
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cmp-eaa6e7ba",
-      "file": "netlayer.ts",
-      "line": 16,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-16bb9cde",
-      "file": "netlayer.ts",
-      "line": 16,
-      "op": "cond",
-      "original": "hints === false",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-1: D3 `L(false)` -> rejects `MISSING_HINT`"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-d6e73c9e",
-      "file": "netlayer.ts",
-      "line": 16,
-      "op": "cond",
-      "original": "hints === false",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-4aee7f7b",
-      "file": "netlayer.ts",
-      "line": 16,
-      "op": "guard",
-      "original": "if (hints === false) return undefined;",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-1: D3 `L(false)` -> rejects `MISSING_HINT`"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "S37",
-      "file": "netlayer.ts",
-      "line": 18,
-      "op": "extra",
-      "original": "    if (k === key) return v;",
-      "replacement": "    if (k.toLowerCase() === key) return v;",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-1, TCP-DIAL-2, TCP-ERR-1: property: connect rejects with the first fault per the reference model, else connects (seeded)",
-        "TCP-DIAL-1: D23 `L([['Host', '127.0.0.1'], ['port', '80']])` -> rejects `MISSING_HINT` (keys are exact)",
-        "TCP-DIAL-2, TCP-DIAL-4: every connect opens a new connection, to the same peer and to the own location; other hints and the designator are not used"
-      ],
-      "class": null,
-      "note": "TCP-DIAL-1: hint keys matched case-insensitively"
-    },
-    {
-      "id": "cmp-29d42a7b",
-      "file": "netlayer.ts",
-      "line": 18,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-6ec01506",
-      "file": "netlayer.ts",
-      "line": 18,
-      "op": "cond",
-      "original": "k === key",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-8713cee5",
-      "file": "netlayer.ts",
-      "line": 18,
-      "op": "cond",
-      "original": "k === key",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-97ce6bac",
-      "file": "netlayer.ts",
-      "line": 18,
-      "op": "guard",
-      "original": "if (k === key) return v;",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
       "id": "guard-4a0b72b9",
       "file": "netlayer.ts",
       "line": 20,
@@ -1295,33 +375,6 @@
       "killedBy": [],
       "class": "equivalent",
       "note": "Deleting the trailing 'return undefined' leaves an implicit undefined: no behaviour changes."
-    },
-    {
-      "id": "S36",
-      "file": "netlayer.ts",
-      "line": 24,
-      "op": "extra",
-      "original": "const PORT_HINT = /^[1-9][0-9]*$/;",
-      "replacement": "const PORT_HINT = /^[1-9][0-9]*/;",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-1, TCP-DIAL-2, TCP-ERR-1: property: connect rejects with the first fault per the reference model, else connects (seeded)",
-        "TCP-DIAL-1: D14 `L([['host', '127.0.0.1'], ['port', '8e1']])` -> rejects `BAD_HINT`"
-      ],
-      "class": null,
-      "note": "TCP-DIAL-1: port regex unanchored at the end"
-    },
-    {
-      "id": "cmp-080cfd53",
-      "file": "netlayer.ts",
-      "line": 52,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
     },
     {
       "id": "cond-3c53df62",
@@ -1336,18 +389,6 @@
       "note": "Unreachable guard: listenTcp returns the netlayer only after setLocation (TCP-LOC-1 unaffected)."
     },
     {
-      "id": "cond-fdae0dd0",
-      "file": "netlayer.ts",
-      "line": 52,
-      "op": "cond",
-      "original": "this.#location === null",
-      "replacement": "true",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
       "id": "guard-3d67eea1",
       "file": "netlayer.ts",
       "line": 52,
@@ -1360,33 +401,6 @@
       "note": "Unreachable guard: listenTcp returns the netlayer only after setLocation, so location is never read unbound (TCP-LOC-1 unaffected)."
     },
     {
-      "id": "guard-446b26f7",
-      "file": "netlayer.ts",
-      "line": 53,
-      "op": "guard",
-      "original": "return this.#location;",
-      "replacement": "",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-f30fe111",
-      "file": "netlayer.ts",
-      "line": 61,
-      "op": "guard",
-      "original": "return this.#closing;",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-END-5, TCP-CLOSE-2: O6 close() fulfils while a closed connection's peer never ends its side",
-        "TCP-RES-2: listening, dialling, sending, receiving, every kind of end and closing start no timer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
       "id": "S52",
       "file": "netlayer.ts",
       "line": 67,
@@ -1397,18 +411,6 @@
       "killedBy": [],
       "class": "equivalent",
       "note": "Same unreachable branch as cond-c0aec3d7: no 'connection' event after server.close() (TCP-CLOSE-2)."
-    },
-    {
-      "id": "cond-49078610",
-      "file": "netlayer.ts",
-      "line": 67,
-      "op": "cond",
-      "original": "this.#closing",
-      "replacement": "true",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
     },
     {
       "id": "cond-c0aec3d7",
@@ -1435,21 +437,6 @@
       "note": "Same unreachable branch as cond-c0aec3d7: no 'connection' event after server.close() (TCP-CLOSE-2)."
     },
     {
-      "id": "S31",
-      "file": "netlayer.ts",
-      "line": 75,
-      "op": "extra",
-      "original": "    const conn = new Connection(socket, false, this.#frameOptions, this);",
-      "replacement": "    const conn = new Connection(socket, false, undefined, this);",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
-        "TCP-RECV-1, TCP-RECV-6: X6 the netlayer frameOptions reach the decoder (maxFrameBytes 10)"
-      ],
-      "class": null,
-      "note": "TCP-RECV-1: frameOptions not applied on inbound connections"
-    },
-    {
       "id": "S45",
       "file": "netlayer.ts",
       "line": 93,
@@ -1462,299 +449,15 @@
       "note": "The sockets not counted are abandoned dials, destroyed synchronously inside close() (TCP-DIAL-3); every connection's socket, TCP-CONN-2 ones included, is still awaited, so TCP-CLOSE-2/TCP-CLOSE-3 hold."
     },
     {
-      "id": "cmp-c0b1b5ff",
-      "file": "netlayer.ts",
-      "line": 93,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cmp-ef5eed5c",
-      "file": "netlayer.ts",
-      "line": 93,
-      "op": "cmp",
-      "original": "!==",
-      "replacement": "===",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-1f816e7b",
-      "file": "netlayer.ts",
-      "line": 93,
-      "op": "cond",
-      "original": "this.#closing && this.#serverClosed && this.#sockets.size === 0 && this.#resolveClose !== null",
-      "replacement": "false",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-a92a5b63",
-      "file": "netlayer.ts",
-      "line": 93,
-      "op": "cond",
-      "original": "this.#closing && this.#serverClosed && this.#sockets.size === 0 && this.#resolveClose !== null",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: O7 the listener stops accepting before close() returns",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "num-6cd902ea",
-      "file": "netlayer.ts",
-      "line": 93,
-      "op": "num",
-      "original": "0",
-      "replacement": "(-1)",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "num-f2137761",
-      "file": "netlayer.ts",
-      "line": 93,
-      "op": "num",
-      "original": "0",
-      "replacement": "1",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-e6dda32e",
-      "file": "netlayer.ts",
-      "line": 101,
-      "op": "guard",
-      "original": "return new Promise<TcpConnection>((resolve, reject) => {\n      // req: TCP-DIAL-1 — the first fault in this order, no connection opened\n      if (this.#closing) {\n        reject(new TcpError('NETLAYER_CLOSED', 'the netlayer is closed'));\n        return;\n      }\n      try {\n        peerKey(peer);\n      } catch (cause) {\n        reject(new TcpError('BAD_LOCATION', 'the locator is not valid', cause));\n        return;\n      }\n      if (peer.transport !== TCP_TRANSPORT) {\n        reject(new TcpError('WRONG_TRANSPORT', `transport is not ${TCP_TRANSPORT}`));\n        return;\n      }\n      const host = hintValue(peer.hints, 'host');\n      if (host === undefined) {\n        reject(new TcpError('MISSING_HINT', 'no host hint'));\n        return;\n      }\n      const portText = hintValue(peer.hints, 'port');\n      if (portText === undefined) {\n        reject(new TcpError('MISSING_HINT', 'no port hint'));\n        return;\n      }\n      if (host === '') {\n        reject(new TcpError('BAD_HINT', 'the host hint is empty'));\n        return;\n      }\n      if (!PORT_HINT.test(portText) || Number(portText) > 65535) {\n        reject(new TcpError('BAD_HINT', 'the port hint is not a port from 1 to 65535'));\n        return;\n      }\n      // req: TCP-DIAL-2, TCP-DIAL-4 — a new connection on every call; only host and port are used\n      this.#dial(host, Number(portText), resolve, reject);\n    });",
-      "replacement": "\n// req: TCP-DIAL-1 — the first fault in this order, no connection opened\n// req: TCP-DIAL-2, TCP-DIAL-4 — a new connection on every call; only host and port are used\n",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-0ae715ba",
-      "file": "netlayer.ts",
-      "line": 103,
-      "op": "cond",
-      "original": "this.#closing",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-d5ac1649",
-      "file": "netlayer.ts",
-      "line": 103,
-      "op": "cond",
-      "original": "this.#closing",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-DIAL-1: D21 connect after close() rejects NETLAYER_CLOSED, before any locator fault"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
       "id": "guard-79e8aac5",
       "file": "netlayer.ts",
       "line": 105,
       "op": "guard",
       "original": "return;",
       "replacement": "",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-DIAL-1 (rejects without opening a connection): after close(), connect to a valid listening locator rejects NETLAYER_CLOSED but still dials it. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/dial1-closed-opens-nothing.test.ts."
-    },
-    {
-      "id": "S33",
-      "file": "netlayer.ts",
-      "line": 107,
-      "op": "extra",
-      "original": "      try {\n        peerKey(peer);\n      } catch (cause) {\n        reject(new TcpError('BAD_LOCATION', 'the locator is not valid', cause));\n        return;\n      }\n      if (peer.transport !== TCP_TRANSPORT) {\n        reject(new TcpError('WRONG_TRANSPORT', `transport is not ${TCP_TRANSPORT}`));\n        return;\n      }",
-      "replacement": "      if (peer.transport !== TCP_TRANSPORT) {\n        reject(new TcpError('WRONG_TRANSPORT', `transport is not ${TCP_TRANSPORT}`));\n        return;\n      }\n      try {\n        peerKey(peer);\n      } catch (cause) {\n        reject(new TcpError('BAD_LOCATION', 'the locator is not valid', cause));\n        return;\n      }",
       "outcome": "killed",
       "killedBy": [
-        "TCP-DIAL-1, TCP-DIAL-2, TCP-ERR-1: property: connect rejects with the first fault per the reference model, else connects (seeded)",
-        "TCP-DIAL-1, TCP-ERR-1: D18 `{ kind: 'peer', transport: 'tcp.x', designator: 'd', hints: false }` -> rejects `BAD_LOCATION`, `cause` a `LocatorError` (`BAD_TRANSPORT`)"
-      ],
-      "class": null,
-      "note": "TCP-DIAL-1: transport checked before locator validity"
-    },
-    {
-      "id": "guard-5a14ae4c",
-      "file": "netlayer.ts",
-      "line": 111,
-      "op": "guard",
-      "original": "return;",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-1, TCP-DIAL-2, TCP-ERR-1: property: connect rejects with the first fault per the reference model, else connects (seeded)"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cmp-fb7e3d96",
-      "file": "netlayer.ts",
-      "line": 113,
-      "op": "cmp",
-      "original": "!==",
-      "replacement": "===",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-21478392",
-      "file": "netlayer.ts",
-      "line": 113,
-      "op": "cond",
-      "original": "peer.transport !== TCP_TRANSPORT",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-c44c11d1",
-      "file": "netlayer.ts",
-      "line": 113,
-      "op": "cond",
-      "original": "peer.transport !== TCP_TRANSPORT",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-1, TCP-DIAL-2, TCP-ERR-1: property: connect rejects with the first fault per the reference model, else connects (seeded)",
-        "TCP-DIAL-1: D1 `peerLocator('onion', 'd', false)` -> rejects `WRONG_TRANSPORT`",
-        "TCP-DIAL-1: D16 `peerLocator('onion', 'd', [['port', 'x']])` -> rejects `WRONG_TRANSPORT` (transport before hints)",
-        "TCP-DIAL-1: D2 `peerLocator('TCP-testing-only', 'd', [['host', '127.0.0.1'], ['port', '1']])` -> rejects `WRONG_TRANSPORT`"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-06de9c3e",
-      "file": "netlayer.ts",
-      "line": 115,
-      "op": "guard",
-      "original": "return;",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-1, TCP-DIAL-2, TCP-ERR-1: property: connect rejects with the first fault per the reference model, else connects (seeded)"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cmp-6c507021",
-      "file": "netlayer.ts",
-      "line": 118,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-38007ba1",
-      "file": "netlayer.ts",
-      "line": 118,
-      "op": "cond",
-      "original": "host === undefined",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-1, TCP-DIAL-2, TCP-ERR-1: property: connect rejects with the first fault per the reference model, else connects (seeded)",
-        "TCP-DIAL-1: D19 `L([['port', 'x']])` -> rejects `MISSING_HINT` (presence before values)",
-        "TCP-DIAL-1: D23 `L([['Host', '127.0.0.1'], ['port', '80']])` -> rejects `MISSING_HINT` (keys are exact)",
-        "TCP-DIAL-1: D5 `L([['port', '80']])` -> rejects `MISSING_HINT`"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-f5b3dea5",
-      "file": "netlayer.ts",
-      "line": 118,
-      "op": "cond",
-      "original": "host === undefined",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-529b7dbd",
-      "file": "netlayer.ts",
-      "line": 120,
-      "op": "guard",
-      "original": "return;",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-1, TCP-DIAL-2, TCP-ERR-1: property: connect rejects with the first fault per the reference model, else connects (seeded)"
+        "TCP-DIAL-1: connect after close() opens no connection, even to a valid, listening peer"
       ],
       "class": null,
       "note": ""
@@ -1766,61 +469,12 @@
       "op": "extra",
       "original": "      const portText = hintValue(peer.hints, 'port');\n      if (portText === undefined) {\n        reject(new TcpError('MISSING_HINT', 'no port hint'));\n        return;\n      }\n      if (host === '') {\n        reject(new TcpError('BAD_HINT', 'the host hint is empty'));\n        return;\n      }",
       "replacement": "      if (host === '') {\n        reject(new TcpError('BAD_HINT', 'the host hint is empty'));\n        return;\n      }\n      const portText = hintValue(peer.hints, 'port');\n      if (portText === undefined) {\n        reject(new TcpError('MISSING_HINT', 'no port hint'));\n        return;\n      }",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-DIAL-1 order (no port hint, step 5, before empty host, step 6): L([['host','']]) gives BAD_HINT. Killed by test 5 of /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/more-gaps.test.ts."
-    },
-    {
-      "id": "cmp-74d0ec93",
-      "file": "netlayer.ts",
-      "line": 123,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
       "outcome": "killed",
       "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
+        "TCP-DIAL-1: a missing port hint is reported before an empty host hint (MISSING_HINT, not BAD_HINT)"
       ],
       "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-1f9a9ec6",
-      "file": "netlayer.ts",
-      "line": 123,
-      "op": "cond",
-      "original": "portText === undefined",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-64ec548d",
-      "file": "netlayer.ts",
-      "line": 123,
-      "op": "cond",
-      "original": "portText === undefined",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-1, TCP-DIAL-2, TCP-ERR-1: property: connect rejects with the first fault per the reference model, else connects (seeded)",
-        "TCP-DIAL-1: D6 `L([['host', '127.0.0.1']])` -> rejects `MISSING_HINT`"
-      ],
-      "class": null,
-      "note": ""
+      "note": "TCP-DIAL-1: host value checked before port presence"
     },
     {
       "id": "guard-90fd8c5f",
@@ -1835,99 +489,18 @@
       "note": "After MISSING_HINT (no port) the fall-through reaches the port check, where PORT_HINT.test(undefined) fails, rejects again (a no-op) and returns: no connection opened, same rejection (TCP-DIAL-1)."
     },
     {
-      "id": "cmp-b2b455fb",
-      "file": "netlayer.ts",
-      "line": 127,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-93375c92",
-      "file": "netlayer.ts",
-      "line": 127,
-      "op": "cond",
-      "original": "host === ''",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-beecdaa5",
-      "file": "netlayer.ts",
-      "line": 127,
-      "op": "cond",
-      "original": "host === ''",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-1, TCP-DIAL-2, TCP-ERR-1: property: connect rejects with the first fault per the reference model, else connects (seeded)",
-        "TCP-DIAL-1: D7 `L([['host', ''], ['port', '80']])` -> rejects `BAD_HINT`"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-2067f28b",
-      "file": "netlayer.ts",
-      "line": 129,
-      "op": "guard",
-      "original": "return;",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-1, TCP-DIAL-2, TCP-ERR-1: property: connect rejects with the first fault per the reference model, else connects (seeded)"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
       "id": "S35",
       "file": "netlayer.ts",
       "line": 131,
       "op": "extra",
       "original": "Number(portText) > 65535",
       "replacement": "Number(portText) >= 65535",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-DIAL-1 step 7, as cmp-aedcd790. Killed by test 1 of /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/dial-boundaries.test.ts."
-    },
-    {
-      "id": "cmp-931d21c9",
-      "file": "netlayer.ts",
-      "line": 131,
-      "op": "cmp",
-      "original": ">",
-      "replacement": "<",
       "outcome": "killed",
       "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
+        "TCP-DIAL-1: port hint 65535 is in range: connect does not reject BAD_HINT"
       ],
       "class": null,
-      "note": ""
+      "note": "TCP-DIAL-1: off-by-one, port 65535 rejected"
     },
     {
       "id": "cmp-aedcd790",
@@ -1936,58 +509,9 @@
       "op": "cmp",
       "original": ">",
       "replacement": ">=",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-DIAL-1 step 7: port hint '65535' is in range but rejected BAD_HINT. Killed by test 1 of /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/dial-boundaries.test.ts."
-    },
-    {
-      "id": "cond-7f50806a",
-      "file": "netlayer.ts",
-      "line": 131,
-      "op": "cond",
-      "original": "!PORT_HINT.test(portText) || Number(portText) > 65535",
-      "replacement": "true",
       "outcome": "killed",
       "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-e9801fb3",
-      "file": "netlayer.ts",
-      "line": 131,
-      "op": "cond",
-      "original": "!PORT_HINT.test(portText) || Number(portText) > 65535",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-1, TCP-DIAL-2, TCP-ERR-1: property: connect rejects with the first fault per the reference model, else connects (seeded)",
-        "TCP-DIAL-1: D10 `L([['host', '127.0.0.1'], ['port', '080']])` -> rejects `BAD_HINT`",
-        "TCP-DIAL-1: D11 `L([['host', '127.0.0.1'], ['port', '+80']])` -> rejects `BAD_HINT`",
-        "TCP-DIAL-1: D12 `L([['host', '127.0.0.1'], ['port', ' 80']])` -> rejects `BAD_HINT`",
-        "TCP-DIAL-1: D13 `L([['host', '127.0.0.1'], ['port', '']])` -> rejects `BAD_HINT`"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "num-3ff6bf04",
-      "file": "netlayer.ts",
-      "line": 131,
-      "op": "num",
-      "original": "65535",
-      "replacement": "65536",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-1, TCP-DIAL-2, TCP-ERR-1: property: connect rejects with the first fault per the reference model, else connects (seeded)",
-        "TCP-DIAL-1: D9 `L([['host', '127.0.0.1'], ['port', '65536']])` -> rejects `BAD_HINT`"
+        "TCP-DIAL-1: port hint 65535 is in range: connect does not reject BAD_HINT"
       ],
       "class": null,
       "note": ""
@@ -1999,10 +523,12 @@
       "op": "num",
       "original": "65535",
       "replacement": "65534",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-DIAL-1 step 7, as cmp-aedcd790. Killed by test 1 of /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/dial-boundaries.test.ts."
+      "outcome": "killed",
+      "killedBy": [
+        "TCP-DIAL-1: port hint 65535 is in range: connect does not reject BAD_HINT"
+      ],
+      "class": null,
+      "note": ""
     },
     {
       "id": "guard-75ea32f4",
@@ -2011,25 +537,12 @@
       "op": "guard",
       "original": "return;",
       "replacement": "",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-DIAL-1 (without opening a connection): a BAD_HINT port such as '0'+P still dials port P. Killed by test 2 of /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/dial-boundaries.test.ts."
-    },
-    {
-      "id": "S48",
-      "file": "netlayer.ts",
-      "line": 140,
-      "op": "extra",
-      "original": "  #dial(\n    host: string,\n    port: number,\n    resolve: (conn: TcpConnection) => void,\n    reject: (reason: unknown) => void,\n  ): void {",
-      "replacement": "  #dial(\n    host: string,\n    port: number,\n    resolve: (conn: TcpConnection) => void,\n    reject: (reason: unknown) => void,\n  ): void {\n    const cache: Map<string, Connection> = ((this as any).__cache ??= new Map());\n    const hit = cache.get(host + ':' + port);\n    if (hit !== undefined && hit.open) { resolve(hit); return; }\n    const res0 = resolve;\n    resolve = (c) => { cache.set(host + ':' + port, c as Connection); res0(c); };",
       "outcome": "killed",
       "killedBy": [
-        "TCP-CONN-1: onConnection gets each connection once, open, before any other handler; handlers run outside calls into the unit",
-        "TCP-DIAL-2, TCP-DIAL-4: every connect opens a new connection, to the same peer and to the own location; other hints and the designator are not used"
+        "TCP-DIAL-1: a port hint with a leading zero naming a listening port rejects BAD_HINT and opens no connection"
       ],
       "class": null,
-      "note": "TCP-DIAL-4: a cached open connection is reused (stale cache)"
+      "note": ""
     },
     {
       "id": "S49",
@@ -2050,10 +563,12 @@
       "op": "extra",
       "original": "      socket = netConnect({ host, port, allowHalfOpen: true });",
       "replacement": "      socket = netConnect({ host: '127.0.0.1', port, allowHalfOpen: true });",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-DIAL-2 (connects at the host hint's value): the host hint is ignored and 127.0.0.1 dialled. Killed by test 6 of /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/more-gaps.test.ts."
+      "outcome": "killed",
+      "killedBy": [
+        "TCP-DIAL-2: connect dials the host hint, not a fixed address (127.0.0.2, where nothing listens, is refused)"
+      ],
+      "class": null,
+      "note": "TCP-DIAL-2: the host hint ignored (always loopback)"
     },
     {
       "id": "guard-e903e6ab",
@@ -2062,10 +577,12 @@
       "op": "guard",
       "original": "return;",
       "replacement": "",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-CLOSE-2/TCP-DIAL-2: when net.connect throws at once (host hint 'a\\u0000b', valid for locators), an undefined socket is tracked and netlayer.close() never fulfils. Killed by test 3 of /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/dial-boundaries.test.ts."
+      "outcome": "killed",
+      "killedBy": [
+        "TCP-DIAL-2, TCP-CLOSE-2: a host Node refuses at once rejects CONNECT_FAILED, and close() still fulfils"
+      ],
+      "class": null,
+      "note": ""
     },
     {
       "id": "S54",
@@ -2086,10 +603,12 @@
       "op": "extra",
       "original": "      const conn = new Connection(socket, true, this.#frameOptions, this);",
       "replacement": "      const conn = new Connection(socket, true, undefined, this);",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-RECV-1 (each decoder made with the netlayer's frameOptions): outbound connections use the defaults. Killed by test 4 of /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/more-gaps.test.ts."
+      "outcome": "killed",
+      "killedBy": [
+        "TCP-RECV-1: the netlayer frameOptions reach the decoder of an outbound connection too (maxFrameBytes 10)"
+      ],
+      "class": null,
+      "note": "TCP-RECV-1: frameOptions not applied on outbound connections (validation on one entry point only)"
     },
     {
       "id": "S58",
@@ -2104,188 +623,6 @@
       "note": "A discarded outbound connection's socket is destroyed at once and still tracked in the socket set, so netlayer.close() waits for it as before (TCP-CONN-2, TCP-CLOSE-2)."
     },
     {
-      "id": "S47",
-      "file": "netlayer.ts",
-      "line": 177,
-      "op": "extra",
-      "original": "      if (result.threw) reject(result.error);\n      else resolve(conn);",
-      "replacement": "      if (result.threw) reject(new TcpError('CONNECT_FAILED', 'onConnection threw', result.error));\n      else resolve(conn);",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CONN-2: O3 an outbound onConnection that throws rejects connect with the thrown value; the server side ends"
-      ],
-      "class": null,
-      "note": "TCP-CONN-2: connect rejects with a wrapped error instead of the thrown value"
-    },
-    {
-      "id": "cond-23dccc58",
-      "file": "netlayer.ts",
-      "line": 177,
-      "op": "cond",
-      "original": "result.threw",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-3: P1 a process whose netlayers are closed exits by itself",
-        "TCP-CONN-1, TCP-SEND-1, TCP-CLOSE-2: O5 send from inside onConnection, then close the client netlayer"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-2f2b9b36",
-      "file": "netlayer.ts",
-      "line": 177,
-      "op": "cond",
-      "original": "result.threw",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CONN-2: O3 an outbound onConnection that throws rejects connect with the thrown value; the server side ends"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "S46",
-      "file": "netlayer.ts",
-      "line": 186,
-      "op": "extra",
-      "original": "        socket.on('error', () => {});\n        socket.destroy();\n        reject(new TcpError('NETLAYER_CLOSED',",
-      "replacement": "        socket.on('error', () => {});\n        reject(new TcpError('NETLAYER_CLOSED',",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": "TCP-DIAL-3: abandoned attempt's socket not destroyed"
-    },
-    {
-      "id": "S53",
-      "file": "netlayer.ts",
-      "line": 199,
-      "op": "extra",
-      "original": "    if (this.#closePromise !== null) return this.#closePromise;",
-      "replacement": "    if (this.#closePromise !== null) return Promise.resolve();",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first"
-      ],
-      "class": null,
-      "note": "TCP-CLOSE-2: a later close() fulfils at once, earlier than the first"
-    },
-    {
-      "id": "cmp-98a4a32a",
-      "file": "netlayer.ts",
-      "line": 199,
-      "op": "cmp",
-      "original": "!==",
-      "replacement": "===",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-40cff845",
-      "file": "netlayer.ts",
-      "line": 199,
-      "op": "cond",
-      "original": "this.#closePromise !== null",
-      "replacement": "true",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-ab2f3c60",
-      "file": "netlayer.ts",
-      "line": 199,
-      "op": "cond",
-      "original": "this.#closePromise !== null",
-      "replacement": "false",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-1da15d94",
-      "file": "netlayer.ts",
-      "line": 199,
-      "op": "guard",
-      "original": "if (this.#closePromise !== null) return this.#closePromise;",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "S40",
-      "file": "netlayer.ts",
-      "line": 205,
-      "op": "extra",
-      "original": "    this.#server.close(() => {\n      this.#serverClosed = true;\n      this.#checkClosed();\n    });",
-      "replacement": "    setImmediate(() => this.#server.close(() => {\n      this.#serverClosed = true;\n      this.#checkClosed();\n    }));",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2: O7 the listener stops accepting before close() returns"
-      ],
-      "class": null,
-      "note": "TCP-CLOSE-2: listener stops accepting only after close() returns"
-    },
-    {
-      "id": "S57",
-      "file": "netlayer.ts",
-      "line": 209,
-      "op": "extra",
-      "original": "    // req: TCP-CLOSE-2, TCP-DIAL-3\n    for (const pending of [...this.#pending]) pending.abandon();",
-      "replacement": "    // req: TCP-CLOSE-2, TCP-DIAL-3\n    for (const pending of [...this.#pending]) { pending.abandon(); break; }",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-DIAL-3: close() while several connects are opening abandons them all"
-      ],
-      "class": null,
-      "note": "TCP-DIAL-3: only the first connect in progress abandoned"
-    },
-    {
-      "id": "S41",
-      "file": "netlayer.ts",
-      "line": 212,
-      "op": "extra",
-      "original": "    for (const conn of [...this.#connections]) {\n      conn.close();\n      conn.release();\n    }",
-      "replacement": "    for (const conn of [...this.#connections]) {\n      if (!conn.open) continue;\n      conn.close();\n      conn.release();\n    }",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-END-5, TCP-CLOSE-2: O6 close() fulfils while a closed connection's peer never ends its side",
-        "TCP-RES-2: listening, dialling, sending, receiving, every kind of end and closing start no timer"
-      ],
-      "class": null,
-      "note": "TCP-CLOSE-2: a connection already waiting for the peer's end is not released (close waits for peers)"
-    },
-    {
-      "id": "S42",
-      "file": "netlayer.ts",
-      "line": 212,
-      "op": "extra",
-      "original": "    for (const conn of [...this.#connections]) {\n      conn.close();\n      conn.release();\n    }",
-      "replacement": "    for (const conn of [...this.#connections]) {\n      conn.close();\n    }",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-END-5, TCP-CLOSE-2: O6 close() fulfils while a closed connection's peer never ends its side",
-        "TCP-RES-2: listening, dialling, sending, receiving, every kind of end and closing start no timer"
-      ],
-      "class": null,
-      "note": "TCP-CLOSE-2: netlayer.close() never releases sockets; waits for every peer's end"
-    },
-    {
       "id": "S43",
       "file": "netlayer.ts",
       "line": 212,
@@ -2298,176 +635,15 @@
       "note": "TCP-CLOSE-2 says netlayer.close() 'calls close() on every open connection' but ties only the listener to 'before it returns' (hole netlayer-tcp-0004 records this). Readings: (a) every connection ends inside the call; (b) they end later. Input: n.close(); c.open — false under (a), true under (b); likewise c.send(A) right after n.close() throws CONNECTION_CLOSED or writes A, and a peer end arriving before the deferred close gives 'end' instead of 'local'."
     },
     {
-      "id": "S44",
-      "file": "netlayer.ts",
-      "line": 212,
-      "op": "extra",
-      "original": "    for (const conn of [...this.#connections]) {\n      conn.close();\n      conn.release();\n    }",
-      "replacement": "    for (const conn of [...this.#connections]) {\n      if (conn.outbound) continue;\n      conn.close();\n      conn.release();\n    }",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": "TCP-CLOSE-2: outbound connections not closed by netlayer.close()"
-    },
-    {
-      "id": "guard-1edca4af",
-      "file": "netlayer.ts",
-      "line": 217,
-      "op": "guard",
-      "original": "return this.#closePromise;",
-      "replacement": "",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cmp-5d3e1f14",
-      "file": "netlayer.ts",
-      "line": 227,
-      "op": "cmp",
-      "original": ">",
-      "replacement": "<",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: O7 the listener stops accepting before close() returns",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cmp-75a0b90c",
-      "file": "netlayer.ts",
-      "line": 227,
-      "op": "cmp",
-      "original": "<",
-      "replacement": ">",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-3: P2 the port of a closed netlayer is free again and no longer accepting",
-        "TCP-LISTEN-1: L4 listening on a port in use rejects LISTEN_FAILED with a Node Error cause",
-        "TCP-LISTEN-1: LE1 `port: -1` -> rejects `RangeError`",
-        "TCP-LISTEN-1: property: rejections follow the first fault in order, per the reference model (seeded)",
-        "TCP-LOC-1: L3 a given port is the port hint"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cmp-9b0a261e",
-      "file": "netlayer.ts",
-      "line": 227,
-      "op": "cmp",
-      "original": "<",
-      "replacement": "<=",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: O7 the listener stops accepting before close() returns",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cmp-d8dc8635",
-      "file": "netlayer.ts",
-      "line": 227,
-      "op": "cmp",
-      "original": "!==",
-      "replacement": "===",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: O7 the listener stops accepting before close() returns",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
       "id": "cmp-f6d0f232",
       "file": "netlayer.ts",
       "line": 227,
       "op": "cmp",
       "original": ">",
       "replacement": ">=",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-LISTEN-1 step 1: port 65535 is in range but rejected RangeError. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/listen1-port-65535.test.ts."
-    },
-    {
-      "id": "cond-48d5f472",
-      "file": "netlayer.ts",
-      "line": 227,
-      "op": "cond",
-      "original": "typeof port !== 'number' || !Number.isInteger(port) || port < 0 || port > 65535",
-      "replacement": "false",
       "outcome": "killed",
       "killedBy": [
-        "TCP-LISTEN-1: LE1 `port: -1` -> rejects `RangeError`",
-        "TCP-LISTEN-1: LE2 `port: 65536` -> rejects `RangeError`",
-        "TCP-LISTEN-1: LE3 `port: 1.5` -> rejects `RangeError`",
-        "TCP-LISTEN-1: property: rejections follow the first fault in order, per the reference model (seeded)"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-bd65fb2f",
-      "file": "netlayer.ts",
-      "line": 227,
-      "op": "cond",
-      "original": "typeof port !== 'number' || !Number.isInteger(port) || port < 0 || port > 65535",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: O7 the listener stops accepting before close() returns",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-e9c65348",
-      "file": "netlayer.ts",
-      "line": 227,
-      "op": "guard",
-      "original": "if (typeof port !== 'number' || !Number.isInteger(port) || port < 0 || port > 65535) {\n    throw new RangeError('port must be an integer from 0 to 65535');\n  }",
-      "replacement": "",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-LISTEN-1: LE1 `port: -1` -> rejects `RangeError`",
-        "TCP-LISTEN-1: LE2 `port: 65536` -> rejects `RangeError`",
-        "TCP-LISTEN-1: LE3 `port: 1.5` -> rejects `RangeError`",
-        "TCP-LISTEN-1: property: rejections follow the first fault in order, per the reference model (seeded)"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "num-1934c4c2",
-      "file": "netlayer.ts",
-      "line": 227,
-      "op": "num",
-      "original": "65535",
-      "replacement": "65536",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-LISTEN-1: LE2 `port: 65536` -> rejects `RangeError`",
-        "TCP-LISTEN-1: property: rejections follow the first fault in order, per the reference model (seeded)"
+        "TCP-LISTEN-1, TCP-LOC-1: port 65535 is accepted (no RangeError)"
       ],
       "class": null,
       "note": ""
@@ -2479,121 +655,10 @@
       "op": "num",
       "original": "65535",
       "replacement": "65534",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-LISTEN-1 step 1, as cmp-f6d0f232. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/listen1-port-65535.test.ts."
-    },
-    {
-      "id": "num-36bdfd24",
-      "file": "netlayer.ts",
-      "line": 227,
-      "op": "num",
-      "original": "0",
-      "replacement": "(-1)",
       "outcome": "killed",
       "killedBy": [
-        "TCP-LISTEN-1: LE1 `port: -1` -> rejects `RangeError`",
-        "TCP-LISTEN-1: property: rejections follow the first fault in order, per the reference model (seeded)"
+        "TCP-LISTEN-1, TCP-LOC-1: port 65535 is accepted (no RangeError)"
       ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "num-496f2ee1",
-      "file": "netlayer.ts",
-      "line": 227,
-      "op": "num",
-      "original": "0",
-      "replacement": "1",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: O7 the listener stops accepting before close() returns",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cmp-5485f53c",
-      "file": "netlayer.ts",
-      "line": 230,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-80092fc6",
-      "file": "netlayer.ts",
-      "line": 230,
-      "op": "cond",
-      "original": "host === ''",
-      "replacement": "true",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: O7 the listener stops accepting before close() returns",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-ef51c641",
-      "file": "netlayer.ts",
-      "line": 230,
-      "op": "cond",
-      "original": "host === ''",
-      "replacement": "false",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-f3c81044",
-      "file": "netlayer.ts",
-      "line": 230,
-      "op": "guard",
-      "original": "if (host === '') throw new RangeError('host must not be empty');",
-      "replacement": "",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "S38",
-      "file": "netlayer.ts",
-      "line": 231,
-      "op": "extra",
-      "original": "  createFrameDecoder(() => {}, frameOptions);\n  try {\n    peerLocator(TCP_TRANSPORT, designator, [['host', host], ['port', '1']]);\n  } catch (cause) {\n    throw new TcpError('BAD_LOCATION', 'the designator or host is not valid in a locator', cause);\n  }",
-      "replacement": "  try {\n    peerLocator(TCP_TRANSPORT, designator, [['host', host], ['port', '1']]);\n  } catch (cause) {\n    throw new TcpError('BAD_LOCATION', 'the designator or host is not valid in a locator', cause);\n  }\n  createFrameDecoder(() => {}, frameOptions);",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-LISTEN-1: property: rejections follow the first fault in order, per the reference model (seeded)"
-      ],
-      "class": null,
-      "note": "TCP-LISTEN-1: locator checked before frame options"
-    },
-    {
-      "id": "guard-db6c879f",
-      "file": "netlayer.ts",
-      "line": 235,
-      "op": "guard",
-      "original": "throw new TcpError('BAD_LOCATION', 'the designator or host is not valid in a locator', cause);",
-      "replacement": "",
-      "outcome": "timeout",
-      "killedBy": [],
       "class": null,
       "note": ""
     },
@@ -2610,18 +675,6 @@
       "note": "As S49, for inbound sockets (TCP-END-1, TCP-END-5)."
     },
     {
-      "id": "S39",
-      "file": "netlayer.ts",
-      "line": 243,
-      "op": "extra",
-      "original": "  const bound = await new Promise<number>(",
-      "replacement": "  const bound: any = new Promise<number>(",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": "dropped await: listenTcp fulfils before bound"
-    },
-    {
       "id": "S56",
       "file": "netlayer.ts",
       "line": 251,
@@ -2632,42 +685,6 @@
       "killedBy": [],
       "class": "equivalent",
       "note": "A listening server emits no 'error' in any state the node describes; the node states nothing about it."
-    },
-    {
-      "id": "cmp-06e8be3a",
-      "file": "netlayer.ts",
-      "line": 253,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cmp-635b057c",
-      "file": "netlayer.ts",
-      "line": 253,
-      "op": "cmp",
-      "original": "!==",
-      "replacement": "===",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-4b18f789",
-      "file": "netlayer.ts",
-      "line": 253,
-      "op": "cond",
-      "original": "address !== null && typeof address === 'object'",
-      "replacement": "false",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
     },
     {
       "id": "cond-f6036f8a",
@@ -2682,32 +699,6 @@
       "note": "server.address() of a listening TCP server is always an AddressInfo object; no behaviour changes (TCP-LOC-1)."
     },
     {
-      "id": "S55",
-      "file": "netlayer.ts",
-      "line": 259,
-      "op": "extra",
-      "original": "    server.listen({ host, port: port === 0 ? 0 : port });",
-      "replacement": "    server.listen({ port: port === 0 ? 0 : port });",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-LISTEN-1: LE8 `host: '192.0.2.1'` (an address no local interface has) -> rejects `TcpError` `LISTEN_FAILED`"
-      ],
-      "class": null,
-      "note": "TCP-LISTEN-1: host not used to listen (binds every interface)"
-    },
-    {
-      "id": "cmp-5ec046a3",
-      "file": "netlayer.ts",
-      "line": 259,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
       "id": "cond-4b2e49a7",
       "file": "netlayer.ts",
       "line": 259,
@@ -2718,18 +709,6 @@
       "killedBy": [],
       "class": "equivalent",
       "note": "Node listens on port -0 exactly as on 0 (L6 passes on the mutant); TCP-LISTEN-1/TCP-LOC-1 unaffected."
-    },
-    {
-      "id": "cond-f8cfe7d4",
-      "file": "netlayer.ts",
-      "line": 259,
-      "op": "cond",
-      "original": "port === 0",
-      "replacement": "true",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
     },
     {
       "id": "num-1ffdafce",
@@ -2744,88 +723,16 @@
       "note": "port === -1 never holds at listen (rejected by TCP-LISTEN-1 step 1), and -0 listens like 0: no behaviour changes."
     },
     {
-      "id": "num-922a4d08",
-      "file": "netlayer.ts",
-      "line": 259,
-      "op": "num",
-      "original": "0",
-      "replacement": "(-1)",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-SEND-3, TCP-END-6, TCP-CLOSE-2: Q1 a 64 MiB frame to a paused peer holds back onClose and close() until the peer reads it",
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: O7 the listener stops accepting before close() returns",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "num-ada4f200",
-      "file": "netlayer.ts",
-      "line": 259,
-      "op": "num",
-      "original": "0",
-      "replacement": "1",
-      "outcome": "killed",
-      "killedBy": [
-        "TCP-CLOSE-2, TCP-CLOSE-3, TCP-END-1: O2 closing S ends both its connections locally; C sees end; S refuses afterwards",
-        "TCP-CLOSE-2, TCP-DIAL-1: a netlayer closed by another one's handler refuses connect; handlers may call any netlayer",
-        "TCP-CLOSE-2: O7 the listener stops accepting before close() returns",
-        "TCP-CLOSE-2: close() ends inbound and outbound connections locally, flushes what was sent, and a later call fulfils no earlier than the first",
-        "TCP-CLOSE-2: close() on a netlayer without connections fulfils, and close() never throws"
-      ],
-      "class": null,
-      "note": ""
-    },
-    {
       "id": "num-f85f0840",
       "file": "netlayer.ts",
       "line": 259,
       "op": "num",
       "original": "0",
       "replacement": "1",
-      "outcome": "survived",
-      "killedBy": [],
-      "class": "gap",
-      "note": "TCP-LISTEN-2/TCP-LOC-1: options.port 1 listens on an OS-assigned port while location says '1'. Killed by /tmp/claude-0/-home-user-ocapn-spec-graph/810e666b-6005-53b4-a3c2-31bfccad1805/scratchpad/advc-netlayer/gap-tests/listen2-port-1.test.ts (needs privilege to bind port 1; skipped otherwise)."
-    },
-    {
-      "id": "S32",
-      "file": "netlayer.ts",
-      "line": 269,
-      "op": "extra",
-      "original": "    peerLocator(TCP_TRANSPORT, designator, [['host', host], ['port', String(port === 0 ? bound : port)]]),",
-      "replacement": "    peerLocator(TCP_TRANSPORT, designator, [['host', String((server.address() as any).address)], ['port', String(port === 0 ? bound : port)]]),",
       "outcome": "killed",
       "killedBy": [
-        "TCP-LOC-1: L2 the host hint is the host as given (localhost)"
+        "TCP-LISTEN-2, TCP-LOC-1: listenTcp on port 1 listens on port 1"
       ],
-      "class": null,
-      "note": "TCP-LOC-1: location built from the socket's address in place of the given host"
-    },
-    {
-      "id": "cmp-7fa3a231",
-      "file": "netlayer.ts",
-      "line": 269,
-      "op": "cmp",
-      "original": "===",
-      "replacement": "!==",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "cond-19318fe5",
-      "file": "netlayer.ts",
-      "line": 269,
-      "op": "cond",
-      "original": "port === 0",
-      "replacement": "false",
-      "outcome": "timeout",
-      "killedBy": [],
       "class": null,
       "note": ""
     },
@@ -2840,42 +747,6 @@
       "killedBy": [],
       "class": "equivalent",
       "note": "When options.port is not 0 the bound port equals it, so String(bound) == String(port): TCP-LOC-1 unaffected."
-    },
-    {
-      "id": "num-a5efa921",
-      "file": "netlayer.ts",
-      "line": 269,
-      "op": "num",
-      "original": "0",
-      "replacement": "1",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "num-b5c19ef3",
-      "file": "netlayer.ts",
-      "line": 269,
-      "op": "num",
-      "original": "0",
-      "replacement": "(-1)",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
-    },
-    {
-      "id": "guard-841e3961",
-      "file": "netlayer.ts",
-      "line": 272,
-      "op": "guard",
-      "original": "return netlayer;",
-      "replacement": "",
-      "outcome": "timeout",
-      "killedBy": [],
-      "class": null,
-      "note": ""
     }
   ],
   "retained": [],

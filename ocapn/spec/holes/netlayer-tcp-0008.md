@@ -4,7 +4,7 @@ kind: hole
 about: [TCP-RECV-1, TCP-RECV-6, TCP-RES-1, TCP-CONN-2, TCP-CONN-3, TCP-DIAL-1, TCP-DIAL-2, TCP-LISTEN-1, TCP-LISTEN-2, TCP-LOC-1, TCP-END-6, TCP-CLOSE-2, TCP-SEND-3]
 found-by: adversary-checks
 class: check-gap
-status: open
+status: resolved
 evidence: [spec/holes/evidence/netlayer-tcp/mutation-2026-12-08/extra.json]
 ---
 # Mutation testing of the second generation's checks: 25 faults that the 112 checks do not catch
@@ -51,7 +51,14 @@ reviewer killed two such children by hand.
 
 ## Resolution
 
-Open. To do: port the killing tests as `adv-` tests (they pass on the code
-as locked), re-run the survivors, lock with `lock --regenerated`. To
-promote at the node's next revision: a vector row or a stated property for
-each.
+The reviewer's 20 killing tests are ported as `adv-` tests
+(`gen/netlayer-tcp/check/adv-endings.test.ts`, `adv-send.test.ts`,
+`adv-dial.test.ts`, `adv-listen.test.ts`, `adv-receiving.test.ts`, with the
+helper `adv-child-recv1.ts`); nothing they assert was changed, and no
+implementation file changed. Run by the coordinator, 2026-12-08: the suite
+passes 132 of 132 on the code as locked, three times; all 57 survivors
+were run again against it, and the 25 gaps are killed (verdict: no
+unclassified survivor and no gap). Locked with `lock --regenerated`.
+
+To promote at the node's next revision: a vector row or a stated property
+for each `adv-` test.

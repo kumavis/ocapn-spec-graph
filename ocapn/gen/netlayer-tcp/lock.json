@@ -61,6 +61,12 @@
     "typescript": "6a578c11a812d162a51f1f96405505969f3c9faa978a8b63b05f3fb6664066e2"
   },
   "files": {
+    "check/adv-child-recv1.ts": "242e1644e09630b043e1840e049423acb427661b83c5c3adb8ff61f63305404a",
+    "check/adv-dial.test.ts": "ec99c08aea2178cb31cccaa89c7024be79c7aaba12153b8850ceea180df71281",
+    "check/adv-endings.test.ts": "bb648ed31732b936834b3d2bf1192c55c5b4ff5e3a6940b6ea1e749637f5d00c",
+    "check/adv-listen.test.ts": "e3496cc3edffacd5986147977c54c49defe027a68fc35f736a9d832ef9e4e79b",
+    "check/adv-receiving.test.ts": "c59d3f17584e72029f644ad4a245a4a72ad5045fffd98de4ad674cb6c7609469",
+    "check/adv-send.test.ts": "79ee2744f3191d405fe6be49d7f1c95474eb02dfc48176d9507a77d11e6b1970",
     "check/big.test.ts": "43e706afaf9bd306368c6b929591727e5d257806eec86c145047f8aedd2f3b1a",
     "check/child-p1.ts": "72c9168f31d3dddf038dcf2f3bf90c3329f39791f66a325e8b117b353f4f5692",
     "check/close.test.ts": "ab0e761513adb611a51c26951a0a335b9960b95e36e4171f8cf8cb01c988848c",
@@ -84,5 +90,6 @@
   "generation": {
     "patches": 0,
     "changed": []
-  }
+  },
+  "regenerated": "hole netlayer-tcp-0008: 20 adv- tests added for the 25 gaps of the first mutation round; no implementation file changed"
 }
