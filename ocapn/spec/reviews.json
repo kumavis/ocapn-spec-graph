@@ -1,6 +1,30 @@
 {
   "version": 1,
   "records": {
+    "peer-close": {
+      "links": {
+        "PEER-CLOSE-1": "aa5ead6776246b8da95708f7d5914df03a21a97dcc7a986786ee3846085082d9",
+        "PEER-CLOSE-2": "183f46b04dc5cb35e5a41661389d5c1819f8d1ea5e47e35a5796e5d3d1d8bf3b"
+      },
+      "review": {
+        "by": "spec-reviser",
+        "reason": "read against revised PEER-CLOSE-1 (now also drops sessions kept by PEER-END-1) and PEER-CLOSE-2: choice and affects still hold",
+        "at": "2026-12-08T13:39:04.872Z"
+      }
+    },
+    "peer-own-turns": {
+      "links": {
+        "PEER-END-1": "ad639f3f30c4da730c6edc266bc7801e056f308bfd9c540a79007f131c96180f",
+        "PEER-END-2": "c4373ecb7053ef2bcc15f8ac6340365ad5430806f683244a2aebc8eebd933502",
+        "PEER-RCV-1": "efa9416ca78f3c1da66e423163e6013214efeafb6114aea8e10d6b6b298ce1af",
+        "PEER-TURN-1": "330c6ca4dfb36fbe6a336781c964068ee479f99efdf90683bbed2c5a56589220"
+      },
+      "review": {
+        "by": "spec-reviser",
+        "reason": "read against revised PEER-END-1, PEER-END-2 (waiting withdrawals broken when the end turn runs) and unchanged PEER-TURN-1, PEER-RCV-1: still holds",
+        "at": "2026-12-08T13:39:05.380Z"
+      }
+    },
     "session-explicit-release": {
       "links": {
         "SES-API-7": "5fe8a5350e28b02310c08b546d660ac5eeda77327857dbcd05ca47877fc863ac",

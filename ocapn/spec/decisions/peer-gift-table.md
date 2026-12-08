@@ -2,7 +2,7 @@
 id: peer-gift-table
 kind: decision
 status: decided
-affects: [PEER-EXP-2, PEER-EXP-4, PEER-END-1, PEER-END-2]
+affects: [PEER-EXP-2, PEER-EXP-3, PEER-EXP-4, PEER-END-1, PEER-END-2, PEER-CLOSE-1]
 sources: [upstream:captp-d05-handoff-exporter, upstream:captp-d05-deposit-gift, upstream:captp-d05-receiving-handoff-receive]
 ---
 # Gifts are held per gifter session and gift id, one deposit and one waiting withdrawal per key, and a deposited gift stays after its gifter session ends
@@ -19,9 +19,13 @@ for another); a deposit under a waited-for key resolves that withdrawal
 (PEER-EXP-2, PEER-EXP-4).
 
 When session X ends, the gifts deposited on it stay, with X's Session ID
-and the peer key of X, so that a withdrawal that arrives later is checked
-and answered as if X were still established: the Gifter may end its session
-once the gift is deposited. The withdrawals that wait under X for a gift
+and the peer key of X, so that a withdrawal of a held gift that arrives
+later is checked and answered as if X were still established: the Gifter
+may end its session once the gift is deposited. A withdrawal for a gift of
+ended X that is not held is refused with `err('gifter session ended')`,
+since no deposit can come. What is kept of X goes when its last gift is
+withdrawn; after that a withdrawal naming X is refused with `err('unknown
+gifter session')`. The withdrawals that wait under X for a gift
 not yet deposited are broken with `err('gifter session ended')`, in the
 order they were received, in a turn, since no deposit can now come.
 Withdrawals that were received on X and wait are dropped (PEER-END-1,

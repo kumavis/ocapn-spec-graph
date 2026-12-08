@@ -2,7 +2,7 @@
 id: peer-crossed-dial-requests
 kind: decision
 status: decided
-affects: [PEER-DIAL-3, PEER-DIAL-6, SES-API-1, SES-HS-6]
+affects: [PEER-CONN-2, PEER-DIAL-2, PEER-DIAL-3, PEER-DIAL-5, PEER-DIAL-6, PEER-DIAL-7, SES-API-1, SES-HS-6]
 sources: [upstream:captp-op-start-session, upstream:ig-starting-sessions]
 ---
 # A request is sent only on an established session, and a session that one side has seen established is never aborted as crossed hellos
@@ -25,7 +25,22 @@ connection sends its `op:start-session` only after the dialling side's has
 passed every check, the crossed-hellos comparison included (decision
 `session-handshake-checks`; SES-API-1, SES-HS-6): the dialling side sees
 its session established only when the accepting side has kept the
-connection. So no request is lost to crossed hellos.
+connection. Two rules of the peer complete it. A dialled connection that
+opens after its dial was already served by another session is closed
+without a session (PEER-DIAL-2), so that it cannot be compared with, and
+abort, a session the other side has seen established. And a dial whose own
+session ended as `CROSSED_HELLOS` stays pending: its requests wait for the
+connection that was kept (PEER-DIAL-5). So no request is lost to crossed
+hellos (PEER-DIAL-7). Without those two rules, 201 and 365 of 3,000
+sampled interleavings of two peers dialling each other lost a request or
+aborted an established session; with them none of 32,000 did (the
+reviser's runs of 2026-12-08 on transcriptions).
+
+A dial left pending that way ends only when a session with that peer is
+established or the peer is closed: the unit has no clock, and a remote peer
+that aborts a dialled session with the reason `CROSSED_HELLOS` and never
+completes a connection of its own keeps the requests waiting (hole
+`peer-0008`).
 
 Reason: a request cannot be withdrawn once sent, and repeating it would
 send a `fetch` or a `withdraw-gift` twice when the first was in fact

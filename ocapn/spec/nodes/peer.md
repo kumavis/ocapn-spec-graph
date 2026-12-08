@@ -77,6 +77,8 @@ export interface PeerOptions {
   readonly dial: (peer: PeerLocator, connection: Connection) => void;
   /** true: every session this peer opens is opened with the session contract's `flush: true` (PEER-CONN-6). */
   readonly flush?: boolean;
+  /** Passed to `createVat` as its `maxValueDepth` (PEER-API-1). */
+  readonly maxValueDepth?: number;
 }
 
 export interface Peer {
@@ -121,10 +123,14 @@ Observable behaviour that the types do not show:
   from inside a method of the vat, of a session, of this peer or of a
   connection. It uses the vat through the session contract's `Vat`
   methods, except `openSession`, and on a session this unit opened it may
-  read the properties and call `bootstrap()` and `abort(reason)`. Any other
-  calling pattern, a `dial`, `enqueue`, `random`, `Link.send` or
-  `Link.close` that calls back into this unit, the vat or its sessions, and
-  any embedder function that throws, is outside the contract.
+  read the properties and call `bootstrap()` and `abort(reason)`. This unit
+  sends its fetches, deposits and withdrawals to the Ref `bootstrap()`
+  returns; the application may use that Ref as any other, except that it
+  does not `release` it. Any other calling pattern, a `release` of a Ref
+  `bootstrap()` returned for a session this unit opened, a `dial`,
+  `enqueue`, `random`, `Link.send` or `Link.close` that calls back into
+  this unit, the vat or its sessions, and any embedder function that
+  throws, is outside the contract.
 - **Throws.** No method of a `Peer` or a `Connection`, no hook this unit
   gives the vat and no turn this unit creates throws on its own account. A
   remote peer's faults are answered as the requirements say: by the
@@ -149,8 +155,9 @@ its *close reason* is the `reason` of its first `close` (PEER-CLOSE-1).
 ### Surface
 
 - **PEER-API-1** `createPeer(options)` calls the session contract's
-  `createVat` once, with `options.enqueue` as `enqueue` and the hooks of
-  PEER-GIVE-1 and PEER-RCV-1 as `exportHook` and `importHook`, and returns
+  `createVat` once, with `options.enqueue` as `enqueue`, the hooks of
+  PEER-GIVE-1 and PEER-RCV-1 as `exportHook` and `importHook`, and
+  `options.maxValueDepth` as `maxValueDepth` when it is given, and returns
   a new Peer whose `vat` is that vat and whose `location` is
   `options.location`. It calls no function of `options` and opens no
   session.
@@ -163,16 +170,19 @@ its *close reason* is the `reason` of its first `close` (PEER-CLOSE-1).
 - **PEER-CONN-2** *Opening a session* on a link draws its key pair
   (PEER-KEY-1) and then calls `vat.openSession` once with: `keyPair` that
   key pair; `location` `options.location`; `output` a function that calls
-  `link.send(op)` once per operation, at once; `expectedPeer` the dial's
-  locator for a dialled connection (PEER-DIAL-2), and none for an accepted
-  one; `fetch` PEER-REF-1; `bootstrapMethods` PEER-EXP-1 for that session;
-  `onEstablished` PEER-DIAL-3; `onEnd` PEER-END-1. So the session's
-  `op:start-session` is passed to `link.send` before `accept` or `opened`
-  returns.
+  `link.send(op)` once per operation, at once; for a dialled connection
+  (PEER-DIAL-2) `expectedPeer` the dial's locator, and for an accepted one
+  (PEER-CONN-1) no `expectedPeer` and `accepted: true`; `fetch`
+  PEER-REF-1; `bootstrapMethods` PEER-EXP-1 for that session;
+  `onEstablished` PEER-DIAL-3; `onEnd` PEER-END-1. So on a dialled
+  connection the session's `op:start-session` is passed to `link.send`
+  before `opened` returns, and on an accepted one only once the other
+  peer's has passed every check (session Contract, *One session per peer*;
+  vectors E1, E2).
 - **PEER-CONN-3** A Connection's `session` is the session opened on it:
   from creation for one `accept` returned, from `opened` on for a dialled
   one, and `undefined` before that and for a connection on which no session
-  was opened (PEER-CLOSE-2).
+  was opened (PEER-DIAL-2, PEER-CLOSE-2).
 - **PEER-CONN-4** On a Connection with a session S, `receive(op)` calls
   `S.receive(op)`, `receiveInvalid(error)` calls `S.receiveInvalid(error)`,
   and `closed()` calls `S.disconnected()`, once each; on one without a
@@ -180,8 +190,9 @@ its *close reason* is the `reason` of its first `close` (PEER-CLOSE-1).
 - **PEER-CONN-5** When a session of this peer ends, its link's `close()` is
   called once, inside the session's `onEnd`, whatever the reason, including
   after the transport reported `closed()`. This unit never calls `close()`
-  on a link otherwise, except as PEER-CLOSE-2 says, and calls no `send` on
-  a link after its `close()` (the engine emits nothing on an ended session).
+  on a link otherwise, except as PEER-DIAL-2 and PEER-CLOSE-2 say, and
+  calls no `send` on a link after its `close()` (the engine emits nothing
+  on an ended session).
 - **PEER-KEY-1** Each session of this peer gets the key pair
   `generateKeyPair(options.random)` drawn immediately before its
   `openSession` call, and no other session gets that key pair.
@@ -214,9 +225,11 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
   is called once, before the call that found it returns. At most one dial
   per peer is pending.
 - **PEER-DIAL-2** `opened(link)` on a dialled Connection, while the peer is
-  not closed, opens a session of this peer on `link` with the dial's
-  locator as `expectedPeer` (PEER-CONN-2), whether or not the dial is still
-  pending.
+  not closed: when its dial is pending, opens a session of this peer on
+  `link` with the dial's locator as `expectedPeer` (PEER-CONN-2); when its
+  dial is no longer pending (a session with that peer was established and
+  ran its requests, PEER-DIAL-3), calls `link.close()` once and opens no
+  session (vector XD3).
 - **PEER-DIAL-3** When any session S of this peer becomes established
   (`onEstablished`), and a dial is pending whose locator names the same
   peer as `S.peerLocation`, that dial stops being pending and its requests
@@ -230,12 +243,26 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
 - **PEER-DIAL-5** When a session opened on a dialled Connection ends and its
   dial is still pending when that session's end turn runs (PEER-END-2), the
   dial ends: each of its requests fails with `err(r)`, r being the
-  session's `endReason`, in order.
+  session's `endReason`, in order. Except when r is `'CROSSED_HELLOS'`:
+  then the dial stays pending, its requests waiting for the session that
+  PEER-DIAL-3 finds, until it ends as PEER-DIAL-3 or PEER-CLOSE-1 says
+  (vector X4).
 - **PEER-DIAL-6** A request that has run on a session is not run again: if
   that session ends later, what it sent fails as the session engine fails
-  every question of an ended session, also when the session ended because
-  the remote peer aborted it as crossed hellos after this side had seen it
-  established (vector X5).
+  every question of an ended session, whatever the reason it ended.
+- **PEER-DIAL-7** *Crossed dials.* Take a network (*Message order* below)
+  of two peers A and B with no session, whose applications each make one
+  request of the other (an `enliven` of a sturdyref whose `peer` is the
+  other's location) and send one message to the promise it returned,
+  before any event. In every run, whatever event is chosen at each step
+  until none is left: both dials are served; on exactly one of the two
+  connections a session is established at both ends; every session opened
+  on the other connection ends without having been established (an end may
+  have no session, PEER-DIAL-2); no session that became established ends;
+  and both requests run on the established session, so both promises are
+  fulfilled and both messages answered by the other peer's object, and no
+  request fails, with `err('CROSSED_HELLOS')` or any other reason (vectors
+  X3 to X5, XD1 to XD4, XC1 to XC3).
 
 ### Sturdyrefs
 
@@ -312,8 +339,11 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
   any other by returning a promise made broken with `err('unknown bootstrap
   method')`. *Refusing* with a text s below means returning a promise made
   broken with `err(s)`, so the message's answer, if any, is broken with
-  that reason; nothing else changes. A call made after X has ended changes
-  no table and uses no count; what it returns is outside the contract.
+  that reason; nothing else changes. After X has ended, its
+  `bootstrapMethods` is called only for a message to X's bootstrap object
+  that was not received on X (session Contract, *Ended sessions*); such a
+  call changes no table and uses no count, and what it returns is outside
+  the contract (vectors E27, E28).
 - **PEER-EXP-2** `deposit-gift`: unless the arguments are exactly three,
   the second a `Uint8Array` of at most `MAX_GIFT_ID_LENGTH` (1024) bytes and
   the third a Ref (`instanceof Ref`), it refuses with `'bad deposit-gift arguments'`. The gift
@@ -332,18 +362,24 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
   `receive.receivingSession` equals `X.sessionId` (`'wrong receiving
   session'`); `receive.receivingSide` equals `publicId(X.peerPublicKey)`
   (`'wrong receiving side'`); `verifyEnvelope(give.receiverKey, env)`
-  (`'bad handoff-receive signature'`); there is an established session G of
-  this peer whose `sessionId` equals `give.session` (`'unknown gifter
-  session'`); `give.gifterSide` equals `publicId(G.peerPublicKey)` (`'wrong
-  gifter side'`); `verifyEnvelope(G.peerPublicKey, receive.signedGive)`
-  (`'bad handoff-give signature'`); `receive.handoffCount` is not among the
+  (`'bad handoff-receive signature'`); there is a session G of this peer
+  whose `sessionId` equals `give.session` and that is established, or has
+  ended and is kept by PEER-END-1 (`'unknown gifter session'`);
+  `give.gifterSide` equals `publicId(G.peerPublicKey)` (`'wrong gifter
+  side'`); `verifyEnvelope(G.peerPublicKey, receive.signedGive)` (`'bad
+  handoff-give signature'`); `receive.handoffCount` is not among the
   counts used on X (`'handoff count reused'`); no withdrawal waits under (G,
-  `give.giftId`) (`'gift already claimed'`). No other field is checked. A
-  `verifyEnvelope` call that throws counts as its check failing.
+  `give.giftId`) (`'gift already claimed'`); when G has ended, a gift is
+  held under (G, `give.giftId`) (`'gifter session ended'`). For an ended
+  G, `G.sessionId` and `G.peerPublicKey` are the values PEER-END-1 kept.
+  No other field is checked. A `verifyEnvelope` call that throws counts as
+  its check failing.
 - **PEER-EXP-4** A withdrawal that passes PEER-EXP-3 adds its
   `handoffCount` to the counts used on X. If a gift is held under (G,
   `give.giftId`), it is removed from the table and returned, so the answer
-  is fulfilled with it; otherwise the method creates a promise with
+  is fulfilled with it, and when G has ended and holds no other gift, what
+  PEER-END-1 kept for G is dropped; otherwise (G is established) the
+  method creates a promise with
   `vat.makePromise()`, records a withdrawal waiting under that key with
   that promise and X, and returns the promise, which PEER-EXP-2 or
   PEER-END-2 settles.
@@ -354,23 +390,29 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
 ### Ending
 
 - **PEER-END-1** When a session X of this peer ends, inside its `onEnd`
-  and in this order: its link is closed (PEER-CONN-5); every gift held with X as gifter
-  session is dropped; every withdrawal waiting that was received on X is
-  dropped, its promise left pending; X's used counts and handoff counter
-  are dropped; and one *end turn* for X is passed to `options.enqueue`.
+  and in this order: its link is closed (PEER-CONN-5); when the peer is not
+  closed and a gift is held with X as gifter session, X is *kept*: its
+  gifts stay held, with X's `sessionId` and `peerPublicKey` as they are
+  when it ends, until the last of them is withdrawn (PEER-EXP-4) or the
+  peer is closed (PEER-CLOSE-1), and nothing else of X is kept; otherwise
+  every gift held with X as gifter session is dropped; every withdrawal
+  waiting that was received on X is dropped, its promise left pending; X's
+  used counts and handoff counter are dropped; and one *end turn* for X is
+  passed to `options.enqueue`. So what this unit holds for ended sessions
+  is bounded by the gifts they hold (vectors E23 to E26).
 - **PEER-END-2** The end turn for X breaks with `err('gifter session
-  ended')` the promise of every withdrawal that was waiting under a key
-  with gifter session X when X ended and that PEER-END-1 did not drop (one
-  received on X itself is dropped), in the order those withdrawals were
-  received, and then applies PEER-DIAL-5 when X was opened on a dialled
-  Connection.
+  ended')` the promise of every withdrawal waiting under a key with gifter
+  session X when the turn runs (one dropped by PEER-END-1 is not waiting),
+  in the order those withdrawals were received, and then applies
+  PEER-DIAL-5 when X was opened on a dialled Connection.
 
 ### Closing
 
 - **PEER-CLOSE-1** The first `close(reason)` marks the peer closed with
   `reason` and then, in this order: every pending dial stops being
   pending; every session of this peer that has not ended is aborted with
-  `abort(reason)`, in `vat.sessions` order; every request of those dials
+  `abort(reason)`, in `vat.sessions` order; every session kept by
+  PEER-END-1 is dropped, with its gifts; every request of those dials
   fails with `err(reason)`, dials in the order they were created and
   requests in order. A later `close` does nothing.
 - **PEER-CLOSE-2** After `close`: `accept(link)` calls `link.close()` once
@@ -417,25 +459,29 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
 
 A *network* is a set of peers of this unit whose connections join them in
 pairs: the operations one end passes to its `Link.send` are passed, in the
-order sent, to `receive` of the other end's Connection, and nothing is
-passed to `receiveInvalid`, `closed` or `failed`. Its *events* are: a peer
-running the first of its queued turns; one end receiving the next
-operation sent to it; a pending dial being served (its `opened`, then the
-other peer's `accept`); and the application sending its next message.
+order sent, to `receive` of the other end's Connection, followed by one
+`closed` if that end called `Link.close()`, and nothing is passed to
+`receiveInvalid` or `failed`. Its *events* are: a peer running the first
+of its queued turns; one end receiving the next operation, or the close,
+sent to it; a pending dial being served (its `opened`, then the other
+peer's `accept`); and the application sending its next message.
 
 - **PEER-ORD-1** *Order on one reference.* In a network whose peers were
   all created with `flush: true` and run their turns as PEER-TURN-1 says,
   in the order received, let the application of one peer send on its vat
   V the messages m1, …, mk (k ≥ 2), in that order, by `vat.send` on one
   Ref r of V, with or without `answer: true`. Then, in every run of a
-  family below in which no session ends and no `close` is called, whatever
-  event is chosen at each step: for every application object o and all i
-  < j, if o's handler is called with mj's arguments, it was called with
-  mi's arguments before; and once no event is left, one object has
-  received all of m1, …, mk. The families (each starts with the presences
-  it names already held, so their sessions are established, and nothing
-  queued; B, C and D are distinct peers other than V's; *a presence on P
-  of o* is the import Ref P's vat holds for object o of another peer):
+  family below in which no `close` is called, whatever event is chosen at
+  each step: no session ends; every dial is served and its requests run;
+  for every application object o and all i < j, if o's handler is called
+  with mj's arguments, it was called with mi's arguments before; and once
+  no event is left, one object has received all of m1, …, mk. A family
+  starts with the presences it names held, sessions established only
+  between the peers they join, and nothing queued; any other session is
+  dialled during the run. B, C
+  and D are distinct peers other than the peer that owns V; *a presence on
+  P of o* is the import Ref P's vat holds for object o of another peer.
+  The families:
   - (a) r is an object of V, or a presence on V of an object of B;
   - (b) r is the promise that a send x, `vat.send(t, args, { answer:
     true })` on V before m1, returned, where t is a presence on V of object
@@ -443,8 +489,8 @@ other peer's `accept`); and the application sending its next message.
     object of B (b1); a presence on B of an object of V (b2); or a
     presence on B of an object of C, which reaches V by a handoff (b3);
   - (c) as (b), but bob's handler sends a message with `answer: true` to a
-    presence on B of an object `carol` of a peer Q, which is V's peer or
-    C, and returns the promise that send returned; carol's handler returns
+    presence on B of an object `carol` of a peer Q, which is the peer
+    that owns V, or C, and returns the promise that send returned; carol's handler returns
     carol itself, a presence on Q of `bob`, or, when Q is C, a presence on
     C of an object of D: two shortenings, one after the other.
 
@@ -732,16 +778,25 @@ function digest() {
 |---|---|---|---|---|---|
 | X1 | `mk('a'); mk('b'); P.a.register(bytes('o'), P.a.vat.makeObject(() => 'from a')); P.b.register(bytes('o'), P.b.vat.makeObject(() => 'from b'))` | `[]` | - | - | PEER-REF-1 |
 | X2 | `v.pa = P.a.enliven(sturdyRef(loc('b'), bytes('o'))); v.pb = P.b.enliven(sturdyRef(loc('a'), bytes('o')))` | `[]` | - | `DIALS.length === 2` | PEER-DIAL-1 |
-| X3 | `connect(0); connect(0)` | `["1:a>b start a1 @a","2:b>a start b1 @b","3:b>a start b2 @b","4:a>b start a2 @a"]` | `ed61ac33d57f5b43` | `P.a.vat.sessions.length === 2 && P.b.vat.sessions.length === 2` | PEER-DIAL-2, PEER-CONN-1 |
-| X4 | `go()` | `["2:b>a abort CROSSED_HELLOS","2:b>a close","1:a>b deliver E0 ['fetch b\"o\"] 0 IO1","1:a>b close","3:b>a deliver E0 ['fetch b\"o\"] 0 IO1","4:a>b deliver E1 ['fulfill IO1] - -","4:a>b gc-exports [1] [1]"]` | `c993e8aef50cadf4` | `P.a.vat.sessions.length === 1 && P.b.vat.sessions.length === 1` | PEER-DIAL-3, PEER-DIAL-6 |
-| X5 | `v.ra = P.a.vat.send(v.pa, [], { answer: true }); v.rb = P.b.vat.send(v.pb, [], { answer: true }); go()` | `["3:b>a deliver E1 [] 1 IO2","4:a>b deliver E2 ['fulfill \"from a\"] - -","4:a>b gc-exports [2] [1]"]` | `00fdcb44df5eb1ba` | `st('a', v.pa) === 'broken err("CROSSED_HELLOS")' && st('a', v.ra) === 'broken err("CROSSED_HELLOS")' && st('b', v.rb) === 'fulfilled "from a"'` | PEER-DIAL-6 |
+| X3 | `connect(0); connect(0)` | `["1:a>b start a1 @a","3:b>a start b2 @b"]` | `006314cff20750c0` | `P.a.vat.sessions.length === 2 && P.b.vat.sessions.length === 2` | PEER-DIAL-2, PEER-CONN-1, PEER-CONN-2 |
+| X4 | `go()` | `["2:b>a abort CROSSED_HELLOS","2:b>a close","1:a>b close","4:a>b start a2 @a","4:a>b deliver E0 ['fetch b\"o\"] 0 IO1","3:b>a deliver E0 ['fetch b\"o\"] 0 IO1","4:a>b deliver E1 ['fulfill IO2] - -","4:a>b gc-exports [1] [1]","3:b>a deliver E1 ['fulfill IO2] - -","3:b>a gc-exports [1] [1]"]` | `2748518123a8cca1` | `P.a.vat.sessions.length === 1 && P.b.vat.sessions.length === 1 && P.a.vat.sessions[0] === WIRES[2].target.session && P.b.vat.sessions[0] === WIRES[3].target.session && st('a', v.pa) === 'fulfilled ref:import-object' && st('b', v.pb) === 'fulfilled ref:import-object'` | PEER-DIAL-3, PEER-DIAL-5, PEER-DIAL-7 |
+| X5 | `v.ra = P.a.vat.send(v.pa, [], { answer: true }); v.rb = P.b.vat.send(v.pb, [], { answer: true }); go()` | `["4:a>b deliver E2 [] 1 IO3","3:b>a deliver E2 [] 1 IO3","4:a>b deliver E3 ['fulfill \"from a\"] - -","4:a>b gc-exports [3] [1]","3:b>a deliver E3 ['fulfill \"from b\"] - -","3:b>a gc-exports [3] [1]"]` | `7fa65a4b48ab32e0` | `st('a', v.ra) === 'fulfilled "from b"' && st('b', v.rb) === 'fulfilled "from a"'` | PEER-DIAL-6, PEER-DIAL-7 |
+
+### XD: Two peers dial each other, one connection established before the other dial is served
+
+| # | step | output | sha | then | IDs |
+|---|---|---|---|---|---|
+| XD1 | `mk('a'); mk('b'); P.a.register(bytes('o'), P.a.vat.makeObject(() => 'from a')); P.b.register(bytes('o'), P.b.vat.makeObject(() => 'from b')); v.pa = P.a.enliven(sturdyRef(loc('b'), bytes('o'))); v.pb = P.b.enliven(sturdyRef(loc('a'), bytes('o'))); connect(0)` | `["1:a>b start a1 @a"]` | `4ed49cc017abf733` | `DIALS.length === 1 && DIALS[0].from === 'b' && WIRES[0].target.session.state === 'handshaking'` | PEER-CONN-2, PEER-DIAL-2 |
+| XD2 | `dv(1)` | `["2:b>a start b1 @b","2:b>a deliver E0 ['fetch b\"o\"] 0 IO1"]` | `80e1f8397ec11bf8` | `WIRES[0].target.session.state === 'established' && st('b', v.pb) === 'pending'` | PEER-CONN-2, PEER-DIAL-3 |
+| XD3 | `connect(0)` | `["3:b>a close"]` | - | `WIRES[3].target.session === undefined && WIRES[2].target.session.state === 'handshaking' && P.b.vat.sessions.length === 1` | PEER-DIAL-2, PEER-CONN-5 |
+| XD4 | `v.ra = P.a.vat.send(v.pa, [], { answer: true }); v.rb = P.b.vat.send(v.pb, [], { answer: true }); go()` | `["2:b>a deliver A0 [] 1 IO2","1:a>b deliver E0 ['fetch b\"o\"] 0 IO1","1:a>b deliver A0 [] 1 IO2","2:b>a deliver E1 ['fulfill IO3] - -","2:b>a gc-exports [1] [1]","2:b>a deliver E2 ['fulfill \"from b\"] - -","2:b>a gc-exports [2] [1]","1:a>b deliver E1 ['fulfill IO3] - -","1:a>b gc-exports [1] [1]","1:a>b deliver E2 ['fulfill \"from a\"] - -","1:a>b gc-exports [2] [1]","4:a>b close"]` | `4af79055abed4a1e` | `P.a.vat.sessions.length === 1 && P.b.vat.sessions.length === 1 && WIRES[2].target.session.endReason === 'disconnected' && st('a', v.ra) === 'fulfilled "from b"' && st('b', v.rb) === 'fulfilled "from a"'` | PEER-DIAL-3, PEER-DIAL-7 |
 
 ### E: Exporter: deposits and withdrawals from a gifter g and a receiver r played by hand
 
 | # | step | output | sha | then | IDs |
 |---|---|---|---|---|---|
-| E1 | `mk('a'); v.o = P.a.vat.makeObject((args) => ['o', ...args]); P.a.register(bytes('obj'), v.o); v.g = raw('g', SEED_G, 'a'); v.r = raw('r', SEED_R, 'a'); v.k = key('k', SEED_M)` | `["1:a>g start a1 @a","2:a>r start a2 @a"]` | `556b47a2d3039829` | - | PEER-CONN-1, PEER-KEY-1 |
-| E2 | `v.g.start(); v.r.start(); v.G = v.g.conn.session; v.R = v.r.conn.session; v.give = (id, f = {}, kp = v.g.kp) => gift(kp, { receiverKey: v.k.publicKey, exporterLocation: loc('a'), session: v.G.sessionId, gifterSide: publicId(v.g.kp.publicKey), giftId: bytes(id), ...f }); v.rcv = (give, n, f = {}, kp = v.k) => signEnvelope(kp.privateKey, { type: 'desc:handoff-receive', receivingSession: v.R.sessionId, receivingSide: publicId(v.r.kp.publicKey), handoffCount: n, signedGive: give, ...f }); v.wd = (env, k) => v.r.send(deliver(E(0), [sym('withdraw-gift'), descToSyrup(env)], false, IO(k))); v.dep = (id, k) => v.g.send(deliver(E(0), [sym('deposit-gift'), bytes(id), E(1)], false, k === undefined ? false : IO(k)))` | `[]` | - | `v.G.state === 'established' && v.R.state === 'established'` | PEER-CONN-4 |
+| E1 | `mk('a'); v.o = P.a.vat.makeObject((args) => ['o', ...args]); P.a.register(bytes('obj'), v.o); v.g = raw('g', SEED_G, 'a'); v.r = raw('r', SEED_R, 'a'); v.k = key('k', SEED_M)` | `[]` | - | - | PEER-CONN-1, PEER-KEY-1 |
+| E2 | `v.g.start(); v.r.start(); v.G = v.g.conn.session; v.R = v.r.conn.session; v.give = (id, f = {}, kp = v.g.kp) => gift(kp, { receiverKey: v.k.publicKey, exporterLocation: loc('a'), session: v.G.sessionId, gifterSide: publicId(v.g.kp.publicKey), giftId: bytes(id), ...f }); v.rcv = (give, n, f = {}, kp = v.k) => signEnvelope(kp.privateKey, { type: 'desc:handoff-receive', receivingSession: v.R.sessionId, receivingSide: publicId(v.r.kp.publicKey), handoffCount: n, signedGive: give, ...f }); v.wd = (env, k) => v.r.send(deliver(E(0), [sym('withdraw-gift'), descToSyrup(env)], false, IO(k))); v.dep = (id, k) => v.g.send(deliver(E(0), [sym('deposit-gift'), bytes(id), E(1)], false, k === undefined ? false : IO(k)))` | `["1:a>g start a1 @a","2:a>r start a2 @a"]` | `556b47a2d3039829` | `v.G.state === 'established' && v.R.state === 'established'` | PEER-CONN-2, PEER-CONN-4 |
 | E3 | `v.g.send(deliver(E(0), [sym('fetch'), bytes('obj')], false, IO(1))); go(); v.dep('g1', 2); go()` | `["1:a>g deliver E1 ['fulfill IO1] - -","1:a>g gc-exports [1] [1]","1:a>g deliver E2 ['fulfill void] - -","1:a>g gc-exports [2] [1]"]` | `d2ccc972449fdded` | - | PEER-EXP-2 |
 | E4 | `v.wd(v.rcv(v.give('g1'), 0), 1); go()` | `["2:a>r deliver E1 ['fulfill IO1] - -","2:a>r gc-exports [1] [1]"]` | `3ef2c5b9e214ed9d` | - | PEER-EXP-3, PEER-EXP-4 |
 | E5 | `v.wd(v.rcv(v.give('g2'), 1), 2); go()` | `[]` | - | `TURNS.a.length === 0` | PEER-EXP-4 |
@@ -762,7 +817,12 @@ function digest() {
 | E20 | `v.s = raw('s', SEED_S, 'a'); v.s.start(); v.s.send(deliver(E(0), [sym('withdraw-gift'), descToSyrup(v.rcv(v.give('g6'), 0, { receivingSession: v.s.conn.session.sessionId, receivingSide: publicId(v.s.kp.publicKey) }))], false, IO(1))); go(); v.s.send({ type: 'op:abort', reason: 'bye' }); go()` | `["3:a>s start a3 @a","3:a>s close"]` | `2dfe25c9193bb6bf` | - | PEER-EXP-4, PEER-END-1 |
 | E21 | `v.wd(v.rcv(v.give('g6'), 10), 19); v.dep('g6'); go()` | `["2:a>r deliver E19 ['fulfill IO1] - -","2:a>r gc-exports [19] [1]"]` | `a3af84561bd8d912` | - | PEER-END-1, PEER-EXP-2 |
 | E22 | `v.wd(v.rcv(v.give('g5'), 7), 17); go(); v.g.send({ type: 'op:abort', reason: 'bye' })` | `["1:a>g close"]` | - | `TURNS.a.length === 1` | PEER-END-1, PEER-CONN-5 |
-| E23 | `go(); v.wd(v.rcv(v.give('g4'), 8), 18); go()` | `["2:a>r deliver E24 ['break err(\"gifter session ended\")] - -","2:a>r gc-exports [24] [1]","2:a>r deliver E17 ['break err(\"gifter session ended\")] - -","2:a>r gc-exports [17] [1]","2:a>r deliver E18 ['break err(\"unknown gifter session\")] - -","2:a>r gc-exports [18] [1]"]` | `85c0116152fa531e` | - | PEER-END-2, PEER-EXP-3 |
+| E23 | `go(); v.wd(v.rcv(v.give('g4'), 8), 18); go()` | `["2:a>r deliver E24 ['break err(\"gifter session ended\")] - -","2:a>r gc-exports [24] [1]","2:a>r deliver E17 ['break err(\"gifter session ended\")] - -","2:a>r gc-exports [17] [1]","2:a>r deliver E18 ['fulfill IO1] - -","2:a>r gc-exports [18] [1]"]` | `39f4042f5dbe6ff2` | - | PEER-END-1, PEER-END-2, PEER-EXP-3, PEER-EXP-4 |
+| E24 | `v.wd(v.rcv(v.give('g9'), 2), 26); go()` | `["2:a>r deliver E26 ['break err(\"gifter session ended\")] - -","2:a>r gc-exports [26] [1]"]` | `3819bf9e4d09984f` | - | PEER-EXP-3, PEER-EXP-5 |
+| E25 | `v.wd(v.rcv(v.give('', { giftId: new Uint8Array(1024) }), 2), 27); go()` | `["2:a>r deliver E27 ['fulfill IO1] - -","2:a>r gc-exports [27] [1]"]` | `194275f5f03f75ec` | - | PEER-END-1, PEER-EXP-4 |
+| E26 | `v.wd(v.rcv(v.give('', { giftId: new Uint8Array(1024) }), 3), 28); go()` | `["2:a>r deliver E28 ['break err(\"unknown gifter session\")] - -","2:a>r gc-exports [28] [1]"]` | `f00a96180fc246e4` | - | PEER-END-1, PEER-EXP-3 |
+| E27 | `v.keep = []; P.a.register(bytes('keep'), P.a.vat.makeObject((args) => { v.keep.push(args[0]); return true; })); v.r.send(deliver(E(0), [sym('fetch'), bytes('keep')], 0, false)); v.r.send(deliver(A(0), [E(0)], false, false)); go(); v.r.send({ type: 'op:abort', reason: 'bye' }); go(); P.a.vat.send(v.keep[0], [sym('deposit-gift'), bytes('late'), v.o]); go()` | `["2:a>r close"]` | - | `v.keep[0] instanceof Ref && v.R.state === 'ended'` | PEER-EXP-1 |
+| E28 | `v.t = raw('t', SEED_S, 'a'); v.t.start(); v.t.send(deliver(E(0), [sym('withdraw-gift'), descToSyrup(signEnvelope(v.k.privateKey, { type: 'desc:handoff-receive', receivingSession: v.t.conn.session.sessionId, receivingSide: publicId(v.t.kp.publicKey), handoffCount: 0, signedGive: gift(v.r.kp, { receiverKey: v.k.publicKey, exporterLocation: loc('a'), session: v.R.sessionId, gifterSide: publicId(v.r.kp.publicKey), giftId: bytes('late') }) }))], false, IO(1))); go()` | `["4:a>t start a4 @a","4:a>t deliver E1 ['break err(\"unknown gifter session\")] - -","4:a>t gc-exports [1] [1]"]` | `ec258a6e0dc309b1` | - | PEER-EXP-1, PEER-EXP-3 |
 
 ### G: Gifter: peer a hands an import from x to r, x and r played by hand
 
@@ -794,7 +854,7 @@ function digest() {
 | # | step | output | sha | then | IDs |
 |---|---|---|---|---|---|
 | H1 | `mk('a'); mk('b'); mk('c'); P.c.register(bytes('obj'), P.c.vat.makeObject((args) => ['c got', ...args])); P.b.register(bytes('sink'), P.b.vat.makeObject((args) => { v.got = args[0]; v.r1 = P.b.vat.send(args[0], ['hello'], { answer: true }); return true; }))` | `[]` | - | - | PEER-API-1, PEER-REF-1 |
-| H2 | `v.pc = P.a.enliven(sturdyRef(loc('c'), bytes('obj'))); v.pb = P.a.enliven(sturdyRef(loc('b'), bytes('sink'))); go()` | `["1:a>c start a1 @a","2:c>a start c1 @c","3:a>b start a2 @a","4:b>a start b1 @b","1:a>c deliver E0 ['fetch b\"obj\"] 0 IO1","2:c>a deliver E1 ['fulfill IO1] - -","2:c>a gc-exports [1] [1]","3:a>b deliver E0 ['fetch b\"sink\"] 0 IO1","4:b>a deliver E1 ['fulfill IO1] - -","4:b>a gc-exports [1] [1]"]` | `736bc50da3dd0b00` | - | PEER-REF-2, PEER-DIAL-1, PEER-DIAL-3 |
+| H2 | `v.pc = P.a.enliven(sturdyRef(loc('c'), bytes('obj'))); v.pb = P.a.enliven(sturdyRef(loc('b'), bytes('sink'))); go()` | `["1:a>c start a1 @a","3:a>b start a2 @a","2:c>a start c1 @c","1:a>c deliver E0 ['fetch b\"obj\"] 0 IO1","2:c>a deliver E1 ['fulfill IO1] - -","2:c>a gc-exports [1] [1]","4:b>a start b1 @b","3:a>b deliver E0 ['fetch b\"sink\"] 0 IO1","4:b>a deliver E1 ['fulfill IO1] - -","4:b>a gc-exports [1] [1]"]` | `305e1ed3dc195e7e` | - | PEER-REF-2, PEER-DIAL-1, PEER-DIAL-3 |
 | H3 | `v.imp = P.a.vat.settlement(v.pc).value; P.a.vat.send(v.pb, [v.imp])` | `["1:a>c deliver E0 ['deposit-gift #a3 E1] - -","3:a>b deliver E1 [give(b1 @c sid(a1,c1) pid(a1) #a3)] - -"]` | `f089a506bab11b11` | `v.imp.type === 'import-object'` | PEER-GIVE-1, PEER-GIVE-2 |
 | H4 | `go()` | `["5:b>c start b2 @b","6:c>b start c2 @c","5:b>c deliver E0 ['withdraw-gift receive(sid(b2,c2) pid(b2) 0 give(b1 @c sid(a1,c1) pid(a1) #a3))] 0 IO1","5:b>c deliver A0 [\"hello\"] 1 IO2","6:c>b deliver E1 ['fulfill IO1] - -","6:c>b gc-exports [1] [1]","6:c>b deliver E2 ['fulfill [\"c got\" \"hello\"]] - -","6:c>b gc-exports [2] [1]"]` | `75ea71f0c8f24eaf` | `v.got.type === 'promise' && st('b', v.r1) === 'fulfilled ["c got" "hello"]' && P.b.vat.sessions.length === 2 && P.c.vat.sessions.length === 2` | PEER-RCV-1, PEER-RCV-3, PEER-RCV-4, PEER-EXP-2, PEER-EXP-4 |
 
@@ -802,9 +862,9 @@ function digest() {
 
 | # | step | output | sha | then | IDs |
 |---|---|---|---|---|---|
-| XC1 | `mk('a'); mk('b'); P.a.register(bytes('o'), P.a.vat.makeObject(() => 'from a')); P.b.register(bytes('o'), P.b.vat.makeObject(() => 'from b')); v.pa = P.a.enliven(sturdyRef(loc('b'), bytes('o'))); v.pb = P.b.enliven(sturdyRef(loc('a'), bytes('o'))); connect(0); connect(0)` | `["1:a>b start a1 @a","2:b>a start b1 @b","3:b>a start b2 @b","4:a>b start a2 @a"]` | `ed61ac33d57f5b43` | - | PEER-DIAL-2, PEER-CONN-1 |
-| XC2 | `dv(1); dv(3)` | `["2:b>a abort CROSSED_HELLOS","2:b>a close","1:a>b abort CROSSED_HELLOS","1:a>b close","4:a>b deliver E0 ['fetch b\"o\"] 0 IO1"]` | `997c0b1002287a9a` | `P.a.vat.sessions.length === 1 && P.b.vat.sessions.length === 1 && P.a.vat.sessions[0] === WIRES[2].target.session` | PEER-DIAL-3, PEER-CONN-5 |
-| XC3 | `go(); v.ra = P.a.vat.send(v.pa, [], { answer: true }); v.rb = P.b.vat.send(v.pb, [], { answer: true }); go()` | `["3:b>a deliver E0 ['fetch b\"o\"] 0 IO1","4:a>b deliver E1 ['fulfill IO2] - -","4:a>b gc-exports [1] [1]","3:b>a deliver E1 ['fulfill IO2] - -","3:b>a gc-exports [1] [1]","4:a>b deliver E2 [] 1 IO3","3:b>a deliver E2 [] 1 IO3","4:a>b deliver E3 ['fulfill \"from a\"] - -","4:a>b gc-exports [3] [1]","3:b>a deliver E3 ['fulfill \"from b\"] - -","3:b>a gc-exports [3] [1]"]` | `0ea07fd3bb61615b` | `st('a', v.ra) === 'fulfilled "from b"' && st('b', v.rb) === 'fulfilled "from a"'` | PEER-DIAL-3, PEER-DIAL-5 |
+| XC1 | `mk('a'); mk('b'); P.a.register(bytes('o'), P.a.vat.makeObject(() => 'from a')); P.b.register(bytes('o'), P.b.vat.makeObject(() => 'from b')); v.pa = P.a.enliven(sturdyRef(loc('b'), bytes('o'))); v.pb = P.b.enliven(sturdyRef(loc('a'), bytes('o'))); connect(0); connect(0)` | `["1:a>b start a1 @a","3:b>a start b2 @b"]` | `006314cff20750c0` | - | PEER-DIAL-2, PEER-CONN-1, PEER-CONN-2 |
+| XC2 | `dv(1); dv(3)` | `["2:b>a abort CROSSED_HELLOS","2:b>a close","1:a>b abort CROSSED_HELLOS","1:a>b close","4:a>b start a2 @a","4:a>b deliver E0 ['fetch b\"o\"] 0 IO1"]` | `a4d73b6679aa017a` | `P.a.vat.sessions.length === 1 && P.b.vat.sessions.length === 1 && P.a.vat.sessions[0] === WIRES[2].target.session` | PEER-DIAL-3, PEER-CONN-5 |
+| XC3 | `go(); v.ra = P.a.vat.send(v.pa, [], { answer: true }); v.rb = P.b.vat.send(v.pb, [], { answer: true }); go()` | `["3:b>a deliver E0 ['fetch b\"o\"] 0 IO1","4:a>b deliver E1 ['fulfill IO2] - -","4:a>b gc-exports [1] [1]","3:b>a deliver E1 ['fulfill IO2] - -","3:b>a gc-exports [1] [1]","4:a>b deliver E2 [] 1 IO3","3:b>a deliver E2 [] 1 IO3","4:a>b deliver E3 ['fulfill \"from a\"] - -","4:a>b gc-exports [3] [1]","3:b>a deliver E3 ['fulfill \"from b\"] - -","3:b>a gc-exports [3] [1]"]` | `0ea07fd3bb61615b` | `st('a', v.ra) === 'fulfilled "from b"' && st('b', v.rb) === 'fulfilled "from a"'` | PEER-DIAL-3, PEER-DIAL-7 |
 
 ### Z: Closing a peer
 
@@ -834,13 +894,17 @@ function digest() {
 
 How they were checked: every row was run on Node v22 against a
 transcription of this node's requirements written for the purpose, built on
-the session, syrup, locators, crypto and messages units, after being
-extracted back out of this file by a script (the block above included).
-PEER-ORD-1 was sampled with the same transcription, k = 3, from 300 to 3000
-runs of random events for each of (a), (b1) to (b3) and five cases of (c),
-m1 to mk sent without and with `answer: true`: with `flush: true` no run
-lost the order or left a message undelivered; with flushing off every
-family but (a) and (b1) lost the order in some runs. A transcription of
+a transcription of the `session` node and the syrup, locators, crypto and
+messages units, after being extracted back out of this file by a script
+(the block above included). PEER-ORD-1 was sampled with the same
+transcription, k = 3, 300 or 400 runs of random events for each of (a),
+(b1) to (b3) and five cases of (c), m1 to mk sent without and with
+`answer: true`: with `flush: true` no run lost the order, left a message
+undelivered or ended a session; with flushing off every family but (a)
+and (b1) lost the order in some runs. PEER-DIAL-7 was sampled with the
+same transcription in 26,000 runs of random events, with and without
+`flush: true`: none failed it, and without the exception of PEER-DIAL-5
+or the `close` of PEER-DIAL-2 some runs did. A transcription of
 the requirements other than PEER-CONN-6, built on a transcription of the
 `session` node and joined to the
 `netlayer-tcp` unit by about 40 lines of glue (an outbound connection's
@@ -848,7 +912,7 @@ handlers forward to the Connection the `dial` call gave, found when the
 connect promise fulfils, which happens before any operation of it is
 read), with the suite's test objects registered under their swiss numbers
 and a sturdyref enlivener that calls `enliven`, passed all 24 tests of the
-pinned conformance suite (ocapn-test-suite 31f0b80) in each of twelve runs,
+pinned conformance suite (ocapn-test-suite 31f0b80) in each of four runs,
 the seven of `tests/third_party_handoffs.py` and the two crossed-hellos
 tests of `tests/op_start_session.py` included.
 
@@ -865,9 +929,12 @@ tests of `tests/op_start_session.py` included.
 - One dial per peer at a time; requests wait on it and run on the first
   session with that peer to be established, or fail with the dial's reason
   (PEER-DIAL-1, PEER-DIAL-3 to PEER-DIAL-5; `peer-dial-requests`).
-- A request that has run on a session is not repeated when that session
-  ends, also when the remote peer aborts it as crossed hellos
-  (PEER-DIAL-6; `peer-crossed-dial-requests`).
+- A request runs once, only on an established session; an accepted
+  session speaks after the dialler, a late dialled connection is closed,
+  and a dial whose own session lost crossed hellos waits for the other
+  connection, so crossed dials fail no request (PEER-CONN-2, PEER-DIAL-2,
+  PEER-DIAL-5 to PEER-DIAL-7; `peer-crossed-dial-requests`,
+  `session-handshake-checks`).
 - `enliven` always returns a local promise, resolved with the `fetch`
   question once a session exists, and serves this peer's own sturdyrefs
   locally (PEER-REF-2, PEER-REF-3; `peer-enliven-promise`).
@@ -882,8 +949,11 @@ tests of `tests/op_start_session.py` included.
   answer, and uses a handoff count only on success (PEER-EXP-1,
   PEER-EXP-3, PEER-EXP-5; `peer-exporter-checks`).
 - Gifts are held per gifter session and gift id, one deposit and one
-  waiting withdrawal per key, and dropped or broken when their session ends
-  (PEER-EXP-2, PEER-EXP-4, PEER-END-1, PEER-END-2; `peer-gift-table`).
+  waiting withdrawal per key; a held gift outlives its gifter session, and
+  the withdrawals waiting under that session are broken when it ends
+  (PEER-EXP-2 to PEER-EXP-4, PEER-END-1, PEER-END-2; `peer-gift-table`).
+- The vat's greatest Value depth is the embedder's option (PEER-API-1;
+  `session-value-depth`).
 - This unit's own work that needs the vat after a hook or an `onEnd` is a
   turn passed to the same `enqueue` (PEER-TURN-1, PEER-RCV-1, PEER-END-1;
   `peer-own-turns`).
@@ -900,15 +970,4 @@ tests of `tests/op_start_session.py` included.
 
 ## Open questions
 
-- **Q1 (owner): crossed dials.** When both peers dial each other and one of
-  them sees its dialled session established before the other aborts it,
-  the requests sent on it fail (vector X5). The session engine could close
-  the window by sending an accepted session's `op:start-session` only after
-  the peer's has passed its checks; PEER-DIAL-6 and X4, X5 would then change
-  (`peer-crossed-dial-requests`).
-- **Q2 (owner):** the wire-facing handoff choices recorded as `needs-owner`:
-  `peer-receiver-handoff` (PEER-RCV-2), `peer-exporter-checks`
-  (PEER-EXP-3, PEER-EXP-5) and `peer-gift-table` (PEER-EXP-2, PEER-EXP-4,
-  PEER-END-2), the last including whether the gift table needs a limit.
-- **Q3 (owner):** the ordering guarantee itself, recorded as `needs-owner`
-  in `e2e-reference-fifo` (PEER-ORD-1, PEER-ORD-2).
+None.

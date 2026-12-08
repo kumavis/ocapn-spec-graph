@@ -17,8 +17,9 @@ which the transport later calls `opened(link)` or `failed(reason)`. On
 either kind the transport then calls `receive(op)` for each decoded
 operation, `receiveInvalid(error)` for one it could not decode, and
 `closed()` once when the connection ended other than by the peer's
-`close()`. The peer calls `link.close()` once, when the connection's
-session ends (PEER-CONN-1 to PEER-CONN-5, PEER-DIAL-1, PEER-DIAL-2,
+`close()`. The peer calls `link.close()` once: when the connection's
+session ends, or at once for a dialled link that opens after its dial was
+served or after `close` (PEER-CONN-1 to PEER-CONN-5, PEER-DIAL-1, PEER-DIAL-2,
 PEER-DIAL-4). No method returns a JavaScript promise.
 
 Reason: dialling is asynchronous by nature, and a test that holds several

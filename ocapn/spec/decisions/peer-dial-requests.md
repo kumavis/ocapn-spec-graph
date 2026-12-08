@@ -17,7 +17,9 @@ run on it in order, inside `onEstablished` (PEER-DIAL-3). When the dial
 fails, its requests fail with `err(reason)`, the transport's reason
 (PEER-DIAL-4); when the dialled session ends before any session with that
 peer was established, with `err(endReason)` (PEER-DIAL-5), checked in a
-turn because `onEnd` may not call the vat.
+turn because `onEnd` may not call the vat. A dialled session that ended
+as `CROSSED_HELLOS` does not end its dial: the requests wait for the
+connection that was kept (decision `peer-crossed-dial-requests`).
 
 Reason: the draft requires that "an implementation MUST use an active
 session with a peer rather than open a new one" (record

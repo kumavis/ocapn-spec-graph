@@ -5,7 +5,7 @@ status: decided
 affects: [PEER-EXP-1, PEER-EXP-3, PEER-EXP-5]
 sources: [upstream:captp-d05-handoff-exporter, upstream:captp-d05-handoff-receive, upstream:captp-d05-receiving-handoff-receive, upstream:captp-d05-withdraw-gift, upstream:captp-desc-sig-envelope]
 ---
-# The Exporter checks a withdrawal in nine fixed steps, refuses it by a broken answer without aborting the session, and marks a handoff count used only when every check passes
+# The Exporter checks a withdrawal in ten fixed steps, refuses it by a broken answer without aborting the session, and marks a handoff count used only when every check passes
 
 ## Decision
 
@@ -18,7 +18,8 @@ this peer, established now or ended with its gifts still held (decision
 `peer-gift-table`), has the give's `session` as Session ID; the give's `gifterSide` is the
 Public Identifier of G's peer key; the give's signature verifies under G's
 peer key; the `handoffCount` is not among those used on X; no withdrawal
-already waits for the same gift (PEER-EXP-3). The `exporterLocation` is
+already waits for the same gift; and, when G has ended, the gift is held
+(`'gifter session ended'` otherwise) (PEER-EXP-3). The `exporterLocation` is
 not checked. A refusal changes nothing; a count is used only by a
 withdrawal that passes every check (PEER-EXP-5). Other bootstrap methods
 than `fetch`, `deposit-gift` and `withdraw-gift` are refused with

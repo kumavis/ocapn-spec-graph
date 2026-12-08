@@ -2,7 +2,7 @@
 id: session-value-depth
 kind: decision
 status: decided
-affects: [SES-VAL-1, SES-VAL-4, SES-DLV-1, SES-API-7, SES-NQ-2]
+affects: [SES-VAL-1, SES-VAL-4, SES-DLV-1, SES-API-7, SES-NQ-2, PEER-API-1]
 sources: []
 ---
 # The greatest nesting depth of a Value is an option of the vat: 1000 unless the embedder sets less
