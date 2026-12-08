@@ -3,14 +3,26 @@
 The project's outside measure of progress: how many tests of the pinned
 [ocapn-test-suite](../.upstream/ocapn-test-suite) pass against this runtime.
 
-- `server.ts` serves the runtime (`gen/netlayer-tcp` + `gen/session`) on
-  `127.0.0.1` with the `tcp-testing-only` transport: one vat for the process
-  with one turn queue, one session per connection opened on that vat, and the
-  suite's test objects, made once on the vat, at their swiss numbers in every
-  session's `fetch`. It prints its locator URI when ready. It is also the
-  reference for how the two units are joined. It is a stopgap until the
-  `peer` unit (dialling, sturdyrefs, handoffs) exists: its sturdyref
-  enlivener dials with the netlayer's `connect`, and it has no handoff layer.
+- `server.ts` serves the runtime (`gen/netlayer-tcp` + `gen/peer`, which
+  brings `gen/session`) on `127.0.0.1` with the `tcp-testing-only` transport,
+  and prints its locator URI when ready. It is the reference for how the
+  three units are joined, and only joins them:
+  - one peer for the process (`createPeer`, `spec/nodes/peer.md`
+    `## Contract`), with the crypto unit's `systemRandom` as its randomness
+    and one turn queue, drained after every netlayer event;
+  - each inbound connection is given to `peer.accept`; the peer's `dial` is
+    the netlayer's `connect`, reported on the peer's `Connection` with
+    `opened` or `failed` (the `TcpError`'s code);
+  - netlayer events go to the `Connection`: `onOp` to `receive`,
+    `onFrameError` and a `truncated` close to `receiveInvalid`, every other
+    close except `local` (a close the peer made, or the shutdown after
+    `peer.close`) to `closed`;
+  - the suite's test objects are made on `peer.vat` and registered with
+    `peer.register` under their swiss numbers; the sturdyref enlivener is
+    `peer.enliven`.
+
+  Sessions, dialling, crossed hellos, sturdyrefs and third-party handoffs
+  are all the peer's; the harness has no logic of its own for them.
 - `run.ts` starts the server on an ephemeral port, runs the suite's
   `test_runner.py` once per test class (the runner cannot select a single
   test), stops the server, and prints one line per test and then
@@ -29,7 +41,8 @@ Needs Python 3.10+ with `cryptography`. Environment:
 
 | variable | meaning | default |
 |---|---|---|
-| `OCAPN_SESSION_MODULE` | session module the server loads (must export the session Contract's `createVat` and `Ref`) | `gen/session/index.ts` |
+| `OCAPN_PEER_MODULE` | peer module the server loads (must export the peer Contract's `createPeer`); lets the same harness run against another implementation of the node, for comparison | `gen/peer/index.ts` |
+| `OCAPN_CONFORMANCE_TRACE` | file the server appends every operation it sends and receives to, one line each with the time and a connection number | none |
 | `OCAPN_CONFORMANCE_PYTHON` | Python interpreter | `python3` |
 | `OCAPN_CONFORMANCE_TEST_TIMEOUT` | seconds one test may run without a result before it is reported as hung | 90 |
 | `OCAPN_CONFORMANCE_TIMEOUT` | seconds for the whole run | 600 |
@@ -48,54 +61,38 @@ counts.
 
 ## Expected results
 
-18/24 with the session engine of the second generation (`gen/session`), the
-same 18 in five runs in a row, and the same 18 with the reviser's
-transcription of the node; the operations both engines emitted were the same,
-test for test (only the order in which two connections' ends were noticed
-differed).
+24/24 with the generated `peer` unit (and the generated session, netlayer
+and other units under it): the same 24 in every one of about 400 runs,
+sequential and with up to 16 runs at once on 4 CPUs, with and without the
+trace. The same 24 with a transcription of the peer node in place of the
+generated unit (`OCAPN_PEER_MODULE`); run one test class at a time, the
+operations both sent and received were the same on every connection, up to
+keys, signatures and ports (only the interleaving of connections differed
+from run to run).
 
-Pass: everything outside `tests/third_party_handoffs.py`, including
+Nothing fails. Notes on what the tests exercise:
 
-- both crossed-hellos tests. The enlivener (`gi02I1qghIwPiKGKleCQAOhpy3ZtYRpB`)
-  reads the sturdyref, uses the vat's established session with that peer if
-  there is one, and otherwise dials it, opens a session with `expectedPeer`
-  and answers at once with a local promise, resolved with a `fetch` question
-  on the dialled session's bootstrap object once it is established (a
-  handshaking session has no bootstrap Ref: `bootstrap()` throws
-  `NOT_ESTABLISHED`, SES-API-3). The engine settles the crossed hellos
-  (SES-HS-6): it aborts the dialled session with `CROSSED_HELLOS` when its key
-  sorts first, else the suite's inbound one. When the dialled session loses,
-  the enlivener uses the session that won, if it is established once the
-  event has been handled; otherwise it breaks its promise.
-- `test_start_session_with_invalid_version`: the netlayer now reports the
+- `op_start_session` crossed-hellos tests: the suite's sturdyref makes the
+  enlivener dial the suite while the suite dials the server; the session
+  engine settles the crossed hellos (SES-HS-6) and the peer runs the fetch
+  on the session that is established (PEER-DIAL-3).
+- `test_start_session_with_invalid_version`: the netlayer reports the
   undecodable frame through `onFrameError` while the connection can still
   send (TCP-RECV-6), so the session's `op:abort INVALID_MESSAGE` (SES-ERR-1)
   reaches the suite.
-- `third_party_handoffs.HandoffRemoteAsExporter.test_handoff_receive_invalid_signature`,
-  only because it expects a break: see below.
+- `op_deliver.test_promise_pipeline_with_break`: the car factory is sent a
+  list of numbers and throws; the answer is broken with `handler failed`.
+- `third_party_handoffs`: the peer is exporter (`deposit-gift`,
+  `withdraw-gift` on the bootstrap object; a reused handoff count and a bad
+  handoff-receive signature are answered with broken promises), receiver
+  (it dials the exporter named in a handoff-give, with or without a prior
+  connection, and withdraws) and gifter (a Ref of the suite's exporter
+  session passed to the requester's session becomes a `deposit-gift` and a
+  signed handoff-give).
 
-Fail, all for want of third-party handoffs (the `peer` unit's job; the
-server passes no `exportHook`, `importHook` or `bootstrapMethods`):
-
-- `HandoffRemoteAsExporter.test_valid_handoff`,
-  `test_valid_handoff_wait_deposit_gift`,
-  `test_handoff_receive_invalid_handoff_count`: the bootstrap object has no
-  `deposit-gift` / `withdraw-gift`, so the withdrawal is broken with
-  `unknown bootstrap method` (SES-BOOT-2) where the test expects `fulfill`.
-- `HandoffRemoteAsReciever.test_valid_handoff_with_prior_connection`,
-  `test_valid_handoff_without_prior_connection`: the greeter is handed a
-  `desc:sig-envelope` (a handoff-give), which without an import hook stays a
-  descriptor (SES-HOOK-2), not a reference; nothing dials the exporter, so the
-  suite's `accept` times out after 5 s.
-- `HandoffRemoteAsGifter.test_provides_valid_handoff_give`: the enlivener
-  finds the suite's exporter session and sends `fetch` on it, but its answer
-  is a question of that other session, which is not passable on the
-  requester's session without an export hook (SES-EXP-3, SES-HOOK-1): the
-  requester gets `break` with `unpassable value` and no `deposit-gift` is
-  sent, so the test times out after 60 s waiting for one.
-
-Timing: `op_abort.OpAbortTest.test_abort_before_setup` has passed in every
-run since the netlayer lets the abort out before it ends the connection.
+Seen once, harmless: under heavy load the server was stopped before it had
+noticed that the runners' idle connections had gone, and `peer.close` sent
+them `op:abort shutdown`. The results are not affected.
 
 The suite's README says a car answers `"Vroom! I'm a …"` and the factory takes
 a sequence of pairs; `tests/op_deliver.py` sends one `[color, model]` pair and

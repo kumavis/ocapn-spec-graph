@@ -4,7 +4,8 @@
 //   node conformance/run.ts            (npm run progress)
 //
 // Environment:
-//   OCAPN_SESSION_MODULE          session module for the server (default ../gen/session/index.ts)
+//   OCAPN_PEER_MODULE             peer module for the server (default ../gen/peer/index.ts)
+//   OCAPN_CONFORMANCE_TRACE       file the server appends every operation sent and received to
 //   OCAPN_CONFORMANCE_PYTHON      Python interpreter (default python3)
 //   OCAPN_CONFORMANCE_TEST_TIMEOUT  seconds a single test may run without a result (default 90)
 //   OCAPN_CONFORMANCE_TIMEOUT     seconds for the whole run (default 600)
