@@ -11,8 +11,8 @@ sources: [upstream:captp-d05-promise-resolver-objects, upstream:captp-bootstrap-
 
 When the engine itself breaks a promise, the reason is
 `record(symbol('desc:error'), [text])`. When a handler, `fetch` or
-`bootstrapMethods` throws an `Error` whose `message` is a string, the text
-is that message; its stack, name, cause and other properties are not sent.
+`bootstrapMethods` throws an `Error` whose `message` is a string that a
+Syrup String can carry (no lone surrogate), the text is that message; its stack, name, cause and other properties are not sent.
 When it throws anything else, the text is `handler failed`. The other
 texts are fixed: `unknown swiss
 number`, `bad fetch arguments`, `unknown bootstrap method`, `bad resolver

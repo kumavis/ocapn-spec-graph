@@ -11,8 +11,10 @@ sources: [upstream:ig-d05-vats]
 
 The vat has one turn queue: it hands every turn it creates to the one
 `enqueue` function of its options, in the order it creates them, and never
-runs a turn itself (SES-TURN-1). The embedder runs turns one at a time; each
-turn performs its own work whatever order the turns are run in. A delivery
+runs a turn itself (SES-TURN-1). The embedder runs turns one at a time, each
+once, in the order `enqueue` received them; the order in which messages
+reach an object across vats depends on it. A turn run in another order
+still performs its own work, with the state when it runs. A delivery
 to a local object or resolver and a settlement callback are turns
 (SES-RTE-1, SES-OBJ-1, SES-SET-1). A message carries the session it was
 received on; its delivery turn does nothing if that session has ended.

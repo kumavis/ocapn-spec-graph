@@ -51,7 +51,8 @@ each connection (this side's key on its outbound session, the peer's key on
 the inbound one) are compared with `comparePublicIds`, and the connection of
 the lower one is aborted with `CROSSED_HELLOS` (the draft: "The lower of the
 two has its connection aborted"). On equal identifiers the inbound session
-is aborted. Peers observe the two codes. The vat sees all its sessions, so
+is aborted. A dialled session that receives the peer's start is not
+compared: the accepting peer has already kept that connection. Peers observe the two codes. The vat sees all its sessions, so
 the rule is stated here and needs no layer above.
 
 ## Alternatives
