@@ -169,3 +169,4 @@ Implementer: peer	finished	195818	25	6.2
 Conformance harness moved onto the peer unit	finished	139426	38	7.1
 Check writer: peer	finished	288049	58	22.9
 Spec reviser: session shortening with op:flush (worktree)	finished	484604	120	61.5
+Implementer: session, third generation (shortening with op:flush)	finished	339025	48	25.3
