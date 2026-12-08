@@ -4,7 +4,7 @@ kind: hole
 about: [SES-TURN-1, SES-TURN-2, SES-FL-3, SES-FL-4, SES-FL-5, SES-HOOK-1, SES-NOT-1, SES-RTE-1, SES-IMP-3, SES-REL-2]
 found-by: checker
 class: clarification
-status: open
+status: resolved
 evidence: []
 ---
 # The order of messages across vats holds only if each vat runs its turns in the order they were queued, which the node leaves to the embedder; and other points reported at the third generation
@@ -54,9 +54,34 @@ The others:
 
 ## Resolution
 
-Open. The first point is to be ruled at the node's next revision; it does
-not block: the conformance harness and the replay harness run turns in the
-order queued.
+Ruled point by point.
 
-The peer node now states the first point for its embedder (PEER-TURN-1,
-PEER-ORD-1; decision `peer-turn-order`). The session node is unchanged.
+- Turn order: SES-TURN-1 now states the embedder's duty (the turns
+  `enqueue` received are run one at a time, each once, in the order
+  received) and that the order of messages across vats holds only for vats
+  run that way; a turn run in another order still does what its
+  requirements say on the state when it runs, so vector B11 keeps its
+  output. The Contract repeats the duty (*Sessions and turns*). No vector
+  can show the cross-vat order inside one vat; the peer node's PEER-ORD-1
+  carries it.
+- SES-HOOK-1 against the Contract: the Contract's *Export hook* summary
+  now carries the requirement's condition (every Ref of the Value local, a
+  live Ref of S, or a live Ref of another session that has not ended) and
+  says that a Value holding any other Ref of another session is unpassable
+  and calls no hook. Vectors FW3, HK5 and HK8 pin the two cases.
+- SES-NOT-1, SES-RTE-1: the literal reading holds; SES-RTE-1 now says a
+  remote target need not be live and names the ended-session case. No new
+  vector: the flush rows are unchanged.
+- SES-FL-3: already states it ("nothing if it is resolved already", then
+  the notification). No change, no check expected.
+- SES-TURN-2: now says a message that waits at a promise stays received on
+  its session when it is routed later, the checker's reading. Vector ZA5
+  shows the ended-session case for a delivered message.
+- SES-IMP-3: now says only an occurrence in `args` marks the entry held
+  and clears the released mark, so an import in a flush response does not.
+  No vector: it is reachable only by a flush response naming an import the
+  application released, which no row builds.
+- SES-REL-2: whether n stops being live when the session has ended is not
+  observable; no check expected.
+- The handoff layer's part in the cross-vat order is outside this node's
+  contract.

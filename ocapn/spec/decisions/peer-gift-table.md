@@ -32,12 +32,17 @@ Reason: the draft says deposit and withdrawal "can happen in any order",
 the Exporter returns the gift "now if deposited, otherwise when it is
 received" (records `captp-d05-handoff-exporter`,
 `captp-d05-receiving-handoff-receive`), and gift ids are chosen by the
-Gifter per Gifter-Exporter session (record `captp-d05-deposit-gift`), so
+Gifter, and the guide keeps "a per-session gifting table" (IG:416-418), so
 the Gifter's session and the id together name a gift; a Gifter cannot
 overwrite, and another Gifter cannot reach, a gift of another session. One
 gift and one waiting withdrawal per key make the outcome of every
-interleaving a single fixed answer. The draft does not say what becomes of
-a gift when its Gifter's session ends. A handoff exists so that the
+interleaving a single fixed answer. The CapTP draft does not say what becomes of a gift when its Gifter's
+session ends. The pinned Implementation Guide, which is not normative, says
+the opposite of this rule: "If the gifter has aborted the session with the
+exporter after initiating the handoff, the handoff cannot succeed as the
+exporter should not have the gift table, nor the relevent handoff keys"
+(IG:496). This unit departs from the guide there (hole `peer-0003`). A
+handoff exists so that the
 Receiver can reach the object without the Gifter, and the certificate the
 Receiver holds is checked with the Gifter's key of that session, which the
 Exporter still has; so a deposited gift does not need the session. A

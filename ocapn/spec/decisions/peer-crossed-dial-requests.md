@@ -35,11 +35,11 @@ first could see that session established and send requests on it before
 the other side aborted it as crossed hellos; those requests failed with
 `err("CROSSED_HELLOS")`. The pinned draft allows that order of events; it
 says only that "The lower of the two has its connection aborted". The
-pinned suite's two crossed-hellos tests accept a connection and wait for
-the dialler's `op:start-session` before they send anything, and its other
-tests send theirs first on every connection they dial
-(`tests/op_start_session.py`, `utils/captp.py` `setup_session`), so the
-accepting side's wait is what the suite itself does.
+pinned suite's two crossed-hellos tests accept a connection, read the
+dialler's `op:start-session` and never send one of their own on it
+(`tests/op_start_session.py`:115-146), and its other tests send theirs
+first on every connection they dial (`utils/captp.py`, `setup_session`), so
+an accepting side that does not speak first is what the suite itself is.
 
 A peer observes the choice: on a connection it dials, it receives no
 `op:start-session` until it has sent its own.

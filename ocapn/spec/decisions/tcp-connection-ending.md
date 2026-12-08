@@ -61,8 +61,8 @@ always exit once its netlayers are closed (TCP-CLOSE-3); a peer still
 sending at that moment may see a reset. `onClose` does not wait for the
 peer, so the embedder learns that a connection ended whatever the peer does.
 Flushing queued frames before end of stream lets an `op:abort` sent just
-before `close()` reach the peer. CapTP has no half-closed state, so a peer
-that stops sending has ended the session. A truncated frame has no
+before `close()` reach the peer. The drafts say nothing of a connection closed in one direction; this unit
+treats a peer that stops sending as having ended the session. A truncated frame has no
 `MessageError` and comes from a peer that has stopped sending, so the
 session learns of it from `onClose`.
 

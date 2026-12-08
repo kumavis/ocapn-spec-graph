@@ -1,6 +1,115 @@
 {
   "version": 1,
   "records": {
+    "session-explicit-release": {
+      "links": {
+        "SES-API-7": "5fe8a5350e28b02310c08b546d660ac5eeda77327857dbcd05ca47877fc863ac",
+        "SES-GC-1": "adc91f79e749d49e032ff91c9f8bf54db79b021952a5eb572b0bf296581a8471",
+        "SES-GC-2": "1f278c1e2cfddba944347750f2ce2c33d882d0e0dfa3935f8bb5da776b1ff3ce",
+        "SES-GC-3": "c36fc122ab201819edcc5d113f3e90c14854ea278eb122ee6af4da52abd98abf",
+        "SES-IMP-3": "cce160df232e493e4d693350470032429730e58181f6456495891f19d770f4e5",
+        "SES-REL-1": "8bdcad49806b94b0da96eb16352a6c29bd2029e0755ea8014e9ae9870efbc018",
+        "SES-REL-2": "8e3f2c9964ae78f3592f09324bd8256bf120e0195f97180182a7229e5b1182ea",
+        "upstream:captp-d05-op-gc-answers": "d27ec8186848a678293241bf79e86ab925c06527e90a04d02a7fe16fe820244b",
+        "upstream:captp-d05-op-gc-exports": "6e8e157445ef15282abd1dc6ca2459aa779773cc3532d718ce05dfaff66f4b95"
+      },
+      "review": {
+        "by": "spec-reviser",
+        "reason": "read against SES-REL-1 (position 0 now releasable), SES-IMP-3, SES-GC-1 to SES-GC-3: explicit release and resolver-only collection still hold",
+        "at": "2026-12-08T13:21:17.489Z"
+      }
+    },
+    "session-handshake-checks": {
+      "links": {
+        "SES-API-1": "8fbaa7cb6f41acc6af2cded7dc802a31d839e4f2e3b015b9efc19defe216baa0",
+        "SES-HS-1": "4f5d35c0bf79683e17cec03ca1d106a686942da67d8fb112fc8c7f076fd35c19",
+        "SES-HS-2": "4d16a6a5a77ef99c5d45924187a78dd78ea31dc13e6db2f647e04d22f9ac57c4",
+        "SES-HS-3": "6d8d179fbce26d3abfe4a728999c91680b76a40890dbd1d42778988b048a1ef6",
+        "SES-HS-4": "fad937e49a455cde59b08a86e12ffa419021458bdaf608d50962e87a2993cda1",
+        "SES-HS-6": "48642b211672c9fb0dbc64f851770c73ce35a3963c18b5dee8d4bbc0ba10df09",
+        "upstream:captp-d05-establishing-connection": "15b55209ff3d1d796f67da156c9279ddfec077c27795f2993e67be7cf9aee18a",
+        "upstream:captp-op-start-session": "d6f2c9c1a4c478c77105e68b2e89e23a60e4d2a3ed5628a6623613ff1bb61ae0",
+        "upstream:ig-starting-sessions": "5fae333837ac72856ab34b3bb0c5c3c839c6f4cb1beb744e3a05f30f6504b828"
+      },
+      "review": {
+        "by": "spec-reviser",
+        "reason": "read against SES-API-1, SES-HS-1 to SES-HS-4, SES-HS-6: dialling side sends at open, accepted:true side after the peer's start passes every check; check order, DUPLICATE_SESSION before crossed hellos, inbound aborted on equal ids",
+        "at": "2026-12-08T13:21:16.474Z"
+      }
+    },
+    "session-peer-faults": {
+      "links": {
+        "SES-DLV-1": "799fbfb78409560122de9f45aeb19ef2f82031fbec08547fad2e7909550a9c95",
+        "SES-ERR-1": "07164efa137df241d8827bb5af3a51ed6435c4eacc2d160afcc6e4763fb2bffb",
+        "SES-ERR-2": "63efe249af687d47c98b19564170b9b54f5642d5b5a0fc492d80c269caa82589",
+        "SES-ERR-3": "4d206ae4ae49375543275a2cd99258fc3d46a8ccb1b58bb449b56affbecc922e",
+        "SES-FL-3": "e208e6a9a131623cb28ec11ce40d555ac18a6c7d1cd8db93b052a8d164b55994",
+        "SES-FL-5": "b342aa8204af60eca17ee2d4ef7f2fb350b0267de99ae71eb1dd2fed64838d0c",
+        "SES-GC-6": "c12e20698ac16e9eabedf54eb635898caacdb2a3d88669e167dad98b24f94ac1",
+        "SES-GC-7": "1eb9d9956df6d3782286232e979acc27d0e9446d6ad6d1c7f5a945c2c2ce8097",
+        "SES-HS-4": "fad937e49a455cde59b08a86e12ffa419021458bdaf608d50962e87a2993cda1",
+        "SES-HS-5": "7f2f33dca1780d687e1928958404f6db141dbed6bee49a0c216681d17c6b2508",
+        "SES-IMP-1": "a095d0367cea45739e787522fc02d956a0560f0115fdfa41bfbcb31a42b4783f",
+        "SES-LSN-1": "6a1b87ca5084cfa2ab03756625647ec9dd83d5cce9af686d6c9d3f863b9e9cb1",
+        "upstream:captp-d05-descriptors": "c08da5c7b8e42f40bb64ed45c7f171f3c53df93c1eac50a5d9e68307ae261581",
+        "upstream:captp-d05-op-deliver": "ee3b35bac374a7bfad8e29038df494cc8a2012a64f091e142e8f66cfc01660c9",
+        "upstream:captp-d05-op-gc-answers": "d27ec8186848a678293241bf79e86ab925c06527e90a04d02a7fe16fe820244b",
+        "upstream:captp-d05-op-gc-exports": "6e8e157445ef15282abd1dc6ca2459aa779773cc3532d718ce05dfaff66f4b95",
+        "upstream:captp-d05-op-listen": "702a731030bb4a2543b088cde8c2f2e81c97d3a992ddef119c92c6326ff4a363",
+        "upstream:captp-op-start-session": "d6f2c9c1a4c478c77105e68b2e89e23a60e4d2a3ed5628a6623613ff1bb61ae0"
+      },
+      "review": {
+        "by": "spec-reviser",
+        "reason": "read against the revised SES-DLV-1 (depth limit, export 0 live only while counted), SES-IMP-1, SES-GC-6: codes and check-before-apply unchanged",
+        "at": "2026-12-08T13:21:16.981Z"
+      }
+    },
+    "session-refs-per-session": {
+      "links": {
+        "SES-API-4": "006b6e34bb6d7df0c4623f3a668328b62a15b53e402b297a0f461bac473be25d",
+        "SES-API-7": "5fe8a5350e28b02310c08b546d660ac5eeda77327857dbcd05ca47877fc863ac",
+        "SES-EXP-3": "c1703315cf9c35144d2b202b5b79e0316ec6263043dc085906f44e286f2e18b8",
+        "SES-HOOK-1": "325d24028e66d1c774395098a8700957f62d8f3c7f09b6c861706341340553e4",
+        "SES-HOOK-2": "62cf855aaf7fd2f5a87969916235d932cb3a7f7f5cf7af2b8dd6468374004ed6",
+        "SES-HOOK-3": "1b8723fb6a64b732f584a8a2f9722da446626d5cac0bae7f3348435919c90c83",
+        "SES-VAL-2": "baa7f63f260208308166b90da211132b4ecf9b3d6cde31f07570afab0f408dd3",
+        "SES-VAL-3": "46a8240e8b11931178a9817d5f9839f6504baf1c0fb5f6b1cf6f3e79e456c5e2",
+        "upstream:captp-d05-third-party-handoffs": "0ad3e7421b421f0fb0439bb1e238071771aa9d649389603f46b401f0a528c764"
+      },
+      "review": {
+        "by": "spec-reviser",
+        "reason": "read against SES-HOOK-1 (condition now also in the Contract summary), SES-HOOK-2 (depth limit), SES-VAL-2, SES-EXP-3: hooks and ownership unchanged",
+        "at": "2026-12-08T13:21:17.967Z"
+      }
+    },
+    "session-value-depth": {
+      "links": {
+        "SES-API-7": "5fe8a5350e28b02310c08b546d660ac5eeda77327857dbcd05ca47877fc863ac",
+        "SES-DLV-1": "799fbfb78409560122de9f45aeb19ef2f82031fbec08547fad2e7909550a9c95",
+        "SES-NQ-2": "a71dbd4d6c6b3e5ed02e7e488355fc806c724525fcb92e25273ceacda2644dec",
+        "SES-VAL-1": "741ac77de47e4629990ba7675f2b982a8534cff9558dd0e8809ea7fc02d9da96",
+        "SES-VAL-4": "284ddf4b94f24354c6fcfe6aa9fc4d9925631553d3866e4fe97bdc364b139f20"
+      },
+      "review": {
+        "by": "spec-reviser",
+        "reason": "read against SES-VAL-1, SES-VAL-4, SES-DLV-1, SES-API-7, SES-NQ-2: maxValueDepth option 1..1000, 1000 when absent, INVALID_MESSAGE/TOO_DEEP/unpassable as stated",
+        "at": "2026-12-08T13:21:15.960Z"
+      }
+    },
+    "session-value-layering": {
+      "links": {
+        "SES-API-6": "17233930f339184968a152d3d15a8fb4762b79f19f7fd8a7c70ae30b00ba83d0",
+        "SES-OBJ-1": "274a5566bd583da0f55f2f5dbf7cda83d1420731d7f21f6f68c821eb842e2e2a",
+        "SES-VAL-1": "741ac77de47e4629990ba7675f2b982a8534cff9558dd0e8809ea7fc02d9da96",
+        "SES-VAL-2": "baa7f63f260208308166b90da211132b4ecf9b3d6cde31f07570afab0f408dd3",
+        "SES-VAL-3": "46a8240e8b11931178a9817d5f9839f6504baf1c0fb5f6b1cf6f3e79e456c5e2"
+      },
+      "review": {
+        "by": "spec-reviser",
+        "reason": "read against SES-VAL-1 to SES-VAL-3, SES-OBJ-1, SES-API-6: Syrup values with Refs, plain handlers; the depth-limit and position-0 edits do not touch it",
+        "at": "2026-12-08T13:21:18.456Z"
+      }
+    },
     "tcp-no-flow-control": {
       "links": {
         "TCP-RECV-5": "6ae3d332907763fc002d97bc3f178a6ccecc07d7fe009330eb7a5fc25f984bc7",

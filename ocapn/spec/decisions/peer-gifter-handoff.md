@@ -27,8 +27,9 @@ Reason: these are the draft's steps and fields (records
 `captp-d05-deposit-gift`, `captp-d05-handoff-give`): the deposit is "an
 `op:deliver` ... with no answer promise desired", and the signed give "is
 used in any place that takes a Passable value" (record
-`captp-sending-handoff-give`). Sending the deposit before the give is what
-the draft's handoff ordering rests on: the Exporter is told of the gift no
+`captp-sending-handoff-give`). The draft lets the Exporter's two events, the deposit and the withdrawal,
+"happen *in any order*" (CapTP:390-391); sending the deposit before the
+give is this unit's choice, so that the Exporter is told of the gift no
 later than the Gifter's later messages on that session. The draft says a
 handoff "MUST occur" when such a reference is sent, so the hook never
 declines.

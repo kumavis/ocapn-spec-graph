@@ -22,7 +22,10 @@ session, sent as `desc:export` or `desc:answer`); while End is an
 unresolved promise of this side the notification waits on it.
 `op:listen` on an object is answered at once with the object.
 
-Reason: these are choices the pinned draft leaves open, each one of the
+Reason: the pinned draft says that a promise resolved to another promise
+"forwards the queued messages to the next Promise" (Model:442-443), which
+is the forwarding chosen here; the order of forwarding and notifying, and
+when a listener is told, it leaves open. Each choice is one of the
 options the ordering model allows (ORD-PROM-1 rather than ORD-PROM-5's
 hold, an order ORD-PROM-2 allows, ORD-RES-2's defer for a local promise
 and ORD-RES-4 for the listener's own promise, ORD-REF-6 with a resolver),

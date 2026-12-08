@@ -22,7 +22,8 @@ field, an element or a tagged payload needs the passable-value layer
 (Struct, List and Tagged values), which this unit does not have (decision
 `session-value-layering`). Breaking the answer keeps the session alive and
 gives a peer that pipelines on the answer, or listens to it, a definite
-outcome; the draft's "MUST" for these operations is not met, which a peer
+outcome; what the draft says of the receiver ("The promise should eventually
+resolve to the value at the field", CapTP:738) is not done, which a peer
 using them observes as a broken promise.
 
 Proposals newer than the pinned draft are reported to withdraw these
