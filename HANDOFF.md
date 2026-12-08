@@ -85,16 +85,24 @@ gaps at the pinned draft and are listed apart.
 
 **Nothing is in progress.** No agent is running; nothing is uncommitted.
 
+**Later owner statements of 2026-12-08 [session].**
+- On ruling 15 and the Implementation Guide's "the handoff cannot succeed":
+  "why cant it succeed? if the deposit has landed we just wait for the
+  receiver to pick it up. what text says otherwise?" Only the guide, which
+  is not normative, and CapTP's "per session information ... should be
+  removed" on abort. The ruling stands: gifts outlive their gifter session.
+- On the dial that waits after crossed hellos (hole `peer-0008`): "i think
+  this falls into the underspecified tcp netlayer standard. but a
+  reasonable timeout and note that its not specified". Decision
+  `peer-dial-timeout`, hole `peer-0011`.
+- "push as you go": `main` follows the working branch; push both after
+  each commit.
+- "continue": the adversarial code review of the three runtime units was
+  started.
+
 **Waiting on the owner.**
-- Ruling 15 (a gift outlives its gifter session) is implemented as ruled,
-  and it contradicts the pinned Implementation Guide, line 496 ("the
-  handoff cannot succeed"); reported to the owner, not yet answered.
-- Hole `peer-0008`: a dial left pending after `CROSSED_HELLOS` waits
-  without limit if the other connection never completes; a remote peer can
-  cause it. Recommended: let the embedder fail such a dial.
-- Whether `main` is moved again; whether to post the PR #277 proposal and
-  the gaps upstream; the record clean-up (task 9); a diagram of the second
-  replacement run.
+- Whether to post the PR #277 proposal and the gaps upstream; the record
+  clean-up (task 9); a diagram of the second replacement run.
 
 **What is next, in the coordinator's order.**
 1. One adversarial round and mutation run for the three runtime units
