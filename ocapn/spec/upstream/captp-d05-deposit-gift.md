@@ -5,7 +5,7 @@ source: ocapn:draft-specifications/CapTP Specification.md
 section: deposit-gift Method
 lines: 442-463
 sha256: 33610c512e086e06024a3b8ff2c45c52dc2bc550bdcf4df1424422799226d396
-affects: [ORD-RES-3, ORD-RECV-3, ORD-GIFT-1]
+affects: [ORD-RES-3, ORD-RECV-3, ORD-GIFT-1, PEER-GIVE-1, PEER-EXP-2]
 ---
 `deposit-gift` deposits a gift for a Third Party Handoff. It has two
 arguments: "A gift ID that is bytearray of 32 generated random bytes" and a

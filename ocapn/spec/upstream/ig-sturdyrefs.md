@@ -5,7 +5,7 @@ source: ocapn:implementation-guide/Implementation Guide.md
 section: Sturdyrefs
 lines: 125-141
 sha256: fe50725cf2d34552e8d40687ccfd5f98a8ca45bfc2643dadc197472efc97cdef
-affects: [LOC-SYR-6, LOC-VAL-6]
+affects: [LOC-SYR-6, LOC-VAL-6, PEER-REF-1, PEER-REF-2]
 ---
 Non-normative: a sturdyref is encoded as `<ocapn-sturdyref peer swiss-num>`,
 `peer` an ocapn-peer record and `swiss-num` "Binary data which identifies a
