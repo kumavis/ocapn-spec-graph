@@ -52,6 +52,10 @@ engine may change them. Run by the coordinator on the corrected code,
 2026-12-08: the unit's 259 checks pass, the peer's 119 pass, conformance
 24 of 24. Locked with `lock --regenerated`.
 
+`compare session` against the code before the correction: 2,000 behaviour
+cases the same, no old check fails on the new code, and two findings, the
+two `adv-` tests failing on the old code. Those are this fault.
+
 To promote at the node's next revision: a vector row or a stated property
 for each of the two cases (the frozen rule is in the Contract's prose and
 no requirement's check exercised a hook-returned Value or a descriptor
