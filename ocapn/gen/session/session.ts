@@ -16,6 +16,7 @@ import { ImportEntry, RefSt, PENDING } from './model.ts';
 import type { ImportKind, Ref, Value, ValueList } from './model.ts';
 import {
   transform, syrupKids, buildValueFromSyrup, isValueList, isDescriptorRecord, err, SYM_FULFILL,
+  valueKids, buildValue, frozenLeaf,
 } from './values.ts';
 import type { VatImpl } from './vat.ts';
 
@@ -303,7 +304,7 @@ export class SessionImpl implements Session {
       default: {
         const hook = this.vat.importHook;
         const v = hook === undefined ? undefined : hook(d, this);
-        return v === undefined ? d : v;
+        return v === undefined ? d : transform<Value, Value>(v, valueKids, frozenLeaf, buildValue).out;
       }
     }
   }

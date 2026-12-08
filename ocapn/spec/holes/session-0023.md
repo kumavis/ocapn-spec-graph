@@ -4,7 +4,7 @@ kind: hole
 about: [SES-VAL-2, SES-HOOK-2, SES-SET-2, SES-RSV-1]
 found-by: adversary-code
 class: code-fault
-status: open
+status: resolved
 evidence: [spec/holes/evidence/session/adv-frozen-values.test.ts.txt]
 ---
 # Two kinds of Value are handed out without being deeply frozen: one an import hook returned, and a handoff descriptor the application passed
@@ -33,6 +33,26 @@ hook's or the application's own data. A remote peer cannot cause it.
 
 ## Resolution
 
-Open. Ruling: a fault of the code against the Contract as written; the
-node is right. To do: port the two checks as `adv-` tests and have the
-code corrected under the unchanged node.
+A fault of the code against the Contract as written; the node is right and
+is unchanged.
+
+The two checks are ported as `adv-` tests in
+`gen/session/check/adv-frozen-values.test.ts` ("SES-HOOK-2, SES-VAL-2: a
+Value the import hook returned is deeply frozen in the handler's
+arguments"; "SES-SET-2, SES-RSV-1: a settlement value holding a handoff
+descriptor the application passed is deeply frozen"). They failed on the
+code as locked and pass on the corrected code.
+
+The code was corrected under the unchanged node (53 lines in `values.ts`,
+`session.ts` and `vat.ts`): a handoff descriptor at a leaf of a Value the
+embedder passes in or a handler returns is handed out as a deeply frozen
+copy, and a Value an import hook returns is rebuilt frozen. The embedder's
+own objects are copied, not frozen in place: the node does not say the
+engine may change them. Run by the coordinator on the corrected code,
+2026-12-08: the unit's 259 checks pass, the peer's 119 pass, conformance
+24 of 24. Locked with `lock --regenerated`.
+
+To promote at the node's next revision: a vector row or a stated property
+for each of the two cases (the frozen rule is in the Contract's prose and
+no requirement's check exercised a hook-returned Value or a descriptor
+passed in).

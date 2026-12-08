@@ -184,3 +184,5 @@ Implementer: peer, third generation (owner rulings)	finished	258934	43	18.1
 Check writer: peer, third generation	finished	371301	84	39.9
 Adversarial code review: netlayer-tcp	finished	192983	46	12.9
 Adversarial code review: session	finished	276593	64	14.6
+Port adversary tests: session (frozen values)	finished	89388	8	0.8
+Selective implementer: session frozen values (hole session-0023)	finished	154491	24	3.0

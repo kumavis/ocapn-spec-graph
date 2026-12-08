@@ -1,6 +1,8 @@
 // Reading, copying and converting Values (SES-VAL-1 to SES-VAL-3), with an
 // explicit stack so that no walk recurses on input depth (SES-NQ-2).
 
+import type { DescHandoffGive, DescHandoffReceive, DescSigEnvelope } from '../messages/index.ts';
+import type { PeerLocator } from '../locators/index.ts';
 import type { SyrupValue, SyrupRecord } from '../syrup/index.ts';
 import { record, symbol } from '../syrup/index.ts';
 import { Ref } from './model.ts';
@@ -81,6 +83,48 @@ export function valueKids(x: Value): readonly Value[] | undefined {
     if (x.kind === 'record') return [x.label, ...x.fields];
   }
   return undefined;
+}
+
+function frozenLocator(l: PeerLocator): PeerLocator {
+  const h = l.hints;
+  const hints = h === false ? false : Object.freeze(h.map((e) => Object.freeze([e[0], e[1]] as const)));
+  return Object.freeze({ kind: 'peer', transport: l.transport, designator: l.designator, hints } as const);
+}
+
+function frozenGive(g: DescHandoffGive): DescHandoffGive {
+  return Object.freeze({
+    type: 'desc:handoff-give', receiverKey: g.receiverKey, exporterLocation: frozenLocator(g.exporterLocation),
+    session: g.session, gifterSide: g.gifterSide, giftId: g.giftId,
+  } as const);
+}
+
+function frozenReceive(r: DescHandoffReceive): DescHandoffReceive {
+  const e = r.signedGive;
+  return Object.freeze({
+    type: 'desc:handoff-receive', receivingSession: r.receivingSession, receivingSide: r.receivingSide,
+    handoffCount: r.handoffCount,
+    signedGive: Object.freeze({ type: 'desc:sig-envelope', signed: frozenGive(e.signed), signature: e.signature } as const),
+  } as const);
+}
+
+function frozenEnvelope(e: DescSigEnvelope): DescSigEnvelope {
+  const s = e.signed;
+  const signed = s.type === 'desc:handoff-give' ? frozenGive(s) : frozenReceive(s);
+  return Object.freeze({ type: 'desc:sig-envelope', signed, signature: e.signature } as const);
+}
+
+/**
+ * A leaf of a Value as the engine hands it out: a handoff descriptor becomes
+ * a deeply frozen copy (its byte arrays kept), so the embedder's object is not
+ * changed; every other leaf is kept.
+ */
+// req: SES-VAL-2, SES-HOOK-2, SES-SET-2
+export function frozenLeaf(x: Value): Value {
+  const h = asHandoff(x);
+  if (h === undefined) return x;
+  if (h.type === 'desc:handoff-give') return frozenGive(h);
+  if (h.type === 'desc:handoff-receive') return frozenReceive(h);
+  return frozenEnvelope(h);
 }
 
 /** Rebuilds a Value container, deeply frozen, from its copied children. */

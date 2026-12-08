@@ -117,6 +117,7 @@
   },
   "files": {
     "api.ts": "4adaf713d8f4d5919935625eeab90a133e0ade570f3ae756c82f88b4d8a88acf",
+    "check/adv-frozen-values.test.ts": "586d722df36b374955cb1abbcf73a6fd7de26c6478bb6cfb13eb20a9879235eb",
     "check/compare.ts": "5b447c25a05c155bbca42a8b0d1522484305d424e58c2593eee931dc7f0eab00",
     "check/extract-vectors.ts": "65455a17e08853f17a052b30e581aa33eee8717b3c0b2e9c9076a24fd97049a2",
     "check/fixtures.ts": "44e8d1d8b3b56d876c59cafabd986852a429dd65da61e531fd2a380682388732",
@@ -136,12 +137,13 @@
     "index.ts": "e2f94dcce7c282654d2b0d0797cf64933d638f8070db94c2028fe007ac52f4b0",
     "lists.ts": "84e3c1de0e83f6b0701830b9cd4ac2f6b293dc79f366d9ce6b4b898e5d1ba54e",
     "model.ts": "ac006197c99c3b605cb964d314809a351c4ec4be4b148c2f5d7546915edaf973",
-    "session.ts": "b7bd3cebc41710fc619d458db8b003148f2e2bd75a0b5a0b69e699eeaea1dd85",
-    "values.ts": "af2eb8d4f4d619442a651472e6f9257d04e4a12b4476edef7e2ca514aa3b9142",
-    "vat.ts": "6eaf8158e6ca0c19faa705dffabf5f10cf0bbd87e082998e53d4d05dc2faa325"
+    "session.ts": "59241f37a220b44f188c582ec4874ca168c55471e268a3831fb2ac7f5aaeb816",
+    "values.ts": "35164660b77dac46710ecfc9579a516709aa7a1910054d5144cb12444dae1b7b",
+    "vat.ts": "dc0a281c591402af6da98cc329397c8ce0cfdbf12a51be8b22a5725cb2cc3b83"
   },
   "generation": {
     "patches": 0,
     "changed": []
-  }
+  },
+  "regenerated": "hole session-0023: Values handed out unfrozen (an import hook's result; a handoff descriptor passed in); code corrected under the unchanged node, two adv- tests added"
 }

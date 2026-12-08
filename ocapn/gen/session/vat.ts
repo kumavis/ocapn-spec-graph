@@ -15,7 +15,7 @@ import type { Handler, HandoffDesc, ImportEntry, Msg, Settlement, Value, ValueLi
 import { SessionImpl } from './session.ts';
 import {
   transform, valueKids, buildValue, buildSyrupFromValue, asHandoff, isValueList, err, VOID, SYM_FULFILL, SYM_BREAK,
-  SYM_FETCH, thrownText,
+  SYM_FETCH, thrownText, frozenLeaf,
 } from './values.ts';
 
 const EMPTY: ValueList = Object.freeze([]);
@@ -163,7 +163,7 @@ export class VatImpl implements Vat {
           code = 'RELEASED';
         }
       }
-      return x;
+      return frozenLeaf(x);
     }, buildValue);
     if (code !== undefined) throw new SessionError(code, code === 'FOREIGN_REF' ? 'a Ref of another vat' : 'a released Ref');
     if (depth > this.depthLimit) throw new SessionError('TOO_DEEP', 'the value is too deep');
@@ -176,7 +176,7 @@ export class VatImpl implements Vat {
     let foreign = false;
     const { out, depth } = transform<Value, Value>(value, valueKids, (x) => {
       if (x instanceof Ref && st(x).vat !== this) foreign = true;
-      return x;
+      return frozenLeaf(x);
     }, buildValue);
     if (foreign || depth > this.depthLimit) return undefined;
     return out;

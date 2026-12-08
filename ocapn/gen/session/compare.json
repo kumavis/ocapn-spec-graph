@@ -1,555 +1,40 @@
 {
-  "oldRef": "fc32d33",
-  "oldCommit": "fc32d33a7ef53bbdc3f746e6e9beea1002d84187",
+  "oldRef": "HEAD",
+  "oldCommit": "8e37038551ae70f7694e2163f3513ca4e0dec2eb",
   "nodeHash": "d232e32c232cda1290d40ed0828053b922b3a841bd1dbb7fb6a2b05386d5eb30",
-  "implHash": "8ba0b6be2fe3ec5e19fd620ad460a8c81c3c6585f681eee697d4f1f9d71338f0",
-  "changed": [
-    "SES-API-1",
-    "SES-API-7",
-    "SES-BOOT-1",
-    "SES-DLV-1",
-    "SES-EXP-1",
-    "SES-GC-1",
-    "SES-GC-4",
-    "SES-GC-5",
-    "SES-GC-6",
-    "SES-HOOK-2",
-    "SES-HS-1",
-    "SES-HS-3",
-    "SES-HS-6",
-    "SES-IMP-1",
-    "SES-IMP-3",
-    "SES-OBJ-2",
-    "SES-REL-1",
-    "SES-RTE-1",
-    "SES-TURN-1",
-    "SES-TURN-2",
-    "SES-VAL-1",
-    "SES-VAL-2",
-    "SES-VAL-4"
-  ],
+  "implHash": "60fabbc1a01b987b9b84a23671e0b6f2403010dfc9859a7330e965a996ae6faa",
+  "changed": [],
   "allChanged": false,
   "a": {
     "skipped": "",
     "cases": 2000,
-    "same": 1407,
-    "explainedTotal": 593,
+    "same": 2000,
+    "explainedTotal": 0,
     "unexplainedTotal": 0,
-    "explained": [
-      "vector HB11",
-      "vector B9",
-      "vector PB4",
-      "vector GE7",
-      "vector BX4",
-      "vector BX5",
-      "vector BX6",
-      "vector DL2",
-      "vector DL3",
-      "vector X22",
-      "vector S9",
-      "vector CH7",
-      "vector CH9",
-      "vector CH10",
-      "vector CH11",
-      "vector CH12",
-      "vector CH13",
-      "counting 2937458",
-      "thrown 0",
-      "counting 658030716",
-      "thrown 1",
-      "counting 524832459",
-      "thrown 2",
-      "handshake 165885740",
-      "counting 525214258",
-      "handshake 306941634",
-      "counting 204948944",
-      "depth L=1 d=1 0",
-      "thrown 4",
-      "handshake 857580646",
-      "counting 316614113",
-      "counting 207032489",
-      "counting 256982199",
-      "depth L=1 d=1 3",
-      "handshake 443666873",
-      "counting 267590055",
-      "depth L=1 d=2 0",
-      "handshake 136591633",
-      "counting 284173959",
-      "depth L=1 d=2 1",
-      "handshake 256081203",
-      "counting 1062335988",
-      "depth L=1 d=2 2",
-      "handshake 727154009",
-      "depth L=1 d=2 3",
-      "handshake 895953654",
-      "counting 1002701226",
-      "handshake 316191115",
-      "counting 946209782",
-      "handshake 178517284"
-    ],
+    "explained": [],
     "unexplained": []
   },
   "b": {
-    "expected": [
-      {
-        "name": "SES-DLV-1, SES-DLV-2, SES-DLV-3, SES-RTE-1, SES-RTE-2, SES-RTE-3, SES-TURN-1, SES-TURN-2, SES-OBJ-1, SES-OBJ-2, SES-BOOT-1, SES-BOOT-2, SES-PRM-1, SES-PRM-2, SES-PRM-3, SES-PRM-4, SES-RSV-1, SES-NOT-1, SES-LSN-1, SES-LSN-2, SES-SND-1, SES-SND-2, SES-SND-3, SES-SET-1, SES-SET-2, SES-REL-1, SES-REL-2, SES-GC-1, SES-GC-2, SES-GC-3, SES-GC-4, SES-GC-5, SES-GC-7, SES-IMP-1, SES-IMP-2, SES-IMP-3, SES-EXP-1, SES-EXP-2, SES-EXP-3, SES-VAL-2, SES-VAL-3, SES-VAL-4, SES-HOOK-1, SES-HOOK-2, SES-HOOK-3, SES-OUT-1, SES-API-8: random traffic on two or three sessions without flush agrees with the reference model",
-        "file": "gen/session/check/property.test.ts",
-        "ids": [
-          "SES-API-8",
-          "SES-BOOT-1",
-          "SES-BOOT-2",
-          "SES-DLV-1",
-          "SES-DLV-2",
-          "SES-DLV-3",
-          "SES-EXP-1",
-          "SES-EXP-2",
-          "SES-EXP-3",
-          "SES-GC-1",
-          "SES-GC-2",
-          "SES-GC-3",
-          "SES-GC-4",
-          "SES-GC-5",
-          "SES-GC-7",
-          "SES-HOOK-1",
-          "SES-HOOK-2",
-          "SES-HOOK-3",
-          "SES-IMP-1",
-          "SES-IMP-2",
-          "SES-IMP-3",
-          "SES-LSN-1",
-          "SES-LSN-2",
-          "SES-NOT-1",
-          "SES-OBJ-1",
-          "SES-OBJ-2",
-          "SES-OUT-1",
-          "SES-PRM-1",
-          "SES-PRM-2",
-          "SES-PRM-3",
-          "SES-PRM-4",
-          "SES-REL-1",
-          "SES-REL-2",
-          "SES-RSV-1",
-          "SES-RTE-1",
-          "SES-RTE-2",
-          "SES-RTE-3",
-          "SES-SET-1",
-          "SES-SET-2",
-          "SES-SND-1",
-          "SES-SND-2",
-          "SES-SND-3",
-          "SES-TURN-1",
-          "SES-TURN-2",
-          "SES-VAL-2",
-          "SES-VAL-3",
-          "SES-VAL-4"
-        ]
-      },
-      {
-        "name": "SES-ERR-2, SES-ERR-3, SES-ERR-4, SES-ERR-1, SES-DLV-1, SES-LSN-1, SES-GC-6, SES-GC-7, SES-FL-3, SES-FL-5, SES-HS-5, SES-END-1, SES-END-2, SES-END-3, SES-END-4, SES-END-5, SES-API-3, SES-API-7, SES-API-4: random peer faults and endings agree with the reference model, every flush fault included",
-        "file": "gen/session/check/property.test.ts",
-        "ids": [
-          "SES-API-3",
-          "SES-API-4",
-          "SES-API-7",
-          "SES-DLV-1",
-          "SES-END-1",
-          "SES-END-2",
-          "SES-END-3",
-          "SES-END-4",
-          "SES-END-5",
-          "SES-ERR-1",
-          "SES-ERR-2",
-          "SES-ERR-3",
-          "SES-ERR-4",
-          "SES-FL-3",
-          "SES-FL-5",
-          "SES-GC-6",
-          "SES-GC-7",
-          "SES-HS-5",
-          "SES-LSN-1"
-        ]
-      },
-      {
-        "name": "SES-FL-1, SES-FL-2, SES-FL-3, SES-FL-4, SES-FL-5, SES-NOT-1, SES-END-3, SES-IMP-3, SES-GC-3: random traffic with flush on some sessions agrees with the reference model",
-        "file": "gen/session/check/property.test.ts",
-        "ids": [
-          "SES-END-3",
-          "SES-FL-1",
-          "SES-FL-2",
-          "SES-FL-3",
-          "SES-FL-4",
-          "SES-FL-5",
-          "SES-GC-3",
-          "SES-IMP-3",
-          "SES-NOT-1"
-        ]
-      },
-      {
-        "name": "SES-HS-1, SES-HS-2, SES-HS-3, SES-HS-4, SES-HS-5, SES-HS-6, SES-API-1, SES-API-2, SES-API-3, SES-API-8, SES-END-1, SES-END-2, SES-END-5, SES-ERR-1: random handshakes on up to four sessions of one vat agree with the reference model",
-        "file": "gen/session/check/property.test.ts",
-        "ids": [
-          "SES-API-1",
-          "SES-API-2",
-          "SES-API-3",
-          "SES-API-8",
-          "SES-END-1",
-          "SES-END-2",
-          "SES-END-5",
-          "SES-ERR-1",
-          "SES-HS-1",
-          "SES-HS-2",
-          "SES-HS-3",
-          "SES-HS-4",
-          "SES-HS-5",
-          "SES-HS-6"
-        ]
-      },
-      {
-        "name": "SES-REL-1, SES-REL-2, SES-GC-4: releasing a local Ref, position 0, or a Ref already released does nothing",
-        "file": "gen/session/check/requirements.test.ts",
-        "ids": [
-          "SES-GC-4",
-          "SES-REL-1",
-          "SES-REL-2"
-        ]
-      },
-      {
-        "name": "SES-BOOT-1: vector HB11 (HB: Handshake failures (each row a fresh session))",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-BOOT-1"
-        ]
-      },
-      {
-        "name": "SES-GC-4, SES-GC-5: vector GX4 (GX: Export counts and GC faults)",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-GC-4",
-          "SES-GC-5"
-        ]
-      },
-      {
-        "name": "SES-GC-4: vector GE7 (GE: Wire deltas (echo-gc releases every reference it receives))",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-GC-4"
-        ]
-      },
-      {
-        "name": "SES-GC-5: vector GX5 (GX: Export counts and GC faults)",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-GC-5"
-        ]
-      },
-      {
-        "name": "SES-GC-6: vector GX6 (GX: Export counts and GC faults)",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-GC-6"
-        ]
-      },
-      {
-        "name": "SES-OBJ-2, SES-PRM-1, SES-PRM-2: vector PB4 (PB: Pipelining through a broken answer)",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-OBJ-2",
-          "SES-PRM-1",
-          "SES-PRM-2"
-        ]
-      },
-      {
-        "name": "SES-OBJ-2, SES-PRM-2: vector B9 (B: Bootstrap and delivery)",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-OBJ-2",
-          "SES-PRM-2"
-        ]
-      },
-      {
-        "name": "SES-REL-1, SES-GC-4: vector S9 (S: Sending from the application)",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-GC-4",
-          "SES-REL-1"
-        ]
-      }
-    ],
-    "findings": [
-      {
-        "name": "SES-FL-6, SES-FL-3, SES-FL-4, SES-FL-5, SES-RSV-1: a vat that is Shortener and Holder at once for one chain agrees with the reference model",
-        "file": "gen/session/check/property.test.ts",
-        "ids": [
-          "SES-FL-3",
-          "SES-FL-4",
-          "SES-FL-5",
-          "SES-FL-6",
-          "SES-RSV-1"
-        ]
-      }
-    ]
+    "expected": [],
+    "findings": []
   },
   "c": {
-    "expected": [
-      {
-        "name": "SES-GC-1, SES-GC-2, SES-GC-3, SES-GC-4, SES-GC-5, SES-GC-6, SES-IMP-1, SES-IMP-2, SES-IMP-3, SES-EXP-1, SES-EXP-2, SES-REL-1: random mentions, releases and op:gc-exports in both directions, position 0 included (model of the counts)",
-        "file": "gen/session/check/gc.test.ts",
-        "ids": [
-          "SES-EXP-1",
-          "SES-EXP-2",
-          "SES-GC-1",
-          "SES-GC-2",
-          "SES-GC-3",
-          "SES-GC-4",
-          "SES-GC-5",
-          "SES-GC-6",
-          "SES-IMP-1",
-          "SES-IMP-2",
-          "SES-IMP-3",
-          "SES-REL-1"
-        ]
-      },
-      {
-        "name": "SES-HS-6, SES-HS-1, SES-HS-2, SES-HS-3, SES-HS-4, SES-HS-5, SES-API-1, SES-API-2, SES-API-8: one vat, two or three connections to one peer, random arrival orders (model)",
-        "file": "gen/session/check/handshake.test.ts",
-        "ids": [
-          "SES-API-1",
-          "SES-API-2",
-          "SES-API-8",
-          "SES-HS-1",
-          "SES-HS-2",
-          "SES-HS-3",
-          "SES-HS-4",
-          "SES-HS-5",
-          "SES-HS-6"
-        ]
-      },
-      {
-        "name": "SES-HS-6, SES-HS-3, SES-HS-1: two vats, two connections dialled from either side, accepting ends opened with accepted: true, all sessions opened first: a session seen established is never ended as crossed hellos",
-        "file": "gen/session/check/handshake.test.ts",
-        "ids": [
-          "SES-HS-1",
-          "SES-HS-3",
-          "SES-HS-6"
-        ]
-      },
-      {
-        "name": "SES-HS-6: two vats, two or three connections, random opening times and accepting modes: each vat follows the rules (model)",
-        "file": "gen/session/check/handshake.test.ts",
-        "ids": [
-          "SES-HS-6"
-        ]
-      },
-      {
-        "name": "SES-HS-6: with three connections the rules alone do not keep an established session from its peer's CROSSED_HELLOS (a counterexample among the sampled schedules)",
-        "file": "gen/session/check/handshake.test.ts",
-        "ids": [
-          "SES-HS-6"
-        ]
-      },
-      {
-        "name": "SES-API-1: createVat calls no option; openSession emits this side's start once (none when accepted) and calls nothing else",
-        "file": "gen/session/check/surface.test.ts",
-        "ids": [
-          "SES-API-1"
-        ]
-      },
-      {
-        "name": "SES-API-7, SES-API-4: the checks of send, resolve and breakPromise run in order (target, NOT_RESOLVER, then the Value in walk order, then TOO_DEEP) and the first failure has no effect",
-        "file": "gen/session/check/values.test.ts",
-        "ids": [
-          "SES-API-4",
-          "SES-API-7"
-        ]
-      },
-      {
-        "name": "SES-OBJ-2, SES-BOOT-1, SES-BOOT-2: what a throwing bootstrapMethods or fetch sends to the peer is exactly err(text): nothing else of the thrown value",
-        "file": "gen/session/check/values.test.ts",
-        "ids": [
-          "SES-BOOT-1",
-          "SES-BOOT-2",
-          "SES-OBJ-2"
-        ]
-      },
-      {
-        "name": "SES-OBJ-2: a handler that throws breaks the answer with the Error's message, or 'handler failed' (non-Error, non-string message, lone surrogate); the thrown value does not leave the turn",
-        "file": "gen/session/check/values.test.ts",
-        "ids": [
-          "SES-OBJ-2"
-        ]
-      },
-      {
-        "name": "SES-VAL-1, SES-API-7, SES-VAL-4: send, resolve, breakPromise and a handler's result against maxValueDepth 1, 2, 3, 7, 64 and the default",
-        "file": "gen/session/check/values.test.ts",
-        "ids": [
-          "SES-API-7",
-          "SES-VAL-1",
-          "SES-VAL-4"
-        ]
-      },
-      {
-        "name": "SES-VAL-1, SES-DLV-1: received arguments against maxValueDepth 1, 2, 3, 7, 64 and the default (INVALID_MESSAGE beyond it)",
-        "file": "gen/session/check/values.test.ts",
-        "ids": [
-          "SES-DLV-1",
-          "SES-VAL-1"
-        ]
-      },
-      {
-        "name": "SES-VAL-1: a handoff descriptor and a Ref are leaves; an object whose kind is struct or record is a container",
-        "file": "gen/session/check/values.test.ts",
-        "ids": [
-          "SES-VAL-1"
-        ]
-      },
-      {
-        "name": "SES-API-1, SES-HS-1: vector CH7",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-API-1",
-          "SES-HS-1"
-        ]
-      },
-      {
-        "name": "SES-BOOT-1, SES-OBJ-2: vector HB11",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-BOOT-1",
-          "SES-OBJ-2"
-        ]
-      },
-      {
-        "name": "SES-DLV-1, SES-VAL-1: vector DL3",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-DLV-1",
-          "SES-VAL-1"
-        ]
-      },
-      {
-        "name": "SES-GC-3, SES-GC-4, SES-IMP-2: vector BX5",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-GC-3",
-          "SES-GC-4",
-          "SES-IMP-2"
-        ]
-      },
-      {
-        "name": "SES-GC-4, SES-GC-5: vector BX6",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-GC-4",
-          "SES-GC-5"
-        ]
-      },
-      {
-        "name": "SES-GC-4, SES-GC-6: vector X22",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-GC-4",
-          "SES-GC-6"
-        ]
-      },
-      {
-        "name": "SES-GC-4, SES-IMP-3, SES-REL-1: vector GE7",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-GC-4",
-          "SES-IMP-3",
-          "SES-REL-1"
-        ]
-      },
-      {
-        "name": "SES-HS-1, SES-HS-2: vector CH9",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-HS-1",
-          "SES-HS-2"
-        ]
-      },
-      {
-        "name": "SES-HS-6, SES-HS-3: vector CH11",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-HS-3",
-          "SES-HS-6"
-        ]
-      },
-      {
-        "name": "SES-HS-6: vector CH10",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-HS-6"
-        ]
-      },
-      {
-        "name": "SES-HS-6: vector CH12",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-HS-6"
-        ]
-      },
-      {
-        "name": "SES-HS-6: vector CH13",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-HS-6"
-        ]
-      },
-      {
-        "name": "SES-OBJ-2, SES-PRM-1, SES-PRM-2: vector PB4",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-OBJ-2",
-          "SES-PRM-1",
-          "SES-PRM-2"
-        ]
-      },
-      {
-        "name": "SES-OBJ-2, SES-PRM-2: vector B9",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-OBJ-2",
-          "SES-PRM-2"
-        ]
-      },
-      {
-        "name": "SES-REL-1, SES-GC-1, SES-GC-4: vector BX4",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-GC-1",
-          "SES-GC-4",
-          "SES-REL-1"
-        ]
-      },
-      {
-        "name": "SES-REL-1, SES-GC-4: vector S9",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-GC-4",
-          "SES-REL-1"
-        ]
-      },
-      {
-        "name": "SES-VAL-4, SES-API-7: vector DL2",
-        "file": "gen/session/check/vectors.test.ts",
-        "ids": [
-          "SES-API-7",
-          "SES-VAL-4"
-        ]
-      }
-    ],
+    "expected": [],
     "findings": [
       {
-        "name": "SES-END-1, SES-END-2, SES-END-5, SES-ERR-1, SES-HS-4: ending during the handshake, in random orders (model)",
-        "file": "gen/session/check/handshake.test.ts",
+        "name": "SES-HOOK-2, SES-VAL-2: a Value the import hook returned is deeply frozen in the handler's arguments",
+        "file": "gen/session/check/adv-frozen-values.test.ts",
         "ids": [
-          "SES-END-1",
-          "SES-END-2",
-          "SES-END-5",
-          "SES-ERR-1",
-          "SES-HS-4"
+          "SES-HOOK-2",
+          "SES-VAL-2"
+        ]
+      },
+      {
+        "name": "SES-SET-2, SES-RSV-1: a settlement value holding a handoff descriptor the application passed is deeply frozen",
+        "file": "gen/session/check/adv-frozen-values.test.ts",
+        "ids": [
+          "SES-RSV-1",
+          "SES-SET-2"
         ]
       }
     ]
@@ -562,14 +47,14 @@
         8000
       ],
       "oldCpuUs": [
-        4756,
-        9855
+        4908,
+        7569
       ],
       "newCpuUs": [
-        5269,
-        8362
+        2716,
+        4938
       ],
-      "ratio": 0.8485032978183663,
+      "ratio": 0.6523979389615537,
       "slowdown": false
     },
     {
@@ -579,14 +64,14 @@
         8000
       ],
       "oldCpuUs": [
-        2513,
-        7619
+        1792,
+        4270
       ],
       "newCpuUs": [
-        2190,
-        4301
+        2096,
+        4773
       ],
-      "ratio": 0.5645097781861137,
+      "ratio": 1.117798594847775,
       "slowdown": false
     }
   ],
