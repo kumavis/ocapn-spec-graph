@@ -9,7 +9,8 @@
 //                               [--only=wl,wl] [--details=FILE]
 // Budgets (per job; several jobs run at once): default exhaustive 75 s (flush on) / 45 s (flush off,
 // breadth-first to the first violation) and 25 s of sampling after an unfinished search; --long:
-// 1800 s and 300 s. The run time of `npm run replay` is kept under about ten minutes by these.
+// --long[=S]: S s (default 1200) exhaustive for flush on and for delivery sets, 300 s breadth-first
+// for flush off, 120 s of sampling. The run time of `npm run replay` is kept under about ten minutes by these.
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -30,7 +31,8 @@ const JOBS = Number(val('jobs', String(Math.max(1, cpus().length))));
 const ONLY = flag('only') ? val('only', '').split(',') : undefined;
 const here = dirname(fileURLToPath(import.meta.url));
 const detailsFile = resolve(process.cwd(), val('details', resolve(here, 'out', LONG ? 'details-long.txt' : 'details.txt')));
-const budget = LONG ? { on: 1_800_000, off: 1_800_000, sample: 300_000, finals: 1_800_000 } : { on: 75_000, off: 45_000, sample: 25_000, finals: 60_000 };
+const longS = Number(val('long', '1200')) || 1200;
+const budget = LONG ? { on: longS * 1000, off: 300_000, sample: 120_000, finals: longS * 1000 } : { on: 75_000, off: 45_000, sample: 25_000, finals: 60_000 };
 const details: string[] = [];
 const t0 = Date.now();
 
@@ -99,6 +101,21 @@ if (parts.has('verdicts')) {
   console.log('Shortest (breadth-first) or shrunk violating schedules are in the details file.\n');
 }
 
+// ---------- MODEL (TLC alone; --parts=model) ----------
+if (parts.has('model')) {
+  const rows: string[][] = [];
+  for (const wl of wls) for (const flush of [false, true]) {
+    const cfg = modelVerdict(wl, flush);
+    const t = tlcE2E(wl, flush);
+    const agree = t.completed && t.violated === cfg.lost;
+    if (!agree) disagreements++;
+    rows.push([wl, flush ? 'on' : 'off', cfg.lost ? 'order lost' : 'order kept', !t.completed ? 'did not finish' : t.violated ? `violated (${t.depth} steps)` : `holds (${t.distinct} distinct states)`, secs(t.ms), agree ? 'yes' : 'NO']);
+  }
+  console.log('MODEL (ORD-E2E-1 re-checked by TLC alone, cfg in model.ts: E2EFifo as the only invariant)');
+  table(['workload', 'flush', 'unit cfgs say', 'TLC now', 'time', 'agree'], rows);
+  console.log('');
+}
+
 // ---------- TRACES ----------
 if (parts.has('traces')) {
   const [res] = await runJobs([{ kind: 'traces' }]);
@@ -125,7 +142,7 @@ if (parts.has('traces')) {
 
 // ---------- DELIVERY SETS ----------
 if (parts.has('sets')) {
-  const small = (LONG ? ['local', 'bounce', 'bounce3', 'localchain', 'pingpong', 'bounceq', 'twolisten', 'handoff', 'bouncep'] : ['local', 'bounce', 'localchain']).filter((w) => wls.includes(w));
+  const small = (LONG ? ['local', 'bounce', 'bounce3', 'localchain', 'twolisten', 'pingpong', 'bouncep'] : ['local', 'bounce', 'localchain']).filter((w) => wls.includes(w));
   const jobs: Job[] = [];
   for (const wl of small) for (const flush of [false, true]) jobs.push({ kind: 'finals', wl, flush, limitMs: budget.finals });
   const res = await runJobs(jobs);

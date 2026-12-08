@@ -141,7 +141,7 @@ export function tlcE2E(wl: string, flush: boolean, timeoutMs = 600_000) {
   const r = runTlc('OrderingProps', cfg, { timeoutMs });
   const violated = /Invariant E2EFifo is violated/.test(r.out);
   const ok = /Model checking completed\. No error has been found/.test(r.out);
-  const distinct = /(\d+) distinct states found/.exec(r.out.replace(/,/g, ''))?.[1];
+  const distinct = [...r.out.replace(/,/g, '').matchAll(/(\d+) distinct states found/g)].at(-1)?.[1];
   const depth = violated ? (r.out.match(/^State \d+:/gm)?.length ?? 0) - 1 : undefined;
   return { violated, completed: ok || violated, distinct: distinct ? Number(distinct) : undefined, depth, ms: r.ms, tail: ok || violated ? '' : r.out.slice(-600) };
 }
@@ -157,6 +157,6 @@ export function tlcFinals(wl: string, flush: boolean, timeoutMs = 600_000) {
     finals.add(JSON.stringify(Object.fromEntries(Object.keys(rec).sort().map((k) => [k, rec[k]]))));
   }
   const ok = /Model checking completed\. No error has been found/.test(r.out);
-  const distinct = /(\d+) distinct states found/.exec(r.out.replace(/,/g, ''))?.[1];
+  const distinct = [...r.out.replace(/,/g, '').matchAll(/(\d+) distinct states found/g)].at(-1)?.[1];
   return { finals, completed: ok, distinct: distinct ? Number(distinct) : undefined, ms: r.ms, tail: ok ? '' : r.out.slice(-800) };
 }
