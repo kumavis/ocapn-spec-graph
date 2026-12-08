@@ -161,3 +161,4 @@ Spec reviser: netlayer-tcp endings	finished	276454	68	13.2
 Implementer: netlayer-tcp, second generation	finished	167597	28	7.3
 Spec reviser: session to a vat with several sessions	finished	410763	66	24.3
 Check writer: netlayer-tcp, second generation	finished	271671	63	35.2
+Implementer: session, second generation (vat with several sessions)	finished	266408	40	15.4
