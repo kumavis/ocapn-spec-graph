@@ -54,7 +54,7 @@ export interface Connection {
   readonly session: Session | undefined;
   /** A dialled connection is up (PEER-DIAL-2). */
   opened(link: Link): void;
-  /** A dialled connection could not be made (PEER-DIAL-4). */
+  /** A dialled connection could not be made; or, once this unit has closed its link, the transport gives up on the dial (PEER-DIAL-4). */
   failed(reason: string): void;
   /** One operation received, as the messages decoders return it (PEER-CONN-4). */
   receive(op: Op): void;
@@ -112,8 +112,10 @@ Observable behaviour that the types do not show:
 - **Who calls what.** The transport calls a `Connection`'s methods while no
   method of this peer, of its connections, of its vat or of the vat's
   sessions, and no turn, is running. For a connection given to `dial`, it
-  calls exactly one of `opened` and `failed`, and after `opened` any number
-  of `receive` and `receiveInvalid` and then at most one `closed`; for a
+  first calls exactly one of `opened` and `failed`, and after `opened` any
+  number of `receive` and `receiveInvalid` and then at most one `closed`;
+  once this unit has called `close()` on the link `opened` was given, the
+  transport may also call `failed`, any number of times (PEER-DIAL-4); for a
   connection `accept` returned, any number of `receive` and
   `receiveInvalid` and then at most one `closed`, and never `opened` or
   `failed`. The embedder runs the turns `options.enqueue` received one at a
@@ -213,7 +215,10 @@ A *request* for a locator L is a fetch (PEER-REF-2) or a withdrawal
 (PEER-RCV-3); it has an action that *runs on* an established session, and a
 way to *fail* with a reason. A *dial* holds a locator, a Connection and a
 list of requests, and is *pending* from its creation until it ends as
-PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
+PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says. When several
+requests fail in one call or turn, the order among them is outside the
+contract: the session contract orders no settlement callbacks of
+different promises, so nothing a caller sees shows it.
 
 - **PEER-DIAL-1** *Finding* the session for a request for L: if the vat has
   an established session of this peer whose `peerLocation` names the same
@@ -237,16 +242,19 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
   be the dial's own session: an inbound session from that peer that won
   crossed hellos serves the dial's requests the same way.
 - **PEER-DIAL-4** `failed(reason)` on a dialled Connection whose dial is
-  pending ends the dial: each of its requests fails with `err(reason)`, in
-  order, before `failed` returns. On a dial that is no longer pending it
-  does nothing.
+  pending ends the dial: each of its requests fails with `err(reason)`
+  before `failed` returns. On a dial that is no longer pending it does
+  nothing. This holds for a `failed` in place of `opened` (the connection
+  could not be made) and for one after this unit closed the link `opened`
+  was given, such as on a dial left pending by PEER-DIAL-5 (vectors D2, D8,
+  D10 to D12, X6, XD5).
 - **PEER-DIAL-5** When a session opened on a dialled Connection ends and its
   dial is still pending when that session's end turn runs (PEER-END-2), the
   dial ends: each of its requests fails with `err(r)`, r being the
-  session's `endReason`, in order. Except when r is `'CROSSED_HELLOS'`:
-  then the dial stays pending, its requests waiting for the session that
-  PEER-DIAL-3 finds, until it ends as PEER-DIAL-3 or PEER-CLOSE-1 says
-  (vector X4).
+  session's `endReason`. Except when r is `'CROSSED_HELLOS'`: then the
+  dial stays pending, its requests waiting for the session that
+  PEER-DIAL-3 finds, until it ends as PEER-DIAL-3, PEER-DIAL-4 or
+  PEER-CLOSE-1 says (vectors X4, D9, D10).
 - **PEER-DIAL-6** A request that has run on a session is not run again: if
   that session ends later, what it sent fails as the session engine fails
   every question of an ended session, whatever the reason it ended.
@@ -262,7 +270,10 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
   and both requests run on the established session, so both promises are
   fulfilled and both messages answered by the other peer's object, and no
   request fails, with `err('CROSSED_HELLOS')` or any other reason (vectors
-  X3 to X5, XD1 to XD4, XC1 to XC3).
+  X3 to X5, XD1 to XD4, XC1 to XC3). As in every network, nothing is
+  passed to `failed` during the run; once no event is left, `failed` on
+  either dialled Connection changes nothing, both dials being served
+  (vectors X6, XD5).
 
 ### Sturdyrefs
 
@@ -413,8 +424,7 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
   pending; every session of this peer that has not ended is aborted with
   `abort(reason)`, in `vat.sessions` order; every session kept by
   PEER-END-1 is dropped, with its gifts; every request of those dials
-  fails with `err(reason)`, dials in the order they were created and
-  requests in order. A later `close` does nothing.
+  fails with `err(reason)`. A later `close` does nothing.
 - **PEER-CLOSE-2** After `close`: `accept(link)` calls `link.close()` once
   and returns a Connection with no session; `opened(link)` on a dialled
   Connection calls `link.close()` once and opens no session; `enliven`
@@ -447,7 +457,7 @@ PEER-DIAL-3, PEER-DIAL-4, PEER-DIAL-5 or PEER-CLOSE-1 says.
   `fetch` call and each turn of this unit costs O(b + k + log n), where b
   is the total byte length of the swiss numbers, gift ids, keys, session
   ids and locators it reads, k the number of requests or withdrawals it
-  runs, fails or breaks, and n the number of entries of the tables it
+  runs, fails, breaks or drops, and n the number of entries of the tables it
   consults; except `close`, which costs O(sessions + requests).
 - **PEER-NQ-2** The NQ-1 scaling tests for this unit cover, at n and 8n:
   n deposits and then n withdrawals of distinct gifts between one gifter
@@ -476,8 +486,10 @@ peer's `accept`); and the application sending its next message.
   for every application object o and all i < j, if o's handler is called
   with mj's arguments, it was called with mi's arguments before; and once
   no event is left, one object has received all of m1, …, mk. A family
-  starts with the presences it names held, sessions established only
-  between the peers they join, and nothing queued; any other session is
+  starts with nothing queued and the presences it names held, each got by
+  its holder's `enliven` of a sturdyref its owner registered, events then
+  run until none was left; but one on B of an object of V is x's only
+  argument instead. Sessions exist only between the peers they join; any other is
   dialled during the run. B, C
   and D are distinct peers other than the peer that owns V; *a presence on
   P of o* is the import Ref P's vat holds for object o of another peer.
@@ -771,6 +783,11 @@ function digest() {
 | D5 | `go()` | `[]` | - | `st('a', v.p3) === 'broken err("WRONG_PEER")'` | PEER-DIAL-5, PEER-END-2 |
 | D6 | `v.p4 = P.a.enliven(sturdyRef(loc('m'), bytes('x'))); v.m2 = raw('m', SEED_M, 'a', 0); v.m2.send({ type: 'op:abort', reason: 'go away' }); go()` | `["2:a>m start a2 @a","2:a>m close"]` | `d9a67128a63f4996` | `st('a', v.p4) === 'broken err("go away")'` | PEER-DIAL-5 |
 | D7 | `v.p5 = P.a.enliven(sturdyRef(loc('m'), bytes('x'))); v.m3 = raw('m', SEED_M, 'a', 0); v.m3.conn.closed(); go()` | `["3:a>m start a3 @a","3:a>m close"]` | `2dfe25c9193bb6bf` | `st('a', v.p5) === 'broken err("disconnected")'` | PEER-CONN-4, PEER-DIAL-5 |
+| D8 | `v.p6 = P.a.enliven(sturdyRef(loc('m'), bytes('x'))); v.m4 = raw('m', SEED_M, 'a', 0); v.m4.conn.closed(); v.m4.conn.failed('timeout'); go()` | `["4:a>m start a4 @a","4:a>m close"]` | `7153f2d50deee48f` | `st('a', v.p6) === 'broken err("timeout")'` | PEER-DIAL-4, PEER-DIAL-5 |
+| D9 | `v.p7 = P.a.enliven(sturdyRef(loc('m'), bytes('x'))); v.p8 = P.a.enliven(sturdyRef(loc('m'), bytes('y'))); v.m5 = raw('m', SEED_M, 'a', 0); v.m5.send({ type: 'op:abort', reason: 'CROSSED_HELLOS' }); go()` | `["5:a>m start a5 @a","5:a>m close"]` | `4ccd23fd691db013` | `st('a', v.p7) === 'pending' && st('a', v.p8) === 'pending' && v.m5.conn.session.state === 'ended' && DIALS.length === 0 && TURNS.a.length === 0` | PEER-DIAL-5 |
+| D10 | `v.m5.conn.failed('timeout')` | `[]` | - | `st('a', v.p7) === 'broken err("timeout")' && st('a', v.p8) === 'broken err("timeout")' && TURNS.a.length === 0` | PEER-DIAL-4 |
+| D11 | `v.p9 = P.a.enliven(sturdyRef(loc('m'), bytes('x')))` | `[]` | - | `DIALS.length === 1 && DIALS[0].conn !== v.m5.conn && st('a', v.p9) === 'pending'` | PEER-DIAL-1, PEER-DIAL-4 |
+| D12 | `v.m5.conn.failed('again'); v.m6 = raw('m', SEED_M, 'a', 0); v.m6.start()` | `["6:a>m start a6 @a","6:a>m deliver E0 ['fetch b\"x\"] 0 IO1"]` | `687ee3bff856579a` | `DIALS.length === 0 && v.m6.conn.session.state === 'established' && st('a', v.p7) === 'broken err("timeout")'` | PEER-DIAL-4, PEER-DIAL-3 |
 
 ### X: Two peers dial each other at once
 
@@ -781,6 +798,7 @@ function digest() {
 | X3 | `connect(0); connect(0)` | `["1:a>b start a1 @a","3:b>a start b2 @b"]` | `006314cff20750c0` | `P.a.vat.sessions.length === 2 && P.b.vat.sessions.length === 2` | PEER-DIAL-2, PEER-CONN-1, PEER-CONN-2 |
 | X4 | `go()` | `["2:b>a abort CROSSED_HELLOS","2:b>a close","1:a>b close","4:a>b start a2 @a","4:a>b deliver E0 ['fetch b\"o\"] 0 IO1","3:b>a deliver E0 ['fetch b\"o\"] 0 IO1","4:a>b deliver E1 ['fulfill IO2] - -","4:a>b gc-exports [1] [1]","3:b>a deliver E1 ['fulfill IO2] - -","3:b>a gc-exports [1] [1]"]` | `2748518123a8cca1` | `P.a.vat.sessions.length === 1 && P.b.vat.sessions.length === 1 && P.a.vat.sessions[0] === WIRES[2].target.session && P.b.vat.sessions[0] === WIRES[3].target.session && st('a', v.pa) === 'fulfilled ref:import-object' && st('b', v.pb) === 'fulfilled ref:import-object'` | PEER-DIAL-3, PEER-DIAL-5, PEER-DIAL-7 |
 | X5 | `v.ra = P.a.vat.send(v.pa, [], { answer: true }); v.rb = P.b.vat.send(v.pb, [], { answer: true }); go()` | `["4:a>b deliver E2 [] 1 IO3","3:b>a deliver E2 [] 1 IO3","4:a>b deliver E3 ['fulfill \"from a\"] - -","4:a>b gc-exports [3] [1]","3:b>a deliver E3 ['fulfill \"from b\"] - -","3:b>a gc-exports [3] [1]"]` | `7fa65a4b48ab32e0` | `st('a', v.ra) === 'fulfilled "from b"' && st('b', v.rb) === 'fulfilled "from a"'` | PEER-DIAL-6, PEER-DIAL-7 |
+| X6 | `WIRES[1].target.failed('late'); WIRES[1].target.failed('late')` | `[]` | - | `WIRES[1].target.session.endReason === 'CROSSED_HELLOS' && st('a', v.pa) === 'fulfilled ref:import-object' && P.a.vat.sessions.length === 1 && DIALS.length === 0 && TURNS.a.length === 0` | PEER-DIAL-4, PEER-DIAL-7 |
 
 ### XD: Two peers dial each other, one connection established before the other dial is served
 
@@ -790,6 +808,7 @@ function digest() {
 | XD2 | `dv(1)` | `["2:b>a start b1 @b","2:b>a deliver E0 ['fetch b\"o\"] 0 IO1"]` | `80e1f8397ec11bf8` | `WIRES[0].target.session.state === 'established' && st('b', v.pb) === 'pending'` | PEER-CONN-2, PEER-DIAL-3 |
 | XD3 | `connect(0)` | `["3:b>a close"]` | - | `WIRES[3].target.session === undefined && WIRES[2].target.session.state === 'handshaking' && P.b.vat.sessions.length === 1` | PEER-DIAL-2, PEER-CONN-5 |
 | XD4 | `v.ra = P.a.vat.send(v.pa, [], { answer: true }); v.rb = P.b.vat.send(v.pb, [], { answer: true }); go()` | `["2:b>a deliver A0 [] 1 IO2","1:a>b deliver E0 ['fetch b\"o\"] 0 IO1","1:a>b deliver A0 [] 1 IO2","2:b>a deliver E1 ['fulfill IO3] - -","2:b>a gc-exports [1] [1]","2:b>a deliver E2 ['fulfill \"from b\"] - -","2:b>a gc-exports [2] [1]","1:a>b deliver E1 ['fulfill IO3] - -","1:a>b gc-exports [1] [1]","1:a>b deliver E2 ['fulfill \"from a\"] - -","1:a>b gc-exports [2] [1]","4:a>b close"]` | `4af79055abed4a1e` | `P.a.vat.sessions.length === 1 && P.b.vat.sessions.length === 1 && WIRES[2].target.session.endReason === 'disconnected' && st('a', v.ra) === 'fulfilled "from b"' && st('b', v.rb) === 'fulfilled "from a"'` | PEER-DIAL-3, PEER-DIAL-7 |
+| XD5 | `WIRES[3].target.failed('late')` | `[]` | - | `WIRES[3].target.session === undefined && st('b', v.pb) === 'fulfilled ref:import-object' && DIALS.length === 0 && TURNS.b.length === 0` | PEER-DIAL-4 |
 
 ### E: Exporter: deposits and withdrawals from a gifter g and a receiver r played by hand
 
@@ -899,12 +918,16 @@ messages units, after being extracted back out of this file by a script
 (the block above included). PEER-ORD-1 was sampled with the same
 transcription, k = 3, 300 or 400 runs of random events for each of (a),
 (b1) to (b3) and five cases of (c), m1 to mk sent without and with
-`answer: true`: with `flush: true` no run lost the order, left a message
-undelivered or ended a session; with flushing off every family but (a)
-and (b1) lost the order in some runs. PEER-DIAL-7 was sampled with the
+`answer: true`, the presences obtained as PEER-ORD-1 says: with `flush:
+true` no run lost the order, left a message undelivered or ended a
+session; with flushing off every family but (a) and (b1) lost the order
+in some runs. PEER-DIAL-7 was sampled with the
 same transcription in 26,000 runs of random events, with and without
 `flush: true`: none failed it, and without the exception of PEER-DIAL-5
-or the `close` of PEER-DIAL-2 some runs did. A transcription of
+or the `close` of PEER-DIAL-2 some runs did. In 12,000 further runs
+`failed` was called twice on each dialled Connection once no event was
+left, and changed nothing; calling it during the run on a dialled Connection whose
+session had ended failed requests in 330 of 3,000 runs. A transcription of
 the requirements other than PEER-CONN-6, built on a transcription of the
 `session` node and joined to the
 `netlayer-tcp` unit by about 40 lines of glue (an outbound connection's
@@ -935,6 +958,9 @@ tests of `tests/op_start_session.py` included.
   connection, so crossed dials fail no request (PEER-CONN-2, PEER-DIAL-2,
   PEER-DIAL-5 to PEER-DIAL-7; `peer-crossed-dial-requests`,
   `session-handshake-checks`).
+- The embedder may end a dial left pending after its link was closed, by
+  `failed`, and chooses when; this unit keeps no timer (PEER-DIAL-4,
+  PEER-DIAL-5; `peer-dial-timeout`).
 - `enliven` always returns a local promise, resolved with the `fetch`
   question once a session exists, and serves this peer's own sturdyrefs
   locally (PEER-REF-2, PEER-REF-3; `peer-enliven-promise`).

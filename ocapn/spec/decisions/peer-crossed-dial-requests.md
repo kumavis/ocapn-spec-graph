@@ -33,19 +33,15 @@ session ended as `CROSSED_HELLOS` stays pending: its requests wait for the
 connection that was kept (PEER-DIAL-5). So no request is lost to crossed
 hellos (PEER-DIAL-7). Without those two rules, 201 and 365 of 3,000
 sampled interleavings of two peers dialling each other lost a request or
-aborted an established session; with them none of 32,000 did (the
-reviser's runs of 2026-12-08 on transcriptions).
+aborted an established session; with them none of 32,000 did.
 
-A dial left pending that way ends only when a session with that peer is
-established or the peer is closed: the unit has no clock, and a remote peer
-that aborts a dialled session with the reason `CROSSED_HELLOS` and never
-completes a connection of its own keeps the requests waiting (hole
-`peer-0008`).
+A dial left pending that way ends when a session with that peer is
+established, when the transport calls `failed` on its Connection
+(PEER-DIAL-4; decision `peer-dial-timeout`), or when the peer is closed.
 
 Reason: a request cannot be withdrawn once sent, and repeating it would
 send a `fetch` or a `withdraw-gift` twice when the first was in fact
-answered. Under the earlier rule, in which both sides sent their
-`op:start-session` at once, the side whose dialled connection was accepted
+answered. If both sides sent their `op:start-session` at once, the side whose dialled connection was accepted
 first could see that session established and send requests on it before
 the other side aborted it as crossed hellos; those requests failed with
 `err("CROSSED_HELLOS")`. The pinned draft allows that order of events; it

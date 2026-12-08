@@ -13,7 +13,9 @@ The transport gives the peer one `Link` (`send(op)`, `close()`) per
 connection. An inbound connection is reported by `accept(link)`, which
 returns the peer's `Connection`; an outbound one is requested by the peer
 calling `options.dial(locator, connection)` with a `Connection` it made, on
-which the transport later calls `opened(link)` or `failed(reason)`. On
+which the transport later calls `opened(link)` or `failed(reason)`, and may
+call `failed` again once the peer has closed the link `opened` was given
+(PEER-DIAL-4). On
 either kind the transport then calls `receive(op)` for each decoded
 operation, `receiveInvalid(error)` for one it could not decode, and
 `closed()` once when the connection ended other than by the peer's

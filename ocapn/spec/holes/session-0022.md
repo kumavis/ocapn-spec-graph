@@ -59,6 +59,11 @@ The others:
   two vats and report it for three and four. The promise is the `peer`
   unit's (PEER-ORD-1).
 - A `verifyStartSession` that throws is treated as `BAD_SIGNATURE`.
+- Facts the `peer` unit relies on beyond the Contract's words (reported at
+  the peer's third generation, hole `peer-0010`): `peerLocation` and
+  `peerPublicKey` are set by the time `onEstablished` runs (the Contract
+  says so only for `sessionId`); `onEnd` is called for a session that ends
+  before it is established; `receiveInvalid` ends an established session.
 
 ## Resolution
 

@@ -3,13 +3,13 @@
   "records": {
     "peer-close": {
       "links": {
-        "PEER-CLOSE-1": "aa5ead6776246b8da95708f7d5914df03a21a97dcc7a986786ee3846085082d9",
+        "PEER-CLOSE-1": "a578fc32aecea24d3e01bbd5b68f2d3a0b9710511aa03170b6fe3709f5408136",
         "PEER-CLOSE-2": "183f46b04dc5cb35e5a41661389d5c1819f8d1ea5e47e35a5796e5d3d1d8bf3b"
       },
       "review": {
         "by": "spec-reviser",
-        "reason": "read against revised PEER-CLOSE-1 (now also drops sessions kept by PEER-END-1) and PEER-CLOSE-2: choice and affects still hold",
-        "at": "2026-12-08T13:39:04.872Z"
+        "reason": "read against PEER-CLOSE-1 without the order among failing requests, and PEER-CLOSE-2: the decision states no such order; title, choice and affects still hold",
+        "at": "2026-12-08T15:49:58.878Z"
       }
     },
     "peer-own-turns": {

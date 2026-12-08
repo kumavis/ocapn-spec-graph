@@ -11,14 +11,16 @@ sources: []
 
 A dial whose own session ended as `CROSSED_HELLOS` stays pending for the
 connection that was kept (PEER-DIAL-5). The embedder may end such a dial:
-`failed(reason)` on the dial's Connection, called after that connection's
-session has ended, fails the dial's requests with `err(reason)` if the dial
-is still pending and does nothing otherwise (PEER-DIAL-4). The peer itself
+`failed(reason)` on the dial's Connection, called once this unit has
+closed the link that Connection was opened with (its session ended, or it
+was closed without one), fails the dial's requests with `err(reason)` if
+the dial is still pending and does nothing otherwise, however often it is
+called (PEER-DIAL-4). The peer itself
 starts no timer and reads no clock (DET-1).
 
-The embedder that joins a transport to the peer arms the timer: when a
-dialled connection ends and no session with that peer is established
-within the timeout, it calls `failed`. The timeout is the embedder's
+The embedder that joins a transport to the peer arms the timer when the
+peer closes a dialled link, and calls `failed` when it runs out; if a
+session with that peer was established meanwhile, the call does nothing. The timeout is the embedder's
 number. The project's own embedder, the conformance harness, uses 30
 seconds.
 
@@ -38,7 +40,7 @@ any working network and short against a person waiting.
 - **A timer inside the peer, with an injected clock**: the Contract gains a
   timer option and every embedder must supply one; the unit's checks need
   a fake clock.
-- **No limit** (the earlier state): a hostile or broken peer makes requests
+- **No limit**: a hostile or broken peer makes requests
   wait until the peer is closed.
 - **Dial again**: a hostile peer can make the unit dial repeatedly.
 - **Fail the requests when the remote's abort arrives and no accepted
