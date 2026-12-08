@@ -1,0 +1,88 @@
+{
+  "id": "netlayer-tcp",
+  "nodeHash": "fdb18d98407de3543973cd7b1e0b5a9e57ec96aaac0899ce8eba02235872f4e4",
+  "requirements": {
+    "TCP-CLOSE-1": "3e1b0961860b4406badedcc04bf10f6e3ffe77cd1c53a649aa78d044edc4424a",
+    "TCP-CLOSE-2": "2f96b9555d112be61a994740f54d3e19cec438a707b8d344e0b56b982d095c8a",
+    "TCP-CLOSE-3": "d3585cc99c071b4fe786bb546ae72342c731ccc38fb079dd9368bf71cdeefa8c",
+    "TCP-CONN-1": "4020607d2300dab22f90444d03d9db6da4c44f68a99ebe182980ea6f7eb25d1b",
+    "TCP-CONN-2": "234b81b1d838c6d49aec3164adc3f3c4a595b22889d4de34a301ff00e22b3e33",
+    "TCP-CONN-3": "f151aec161ba2aae22fe867ab0faa6e46534eb9d96f9bc46e7555b4bb1350c05",
+    "TCP-CONST-1": "a3790c08a68fa66bad4a9644bdfd6ef5c10bebef56d4cd6269d1170bfc2a581c",
+    "TCP-DET-1": "cc884f04f40fb74d948fe299a6d2d01845d6786912e43fdb3efcb8b5c4978917",
+    "TCP-DIAL-1": "137cc788148b73e530073ca75a1671dfd57885f61ed7558249783c18e7ac2bd2",
+    "TCP-DIAL-2": "79ee091dd09b96a778a1ec6e5681451fcfee3f3500337da0827c96735b4b47e0",
+    "TCP-DIAL-3": "1aeb9af778a4cfe1b622b763913ca688aee206591f60a32f154d5366ed82867c",
+    "TCP-DIAL-4": "f50546beff88d720760c7d501f3ab2d37dd5021210500a32ed52e2e40db3a746",
+    "TCP-END-1": "5fcbe57f08fc6018b5c61615838d350bfc76e3694c851a42f5d71eab57ad625b",
+    "TCP-END-2": "3690f4eafc7f464b75f26fb0279a4c19f6eb0865ab0f0aeb75100072bc92a902",
+    "TCP-END-3": "ca958d3d7dc82e2501a60c71b8eebf76e20e4de917c85736bd91a4b6a17717a6",
+    "TCP-END-4": "243a985046fdfe5b6fbe4e6e842a7e4cc2c67b6ed1813394001766ca33d2875b",
+    "TCP-END-5": "38c3c91e9c7aa927d816f44fca8696e40fc6c1fc231ae3e86f7e472c0c23bc1c",
+    "TCP-END-6": "252280f9f4aeb62ca6ff1165b1df28d1f848ce851e5bbe2d934c350eccbef47f",
+    "TCP-ERR-1": "aced3ce97bdcf461493dca07191b68bfed635227c21d9f8ba76c3eb9a89bc962",
+    "TCP-LISTEN-1": "998425b11e72a8c60958d6903abb0bfe42a0dc77259d6277879bc8d55663359e",
+    "TCP-LISTEN-2": "0da5aeb093eb2002632a3d6c2bfb9ba0d8dc06be935988070859de8312166c30",
+    "TCP-LOC-1": "8f7b77e057034483b98080157f58ee53ddc03fa25cea0200d5fa943aeaed593d",
+    "TCP-RECV-1": "988eefcf7f985181923c138b9f9981f6c116582f901735ce78d08bd86928dbc5",
+    "TCP-RECV-2": "352ec251549630c1e877612240cfa4aabe23359217f3e334835d9f2f8b58a8ab",
+    "TCP-RECV-3": "a939678935867c2e6772965a859193441c71a7a43c98fdac057dbed787e60970",
+    "TCP-RECV-4": "4934145d92f1b2e62de68ad5793e2429b8d3d7690bf105f8d287f87bc1965ab9",
+    "TCP-RECV-5": "6ae3d332907763fc002d97bc3f178a6ccecc07d7fe009330eb7a5fc25f984bc7",
+    "TCP-RECV-6": "0e46cd3c43a29b7e753368763ab35a7f48b9f67105a8857bb27f75854c525427",
+    "TCP-RECV-7": "ab23ec7200313988ceaad6652aecf2c16c4c49f35b41d5cd08fdd101d1a3db85",
+    "TCP-RES-1": "cb60288e74377dd54d1d3b86c82f415a0dc6d31f84efa915f54137d8e2f7b598",
+    "TCP-RES-2": "ad4b44ce0cf878d4bde689926864f20f8647aa7136d5f088ec9f706ff38169c0",
+    "TCP-SEND-1": "cb91cbe61a8133de911a33ee86a67446dc082a3c3faff17e5fc43678c7876994",
+    "TCP-SEND-2": "59b323c27743553d10cf2ab8842fd6f330cbc0aba2a697aab6cee4174a5937dc",
+    "TCP-SEND-3": "333701b8e841acbe3d3286cf05a34f70f955f1e1cebb34b874a1300bd91925ff"
+  },
+  "sections": {
+    "contract": "1fa70868d983e105f7c7b2e82db5cf0ba769a361ae96b07e83d2e7bc67e35934",
+    "vectors": "b61a646697072832012df94827de92c3dabd4eba0399b0dd8928bdf1f78bc235",
+    "other": "8666fcf78ffdc4736aa69cd60d7e12e13b479e0e9155a70ff628a62d0c333af9"
+  },
+  "deps": {
+    "locators": {
+      "contract": "66c284c830dd8b7d9f8f63bec176f406536a5e0f1ea488d03f0b4682e906cd97",
+      "node": "bc84a5195c2f5506b9a6dbf6ed9110feddebcf7f120036d7802f60da93f6da0b"
+    },
+    "messages": {
+      "contract": "3f3011412c06e6800d2a0e19baafa2997e2987457ee475b062dda21c321a3881",
+      "node": "7a1b81d341f5babdd9427df2c5af65fd30238d8d4ae251ab990036246bbbd4c9"
+    }
+  },
+  "constraints": {
+    "boundaries": "06e007dbfcc0685df131512d2de6556b86fda98f7049d6dc346013ded52005f7",
+    "deterministic": "4a17ecb85968bdd8d7bf4a60e9c37885f7acc90c4cf31de0ee57995b86ebbeaf",
+    "no-deps": "69d4519d5cd46c218fda14b71caf7864ef4e2a8b4438851413a58e1ffb5a82f4",
+    "non-quadratic": "932085b834e4e9b3b555d56cbc16d1c98b5fe78f873041a0111bd8864d3ebb24",
+    "traceability": "03fbd6dbef82c663a3f8d45912597c02f34423ee369f67d5da72726ece974ca7",
+    "typescript": "6a578c11a812d162a51f1f96405505969f3c9faa978a8b63b05f3fb6664066e2"
+  },
+  "files": {
+    "check/big.test.ts": "43e706afaf9bd306368c6b929591727e5d257806eec86c145047f8aedd2f3b1a",
+    "check/child-p1.ts": "72c9168f31d3dddf038dcf2f3bf90c3329f39791f66a325e8b117b353f4f5692",
+    "check/close.test.ts": "ab0e761513adb611a51c26951a0a335b9960b95e36e4171f8cf8cb01c988848c",
+    "check/compare.ts": "0bb13ab1078d4ef72f282c7c0452370918cfbe8b1951981204df4f46628d0c72",
+    "check/dial.test.ts": "1fea270df2d5e5d9987b4e56c9df673fc3a243dc54b36856abd8a9e18e3a411b",
+    "check/harness.ts": "668b16c7b69118952abd7885e6798ea1dc4ccac6f0e0473ccda40d4a20386a23",
+    "check/listen.test.ts": "f2ff888c48ba9c478391bc2b37da31f5ec7b8b1757c965232c0407e26e657e04",
+    "check/model.ts": "e492c0adaf50b31c8248c74aafbe016d71dcec982c4bb53586321294a1739922",
+    "check/receive.test.ts": "e44a8d39371991b030f8f138bbeac878af248e76dab64951b346563a2981ec32",
+    "check/scaling.test.ts": "515e76e89162319e73f0aaab542e5646a94fab1f62987ff81c50fd09e5e166c0",
+    "check/send.test.ts": "6adbd70a50458a193e0d95fa0cfbb0ce3dd7852d9550f67b2d12bc33e4b412d7",
+    "check/timer-spy.ts": "8f612b38bb24db0047be184dcde52d826d347703b8516672e5932ed3477d3e23",
+    "check/timers.test.ts": "42fc3979522c2953c40acb2a7356e32575d832e37fb86496f6d126d45a91ffdf",
+    "check/vectors.ts": "fe19551e8d0eaea52bd6e76ceafb67594951160cc367af5004d78c608998d1b9",
+    "connection.ts": "a535c9e6e30ab15cdd6fbee35b154f008e94dc3e81646cc19919f0d783a546d4",
+    "errors.ts": "e157ebf74049c495203ad258f6d5f94c2e02701f8650de45b30c4882f95c0e24",
+    "index.ts": "9826289f8814f1d9678347494e859b4e5a208b64a7fd29b20eae86a41d46b022",
+    "netlayer.ts": "8c7496f8c2d61357994996cecf66c5eeb9220c847c870cbc28a39129f631996b",
+    "types.ts": "966bc27d7d0e8fbf7fff0a1a15d4c9ab45916aa4c56fe61290ff0f6be4d680b1"
+  },
+  "generation": {
+    "patches": 0,
+    "changed": []
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "oldRef": "0b0cc43",
+  "oldCommit": "0b0cc4308f94f90a1910b69ee97ce1ae2c71ccd1",
+  "nodeHash": "fdb18d98407de3543973cd7b1e0b5a9e57ec96aaac0899ce8eba02235872f4e4",
+  "implHash": "30535681230d03e40b3a570e85035885fd2eab0e5ddf763f418a712cc27fd1ba",
+  "changed": [
+    "TCP-CLOSE-1",
+    "TCP-CLOSE-2",
+    "TCP-CONN-3",
+    "TCP-DET-1",
+    "TCP-END-1",
+    "TCP-END-2",
+    "TCP-END-3",
+    "TCP-END-4",
+    "TCP-END-5",
+    "TCP-END-6",
+    "TCP-ERR-1",
+    "TCP-RECV-1",
+    "TCP-RECV-3",
+    "TCP-RECV-4",
+    "TCP-RECV-6",
+    "TCP-RECV-7",
+    "TCP-SEND-3"
+  ],
+  "allChanged": false,
+  "a": {
+    "skipped": "",
+    "cases": 2000,
+    "same": 2000,
+    "explainedTotal": 0,
+    "unexplainedTotal": 0,
+    "explained": [],
+    "unexplained": []
+  },
+  "b": {
+    "expected": [],
+    "findings": []
+  },
+  "c": {
+    "expected": [
+      {
+        "name": "TCP-DET-1, TCP-RECV-1, TCP-RECV-2, TCP-RECV-4, TCP-RECV-6, TCP-END-1: property: ops, frame error and CloseInfo follow the reference model for random streams and splits (seeded)",
+        "file": "gen/netlayer-tcp/check/receive.test.ts",
+        "ids": [
+          "TCP-DET-1",
+          "TCP-END-1",
+          "TCP-RECV-1",
+          "TCP-RECV-2",
+          "TCP-RECV-4",
+          "TCP-RECV-6"
+        ]
+      },
+      {
+        "name": "TCP-END-3, TCP-END-5: (withdrawn) under its replacement the socket is kept until the peer ends its side",
+        "file": "gen/netlayer-tcp/check/receive.test.ts",
+        "ids": [
+          "TCP-END-3",
+          "TCP-END-5"
+        ]
+      },
+      {
+        "name": "TCP-END-5: X25 a peer that writes after the unit ends gets no error; its bytes are discarded",
+        "file": "gen/netlayer-tcp/check/receive.test.ts",
+        "ids": [
+          "TCP-END-5"
+        ]
+      },
+      {
+        "name": "TCP-RECV-3, TCP-RECV-6, TCP-RECV-7: (withdrawn) its replacements let the embedder send after a frame error",
+        "file": "gen/netlayer-tcp/check/receive.test.ts",
+        "ids": [
+          "TCP-RECV-3",
+          "TCP-RECV-6",
+          "TCP-RECV-7"
+        ]
+      },
+      {
+        "name": "TCP-RECV-6, TCP-CONN-3: X21 onFrameError sends then closes: the CloseInfo stays local",
+        "file": "gen/netlayer-tcp/check/receive.test.ts",
+        "ids": [
+          "TCP-CONN-3",
+          "TCP-RECV-6"
+        ]
+      },
+      {
+        "name": "TCP-RECV-6, TCP-END-5, TCP-END-6: X20 onFrameError sends; order onOp, onFrameError, onClose; error is the same object",
+        "file": "gen/netlayer-tcp/check/receive.test.ts",
+        "ids": [
+          "TCP-END-5",
+          "TCP-END-6",
+          "TCP-RECV-6"
+        ]
+      },
+      {
+        "name": "TCP-RECV-6, TCP-END-5: X26 after a frame error and an answer, writes after the end get no error",
+        "file": "gen/netlayer-tcp/check/receive.test.ts",
+        "ids": [
+          "TCP-END-5",
+          "TCP-RECV-6"
+        ]
+      },
+      {
+        "name": "TCP-RECV-7: X22 onFrameError sends then throws: handler-error, and what it sent is written",
+        "file": "gen/netlayer-tcp/check/receive.test.ts",
+        "ids": [
+          "TCP-RECV-7"
+        ]
+      }
+    ],
+    "findings": []
+  },
+  "bench": [],
+  "verdict": "clean"
+}
