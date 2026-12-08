@@ -1,7 +1,7 @@
 ---
 id: tcp-dial-hints
 kind: decision
-status: needs-owner
+status: decided
 affects: [TCP-DIAL-1, TCP-DIAL-4]
 sources: [upstream:ts-testing-only-tcp]
 ---

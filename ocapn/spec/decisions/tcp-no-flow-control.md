@@ -1,7 +1,7 @@
 ---
 id: tcp-no-flow-control
 kind: decision
-status: needs-owner
+status: decided
 affects: [TCP-SEND-3, TCP-RECV-5, TCP-RES-2]
 sources: []
 ---

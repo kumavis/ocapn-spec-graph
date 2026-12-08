@@ -12,7 +12,9 @@ sources: []
 `createPeer` takes an option `flush`. When it is `true`, every session the
 peer opens, on an accepted link or a dialled one, is opened with the
 session contract's `flush: true`; otherwise every session is opened without
-it. The option is fixed for the life of the peer and is off when absent.
+it. The option is fixed for the life of the peer and is off when absent. It is
+temporary, like the session option it sets (decision
+`session-received-flush`).
 
 Reason: the session contract sends `op:flush` only on sessions opened with
 `flush: true` (decisions `ordering-flush-gating`, `session-received-flush`),

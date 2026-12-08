@@ -1,7 +1,7 @@
 ---
 id: e2e-reference-fifo
 kind: decision
-status: needs-owner
+status: decided
 affects: [ORD-E2E-1, ORD-P2P-1, PEER-ORD-1, PEER-ORD-2]
 sources: [upstream:captp-d05-overview, upstream:netlayers-d05-properties, upstream:captp-d05-op-deliver, upstream:captp-d05-promise-resolver-objects, upstream:model-d05-reference, upstream:ig-d05-pipelining-order]
 ---
@@ -17,6 +17,11 @@ reachable state, for every vat `v`, all `i < j` in `1..Len(sent[v])` with
 delivered while an earlier one on the same reference is still in flight or
 queued anywhere on its path.
 
+- **Two layers.** Order on one session is a requirement of the protocol:
+  each netlayer connection delivers operations in the order sent
+  (ORD-SES-1, ORD-P2P-1). End-to-end reference FIFO is a guarantee above
+  it, one per reference: messages sent to two different promises have no
+  order with each other, also when both promises resolve to one object.
 - **Per sending vat and reference.** A reference is a cell of the sending
   vat (ORD-REF-1; decision `ordering-positions`), so two references one vat
   holds to the same object are unordered with each other, messages of

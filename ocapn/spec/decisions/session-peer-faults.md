@@ -1,7 +1,7 @@
 ---
 id: session-peer-faults
 kind: decision
-status: needs-owner
+status: decided
 affects: [SES-ERR-1, SES-ERR-2, SES-ERR-3, SES-DLV-1, SES-LSN-1, SES-GC-6, SES-GC-7, SES-IMP-1, SES-HS-4, SES-HS-5, SES-FL-3, SES-FL-5]
 sources: [upstream:captp-d05-op-deliver, upstream:captp-d05-op-listen, upstream:captp-d05-op-gc-exports, upstream:captp-d05-op-gc-answers, upstream:captp-d05-descriptors, upstream:captp-op-start-session]
 ---

@@ -1,11 +1,11 @@
 ---
 id: peer-gift-table
 kind: decision
-status: needs-owner
+status: decided
 affects: [PEER-EXP-2, PEER-EXP-4, PEER-END-1, PEER-END-2]
 sources: [upstream:captp-d05-handoff-exporter, upstream:captp-d05-deposit-gift, upstream:captp-d05-receiving-handoff-receive]
 ---
-# Gifts are held per gifter session and gift id, one deposit and one waiting withdrawal per key, with no limit on their number, and are dropped or broken when their sessions end
+# Gifts are held per gifter session and gift id, one deposit and one waiting withdrawal per key, and a deposited gift stays after its gifter session ends
 
 ## Decision
 
@@ -16,11 +16,17 @@ refused with `err('gift id in use')`. A deposit answers `VOID`. A
 withdrawal whose gift is held takes it; otherwise it waits under the key,
 and at most one withdrawal waits per key (`err('gift already claimed')`
 for another); a deposit under a waited-for key resolves that withdrawal
-(PEER-EXP-2, PEER-EXP-4). When session X ends, the gifts it deposited are
-dropped and the withdrawals waiting for them are broken with
-`err('gifter session ended')` in the order they were received, in a turn;
-withdrawals that were received on X and wait are dropped (PEER-END-1,
-PEER-END-2). The table has no size limit.
+(PEER-EXP-2, PEER-EXP-4).
+
+When session X ends, the gifts deposited on it stay, with X's Session ID
+and the peer key of X, so that a withdrawal that arrives later is checked
+and answered as if X were still established: the Gifter may end its session
+once the gift is deposited. The withdrawals that wait under X for a gift
+not yet deposited are broken with `err('gifter session ended')`, in the
+order they were received, in a turn, since no deposit can now come.
+Withdrawals that were received on X and wait are dropped (PEER-END-1,
+PEER-END-2). A gift is held until it is withdrawn or the peer is closed.
+The table has no size limit.
 
 Reason: the draft says deposit and withdrawal "can happen in any order",
 the Exporter returns the gift "now if deposited, otherwise when it is
@@ -30,23 +36,32 @@ Gifter per Gifter-Exporter session (record `captp-d05-deposit-gift`), so
 the Gifter's session and the id together name a gift; a Gifter cannot
 overwrite, and another Gifter cannot reach, a gift of another session. One
 gift and one waiting withdrawal per key make the outcome of every
-interleaving a single fixed answer. A gift can be withdrawn only through
-its Gifter's session, so once that session ends no deposit can satisfy a
-waiting withdrawal, and breaking it tells the Receiver. The table grows
-with what a remote Gifter deposits and a Receiver awaits: memory is
-linear in the number of operations a peer sends, like its exports; a limit
-would need a policy the draft does not give. Gift ids of up to 1024 bytes
-follow decision `gift-id-length-range`.
+interleaving a single fixed answer. The draft does not say what becomes of
+a gift when its Gifter's session ends. A handoff exists so that the
+Receiver can reach the object without the Gifter, and the certificate the
+Receiver holds is checked with the Gifter's key of that session, which the
+Exporter still has; so a deposited gift does not need the session. A
+withdrawal that waits for a gift never deposited can only be answered
+through that session, so its end breaks it and tells the Receiver. The
+table grows with what a remote Gifter deposits and no Receiver withdraws:
+memory is linear in the number of operations peers send, and a gift of an
+ended session that is never withdrawn is held until the peer is closed; a
+limit or an expiry would need a policy the draft does not give. Gift ids of
+up to 1024 bytes follow decision `gift-id-length-range`.
 
 ## Alternatives
 
+- **Drop the gifts of a session when it ends, and break the withdrawals
+  waiting for them** (the earlier rule): a Gifter must keep its session to
+  the Exporter open until the Receiver has withdrawn, which it cannot
+  observe.
 - **Key gifts by gift id alone**: two Gifters choosing the same id
   overwrite each other's gifts.
 - **A later deposit replaces a held gift**: PEER-EXP-2 changes; a Gifter's
   repeated id silently changes what a pending give names.
-- **A limit on held gifts per session** (a number of gifts, refused
-  above it): PEER-EXP-2 gains a check and a text; a fixed number would
-  bound memory against a hostile Gifter and fail a legitimate one beyond
-  it.
+- **A limit on held gifts per session, or a time after which a gift of an
+  ended session is dropped**: bounds memory against a hostile Gifter and
+  fails a legitimate one beyond it; a time needs a clock the unit does not
+  have (DET-1).
 - **Keep waiting withdrawals when the Gifter session ends**: they can never
-  be satisfied and stay pending forever.
+  be satisfied and stay pending for ever.

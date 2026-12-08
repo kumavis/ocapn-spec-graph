@@ -1,7 +1,7 @@
 ---
 id: peer-exporter-checks
 kind: decision
-status: needs-owner
+status: decided
 affects: [PEER-EXP-1, PEER-EXP-3, PEER-EXP-5]
 sources: [upstream:captp-d05-handoff-exporter, upstream:captp-d05-handoff-receive, upstream:captp-d05-receiving-handoff-receive, upstream:captp-d05-withdraw-gift, upstream:captp-desc-sig-envelope]
 ---
@@ -13,8 +13,9 @@ On session X, `withdraw-gift` is refused, its answer broken with `err` of a
 fixed text, at the first failing check of: the arguments are one enveloped
 `desc:handoff-receive`; its `receivingSession` is X's Session ID; its
 `receivingSide` is the Public Identifier of X's peer key; the receive's
-signature verifies under the give's `receiverKey`; an established session
-G has the give's `session` as Session ID; the give's `gifterSide` is the
+signature verifies under the give's `receiverKey`; a session G of
+this peer, established now or ended with its gifts still held (decision
+`peer-gift-table`), has the give's `session` as Session ID; the give's `gifterSide` is the
 Public Identifier of G's peer key; the give's signature verifies under G's
 peer key; the `handoffCount` is not among those used on X; no withdrawal
 already waits for the same gift (PEER-EXP-3). The `exporterLocation` is

@@ -1,7 +1,7 @@
 ---
 id: tcp-connection-ending
 kind: decision
-status: needs-owner
+status: decided
 affects: [TCP-RECV-6, TCP-RECV-7, TCP-END-1, TCP-END-2, TCP-END-5, TCP-END-6, TCP-CLOSE-1, TCP-CLOSE-2]
 sources: [upstream:ts-captp-socket]
 ---

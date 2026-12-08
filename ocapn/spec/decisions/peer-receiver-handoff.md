@@ -1,7 +1,7 @@
 ---
 id: peer-receiver-handoff
 kind: decision
-status: needs-owner
+status: decided
 affects: [PEER-RCV-1, PEER-RCV-2, PEER-RCV-3, PEER-RCV-4]
 sources: [upstream:captp-d05-handoff-receiver, upstream:captp-d05-handoff-give, upstream:captp-d05-handoff-receive, upstream:captp-d05-withdraw-gift]
 ---

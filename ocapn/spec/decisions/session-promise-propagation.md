@@ -1,7 +1,7 @@
 ---
 id: session-promise-propagation
 kind: decision
-status: needs-owner
+status: decided
 affects: [SES-PRM-1, SES-RTE-1, SES-RTE-2, SES-NOT-1, SES-LSN-1, SES-SET-1, SES-FL-5]
 sources: [upstream:captp-d05-op-deliver, upstream:captp-d05-op-listen, upstream:captp-d05-promise-resolver-objects, upstream:model-d05-reference]
 ---

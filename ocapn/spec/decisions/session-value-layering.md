@@ -1,7 +1,7 @@
 ---
 id: session-value-layering
 kind: decision
-status: needs-owner
+status: decided
 affects: [SES-VAL-1, SES-VAL-2, SES-VAL-3, SES-OBJ-1, SES-API-6]
 sources: []
 ---

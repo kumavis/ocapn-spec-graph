@@ -1,7 +1,7 @@
 ---
 id: session-pipelining-ops
 kind: decision
-status: needs-owner
+status: decided
 affects: [SES-ERR-4]
 sources: [upstream:captp-d05-op-get]
 ---
@@ -24,6 +24,10 @@ field, an element or a tagged payload needs the passable-value layer
 gives a peer that pipelines on the answer, or listens to it, a definite
 outcome; the draft's "MUST" for these operations is not met, which a peer
 using them observes as a broken promise.
+
+Proposals newer than the pinned draft are reported to withdraw these
+operations; none is pinned in `sources.json`. So nothing more is built for
+them, and the rule stands until a pinned source settles what a peer must do.
 
 ## Alternatives
 

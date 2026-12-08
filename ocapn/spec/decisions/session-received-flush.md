@@ -1,7 +1,7 @@
 ---
 id: session-received-flush
 kind: decision
-status: needs-owner
+status: decided
 affects: [SES-NOT-1, SES-FL-1, SES-FL-2, SES-FL-3, SES-FL-4, SES-FL-5, SES-FL-6, SES-ERR-2, SES-END-3, SES-IMP-3]
 sources: [upstream:captp-pr277-op-flush, upstream:captp-pr277-shortening-shortener, upstream:captp-pr277-shortening-holder]
 ---
@@ -43,6 +43,10 @@ at once bounds the listener's notification by one round trip. Aborting on a
 malformed flush follows decision `session-peer-faults`. Breaking the new
 promise when the session ends keeps the messages waiting at it from waiting
 for ever.
+
+The option is temporary. It exists while the proposed standard and the
+implementations do not yet agree on `op:flush`; once they do, every session
+flushes and the option goes.
 
 The option is off by default because a peer that implements only the pinned
 draft does not know `op:flush`: with `flush: true` on every session the

@@ -1,7 +1,7 @@
 ---
 id: session-questions-carry-resolver
 kind: decision
-status: needs-owner
+status: decided
 affects: [SES-SND-2, SES-SND-3, SES-RTE-2, SES-SET-1]
 sources: [upstream:captp-d05-op-deliver, upstream:captp-d05-op-gc-answers]
 ---

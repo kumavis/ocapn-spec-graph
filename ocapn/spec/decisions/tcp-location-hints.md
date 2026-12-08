@@ -1,7 +1,7 @@
 ---
 id: tcp-location-hints
 kind: decision
-status: needs-owner
+status: decided
 affects: [TCP-LISTEN-1, TCP-LOC-1]
 sources: [upstream:ts-testing-only-tcp, upstream:ts-ocapn-peer]
 ---

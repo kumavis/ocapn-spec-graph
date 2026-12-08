@@ -1,7 +1,7 @@
 ---
 id: session-resolver-messages
 kind: decision
-status: needs-owner
+status: decided
 affects: [SES-RSV-1, SES-LSN-2, SES-PRM-1]
 sources: [upstream:captp-d05-promise-resolver-objects, upstream:ts-op-listen]
 ---

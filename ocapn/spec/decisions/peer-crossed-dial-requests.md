@@ -1,46 +1,58 @@
 ---
 id: peer-crossed-dial-requests
 kind: decision
-status: needs-owner
-affects: [PEER-DIAL-6]
+status: decided
+affects: [PEER-DIAL-3, PEER-DIAL-6, SES-API-1, SES-HS-6]
 sources: [upstream:captp-op-start-session, upstream:ig-starting-sessions]
 ---
-# A request already sent on a session is not repeated when that session ends, also when the remote peer aborts it as crossed hellos after this side saw it established
+# A request is sent only on an established session, and a session that one side has seen established is never aborted as crossed hellos
 
 ## Decision
 
-Once a request (a `fetch` or a `withdraw-gift`) has run on a session, the
-peer does not run it again: if that session ends, the question it sent is
-broken by the session engine with the end reason, and the promise the
-application holds with it (PEER-DIAL-6). When two peers dial each other at
-once, the side whose dialled connection is accepted first can see that
-session established (the acceptor sends its `op:start-session` as soon as
-the connection opens) before the acceptor, receiving the second
-connection's start, aborts the first as `CROSSED_HELLOS`; the requests the
-first side sent on it then fail with `err("CROSSED_HELLOS")` (vectors X4,
-X5). When each side receives the other's dialled start before the
-acceptor starts arrive, both sides agree and no request fails (vectors XC1
-to XC3).
+A request (a `fetch` or a `withdraw-gift`) waits until a session with its
+peer is established and then runs, once. Nothing is sent for it while a
+session is still in its handshake (PEER-DIAL-3). Once a request has run on
+a session it is not run again: if that session later ends, by an abort or a
+lost connection, the question it sent is broken with the end reason, and
+the promise the application holds with it (PEER-DIAL-6).
 
-Reason: with the session contract as it is, this peer cannot tell a
-dialled session that the remote will keep from one it is about to abort as
-crossed, and a request cannot be withdrawn once sent. Repeating a request
-would send its `fetch` or `withdraw-gift` twice when the first was in fact
-answered. A peer observes the difference: under this choice, the
-application's promise breaks and nothing is resent.
+A session that either side has seen established is not aborted as crossed
+hellos. When two peers dial each other at once, the connection that loses
+is aborted while both of its ends are still in the handshake, and any later
+connection from a peer that already has an established session is the one
+aborted (`DUPLICATE_SESSION`). This holds because the accepting side of a
+connection sends its `op:start-session` only after the dialling side's has
+passed every check, the crossed-hellos comparison included (decision
+`session-handshake-checks`; SES-API-1, SES-HS-6): the dialling side sees
+its session established only when the accepting side has kept the
+connection. So no request is lost to crossed hellos.
+
+Reason: a request cannot be withdrawn once sent, and repeating it would
+send a `fetch` or a `withdraw-gift` twice when the first was in fact
+answered. Under the earlier rule, in which both sides sent their
+`op:start-session` at once, the side whose dialled connection was accepted
+first could see that session established and send requests on it before
+the other side aborted it as crossed hellos; those requests failed with
+`err("CROSSED_HELLOS")`. The pinned draft allows that order of events; it
+says only that "The lower of the two has its connection aborted". The
+pinned suite's two crossed-hellos tests accept a connection and wait for
+the dialler's `op:start-session` before they send anything, and its other
+tests send theirs first on every connection they dial
+(`tests/op_start_session.py`, `utils/captp.py` `setup_session`), so the
+accepting side's wait is what the suite itself does.
+
+A peer observes the choice: on a connection it dials, it receives no
+`op:start-session` until it has sent its own.
 
 ## Alternatives
 
-- **The session engine sends an accepted session's `op:start-session`
-  only after the dialler's has passed its checks** (a session option, or
-  the rule for sessions opened without `expectedPeer`): the acceptor then
-  aborts a crossed connection before the dialler can see it established,
-  both sides keep the same connection, and no request is lost. SES-API-1
-  changes for accepted sessions, PEER-DIAL-6 and vectors X4, X5 change.
-  The conformance suite's `setup_session` sends first on every connection,
-  so its tests are unaffected.
-- **Hold the application's promise until the request's answer settles,
-  and repeat the request when its session ended as crossed hellos**:
-  PEER-REF-2 and PEER-RCV-3 change; messages sent to the promise are no
-  longer pipelined on the request's answer, and a request can be sent
-  twice.
+- **Both sides send `op:start-session` at once** (the earlier rule): a
+  session can be established on one side and then aborted as crossed
+  hellos; requests sent on it fail. A dialling peer that waits for the
+  accepting side's `op:start-session` before sending its own works with
+  that rule and not with this one; the pinned draft has each side send
+  first, so such a peer does not follow it.
+- **Hold the application's promise until the request's answer settles, and
+  repeat the request when its session ended as crossed hellos**: messages
+  sent to the promise are no longer pipelined on the request's answer, and
+  a request can be sent twice.
