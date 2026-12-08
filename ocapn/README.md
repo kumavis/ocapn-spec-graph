@@ -37,7 +37,7 @@ Known gaps and divergences in the upstream documents are surveyed in
 
 As reported by `npm run spec:status` on 2026-12-08: all eight units fresh;
 134 decisions (85 decided, 49 convention, none waiting for the owner); 110 upstream
-records, all matching their pinned sources; 19 open holes, none blocking,
+records, all matching their pinned sources; 20 open holes, none blocking,
 147 resolved. Build order: ordering, then syrup → crypto → locators →
 messages → netlayer-tcp → session → peer.
 

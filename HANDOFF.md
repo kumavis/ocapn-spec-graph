@@ -129,7 +129,7 @@ gaps at the pinned draft and are listed apart.
    or for the upstream proposal that withdraws them.
 
 **Open points a successor must know.**
-- 19 holes are open, none blocking. On the runtime units:
+- 20 holes are open, none blocking. On the runtime units:
   `netlayer-tcp-0004`, `netlayer-tcp-0007`, `session-0022`,
   `session-0024`, `session-0025`, `session-0026`, `peer-0012`.
 - The guarantee of ruling 5 (no established session aborted as crossed

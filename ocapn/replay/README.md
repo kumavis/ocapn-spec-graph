@@ -363,6 +363,13 @@ verdicts take most of it).
   other registers for that only, in setup, before step 0. The whole of
   `npm run replay` was re-run on the session's fourth and the peer's third
   generation (387 s): the same results.
+- **Answers after a flush** (added later on 2026-12-08). `answers.test.ts`
+  pins what hole `session-0026` records: with flushing on, the asker's
+  answer is still pending at quiescence in `pingpong`, `pingpong3` and the
+  four-vat scenario, and settles once the application calls `whenSettled`.
+  `npm run replay` now runs 18 tests. Re-run on the session's corrected
+  fourth and the peer's fourth generation: 18 pass, and the comparison
+  gives the same results as above.
 - **What a turn is.** Turns are opaque closures; neither Contract says how
   many turns a receipt or a turn enqueues, or which is which. The trace
   translation can identify only turns that deliver to an application object.
