@@ -142,10 +142,11 @@ with a request to see how the client is used before they are final:
   topic, about 55 of the 81 `session` requirements and 27 of the 40 `peer`
   requirements are protocol, the rest are the TypeScript API. Not yet
   answered by the owner.
-- In progress when this was written: an agent reading Endo's OCapN client
-  (endojs/endo, read as data in the scratch directory) to write
-  `ocapn/research/endo-client-conventions.md`: what the layer must match to
-  talk to Endo.
+- Done: `ocapn/research/endo-client-conventions.md`, what Endo's OCapN
+  client does at endojs/endo 04974c8 (read as data, not run; not pinned in
+  `sources.json`): its conventions, where the sketch differs, and ten
+  points where the project's engine and Endo would not interoperate. The
+  coordinator checked three of its citations against the source.
 
 **Waiting on the owner.**
 - Whether to take the two steps above as proposed; whether step two is
