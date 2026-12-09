@@ -101,16 +101,24 @@ gaps at the pinned draft and are listed apart.
 - "continue": the adversarial code review of the three runtime units was
   started.
 
+**Owner statements of 2026-12-09 [session].** Given as "initial answers",
+with a request to see how the client is used before they are final:
+- On hole `session-0026` (answers after a flush): "this is for subscribing
+  to promises via op:listen? yeah auto subscribe to all imported promises".
+- On hole `session-0024` (many listeners): "id expect the system to
+  automatically listen once, and then reuse that". The engine already
+  listens once per import-promise (SES-SET-1); what a peer that listens
+  many times is answered is not settled by this.
+- On posting upstream: "no. record it as a document":
+  `ocapn/research/FOR-UPSTREAM.md`.
+- "show me code snippets for interacting with remote objects and promises":
+  `ocapn/examples/remote-objects.ts` (runnable, ten cases, prints the wire).
+
 **Waiting on the owner.**
-- Hole `session-0026`: with flushing on, an answer whose promise was
-  shortened is reported pending until the application calls `whenSettled`
-  (nothing is lost). Document it, or have the engine listen by itself?
-  Recommended: the engine listens, if flushing is to become the default.
-- Hole `session-0024`: n listeners on one large answer cost n squared
-  replies (the protocol's own amplification). Cap listeners or not?
-  Recommended: not; correct the bound in SES-NQ-1 to count what is sent.
-- Whether to post the PR #277 proposal and the gaps upstream; the record
-  clean-up (task 9); a diagram of the second replacement run.
+- Confirmation of the two initial answers above after reading the
+  examples; then one revision of `session` applies them (auto-listen on
+  every imported promise changes what is sent on the wire).
+- The record clean-up (task 9); a diagram of the second replacement run.
 
 **What is next, in the coordinator's order.**
 1. Nothing is half done. Each runtime unit has, on its current code, an

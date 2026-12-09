@@ -77,6 +77,11 @@ Each of the three has a full mutation record
 classified, and the gaps found in the checks (25, 71 and 15) closed by
 added `adv-` tests (20, 53 and 7).
 
+What the project would say to the OCapN authors, the correction of pull
+request 277 and the gaps below, is collected in
+[`research/FOR-UPSTREAM.md`](research/FOR-UPSTREAM.md); none of it has been
+posted.
+
 Where the pinned drafts are ambiguous or silent and the runtime had to
 choose, the point is recorded as a hole of class `upstream-gap`;
 [`research/upstream-gaps/`](research/upstream-gaps/README.md) lists all 36,
@@ -101,6 +106,7 @@ npm run spec:status          # which units are stale, and why
 npm run check                # typecheck, constraint checks and tests of every unit
 npm run progress             # the pinned conformance suite against the runtime: passed/24
 npm run replay               # the runtime against the TLA+ model, and the old protocol's failing schedules (about 7 min)
+node examples/remote-objects.ts   # using remote objects and promises: ten short cases, with what goes on the wire
 npm run spec:holes           # open holes; -- --owner for what needs the owner
 npm run spec:impact -- <id>  # what a decision, record or requirement affects
 npm run spec:trace -- <ID>   # requirement <-> code and tests
