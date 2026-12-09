@@ -127,11 +127,32 @@ with a request to see how the client is used before they are final:
   on the generated units unchanged, with `@endo/eventual-send`,
   `@endo/pass-style` and `ses`.
 
+- On the sketch: "yeah i do want to keep this. and preserve the layering.
+  we may want to later persue an alternate implementation that like endojs
+  ocapn, does not have an intermediate layer. so somehow we want to specify
+  the spec graph / targets for this in such a way that sufficiently details
+  this design and its requirements, but with enough clean separation that
+  if we ask for a rust implementation its not affected by the
+  E/HandledPromise stuff that is not relevant". The coordinator proposed
+  three kinds of node (protocol rules with no language; an engine binding
+  per language; the JavaScript surface) and two steps: first the
+  eventual-send layer as a TypeScript unit above `peer`, then, when a
+  second implementation is wanted, lifting the protocol rules out of
+  `session` and `peer` with a new `implements` relation in the method. By
+  topic, about 55 of the 81 `session` requirements and 27 of the 40 `peer`
+  requirements are protocol, the rest are the TypeScript API. Not yet
+  answered by the owner.
+- In progress when this was written: an agent reading Endo's OCapN client
+  (endojs/endo, read as data in the scratch directory) to write
+  `ocapn/research/endo-client-conventions.md`: what the layer must match to
+  talk to Endo.
+
 **Waiting on the owner.**
-- Whether the eventual-send layer becomes a unit, and the points its
-  README lists for a real one: the method-call convention to match
-  endojs/ocapn, the passable types left out, `ses` as a third dependency,
-  and a way for the engine to say that an export was collected.
+- Whether to take the two steps above as proposed; whether step two is
+  done now or when a second implementation is asked for.
+- For the eventual-send unit: `ses` as a third dependency; a hook in the
+  session engine that says an export was collected; pinning endojs/endo as
+  a source.
 - The record clean-up (task 9); a diagram of the second replacement run.
 
 **What is next, in the coordinator's order.**
