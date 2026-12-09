@@ -114,10 +114,24 @@ with a request to see how the client is used before they are final:
 - "show me code snippets for interacting with remote objects and promises":
   `ocapn/examples/remote-objects.ts` (runnable, ten cases, prints the wire).
 
+- Then, having seen the examples: "i think no change needed for 1-2."
+  So the engine stays as it is: it does not listen by itself on imported
+  promises, and it answers every `op:listen` (holes `session-0026`,
+  `session-0024`: choice 1 each, node wording only).
+- "im curious of layering on to this lower level api, a eventual-send
+  E()/HandledPromise higher level ergonomic interface, like we have in
+  endojs/ocapn. it would handle auto promise listen on import,
+  FinalizationRegistry for release, mapping incoming and outgoing deliver
+  args against the low level description". Answered with a working sketch,
+  `ocapn/research/eventual-spike/` (not a unit): it does those three things
+  on the generated units unchanged, with `@endo/eventual-send`,
+  `@endo/pass-style` and `ses`.
+
 **Waiting on the owner.**
-- Confirmation of the two initial answers above after reading the
-  examples; then one revision of `session` applies them (auto-listen on
-  every imported promise changes what is sent on the wire).
+- Whether the eventual-send layer becomes a unit, and the points its
+  README lists for a real one: the method-call convention to match
+  endojs/ocapn, the passable types left out, `ses` as a third dependency,
+  and a way for the engine to say that an export was collected.
 - The record clean-up (task 9); a diagram of the second replacement run.
 
 **What is next, in the coordinator's order.**

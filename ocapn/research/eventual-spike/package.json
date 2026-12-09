@@ -1,0 +1,14 @@
+{
+  "name": "ocapn-eventual-spike",
+  "private": true,
+  "type": "module",
+  "description": "A sketch, not a unit: E() and HandledPromise over the generated low-level runtime.",
+  "scripts": {
+    "demo": "node --expose-gc demo.ts"
+  },
+  "dependencies": {
+    "@endo/eventual-send": "1.5.0",
+    "@endo/pass-style": "2.0.1",
+    "ses": "^2.4.0"
+  }
+}

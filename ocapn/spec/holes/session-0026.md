@@ -51,5 +51,8 @@ Choices:
 
 ## Resolution
 
-Open. Choice 1 is a clarification of the node. Choice 2 changes behaviour
-on the wire and is the owner's.
+Ruled: choice 1, no change to the engine. Listening on a promise as soon
+as it is imported is the business of the layer above the engine (the
+sketch `research/eventual-spike/` does it with one `whenSettled` call per
+imported promise). Open until the node's next revision says that
+`settlement` never causes a listen.

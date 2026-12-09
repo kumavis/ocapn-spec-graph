@@ -54,5 +54,7 @@ Choices:
 
 ## Resolution
 
-Open. The coordinator's reading: choice 1 is a correction of the
-requirement and changes no code; choices 2 and 3 are the owner's.
+Ruled: choice 1, no change to the engine and no limit on listeners. A
+well-behaved peer listens once per promise and reuses the answer, as this
+engine does (SES-SET-1). Open until the node's next revision corrects
+SES-NQ-1 to count what the engine sends.
