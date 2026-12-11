@@ -166,6 +166,19 @@ with a request to see how the client is used before they are final:
   the run (`gh api repos/kumavis/ocapn-spec-graph/actions/runs`) and the
   version the site's first page names.
 
+- 2026-12-11: "continue", then mid-turn: "just ensure the docs are up to
+  date and published and then pause". Done before the pause: endojs/endo
+  pinned in `ocapn/spec/sources.json` at 04974c8 and fetched; the three
+  packages (`@endo/eventual-send` 1.5.0, `@endo/pass-style` 2.0.1, `ses`
+  2.4.0) added to `ocapn/package.json` at exact versions (no unit imports
+  them; the 2,892 tests still pass); decision `endo-pass-style-runtime`
+  amended (the layer, and `ses`) and decision `eventual-layering` recorded.
+  The published site (workflow/ and targets/) is at `dd014ba` and matches
+  the repository; nothing under workflow/ or targets/ has changed since.
+  **Paused.** Not started: the ts target's node key for the packages a unit
+  may import (BOUND-1 and NODEPS-1 refuse them today), and the eventual-send
+  unit's node. Resume with the target change, then the node.
+
 **Waiting on the owner.**
 - Whether to take the two steps above as proposed; whether step two is
   done now or when a second implementation is asked for.
