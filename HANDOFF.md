@@ -148,6 +148,24 @@ with a request to see how the client is used before they are final:
   points where the project's engine and Endo would not interoperate. The
   coordinator checked three of its citations against the source.
 
+- 2026-12-11: "were the spec graph docs (https://kumavis.github.io/ocapn-spec-graph/)
+  amended following the workflow change we suggested after we found
+  ourselves stuck and not implementing?" They were amended in the
+  repository on 2026-12-07 (`workflow/README.md` "Running a project",
+  `UPGRADING.md`, `ADOPTING.md`, the coordinator brief) and pushed to
+  `main` on 2026-12-08, but not published: the Pages run of that push
+  failed in GitHub's deploy step ("Deployment failed, try again later"),
+  and no later push touched `workflow/` or `targets/`, so nothing ran
+  again. The site stayed at `d7a1a78` of 2026-12-02. On 2026-12-11 the
+  coordinator re-ran the failed job (failed again: the deploy step found
+  no artifact on a re-run) and then started a fresh run of the Pages
+  workflow from `main`, which succeeded: the site is at `dd014ba` and its
+  `workflow/README.md` is identical to the repository's.
+  Method gap: a push to `main` is not a published site; nobody looks at the
+  Pages run. After a push that changes `workflow/` or `targets/`, check
+  the run (`gh api repos/kumavis/ocapn-spec-graph/actions/runs`) and the
+  version the site's first page names.
+
 **Waiting on the owner.**
 - Whether to take the two steps above as proposed; whether step two is
   done now or when a second implementation is asked for.
