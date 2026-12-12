@@ -10,8 +10,16 @@ export * from '../../../workflow/tools/check/fixture.ts';
 /** The reference targets, a sibling of the workflow directory (absent in a published copy of the workflow alone). */
 export const REFERENCE_TARGETS = path.resolve(import.meta.dirname, '..', '..');
 
-/** The modules of the reference targets a fixture project of this file names in its spec/config.json. */
-export const FIXTURE_TARGETS: Record<string, string> = { ts: path.join(REFERENCE_TARGETS, 'ts', 'target.ts'), tla: path.join(REFERENCE_TARGETS, 'tla', 'target.ts') };
+/**
+ * The modules of the reference targets a fixture project of this file names in its
+ * spec/config.json: ts, and tla when it is present beside it (a published copy of the ts
+ * target alone has no tla directory; no test of this target needs it).
+ */
+const TLA_TARGET = path.join(REFERENCE_TARGETS, 'tla', 'target.ts');
+export const FIXTURE_TARGETS: Record<string, string> = {
+  ts: path.join(REFERENCE_TARGETS, 'ts', 'target.ts'),
+  ...(fs.existsSync(TLA_TARGET) ? { tla: TLA_TARGET } : {}),
+};
 
 /** The spec/config.json of a fixture project of this file: the reference targets, ts the default, and `extra`. */
 export function projectConfig(extra: Record<string, unknown> = {}): string {

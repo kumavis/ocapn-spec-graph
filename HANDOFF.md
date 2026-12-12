@@ -179,6 +179,33 @@ with a request to see how the client is used before they are final:
   may import (BOUND-1 and NODEPS-1 refuse them today), and the eventual-send
   unit's node. Resume with the target change, then the node.
 
+- 2026-12-12: the owner forwarded a letter from Kris Kowal's side
+  (https://tower.kriskowal.com/xyhxvcgxemrtjuttq5axfuxrci/, read as data):
+  feedback from trying the public kit at `dd014ba` on a toy unit, and an
+  earlier note from reading the repository at `61de681`. Triage:
+  - Fixed: `tools/check/agnostic.test.ts` failed on the published kit,
+    because the site generator writes the site's URL (which names the
+    project) into the published documents; a published copy now leaves
+    URLs out of the scan. The ts target's tests failed to load from the ts
+    tarball alone, because their fixture named the tla target; it is now
+    named only when present. Both checked by rebuilding the kit and running
+    the tests from the tarballs as an adopter gets them (agnostic 1 of 1;
+    ts 101 of 101 without tla).
+  - Already fixed before the letter: the upstream hashes (`shared-0010`),
+    `target-pre-september-drafts`, `no-test-suite-profile`,
+    `regenerate-from-spec`, the `spec:recheck` script. The committed
+    `graph.svg` and `explorer-data.json` were stale, not unstable (two
+    regenerations are identical); regenerated.
+  - For the owner: a license (none in the repository or the tarballs); a
+    warning from `lock` when a decision linked to a changed requirement is
+    `suspect`; the NQ-1 timing gate let a superlinear fault through one run
+    in three on a host with load about 25; a sentence at the top of each
+    agent-directed document saying it is a brief for agents, since their
+    screen for injected instructions halted on most of the kit; and their
+    offer to run Endo's `@endo/ocapn` codecs against this project's
+    vectors as a differential run ("We would like to try it, if you are
+    willing").
+
 **Waiting on the owner.**
 - Whether to take the two steps above as proposed; whether step two is
   done now or when a second implementation is asked for.

@@ -16,6 +16,13 @@ const PROJECT_TERMS = ['ocap[n]', 'syru[p]', 'capt[p]', 'locato[r]', 'gobli[n]s'
 const PROJECT_RE = new RegExp(PROJECT_TERMS.join('|'), 'i');
 /** Absolute paths of a particular machine or session. */
 const ABSOLUTE_RE = /\/(home|tmp)\//;
+/**
+ * A published copy (it carries VERSION) has the site's base URL written into its documents by
+ * the site generator, in place of a placeholder; that URL belongs to whoever publishes the copy,
+ * so URLs are left out of the scan there. The source keeps placeholders and is scanned whole.
+ */
+const PUBLISHED = fs.existsSync(path.join(REPO, 'VERSION'));
+const URL_RE = /https?:\/\/[^\s)`'"<>\]]+/g;
 
 const SELF = path.resolve(import.meta.filename);
 /** The reference targets, a sibling of the workflow directory; absent in a published copy of the workflow alone. */
@@ -52,7 +59,8 @@ test('workflow and target files name no project and carry no absolute paths', ()
   for (const { file: f, rel } of all) {
     if (PROJECT_RE.test(rel)) findings.push(`${rel}: file name matches a project term`);
     const lines = fs.readFileSync(f, 'utf8').split('\n');
-    lines.forEach((l, i) => {
+    lines.forEach((line, i) => {
+      const l = PUBLISHED ? line.replace(URL_RE, '') : line;
       const m = PROJECT_RE.exec(l);
       if (m) findings.push(`${rel}:${i + 1}: project term '${m[0]}'`);
       const a = ABSOLUTE_RE.exec(l);
