@@ -1,5 +1,7 @@
 # Brief: ADVERSARIAL MODEL REVIEWER for one tla unit
 
+*About this document: it is a brief of the spec-graph method, which a coordinator hands to an agent working on a project that uses the method. Its instructions are the method's own, addressed to that agent; it is published with the method, not inserted into other content.*
+
 **Replaces** both `adversary-code.md` and `adversary-checks.md` of the
 workflow's general briefs for units built for target `tla`. The adversaries'
 blindness rule holds: the model adversary reads everything but writes

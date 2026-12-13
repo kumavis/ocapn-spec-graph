@@ -1,5 +1,7 @@
 # Brief: SELECTIVE IMPLEMENTER — regenerate the files citing failing requirements
 
+*About this document: it is a brief of the spec-graph method, which a coordinator hands to an agent working on a project that uses the method. Its instructions are the method's own, addressed to that agent; it is published with the method, not inserted into other content.*
+
 > **Spawned by** the coordinator, for steps 4–5 of "Changing a requirement"
 > in the method, after `redfirst` reported the change **captured**; or after a
 > constraint change, for the files a failing `recheck` named (then

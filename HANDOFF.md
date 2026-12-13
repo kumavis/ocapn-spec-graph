@@ -206,6 +206,17 @@ with a request to see how the client is used before they are final:
     vectors as a differential run ("We would like to try it, if you are
     willing").
 
+- On the letter's points (2026-12-13): "2 yes 3 was more intended to be
+  caught by reviewers 4 ok 5 we'll do this later". Done: `lock` warns about
+  each suspect link to the unit it locks (2); the ts target's README says
+  the scaling test is a backstop and superlinear behaviour is the code
+  reviewer's to find (3); every agent-directed document of the workflow
+  and the targets begins with a note saying what it is and who it
+  addresses (4). The Endo differential run is for later (5). The license
+  (1) was not answered. "they accessed it from the git page, so check that
+  the page got updated correctly": the site and its tarballs were checked
+  against the repository (versions, checksums, file lists).
+
 **Waiting on the owner.**
 - Whether to take the two steps above as proposed; whether step two is
   done now or when a second implementation is asked for.

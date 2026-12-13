@@ -1,5 +1,7 @@
 # Adopting the `tla` target
 
+*About this document: it is written for the agents, and the people directing them, who use the spec-graph method. Its instructions are the method's own, addressed to a reader who has chosen to follow it; it is published with the method, not inserted into other content.*
+
 The setup and specifics of the `tla` reference target, for a repository
 following `workflow/ADOPTING.md` (`{{SITE_URL}}ADOPTING.md`, "the adopting
 guide"); it applies to any project and names none. Its section 4 sends a

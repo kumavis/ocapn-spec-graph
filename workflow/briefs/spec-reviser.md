@@ -1,5 +1,7 @@
 # Brief: SPEC REVISER — revise one behaviour node to apply decided changes
 
+*About this document: it is a brief of the spec-graph method, which a coordinator hands to an agent working on a project that uses the method. Its instructions are the method's own, addressed to that agent; it is published with the method, not inserted into other content.*
+
 > **Spawned by** the coordinator, when a node must absorb owner rulings,
 > settled decisions, open holes or a dependency's changed contract (step 1 of
 > "Full generation of a unit" for an existing node). For a new node use

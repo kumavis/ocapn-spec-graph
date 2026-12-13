@@ -60,7 +60,7 @@ import { type ProjectTargets, type Target, evidenceDirsOf, loadProjectTargets, t
 import { setupCommand } from './init.ts';
 import { blindSplit, blindSplitReport, workspaceCommand } from './workspace.ts';
 import { type Limits, loadLimits, sizeWarnings } from './limits.ts';
-import { isStanding, reviewCommand, reviewStatus, standingIssues } from './reviews.ts';
+import { isStanding, lockReviewWarnings, reviewCommand, reviewStatus, standingIssues } from './reviews.ts';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -3416,6 +3416,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     for (const w of split.warnings) err.push(`warning: ${w}`);
     // Evidence of the mutation run and of the comparison with the previous generation: warned, never refused.
     if (ownTarget(spec, id).mutation !== undefined) for (const w of evidenceWarnings(spec, id, !selective && !clarification)) err.push(`warning: ${w}`);
+    // Records linked to the unit whose targets changed since they were reviewed: warned, never refused.
+    for (const w of lockReviewWarnings(spec, id, node.requirements.map((r) => r.id))) err.push(`warning: ${w}`);
     out.push(...dependantsToRecheck(spec, id));
     // The dependants' checks run against the code just locked: a dependency's code can change
     // under an unchanged node and contract (a regeneration), which no hash a dependant records shows.

@@ -1,5 +1,7 @@
 # Upgrading from the 2026-12-01 version
 
+*About this document: it is written for the agents, and the people directing them, who use the spec-graph method. Its instructions are the method's own, addressed to a reader who has chosen to follow it; it is published with the method, not inserted into other content.*
+
 For the maintainer (person or agent) of a project that adopted the version published on 2026-12-01 (commit `3dc9ed2`) and now moves to `{{VERSION}}`. Raw text: `{{SITE_URL}}workflow/UPGRADING.md`. The upgrade changes no node, no generated file and no lock: every unit keeps its status, and every check passes as before.
 
 ## 1. What changed

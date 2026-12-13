@@ -1,5 +1,7 @@
 # Adopting spec-graph driven development
 
+*About this document: it is written for the agents, and the people directing them, who use the spec-graph method. Its instructions are the method's own, addressed to a reader who has chosen to follow it; it is published with the method, not inserted into other content.*
+
 How to add the method to a repository, empty or with existing code. Written
 for an agent with a shell in that repository; a person can follow it too.
 Follow the sections in order. Where it says **Ask the owner**, stop and ask

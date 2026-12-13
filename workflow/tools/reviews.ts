@@ -29,7 +29,8 @@
 // link to it from what stands (a decision's `sources`, a node's `## Decisions` line naming it in
 // backticks) is reported.
 //
-// Nothing here changes a unit's state or touches a lock. Nothing here names a target.
+// Nothing here changes a unit's state or touches a lock; `lock` only prints the warnings of
+// lockReviewWarnings. Nothing here names a target.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -386,6 +387,20 @@ export function reviewStatus(spec: Spec): { line: string; warnings: Issue[]; jso
   const warnings = st.suspect.slice(0, STATUS_CAP).map(suspectIssue);
   if (st.suspect.length > STATUS_CAP) warnings.push({ file: REVIEWS_FILE, line: 0, message: `and ${st.suspect.length - STATUS_CAP} more: run suspect` });
   return { line: summaryLine(st), warnings, json: { links: st.links.length, suspect: st.suspect.length, neverReviewed: st.neverReviewed.length } };
+}
+
+/**
+ * What `lock <unit>` warns about: every suspect link whose target is the unit's node or one of
+ * its requirements, one line each (never a refusal: a lock is not a review). Nothing when
+ * spec/reviews.json cannot be read (status reports that).
+ */
+export function lockReviewWarnings(spec: Spec, unit: string, requirementIds: readonly string[]): string[] {
+  const reviews = readReviews(spec.root);
+  if ('error' in reviews) return [];
+  const targets = new Set<string>([unit, ...requirementIds]);
+  return reviewState(spec, reviews)
+    .suspect.filter((l) => targets.has(l.target))
+    .map((l) => `suspect: ${l.kind} ${l.record}: ${l.field} ${l.target} changed since the record was reviewed; read the record against it, then review it (run suspect)`);
 }
 
 // ---------------------------------------------------------------------------

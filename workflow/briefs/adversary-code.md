@@ -1,5 +1,7 @@
 # Brief: ADVERSARIAL CODE REVIEWER for one generated unit
 
+*About this document: it is a brief of the spec-graph method, which a coordinator hands to an agent working on a project that uses the method. Its instructions are the method's own, addressed to that agent; it is published with the method, not inserted into other content.*
+
 > **Spawned by** the coordinator, after the unit's implementation passes its
 > checks (step 3 of "Full generation of a unit"; also, narrowed to the changed
 > requirements, step 7 of "Changing a requirement"). Run alongside

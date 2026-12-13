@@ -1,5 +1,7 @@
 # The `tla` target
 
+*About this document: it is written for the agents, and the people directing them, who use the spec-graph method. Its instructions are the method's own, addressed to a reader who has chosen to follow it; it is published with the method, not inserted into other content.*
+
 This is a reference target for the spec-graph protocol in
 `workflow/README.md`: a unit of target `tla` is a TLA+ model of behaviour,
 generated from its node like any unit and checked exhaustively by the TLC

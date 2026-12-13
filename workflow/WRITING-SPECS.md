@@ -1,5 +1,7 @@
 # Writing spec text
 
+*About this document: it is written for the agents, and the people directing them, who use the spec-graph method. Its instructions are the method's own, addressed to a reader who has chosen to follow it; it is published with the method, not inserted into other content.*
+
 How to write the text of a spec graph: behaviour nodes, decisions, upstream
 records and holes. For a spec author, agent or person, who has read
 `ADOPTING.md`. Keep it open while writing, and review with the checklist in

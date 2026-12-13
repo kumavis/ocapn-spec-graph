@@ -1,5 +1,7 @@
 # Brief: SPEC AUTHOR — write a new behaviour node
 
+*About this document: it is a brief of the spec-graph method, which a coordinator hands to an agent working on a project that uses the method. Its instructions are the method's own, addressed to that agent; it is published with the method, not inserted into other content.*
+
 > **Spawned by** the coordinator, when a unit is added to the graph (step 1 of
 > "Full generation of a unit" for a node that does not exist yet). To change
 > an existing node use `spec-reviser.md`.

@@ -1,5 +1,7 @@
 # Briefs
 
+*About this document: it is written for the agents, and the people directing them, who use the spec-graph method. Its instructions are the method's own, addressed to a reader who has chosen to follow it; it is published with the method, not inserted into other content.*
+
 Task briefs for the roles of the workflow (`../README.md`, "Roles"). Each is a
 template: the coordinator fills in the placeholders (`<workflow>`,
 `<project-root>`, `<unit>`, `<node-file>`, `<dependencies>`, `<scratch-dir>`,

@@ -1,5 +1,7 @@
 # Brief: PORT ADVERSARY TESTS into a unit's checks
 
+*About this document: it is a brief of the spec-graph method, which a coordinator hands to an agent working on a project that uses the method. Its instructions are the method's own, addressed to that agent; it is published with the method, not inserted into other content.*
+
 > **Spawned by** the coordinator, at step 4 of "Full generation of a unit"
 > (or after a narrow adversarial pass), once it has adjudicated an
 > adversary's findings and recorded them as holes.

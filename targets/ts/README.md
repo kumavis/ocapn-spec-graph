@@ -1,5 +1,7 @@
 # The `ts` target
 
+*About this document: it is written for the agents, and the people directing them, who use the spec-graph method. Its instructions are the method's own, addressed to a reader who has chosen to follow it; it is published with the method, not inserted into other content.*
+
 This is a reference target for the spec-graph protocol in
 `workflow/README.md`: a unit of target `ts` is TypeScript code, run directly
 by Node through type stripping and checked by tests under `node --test`. It
@@ -229,7 +231,12 @@ What the tool enforces for `ts` units, besides the protocol's list
 What is convention, not enforced:
 
 - what the scaling test measures (the tool checks only that an `NQ-1` test
-  exists), and the insertion-order clause of `DET-1`;
+  exists), and the insertion-order clause of `DET-1`. A scaling test compares
+  CPU time at two sizes, so a loaded host can fail a good unit and can also
+  let a superlinear one pass (one run in three, in an adopter's report, at a
+  load average of about 25): the test is a backstop. Superlinear behaviour
+  is for the adversarial code reviewer to find, by reading the code and by
+  measuring input families of its own (`adversary-code.md`);
 - that every test name starts with its requirement ID as literal text (a
   name that starts with a substitution is not matched to its result).
 

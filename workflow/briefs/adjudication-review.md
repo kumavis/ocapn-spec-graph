@@ -1,5 +1,7 @@
 # Brief: ADJUDICATION REVIEWER — check the coordinator's rulings before a lock
 
+*About this document: it is a brief of the spec-graph method, which a coordinator hands to an agent working on a project that uses the method. Its instructions are the method's own, addressed to that agent; it is published with the method, not inserted into other content.*
+
 > **Spawned by** the coordinator, before a unit is locked (step 5 of "Full
 > generation of a unit" in the method; also in step 7 of "Changing a
 > requirement", before the selective or clarification lock). A fresh agent

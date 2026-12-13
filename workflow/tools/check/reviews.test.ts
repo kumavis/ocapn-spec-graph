@@ -116,6 +116,28 @@ test('reviews: a reworded requirement makes the records linked to it suspect, an
   });
 });
 
+test('reviews: lock warns about the suspect records linked to the unit it locks, and locks all the same', () => {
+  withFixture({}, (f) => {
+    baseline(f);
+    reword(f); // d-sum, which affects ALPHA-ADD-1, is now suspect
+    const a = f.run('lock', 'alpha');
+    assert.equal(a.code, 0, a.stderr);
+    assert.match(a.stdout, /locked gen\/alpha\//);
+    assert.match(a.stderr, /^warning: suspect: decision d-sum: affects ALPHA-ADD-1 changed since the record was reviewed; read the record against it, then review it \(run suspect\)$/m);
+    assert.equal(a.stderr.match(/warning: suspect: /g)?.length, 1, 'only the suspect link; d-comm and h-open on ALPHA-ADD-2 are not suspect');
+    // Another unit's lock does not warn about alpha's records.
+    const b = f.run('lock', 'beta');
+    assert.equal(b.code, 0, b.stderr);
+    assert.doesNotMatch(b.stderr, /suspect/);
+    // Once the record is reviewed, the warning is gone.
+    assert.equal(f.run('review', 'd-sum', '--by', 'coordinator', '--reason', 'still holds').code, 0);
+    f.write('gen/alpha/main.txt', `${f.read('gen/alpha/main.txt')}one more line\n`);
+    const again = f.run('lock', '--regenerated', 'touched for the test', 'alpha');
+    assert.equal(again.code, 0, again.stderr);
+    assert.doesNotMatch(again.stderr, /suspect/);
+  });
+});
+
 test('reviews: a requirement moved within its node is not a change; a bare node id follows the node hash', () => {
   withFixture({ 'spec/holes/h-app.md': holeMd('h-app', { about: ['ALPHA-ADD-2'], applied: ['alpha'] }) }, (f) => {
     baseline(f);

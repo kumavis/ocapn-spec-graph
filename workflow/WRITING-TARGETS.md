@@ -1,5 +1,7 @@
 # Writing a target
 
+*About this document: it is written for the agents, and the people directing them, who use the spec-graph method. Its instructions are the method's own, addressed to a reader who has chosen to follow it; it is published with the method, not inserted into other content.*
+
 The protocol (`README.md`) names no implementation language. A **target**
 says how units of one language or formalism are built and checked; a node
 names it with `target:`. This is for whoever writes a target: what it must
