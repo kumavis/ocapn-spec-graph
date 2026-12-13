@@ -217,6 +217,27 @@ with a request to see how the client is used before they are final:
   the page got updated correctly": the site and its tarballs were checked
   against the repository (versions, checksums, file lists).
 
+- 2026-12-13, on the method itself: "in multiple projects ive attempted to
+  import spec-graph into, it seems like its gotten side tracked and focused
+  on heavily testing small unit tests that may even not be part of the
+  source. it must be clearly stated that the headline goal of this
+  methodology is documentation driven development where the code is linked
+  to the relevant spec and when the spec changes, the code is marked as
+  needing review or regen. anything else is downstream of this. ... this
+  will be brought to many projects that already exist and dont have a spec
+  graph yet. we should have good coverage on how to do that, without
+  repeating ourselves. if the docs need a whole reformatting to achieve
+  this, then so be it." The coordinator found that the docs lead with the
+  verification machinery, and that the tool cannot link existing code in
+  place (units live only in `gen/`, "code is never fixed by hand"). Owner:
+  "yes, i like your edit suggestions especially the core loop". In
+  progress: (1) in-place units in the tool (a node names existing code by
+  path; a spec change or a code edit flags it for review; cleared by
+  review and lock, or by regeneration); (2) then a restructure of the
+  documentation around the core loop (spec items, links from code, change,
+  flagged, review or regenerate), with verification as an optional layer
+  and adoption as two short paths, new code and existing code in place.
+
 **Waiting on the owner.**
 - Whether to take the two steps above as proposed; whether step two is
   done now or when a second implementation is asked for.
