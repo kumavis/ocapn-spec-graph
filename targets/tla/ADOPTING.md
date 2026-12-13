@@ -4,9 +4,10 @@
 
 The setup and specifics of the `tla` reference target, for a repository
 following `workflow/ADOPTING.md` (`{{SITE_URL}}ADOPTING.md`, "the adopting
-guide"); it applies to any project and names none. Its section 4 sends a
-project that chose this target to section 2 below; the rest is read with the
-adopting guide's sections 5 to 10. The target's reference (the layout of a
+guide"); it applies to any project and names none. It holds only what
+differs for this target. The guide's section 4 sends a project that chose
+this target to section 2 below; the rest is read with the guide's sections
+5 to 12. The target's reference (the layout of a
 model unit, its citations, checks, bounds, traces and diagrams) is
 `targets/tla/README.md` (`{{SITE_URL}}targets/tla/README.md`); "the README"
 below is the protocol's, `workflow/README.md`.
@@ -96,7 +97,9 @@ too), and `npm run spec -- doctor`, once the tools are fetched, ends
 
 ## 3. Generating and changing a unit
 
-The adopting guide's sections 5 and 6 apply, with these differences.
+Every `tla` unit is generated: the target has no in-place units, so a `tla`
+node with `code:` is a graph error. The adopting guide's sections 5.4, 6 and
+9 apply, with these differences.
 
 - **Briefs.** Three roles are shaped differently for a model, and this
   target's briefs replace the general ones: `targets/tla/briefs/model-author.md`
@@ -109,13 +112,15 @@ The adopting guide's sections 5 and 6 apply, with these differences.
   (`targets/tla/briefs/coordinator.md`, `spec-author.md`, `spec-reviser.md`,
   `port-tests.md`); `port-tests.md` ports a missing witness as a
   configuration in `check/` instead of a test file.
-- **Step 2.** The model author and the property writer work in parallel,
+- **Code and checks** (the guide's section 5.4, and step 1 of its section
+  9). The model author and the property writer work in parallel,
   blind to each other; the property writer reads the model only as far as
   the node's `## Contract` fixes it (module name, constants, variables, the
   operators and actions a property may name). Adjudicate a violated
   property, or a witness TLC does not find, from the node, with the trace
   the tool saved in `traces/` (and its diagram) as evidence.
-- **Steps 3 to 5.** One adversary, `adversary-model.md`, in place of the
+- **Attack and findings** (steps 2 to 4 of the guide's section 9). One
+  adversary, `adversary-model.md`, in place of the
   code and check adversaries; its findings (vacuous properties, missing
   witnesses, bounds too small, guards stronger than the rules) become holes.
 - **`mutate` and `compare` refuse a `tla` unit** (exit 2): they do nothing
@@ -139,18 +144,16 @@ The adopting guide's sections 5 and 6 apply, with these differences.
 
 ## 4. An existing project
 
-Read with the adopting guide's section 7. A model is derived the same way as
-any node, from the pinned existing code and documents (7.3 to 7.5): the
-model states the behaviour the code shows or the documents require, sorted
-into pinned, accidental and outside the contract. Then:
-
-- **7.6, generation 0, does not apply:** `compare` refuses `tla` units, so
-  there is no side branch and no comparison with the old code. The model
-  checker's counterexamples, the adversarial review and the owner's reading
-  of the `needs-owner` decisions carry the weight.
-- **7.8 and 7.9 do not apply:** a model has no callers. The existing code
-  stays as it is, or is replaced by units of a code target, which the
-  model's node may list in `models:`.
+Read with the adopting guide's sections 5 and 7. A model is derived like any
+node, by the writing guide, section 5: from the existing code and documents
+as evidence, the behaviour sorted into pinned, accidental and outside the
+contract, and then generated (section 3). The existing code stays where it
+is; it can be linked in place as units of a code target that has in-place
+units, and the model's node may list those units in `models:`. The
+adopting guide's section 8 does not apply to a model: there is no code to
+regenerate and nothing to compare with (`compare` refuses `tla` units), so
+the model checker's counterexamples, the adversarial review and the owner's
+reading of the `needs-owner` decisions carry the weight.
 
 ## 5. Limits
 
@@ -164,3 +167,4 @@ into pinned, accidental and outside the contract. Then:
   in this version; mutation of models is planned (`targets/tla/README.md`).
   A selective lock of a model has no mutation gate.
 - **Dependencies** stay within the target (section 3).
+- **No in-place units**: a model is always generated (section 3).

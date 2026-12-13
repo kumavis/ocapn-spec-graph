@@ -2960,6 +2960,8 @@ function unitWarnings(spec: Spec, statuses: UnitStatus[]): Issue[] {
   const t = spec.selective;
   const out: Issue[] = [];
   for (const s of statuses) {
+    // An in-place unit is reviewed, not patched: the tiers and their thresholds are about generated code.
+    if (spec.nodes.get(s.id)?.inPlace != null) continue;
     if (s.patches > 0 && s.patches >= t.warnPatches) {
       out.push({
         file: `gen/${s.id}/lock.json`,

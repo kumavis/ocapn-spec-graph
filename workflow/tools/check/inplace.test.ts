@@ -158,6 +158,8 @@ describe('in-place units (text target)', () => {
     assert.equal(l?.status, 'stale-body');
     assert.deepEqual(l?.notes, ['code changed since review: src/legacy/calm.txt (modified)']);
     assert.match(f.run('status').stdout, /legacy {2}stale-body {2}node changed since lock: requirements changed LEGACY-HELLO-1; needs review or regeneration/);
+    // The regeneration tiers' thresholds are about generated code: no 'regenerate it fully' warning for an in-place unit.
+    assert.doesNotMatch(f.run('status').stdout + f.run('status').stderr, /legacy: .*requirements changed since the last full lock|regenerate it fully/);
     assert.equal(of('front')?.status, 'recheck');
     const p = f.run('plan', 'legacy');
     assert.equal(p.code, 0);

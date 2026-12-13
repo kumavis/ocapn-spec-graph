@@ -89,7 +89,8 @@ export function tsFindings(units: UnitView[]): Map<string, TargetFindings> {
   const tsFiles: string[] = [];
   const inPlaceFiles: string[] = [];
   for (const u of units) {
-    if (u.node?.inPlace != null) inPlaceFiles.push(...inPlaceTsFiles(spec, u.id).map((f) => f.abs));
+    // Only TypeScript files go into the in-place program: JavaScript is read for citations, not type checked.
+    if (u.node?.inPlace != null) inPlaceFiles.push(...inPlaceTsFiles(spec, u.id).map((f) => f.abs).filter((abs) => /\.[mc]?ts$/.test(abs)));
     else for (const abs of unitFiles(root, u.id).values()) if (abs.endsWith('.ts')) tsFiles.push(abs);
   }
   const tc = typecheck(root, tsFiles);

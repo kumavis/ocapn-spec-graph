@@ -54,13 +54,17 @@ directory.
 ## In-place units
 
 The target reads in-place units (`workflow/README.md`, "Behaviour node
-format"): a `ts` node with `code:` names existing TypeScript where it is, and
-`checks:` its tests. For such a unit:
+format"): a `ts` node with `code:` names existing TypeScript or JavaScript
+where it is, and `checks:` its tests. For such a unit:
 
-- its code is the `.ts` files among those `code:` names; its checks are the
-  `.ts` files among those `checks:` names, of which the `*.test.ts` files run,
-  with `node --test` from the spec root (the others are helpers); it has no
-  `index.ts`, and a `// req-none:` counts in any of its code files;
+- its code is the TypeScript and JavaScript files among those `code:` names
+  (`.ts`, `.mts`, `.cts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.jsx`); its checks
+  are those files among those `checks:` names, of which the test files Node
+  runs (`*.test.ts`, `*.test.mts`, `*.test.cts`, `*.test.js`, `*.test.mjs`,
+  `*.test.cjs`) run with `node --test` from the spec root (the others are
+  helpers); it has no `index.ts`, and a `// req-none:` counts in any of its
+  code files; only its TypeScript files are type checked, and only when a
+  constraint scoped to the unit asks for it;
 - citations are the same as a generated unit's (below);
 - of the constraints below, only those whose `scope` names the unit apply to
   it. Then its files are typechecked against the root `tsconfig.json` in a
@@ -236,10 +240,6 @@ code adversary and check adversary are the general roles. Per role:
 |---|---|
 | `coordinator.md`, `spec-author.md`, `spec-reviser.md`, `implementer.md`, `check-writer.md`, `adversary-code.md`, `adversary-checks.md`, `port-tests.md`, `adjudication-review.md`, `selective-checks.md`, `selective-code.md` | addendum, the file of the same name in `targets/ts/briefs/` |
 
-Lessons from the project the method was developed with: timing checks use
-CPU time (`process.cpuUsage`), not wall-clock time, and must pass with
-several suites running at once.
-
 ## Status
 
 What the tool enforces for `ts` units, besides the protocol's list
@@ -292,14 +292,6 @@ root.
 
 ## Limits
 
-- A unit is ES modules behind a declared contract, tested with `node --test`
-  and `node:assert`; with `boundaries` and `no-deps`, neither code nor tests
-  import an npm package.
-- The operators change comparisons, arithmetic, conditions, error paths,
-  freezing and copies of byte arrays; none changes an `await`, the order of
-  effects or an I/O call, so for code that is mostly effects the semantic
-  mutants carry the weight.
-- `compare` compares what each case returns or throws; effects count only
-  where a case returns them.
-- `targets/ts/ADOPTING.md` gives the setup and the limits that bear on
-  bringing an existing project in.
+`targets/ts/ADOPTING.md`, section 7, lists them: what a unit can be, in
+place and generated, what the evidence sees, and the gap in this target's
+checks.

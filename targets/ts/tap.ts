@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { CheckResult, ChecksRun, ClassifiedFailure, FailingTest, TestRun } from '../../workflow/tools/target-api.ts';
 import { TEST_TIMEOUT_MS, cmp, firstLine, listFiles, plural, relTo, runSupervised, unitFiles } from './host.ts';
-import { TEST_NAME_IDS_RE, analyzeFile } from './analyze.ts';
+import { RUNNABLE_TEST_RE, TEST_NAME_IDS_RE, analyzeFile } from './analyze.ts';
 
 export function runTests(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS): TestRun {
   return runTestsDetail(root, id, timeoutMs).run;
@@ -23,17 +23,18 @@ interface TestsDetail {
 }
 
 /**
- * `inPlace`: an in-place unit's check files (spec-root-relative), of which the .test.ts files run;
+ * `inPlace`: an in-place unit's check files (spec-root-relative), of which the test files node
+ * runs (.test.ts, .test.mts, .test.cts, .test.js, .test.mjs, .test.cjs) run;
  * absent, the unit's gen/<id>/check/**\/*.test.ts.
  */
 function runTestsDetail(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS, inPlace?: readonly string[]): TestsDetail {
   const files = inPlace !== undefined
-    ? inPlace.filter((rel) => rel.endsWith('.test.ts'))
+    ? inPlace.filter((rel) => RUNNABLE_TEST_RE.test(rel))
     : [...unitFiles(root, id).entries()]
       .filter(([rel]) => rel.startsWith('check/') && rel.endsWith('.test.ts'))
       .map(([, abs]) => relTo(root, abs));
   if (files.length === 0) {
-    const message = inPlace !== undefined ? "no .test.ts file among the unit's checks" : 'no check/*.test.ts files';
+    const message = inPlace !== undefined ? "no test file node runs (.test.ts, .test.js, …) among the unit's checks" : 'no check/*.test.ts files';
     return { run: { ok: false, files, tests: 0, pass: 0, fail: 0, output: '', message }, stopped: message, exitedOk: false, unreported: [] };
   }
   const r = runSupervised(root, ['--test', '--test-reporter=tap', ...files], timeoutMs);

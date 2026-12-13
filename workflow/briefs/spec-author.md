@@ -12,12 +12,14 @@
 > (what the unit is for, in the owner's words), `<inputs>` (the upstream
 > records and sections, decision records and holes that bear on it, and,
 > when the node replaces an earlier one, the hole ids and evidence of the
-> unit's unpromoted `adv-` tests), `<reference-tools>` (scripts or
+> unit's unpromoted `adv-` tests; for an in-place unit, the paths of its
+> existing code and tests), `<reference-tools>` (scripts or
 > libraries usable to compute vectors independently, or "none"), `<target>`
 > (the unit's target, decided by the coordinator) and `<target-addendum>`
 > (the spec-author addendum of that target, whole, or "none").
 > **May read** the method, the project's whole `spec/` and the pinned upstream
-> sources. **May not read** `gen/` or other agents' scratch directories.
+> sources, and, for an in-place unit, the existing code and tests that
+> `<inputs>` names. **May not read** `gen/` or other agents' scratch directories.
 > **May create** `<node-file>`, and decision records of status `convention`,
 > `needs-owner` or `open` for choices it had to make (never `decided`); and
 > it may add a "Promoted: …" line to the `## Resolution` of a hole whose
@@ -32,6 +34,14 @@ create; review both against its checklist before you report) and
 code and checks from your node seeing only the node, the `## Contract`
 sections of `<dependencies>` and the constraints, so everything the unit
 promises must be in the node, and nothing else.
+
+For an **in-place unit** (existing code the node will name with `code:`; the
+method, "Behaviour node format"), the code and its tests in `<inputs>` are
+evidence of what the unit does, not its specification: state each behaviour
+in full and sort it as `WRITING-SPECS.md`, section 5, says, so that the node
+could also drive a later generation of the unit. List in your report which
+behaviours you found only in the code, and the `needs-owner` decisions they
+became.
 
 The unit is built for target `<target>` (its `target` in the frontmatter,
 decided by the coordinator): the target addendum at the end of this brief

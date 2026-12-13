@@ -194,11 +194,24 @@ function hasSkipOption(call: ts.CallExpression): boolean {
   return false;
 }
 
+/** Source files an in-place unit's code and checks are read from: TypeScript and JavaScript. */
+export const SOURCE_RE = /\.(?:[mc]?[jt]s|[jt]sx)$/;
+/** Test files node --test runs (TypeScript through type stripping, JavaScript as it is). */
+export const RUNNABLE_TEST_RE = /\.test\.[mc]?[jt]s$/;
+
+/** How the compiler parses a file, by its extension. */
+function scriptKindOf(abs: string): ts.ScriptKind {
+  if (/\.tsx$/.test(abs)) return ts.ScriptKind.TSX;
+  if (/\.jsx$/.test(abs)) return ts.ScriptKind.JSX;
+  if (/\.[mc]?js$/.test(abs)) return ts.ScriptKind.JS;
+  return ts.ScriptKind.TS;
+}
+
 export function analyzeFile(abs: string, rel: string, inCheck: boolean, opts: { detScan: boolean; randomness: boolean }): FileAnalysis {
   const text = fs.readFileSync(abs, 'utf8');
   const lines = splitLines(text);
-  const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const isTest = inCheck && abs.endsWith('.test.ts');
+  const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true, scriptKindOf(abs));
+  const isTest = inCheck && (abs.endsWith('.test.ts') || /\.test\.(?:[mc]?[jt]s|[jt]sx)$/.test(abs));
   const fa: FileAnalysis = { abs, rel, inCheck, isTest, imports: [], findings: [], citations: [], warnings: [] };
   const lineOf = (n: ts.Node): number => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
   const seen = new Set<string>();
@@ -349,15 +362,19 @@ export function analyzeFile(abs: string, rel: string, inCheck: boolean, opts: { 
   return fa;
 }
 
-/** The .ts files of an in-place unit (spec-root-relative paths of its code and its checks, made absolute), with whether each is a check. */
+/**
+ * The source files of an in-place unit (spec-root-relative paths of its code and its checks, made
+ * absolute), with whether each is a check: TypeScript and JavaScript (.ts .mts .cts .tsx .js .mjs
+ * .cjs .jsx), since existing code is often JavaScript.
+ */
 export function inPlaceTsFiles(spec: Spec, id: string): { abs: string; inCheck: boolean }[] {
   const ip = spec.nodes.get(id)?.inPlace ?? null;
   if (ip === null) return [];
-  const ts = (rel: string): boolean => rel.endsWith('.ts');
+  const ts = (rel: string): boolean => SOURCE_RE.test(rel);
   return [...ip.code.filter(ts).map((rel) => ({ abs: path.resolve(spec.root, rel), inCheck: false })), ...ip.checks.filter(ts).map((rel) => ({ abs: path.resolve(spec.root, rel), inCheck: true }))];
 }
 
-/** analyzeUnit for a ts unit: every .ts file of gen/<id>/; for an in-place unit, the .ts files of its code and its checks. */
+/** analyzeUnit for a ts unit: every .ts file of gen/<id>/; for an in-place unit, the TypeScript and JavaScript files of its code and its checks. */
 export function analyzeTsUnit(spec: Spec, id: string, detScan: boolean): FileAnalysis[] {
   const node = spec.nodes.get(id);
   if (node?.inPlace != null) {

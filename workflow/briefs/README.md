@@ -52,9 +52,9 @@ Blindness rules, common to all briefs and to every target's briefs:
 | Brief | Role | Used when |
 |---|---|---|
 | `../ADOPTING.md` | coordinator | first: getting the tool and setting up a project, new or existing, before `coordinator.md` applies |
-| `coordinator.md` | coordinator | always: the playbook of the session that runs the workflow |
+| `coordinator.md` | coordinator | always: the playbook of the session that runs the workflow, the review and lock of in-place units included |
 | `../WRITING-SPECS.md` | spec author, spec reviser, coordinator, adjudication reviewer | whenever a node, decision, upstream record or hole is written, edited or reviewed: how to word spec text, with a checklist |
-| `spec-author.md` | spec author | a new behaviour node is written (full generation, step 1) |
+| `spec-author.md` | spec author | a new behaviour node is written (full generation, step 1), including a node for existing code that stays in place |
 | `spec-reviser.md` | spec reviser | an existing node absorbs rulings, decisions, holes, `adv-` checks to promote or a dependency's changed contract (full generation, step 1; the node edit before "Changing a requirement", when delegated) |
 | `implementer.md` | implementer | full generation, step 2, in parallel with the check writer; the implementation of a blind reimplementation |
 | `check-writer.md` | check writer | full generation, step 2, in parallel with the implementer: the checks, and the comparison cases where the unit's target supports comparison |

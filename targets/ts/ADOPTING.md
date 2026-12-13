@@ -4,29 +4,35 @@
 
 The setup and specifics of the `ts` reference target, for a repository
 following `workflow/ADOPTING.md` (`{{SITE_URL}}ADOPTING.md`, "the adopting
-guide"); it applies to any project and names none. Read it when the adopting
-guide sends you here: its section 4 sends a project that chose this target
-to section 3, which begins with the packages of section 2. The rest is read with the
-adopting guide's sections 5 to 10. The target's reference (layout,
-citations, checks, comparison cases, mutation operators) is
-`targets/ts/README.md` (`{{SITE_URL}}targets/ts/README.md`); "the README"
+guide"); it applies to any project and names none. It holds only what
+differs for this target. The adopting guide's section 4 sends a project that
+chose this target to section 3 below, which begins with the packages of
+section 2; the guide's sections 5 to 9 point here where this target adds a
+step. The target's reference (layout, in-place units, citations, checks,
+comparison cases, mutation operators) is `targets/ts/README.md`
+(`{{SITE_URL}}targets/ts/README.md`, "the target's README"); "the README"
 below is the protocol's, `workflow/README.md`.
 
 ## 1. What a `ts` unit is
 
-A unit is TypeScript ES modules in `gen/<id>/`: `index.ts` exports exactly
-the names the node's `## Contract` declares in its `ts` code block, and
-internal modules sit beside it. Its checks are `gen/<id>/check/*.test.ts`,
-written with `node:test` and `node:assert` and run with `node --test`; the
-check writer also writes `check/compare.ts`, the cases `compare` runs
-against two generations (cross-check A; `targets/ts/README.md`). The
-implementation cites requirements with `// req: <ID>` on the code that
-exists because of them (`// req-none: <ID> — <why>` in `index.ts` for a
-requirement that needs no code of its own), and every test name starts with
-the IDs it checks (`test('SLUG-LEN-1: ...')`). Node runs the files directly
-by type stripping; nothing is compiled. The target supports both optional
-capabilities: `mutate` (mutation testing) and `compare` (comparison of
-generations). A node without `target:` is a `ts` unit when the project's
+TypeScript ES modules that Node runs directly by type stripping, with tests
+written with `node:test` and `node:assert` and run with `node --test`. A
+unit is generated or in place:
+
+- **generated**: `gen/<id>/index.ts` exports exactly the names the node's
+  `## Contract` declares, internal modules beside it, tests in
+  `gen/<id>/check/*.test.ts`, and the cases `compare` runs in
+  `check/compare.ts`;
+- **in place**: the `.ts` files the node's `code:` names, wherever they are
+  in the repository, and the `*.test.ts` files its `checks:` names.
+
+Either way the node's `## Contract` is a ```` ```ts ```` block of
+declarations, the code cites requirements with `// req: <ID>` on the code
+that exists because of them (`// req-none: <ID> — <why>` for a requirement
+that needs no code of its own), and every test name starts with the IDs it
+checks (`test('PRICE-TAX-1: ...')`). The target offers in-place units,
+mutation testing and comparison; `mutate` and `compare` refuse in-place
+units. A node without `target:` is a `ts` unit when the project's
 `spec/config.json` says `"defaultTarget": "ts"` (section 3).
 
 ## 2. Packages
@@ -138,7 +144,8 @@ alone (existing `.js` files keep their meaning) and run
 
 **Constraints** (read each in `targets/ts/constraints/`): `typescript`,
 `boundaries`, `no-deps`, `deterministic`, `non-quadratic`. They apply to
-`ts` units only. `typescript` and `boundaries`, with the protocol's
+generated `ts` units, and to an in-place unit only when their `scope` names
+it (section 4). `typescript` and `boundaries`, with the protocol's
 `traceability`, are what the target rests on. `no-deps`, `deterministic`
 and `non-quadratic` were chosen for a library that reads untrusted input,
 and they are not the method: **ask the owner** which units each should
@@ -151,11 +158,45 @@ Return to the adopting guide, section 4: the `status` that ends `init`
 prints `constraints: 6` with this target alone, and `npm run spec -- doctor`
 then ends `doctor: all checks passed`.
 
-## 4. Generating and changing a unit
 
-The adopting guide's sections 5 and 6 apply as written; every step of the
-full generation and every tier runs for a `ts` unit, `mutate` and `compare`
-included.
+## 4. In place
+
+With the adopting guide's steps 5.2 and 5.3, and its section 7 (the
+target's README, "In-place units", is the reference):
+
+- **Code.** `code:` names files or directories; the TypeScript and
+  JavaScript files among them are read (`.ts`, `.mts`, `.cts`, `.tsx`, `.js`,
+  `.mjs`, `.cjs`, `.jsx`). Citations are comments, so they read the same in
+  both. JavaScript is not type checked.
+- **Contract.** Write the declarations callers use from the module's
+  exports. Nothing holds an in-place unit's exports to them (`BOUND-2` does
+  not apply to it), but its dependants are built against them.
+- **Citations.** `// req: <ID>` on the code; `// req-none: <ID> — <why>` in
+  any of its code files.
+- **Checks.** The test files among those `checks:` names that Node runs
+  (`*.test.ts`, `*.test.mts`, `*.test.cts`, `*.test.js`, `*.test.mjs`,
+  `*.test.cjs`) run with `node --test` from the spec root; other files there
+  are helpers, read for citations.
+  Each test name starts with the IDs it checks. Tests written for another
+  runner (Jest, Mocha, Vitest) do not run under `node --test`: leave them
+  out of `checks:` (a unit may have none) and keep running them as the
+  project does.
+- **Constraints.** No constraint of the library applies to an in-place unit
+  unless its `scope` names the unit. Naming it in `typescript`'s scope
+  typechecks its files against the spec root's `tsconfig.json`, in a program
+  of their own, and holds them to `TS-3`.
+- **Dependencies.** An in-place unit may import its own files, an in-place
+  dependency's code and a generated dependency's `gen/<dep>/index.ts`. A
+  generated unit cannot import an in-place unit's code while `boundaries`
+  covers it (`BOUND-1`), and `mutate` and `compare` copy only `gen/`: to
+  generate a unit against an in-place dependency, narrow `boundaries`'
+  `scope` to leave that unit out, which is the owner's call.
+
+## 5. Generating and changing a unit
+
+The adopting guide's sections 5.4, 6 and 9 apply as written; every step of
+the full generation and every tier runs for a generated `ts` unit, `mutate`
+and `compare` included.
 
 - **Briefs.** Each agent gets the general brief and, where one exists, this
   target's addition, `targets/ts/briefs/<role>.md`: the layout of
@@ -169,59 +210,55 @@ included.
   for cross-check A; cross-checks B and C run the old and new
   `check/*.test.ts`.
 
-## 5. An existing project
+## 6. Regenerating existing code
 
-Read with the adopting guide's section 7; the numbers below are its steps.
+With the adopting guide's section 8.
 
-**7.1, what the target allows.**
-- Code outside the spec root may import generated units:
+- **What may import a generated unit.** Code outside the spec root may:
   `import { f } from '../specgraph/gen/<id>/index.ts'`. This works from
-  JavaScript (ESM and `require`) under Node 22.18 or later. It also works
-  from TypeScript with `allowImportingTsExtensions`, or, to emit JavaScript,
+  JavaScript (ESM and `require`) under Node 22.18 or later, and from
+  TypeScript with `allowImportingTsExtensions`, or, to emit JavaScript,
   with `rewriteRelativeImportExtensions`.
-- Generated code may **not** import anything outside `gen/`: no file of the
-  repository, no npm package, not even type-only imports, and in tests
-  neither (`BOUND-1`, `NODEPS-1`). Anything a unit needs from the rest of
-  the program must come in through its contract, as a parameter or callback
-  typed in the contract.
+- **What a generated unit may import.** Nothing outside `gen/`: no file of
+  the repository, no npm package, not even type-only imports, and in tests
+  neither (`BOUND-1`, `NODEPS-1`). Anything it needs from the rest of the
+  program comes in through its contract, as a parameter or callback typed
+  there. If `deterministic` covers it, it takes time and randomness as
+  parameters.
+- **8.1, generation 0.** On the side branch, the in-place code goes in as
+  `gen/<id>/legacy.ts` (with its own imports adjusted) behind an `index.ts`
+  that re-exports the contract's names, and the in-place tests go in
+  `check/`, importing `../index.ts`:
 
-**7.2, the first unit**: it imports no npm package, and, if `deterministic`
-covers it, can take time and randomness as parameters.
+  ```sh
+  git switch -c specgraph-gen0-<id>
+  mkdir -p specgraph/gen/<id>/check
+  cp src/<file>.ts specgraph/gen/<id>/legacy.ts
+  printf "export { <names> } from './legacy.ts';\n" > specgraph/gen/<id>/index.ts
+  sed "s#'../src/<file>.ts'#'../index.ts'#" test/<file>.test.ts > specgraph/gen/<id>/check/legacy.test.ts
+  git add specgraph/gen/<id> && git commit -m "<id>: generation 0 (in-place code and checks), for compare only"
+  git switch -
+  ```
 
-**7.6, generation 0.** On the side branch the adopting guide creates, the
-old code goes in as `legacy.js` (old TypeScript as `legacy.ts`) behind an
-`index.ts` that re-exports the contract's names, and the old tests go in
-`check/`, importing `../index.ts`:
+  Adapt the paths: the old tests must import `../index.ts`. Tests for
+  another runner do not run there; leave them out and rely on cross-checks
+  A and C.
+- **8.5, switch callers.** Make the old module a re-export of the unit
+  (`export { <names> } from '../specgraph/gen/<id>/index.ts';`); then point
+  imports at `gen/<id>/index.ts` and delete the old module.
 
-```sh
-git switch -c specgraph-gen0-<id>
-mkdir -p specgraph/gen/<id>/check
-cp specgraph/.upstream/legacy/src/<file>.js specgraph/gen/<id>/legacy.js
-printf "export { <names> } from './legacy.js';\n" > specgraph/gen/<id>/index.ts
-sed "s#'../src/<file>.js'#'../index.ts'#" specgraph/.upstream/legacy/test/<file>.test.js > specgraph/gen/<id>/check/legacy.test.ts
-git add specgraph/gen/<id> && git commit -m "<id>: generation 0 (old code and tests), for compare only"
-git switch -
-```
+## 7. Limits
 
-Adapt the paths: the old tests must import `../index.ts`. `compare` runs the
-old tests with `node --test`: tests written for another runner (Jest, Mocha,
-Vitest) do not run there, so leave them out of generation 0 and rely on
-cross-checks A and C.
-
-**7.8, switch callers.** Make the old module a re-export of the unit
-(`export { <names> } from '../specgraph/gen/<id>/index.ts';`).
-
-**7.9, retire.** Point imports at `gen/<id>/index.ts`.
-
-## 6. Limits
-
-- **What a unit can be.** TypeScript ES modules behind a declared contract,
-  tested with `node --test` and `node:assert`. Neither the code nor its
-  tests may import an npm package (`BOUND-1`, `NODEPS-1`): no test
+- **What a generated unit can be.** TypeScript ES modules behind a declared
+  contract, tested with `node --test` and `node:assert`. Neither the code
+  nor its tests may import an npm package (`BOUND-1`, `NODEPS-1`): no test
   framework, web framework or database driver. A unit may use `node:`
   built-ins (files, sockets, child processes); the entry point, the `bin`
   script, configuration loading and anything that needs a package stay
-  hand-written outside the spec root (the adopting guide, section 10).
+  outside generated units, and can be in-place units.
+- **In place**: TypeScript and JavaScript, tested with `node --test` where
+  the unit has checks (section 4); a generated unit cannot import in-place
+  code while `boundaries` covers it.
 - **The evidence assumes code that computes values.** `compare` compares
   what each case returns or throws, so a unit's effects count only where
   its cases return them (the calls made to injected callbacks, say). The
@@ -230,7 +267,7 @@ cross-checks A and C.
   order of effects or an I/O call, so for code that is mostly effects the
   semantic mutants (`adversary-checks.md`) carry the weight.
 - **A gap in this target's checks** (`fresh` is not proof; the adopting
-  guide, section 10, lists the protocol's): a declared test whose name is a
+  guide, section 12, lists the protocol's): a declared test whose name is a
   template literal is matched against what the run reports by its text
   before the first substitution only: a test in a loop that reports once
   stands for its siblings, and one whose name starts with a substitution is

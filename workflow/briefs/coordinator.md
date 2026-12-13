@@ -11,9 +11,10 @@
 > uses it, and gives the agent a fresh
 > `<scratch-dir>` of its own, outside the project.
 > **May read** everything, including the agents' reports and the files they
-> hand over. It writes the spec's authored records and holes, has gap-closing
-> tests ported, runs the tool (`mutate`, `compare`, the locks), and commits.
-> It never edits generated code by hand.
+> hand over. It writes the spec's authored records and holes, reviews
+> in-place units (or has them reviewed), has gap-closing tests ported, runs
+> the tool (`mutate`, `compare`, the locks), and commits. It never edits
+> generated code by hand.
 
 Read `<workflow>/README.md` completely before starting, and every brief you
 are about to use. Read `<workflow>/WRITING-SPECS.md` too: you write every
@@ -27,6 +28,37 @@ replacement, which you spawn instead of the general brief. Read the briefs
 of every target the project uses, its coordinator addendum first: it says
 which steps below differ for that target's units. The steps below name the
 general briefs; for a unit whose target replaces one, spawn the replacement.
+
+## In-place units
+
+An in-place unit (a node with `code:`; the method, "Review and
+regeneration") is existing code linked where it is. You review it, or have
+it reviewed, and lock it; the generation steps below do not apply to it,
+and `workspace`, `collect`, `redfirst`, `mutate` and `compare` refuse it.
+
+1. **When.** `status` lists it under `to review, then lock`: `missing`
+   (never locked), `stale-body` (its node changed) or `changed` (its code or
+   checks were edited since its lock). For one in `recheck` or `stale-dep`,
+   run `recheck <unit>` first, and review it only if that fails.
+2. **Plan.** `plan <unit>` lists the changed requirements, the code and the
+   checks that cite them, and the files changed since the lock.
+3. **Review.** Read that code and those checks, and the code they call,
+   against the node as it now stands, and edit them where they no longer
+   hold: citations for added requirements, none left for removed ones. A
+   behaviour the node does not state is a node edit first, then the code.
+   You may give the review to a person or a fresh agent, with the node, the
+   output of `plan` and the files; read its report and the diff before you
+   lock.
+4. **Records.** Bring the records up to date ("Records behind the node").
+5. **Lock.** `check <unit>`, then `lock <unit>`. Read what it says it
+   reviewed and its warnings, then commit the node, the code and
+   `spec/locks/<unit>.json` together, naming the requirements reviewed.
+   Run `recheck` after it, as after any lock (below).
+
+Regenerating an in-place unit is the owner's choice, per unit: remove `code:`
+and `checks:` from its node and run a full generation (below), with the
+in-place code committed as generation 0 for `compare` where the target
+compares (`<workflow>/ADOPTING.md`, section 8).
 
 ## Workspaces for the blind roles
 
@@ -66,7 +98,11 @@ workspaces.
 
 ## Full generation of a unit
 
-This is also the third tier of a change (full regeneration, below).
+This is also the third tier of a change (full regeneration, below). Steps 3
+to 6, and the blindness of step 2, are the evidence layer (the method, "The
+evidence layer"): a unit takes the instruments the owner chose for it, in
+proportion to its risk ("Running a project"), and a unit that takes none
+goes from step 2 to step 7.
 
 1. **Spec.** Spawn `spec-author.md` (new node) or `spec-reviser.md`
    (existing node) with the authored inputs: decisions with their rulings,
@@ -159,7 +195,10 @@ the failure, and handle it the same way.
 
 ## Changing a requirement
 
-First choose the tier (the method, "Changing a requirement"): a **selective
+This is for a generated unit; an in-place unit whose node changed is
+reviewed ("In-place units", above), and a generated unit that takes none of
+the evidence layer is regenerated whole, as a full regeneration without its
+evidence steps. Otherwise, first choose the tier (the method, "Changing a requirement"): a **selective
 patch** when `plan` allows the selective path and nothing in "When this path
 does not apply" holds; a **blind reimplementation** when the code should not
 be patched but the checks of the unchanged requirements can stand (the
@@ -498,8 +537,8 @@ each applies.
    mutation run, more checks), check that a thin slice of the project's
    riskiest behaviour works end to end as units of its own; if it does not,
    the next unit belongs to that slice, even with few requirements. Run the
-   full adversarial round, every mechanical mutant included, once per
-   generation of a unit's code; for a change, spawn the roles and run the
+   full adversarial round, every mechanical mutant included, at most once
+   per generation of a unit's code, for a unit that takes it; for a change, spawn the roles and run the
    steps of its row in the method's cost table, and no more.
 3. **A gap in the method.** When the tool, a brief or the method fails you
    (a wrong refusal, a missing command, a step that does not fit), ask

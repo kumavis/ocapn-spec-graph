@@ -152,3 +152,57 @@ describe('ts: an in-place unit, end to end', () => {
     assert.match(r.stderr, /refusing to run mutate for legacy: it is an in-place unit \(code: src\/legacy\/\), and mutate is about generated code in gen\/legacy\/\. An in-place unit is reviewed and locked/);
   });
 });
+
+// Existing code is often JavaScript: an in-place unit's .js files are read for citations, and its
+// .test.js files run under node --test, as its TypeScript ones do. Nothing type checks the JavaScript.
+const OLDJS_MD = LEGACY_MD.replace('id: legacy', 'id: oldjs')
+  .replace('code: [src/legacy/]', 'code: [lib/oldjs.mjs]')
+  .replace('checks: [test/legacy.test.ts]', 'checks: [test/oldjs.test.mjs]')
+  .replaceAll('LEGACY-', 'OLDJS-');
+
+describe('ts: an in-place unit written in JavaScript', () => {
+  const f = makeFixture({
+    'spec/nodes/oldjs.md': OLDJS_MD,
+    'lib/oldjs.mjs': `// req: OLDJS-SCALE-1
+// req: OLDJS-SCALE-2
+export function scale(x, by) {
+  return x * by;
+}
+`,
+    'test/oldjs.test.mjs': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { scale } from '../lib/oldjs.mjs';
+
+test('OLDJS-SCALE-1: scales', () => {
+  assert.equal(scale(2, 3), 6);
+});
+
+test('OLDJS-SCALE-2: zero', () => {
+  assert.equal(scale(0, 7), 0);
+});
+`,
+  });
+  after(() => f.cleanup());
+  gitCommitAll(f, 'existing JavaScript');
+
+  test('check: its citations are read and its .test.mjs file runs; lock; a node edit flags it for review', () => {
+    const r = f.run('check', 'oldjs');
+    assert.equal(r.code, 0, r.stdout);
+    for (const id of ['TRACE-1', 'TRACE-2', 'TRACE-3']) assert.match(r.stdout, new RegExp(`pass {3}${id} `));
+    assert.match(r.stdout, /pass {3}tests {5}node --test {4}2\/2 passed, 0 failed/);
+    const l = f.run('lock', 'oldjs');
+    assert.equal(l.code, 0, l.stderr);
+    assert.match(l.stdout, /locked oldjs in place: spec\/locks\/oldjs\.json \(2 files, 2 tests passed\)/);
+    f.edit('spec/nodes/oldjs.md', 'returns x times by.', 'returns x times by, a number.');
+    const p = f.run('plan', 'oldjs');
+    assert.match(p.stdout, /code citing them \(1\):\n {4}lib\/oldjs\.mjs:1 {2}req: OLDJS-SCALE-1/);
+    assert.match(p.stdout, /verdict: review the code citing these requirements, then lock/);
+  });
+
+  test('an uncited requirement in JavaScript fails TRACE-2', () => {
+    f.edit('lib/oldjs.mjs', '// req: OLDJS-SCALE-2\n', '');
+    const r = f.run('check', 'oldjs');
+    assert.equal(r.code, 1);
+    assert.match(r.stdout, /FAIL {3}TRACE-2 [^\n]*\n[^\n]*no \/\/ req: OLDJS-SCALE-2 and no \/\/ req-none: OLDJS-SCALE-2 in the in-place unit's code \(lib\/oldjs\.mjs\)/);
+  });
+});

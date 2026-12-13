@@ -14,10 +14,9 @@ The **spec graph** is a linked graph of **spec items**: requirements (grouped
 in behaviour nodes), constraints, decisions, upstream records and holes. Each
 item has an id; items link to each other through typed frontmatter fields the
 tool checks and follows; every requirement links to the code and tests that
-realise it. The spec is the product people edit. Code is downstream of it, and
-kept: after a spec edit the code takes the smallest change the edit allows
-("Changing a requirement"), and is rebuilt from scratch only when the spec has
-diverged from it too far for that. Agents make those changes from the text
+realise it. The spec is the product people edit, and the code is linked to
+it: a spec edit flags the code that cites the changed items, for review or
+regeneration (README, "The core loop"). Reviewers and agents act on the text
 alone, so a passage is good spec text when:
 
 1. **It is self-contained.** A reader with no access to the owner, to any
@@ -49,7 +48,8 @@ a model checker found (sections 4 and 6).
 - **Requirement**: a bullet with a bold ID (`**SLUG-LEN-1**`) in a node's
   `## Requirements`; one rule. The lock hashes each one's text separately.
 - **Behaviour node** (`spec/nodes/<id>.md`): what one **unit**, the code in
-  `gen/<id>/`, does: its **contract** (the declarations callers use, in the
+  `gen/<id>/` or, for an in-place unit, the existing files its `code:`
+  names, does: its **contract** (the declarations callers use, in the
   form the unit's target defines, and prose for what they cannot say),
   requirements, **vectors** (worked examples) and the decisions it follows.
   Links: `depends`, `upstream`.
@@ -295,7 +295,7 @@ caller choose a fallback. Every caller observes the difference.
   returns `""`; every caller building a path must check for it.
 ```
 
-## 5. Upstream records
+## 5. Sources: upstream records and existing code
 
 Only a project whose requirements rest on external documents (a standard,
 an API reference) has upstream records. One is evidence that the
@@ -336,6 +336,25 @@ affects: [PRICE-TAX-3]
 Tax is computed on each order line and rounded to a whole cent, halves away
 from zero.
 ```
+
+**Existing code.** A node written for code that already exists (an in-place
+unit, or code about to be regenerated) treats that code and its tests as
+evidence, as it would another implementation: each requirement states the
+behaviour in full, never "as the code does". Sort every behaviour the code
+shows into one of three kinds:
+
+- **pinned** by an existing test or document: a requirement, with a vector
+  row for each test case that bears on it;
+- **not pinned, but a caller could depend on it** (accidental behaviour): a
+  requirement backed by a `needs-owner` decision, with the code's behaviour
+  as the working default and the alternatives listed; never `decided` until
+  the owner settles it (section 4);
+- **nothing could reasonably depend on it**: left outside the contract
+  (README, "Closed world").
+
+Where the owner wants other behaviour than the code's, the requirement
+states what is wanted, and the code is changed in the review before the
+unit's first lock.
 
 ## 6. Holes
 
