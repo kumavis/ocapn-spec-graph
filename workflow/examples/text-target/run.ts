@@ -1,8 +1,8 @@
-// The text target's checker: `node run.ts <unit dir> [--with <dir>]... <check file>...`, run
-// from the project root (or a copy of it). Reads the unit's implementation (its *.txt files
-// outside check/, citation lines left out) and that of the units it depends on (each `--with`
-// directory: what the unit's text may use), and runs each check line of the check files, in
-// order; prints `{"results":[{ name, file, ids, outcome, error }]}` on one line and exits 0. A
+// The text target's checker: `node run.ts [<unit dir>] [--with <dir> | --impl <file>]... <check
+// file>...`, run from the project root (or a copy of it). Reads the unit's implementation (its
+// *.txt files outside check/, citation lines left out; an in-place unit's, each `--impl` file)
+// and that of the units it depends on (each `--with` directory, or `--impl` file of an in-place
+// one: what the unit's text may use), and runs each check line of the check files, in order; prints `{"results":[{ name, file, ids, outcome, error }]}` on one line and exits 0. A
 // `stop` line ends the run: the checks after it report nothing (the target counts them as not
 // run).
 
@@ -13,11 +13,10 @@ const ID = '[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+';
 const CHECK = new RegExp(`^(${ID}(?:\\s*,\\s*${ID})*)\\s*:\\s*(\\S+)\\s*(.*)$`);
 
 const args = process.argv.slice(2);
-const unitDir = args.shift() ?? '';
-const dirs = [unitDir];
-while (args[0] === '--with') {
-  args.shift();
-  dirs.push(args.shift() ?? '');
+const dirs: string[] = args[0] !== undefined && !args[0].startsWith('--') ? [args.shift() ?? ''] : [];
+const implFiles: string[] = [];
+while (args[0] === '--with' || args[0] === '--impl') {
+  (args.shift() === '--with' ? dirs : implFiles).push(args.shift() ?? '');
 }
 const checkFiles = args;
 
@@ -34,6 +33,7 @@ const walk = (dir: string, top: string): void => {
   }
 };
 for (const d of dirs) walk(d, d);
+for (const f of implFiles) for (const l of fs.readFileSync(f, 'utf8').split('\n')) if (!/^\s*req(-none)?:/.test(l)) implLines.push(l);
 
 type Outcome = 'pass' | 'assertion' | 'errored' | 'skipped';
 const results: { name: string; file: string; ids: string[]; outcome: Outcome; error: string }[] = [];

@@ -22,12 +22,18 @@ interface TestsDetail {
   unreported: UnreportedTest[];
 }
 
-function runTestsDetail(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS): TestsDetail {
-  const files = [...unitFiles(root, id).entries()]
-    .filter(([rel]) => rel.startsWith('check/') && rel.endsWith('.test.ts'))
-    .map(([, abs]) => relTo(root, abs));
+/**
+ * `inPlace`: an in-place unit's check files (spec-root-relative), of which the .test.ts files run;
+ * absent, the unit's gen/<id>/check/**\/*.test.ts.
+ */
+function runTestsDetail(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS, inPlace?: readonly string[]): TestsDetail {
+  const files = inPlace !== undefined
+    ? inPlace.filter((rel) => rel.endsWith('.test.ts'))
+    : [...unitFiles(root, id).entries()]
+      .filter(([rel]) => rel.startsWith('check/') && rel.endsWith('.test.ts'))
+      .map(([, abs]) => relTo(root, abs));
   if (files.length === 0) {
-    const message = 'no check/*.test.ts files';
+    const message = inPlace !== undefined ? "no .test.ts file among the unit's checks" : 'no check/*.test.ts files';
     return { run: { ok: false, files, tests: 0, pass: 0, fail: 0, output: '', message }, stopped: message, exitedOk: false, unreported: [] };
   }
   const r = runSupervised(root, ['--test', '--test-reporter=tap', ...files], timeoutMs);
@@ -57,8 +63,8 @@ function runTestsDetail(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS): 
  * failure or errored, citing what its failing subtests cite too), plus one `not-run` per
  * declared test that never reported.
  */
-export function tsRunChecks(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS): ChecksRun {
-  const d = runTestsDetail(root, id, timeoutMs);
+export function tsRunChecks(root: string, id: string, timeoutMs = TEST_TIMEOUT_MS, inPlace?: readonly string[]): ChecksRun {
+  const d = runTestsDetail(root, id, timeoutMs, inPlace);
   const { run } = d;
   const results: CheckResult[] = [];
   for (const t of tapTopLevel(run.output)) {

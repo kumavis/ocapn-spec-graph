@@ -349,9 +349,21 @@ export function analyzeFile(abs: string, rel: string, inCheck: boolean, opts: { 
   return fa;
 }
 
-/** analyzeUnit for a ts unit: every .ts file of gen/<id>/. */
+/** The .ts files of an in-place unit (spec-root-relative paths of its code and its checks, made absolute), with whether each is a check. */
+export function inPlaceTsFiles(spec: Spec, id: string): { abs: string; inCheck: boolean }[] {
+  const ip = spec.nodes.get(id)?.inPlace ?? null;
+  if (ip === null) return [];
+  const ts = (rel: string): boolean => rel.endsWith('.ts');
+  return [...ip.code.filter(ts).map((rel) => ({ abs: path.resolve(spec.root, rel), inCheck: false })), ...ip.checks.filter(ts).map((rel) => ({ abs: path.resolve(spec.root, rel), inCheck: true }))];
+}
+
+/** analyzeUnit for a ts unit: every .ts file of gen/<id>/; for an in-place unit, the .ts files of its code and its checks. */
 export function analyzeTsUnit(spec: Spec, id: string, detScan: boolean): FileAnalysis[] {
   const node = spec.nodes.get(id);
+  if (node?.inPlace != null) {
+    // A none-citation counts in any code file of an in-place unit (it has no index.ts).
+    return inPlaceTsFiles(spec, id).map(({ abs, inCheck }) => analyzeFile(abs, relTo(spec.root, abs), inCheck, { detScan: detScan && !inCheck, randomness: node.keys.get('randomness') === true }));
+  }
   const dir = unitDirOf(spec.root, id);
   const checkDir = path.join(dir, 'check');
   const out: FileAnalysis[] = [];

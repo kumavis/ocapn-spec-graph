@@ -93,8 +93,11 @@ const factory: TargetFactory = (host, name): Target => {
   },
   traceFile: (abs, rel, inCheck) => (abs.endsWith('.ts') ? analyzeFile(abs, rel, inCheck || abs.endsWith('.test.ts'), { detScan: false, randomness: false }) : null),
   findings: (units) => tsFindings(units),
-  runChecks: (unit, opts) => tsRunChecks(unit.root, unit.id, opts?.timeoutMs),
+  // An in-place unit's checks: the .test.ts files among those its node names, run from the spec root.
+  runChecks: (unit, opts) => tsRunChecks(unit.root, unit.id, opts?.timeoutMs, unit.node?.inPlace?.checks),
   tree,
+  // In-place units: a node's `code:` and `checks:` name existing TypeScript where it is (README, "In-place units").
+  inPlace: true,
   mutation: {
     operators: OPERATORS,
     sourceFile: 'an implementation .ts file',

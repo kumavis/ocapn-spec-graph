@@ -24,8 +24,9 @@
 //     most 80 characters long.
 //
 // Capabilities: `tree` (a copy of the project needs nothing besides gen/), `mutation` (one
-// operator, `drop`: delete one implementation line), no `comparison`, no contract (the
-// contract is prose), no node keys, no commands.
+// operator, `drop`: delete one implementation line), in-place units (a node's `code:` names its
+// `*.txt` files where they are, `checks:` its `*.checks` files; a none-citation counts in any of
+// its code files), no `comparison`, no contract (the contract is prose), no node keys, no commands.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -53,13 +54,33 @@ const MAX_LINE = 80;
 
 const sortedIds = (ids: Iterable<string>): string[] => [...new Set(ids)].sort();
 
+/**
+ * The unit's files this target reads, each with whether it is a check and whether a none-citation
+ * counts in it: gen/<id>/'s `*.txt` outside check/ (main.txt the place of none-citations) and
+ * check/*.checks; for an in-place unit, the `*.txt` files of its code (a none-citation counts in
+ * any) and the `*.checks` files of its checks.
+ */
+function filesOf(host: Host, unit: UnitView): { abs: string; inCheck: boolean; noneHere: boolean }[] {
+  const ip = unit.node?.inPlace ?? null;
+  if (ip !== null) {
+    return [
+      ...ip.code.filter((rel) => rel.endsWith('.txt')).map((rel) => ({ abs: path.resolve(unit.root, rel), inCheck: false, noneHere: true })),
+      ...ip.checks.filter((rel) => rel.endsWith('.checks')).map((rel) => ({ abs: path.resolve(unit.root, rel), inCheck: true, noneHere: false })),
+    ];
+  }
+  const out: { abs: string; inCheck: boolean; noneHere: boolean }[] = [];
+  for (const [rel, abs] of host.unitFiles(unit.root, unit.id)) {
+    const inCheck = rel.startsWith('check/');
+    if (inCheck ? rel.endsWith('.checks') : rel.endsWith('.txt')) out.push({ abs, inCheck, noneHere: rel === 'main.txt' });
+  }
+  return out;
+}
+
 /** Read a unit's files the way this target reads them: citations, and the per-file findings. */
 function analyzeUnit(host: Host, unit: UnitView): FileAnalysis[] {
   const idList = new RegExp(`^(${host.ID_SOURCE}(?:\\s*,\\s*${host.ID_SOURCE})*)\\s*:(.*)$`);
   const out: FileAnalysis[] = [];
-  for (const [rel, abs] of host.unitFiles(unit.root, unit.id)) {
-    const inCheck = rel.startsWith('check/');
-    if (inCheck ? !rel.endsWith('.checks') : !rel.endsWith('.txt')) continue;
+  for (const { abs, inCheck, noneHere } of filesOf(host, unit)) {
     const fa: FileAnalysis = { abs, rel: host.relTo(unit.root, abs), inCheck, isTest: inCheck, imports: [], findings: [], citations: [], warnings: [] };
     const lines = fs.readFileSync(abs, 'utf8').split('\n');
     lines.forEach((text, i) => {
@@ -81,8 +102,8 @@ function analyzeUnit(host: Host, unit: UnitView): FileAnalysis[] {
         return;
       }
       const c: Citation = { kind: none ? 'req-none' : 'req', ids, line, name: '', note: rest.replace(/^[—-]\s*/, '') };
-      // A none-citation counts only in main.txt (elsewhere it is a TRACE-2 finding).
-      if (none && rel !== 'main.txt') c.counts = false;
+      // A none-citation counts only in main.txt (elsewhere it is a TRACE-2 finding); in an in-place unit, in any code file.
+      if (none && !noneHere) c.counts = false;
       fa.citations.push(c);
     });
     out.push(fa);
@@ -119,6 +140,13 @@ function parseRun(output: string): CheckResult[] | null {
   }
 }
 
+/** The runner's arguments for the implementation of unit `id`: `--impl` of an in-place unit's `*.txt` files, else its directory (or `--with` it). */
+function implArgs(unit: UnitView, id: string, own: boolean): string[] {
+  const ip = unit.spec.nodes.get(id)?.inPlace ?? null;
+  if (ip !== null) return ip.code.filter((rel) => rel.endsWith('.txt')).flatMap((rel) => ['--impl', rel]);
+  return own ? [path.join('gen', id)] : ['--with', path.join('gen', id)];
+}
+
 /** The units `unit` depends on, transitively (their text is what its own may use). */
 function dependencies(unit: UnitView): string[] {
   const out = new Set<string>();
@@ -138,11 +166,14 @@ function checkFiles(host: Host, root: string, id: string): string[] {
 }
 
 function runChecks(host: Host, unit: UnitView, timeoutMs?: number): ChecksRun {
-  const files = checkFiles(host, unit.root, unit.id);
+  const ip = unit.node?.inPlace ?? null;
+  // An in-place unit's checks are the *.checks files its node names, run from the spec root.
+  const files = ip !== null ? ip.checks.filter((rel) => rel.endsWith('.checks')) : checkFiles(host, unit.root, unit.id);
   const none = { results: [], ok: false, files, counts: { tests: 0, pass: 0, fail: 0 }, output: '', failed: [] };
-  if (files.length === 0) return { ...none, stopped: 'no check/*.checks files', message: 'no check/*.checks files' };
-  const deps = dependencies(unit).flatMap((d) => ['--with', path.join('gen', d)]);
-  const r = host.runSupervised(unit.root, [RUNNER, path.join('gen', unit.id), ...deps, ...files], timeoutMs);
+  const missing = ip !== null ? "no *.checks file among the unit's checks" : 'no check/*.checks files';
+  if (files.length === 0) return { ...none, stopped: missing, message: missing };
+  const deps = dependencies(unit).flatMap((d) => implArgs(unit, d, false));
+  const r = host.runSupervised(unit.root, [RUNNER, ...implArgs(unit, unit.id, true), ...deps, ...files], timeoutMs);
   const results = parseRun(r.output);
   if (r.error !== '' || r.status === 124 || results === null) {
     const message = r.status === 124 ? 'timed out' : `could not run the checks: ${r.error || r.output.trim().split('\n').pop() || `exit ${String(r.status)}`}`;
@@ -193,6 +224,7 @@ const factory: TargetFactory = (host, name): Target => ({
   runner: 'text-checks',
   evidenceDirs: [],
   constraintLibrary: 'constraints',
+  inPlace: true,
   mechanised: {
     'TRACE-1': 'check lines',
     'TRACE-2': 'req: and req-none: lines',

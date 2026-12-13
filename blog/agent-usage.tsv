@@ -198,3 +198,4 @@ Adversarial code review: peer, fourth generation	finished	255245	81	14.0
 Check adversary: peer mutation	finished	262266	95	102.2
 Port adversary tests: peer (mutation gaps)	finished	130549	20	3.3
 Research: Endo OCapN client conventions (for the eventual-send layer)	finished	310426	56	11.9
+Tool: in-place units (code linked where it is, flagged for review)	finished	399503	85	22.6

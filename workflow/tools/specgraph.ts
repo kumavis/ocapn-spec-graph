@@ -10,7 +10,8 @@
 //                       constraint checks and tests (default: every unit in gen/); HAND-EDIT
 //                       fails a locked unit whose files differ from its lock.json
 //   lock [--selective | --clarification] <id>
-//                       write gen/<id>/lock.json (only if `check <id>` passes and no blocking hole is open);
+//                       write gen/<id>/lock.json (only if `check <id>` passes and no blocking hole is open;
+//                       an in-place unit, tools/inplace.ts: spec/locks/<id>.json, the plain form only);
 //                       a full lock resets the generation (keeps it when, under the unchanged node, no
 //                       implementation file changed); --selective (after a captured redfirst and
 //                       mutate --changed) counts one more selective patch; --clarification (no code
@@ -61,6 +62,7 @@ import { setupCommand } from './init.ts';
 import { blindSplit, blindSplitReport, workspaceCommand } from './workspace.ts';
 import { type Limits, loadLimits, sizeWarnings } from './limits.ts';
 import { isStanding, lockReviewWarnings, reviewCommand, reviewStatus, standingIssues } from './reviews.ts';
+import { describePlacement, inPlaceIds, inPlaceLockRel, inPlaceRefusal, isInPlace, lockFileOf, placedFiles, readPlacement, resolveInPlace, strayLocks } from './inplace.ts';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -151,6 +153,14 @@ export interface BehaviourNode extends DocBase {
   world: 'closed' | 'open';
   /** `target:` in frontmatter: what the unit is written in and how it is checked (the project's defaultTarget when absent). */
   target: string;
+  /** `code:` and `checks:` as written (spec-root-relative paths of files or directories); empty for a generated unit. */
+  code: string[];
+  checks: string[];
+  /**
+   * An in-place unit's files (tools/inplace.ts): spec-root-relative posix paths, directories
+   * expanded, sorted. null for a generated unit (no `code:`, or a target without the capability).
+   */
+  inPlace: { code: string[]; checks: string[] } | null;
 }
 
 export interface ConstraintNode extends DocBase {
@@ -276,6 +286,8 @@ export interface Lock {
    * a lock written before the field existed: unknown).
    */
   regenerated: string | null;
+  /** An in-place unit's lock (spec/locks/<id>.json): `files` are keyed by spec-root-relative path. */
+  inPlace: boolean;
 }
 
 /** What a lock records of one dependency. On disk `{ contract, node }`; an old lock has the contract hash alone, as a string. */
@@ -302,9 +314,13 @@ export interface NodeChanges {
   fraction: number;
 }
 
-/** `drift`: nothing the unit was locked against changed, but its files differ from the lock. */
-export type StatusKind = 'missing' | 'stale-body' | 'stale-dep' | 'recheck' | 'drift' | 'fresh';
-export const STATUS_KINDS: StatusKind[] = ['missing', 'stale-body', 'stale-dep', 'recheck', 'drift', 'fresh'];
+/**
+ * `drift`: nothing a generated unit was locked against changed, but its files differ from the
+ * lock (a fault: code is never fixed by hand). `changed`: the same of an in-place unit, whose code
+ * may be edited: it waits for a review and a lock.
+ */
+export type StatusKind = 'missing' | 'stale-body' | 'stale-dep' | 'recheck' | 'drift' | 'changed' | 'fresh';
+export const STATUS_KINDS: StatusKind[] = ['missing', 'stale-body', 'stale-dep', 'recheck', 'drift', 'changed', 'fresh'];
 
 export interface UnitStatus {
   id: string;
@@ -358,6 +374,10 @@ export interface UnitCheck {
   results: ReqResult[];
   tests: TestRun;
   warnings: Finding[];
+  /** Set for an in-place unit only. */
+  placement?: 'in-place';
+  /** What the report says besides, without failing (an in-place unit's code changed since its review). */
+  notes?: string[];
 }
 
 interface ImportRef {
@@ -634,9 +654,18 @@ function nodePartHashes(lines: string[], sections: Section[], contractHash: stri
   return { requirements, sections: { contract: contractHash, vectors: sha256(normaliseText(vectors)), other: sha256(normaliseText(other)) } };
 }
 
-/** Whether constraint `c` applies to unit `id`: in its scope, and the unit's target among its targets. */
-export function inScope(c: ConstraintNode, id: string, target: string): boolean {
-  return (c.scope === 'all' || c.scope.includes(id)) && c.targets.includes(target);
+/** The requirement IDs of the protocol's traceability constraint, which the core mechanises from the citations. */
+const TRACE_IDS = ['TRACE-1', 'TRACE-2', 'TRACE-3'];
+
+/**
+ * Whether constraint `c` applies to unit `id`: in its scope, and the unit's target among its
+ * targets. For an in-place unit (existing code, never written to the project's generation rules),
+ * a `scope: all` constraint applies only when it is the protocol's traceability constraint (it
+ * holds TRACE-1..3); any other applies only when its scope names the unit.
+ */
+export function inScope(c: ConstraintNode, id: string, target: string, inPlace = false): boolean {
+  const scoped = c.scope === 'all' ? !inPlace || c.requirements.some((r) => TRACE_IDS.includes(r.id)) : c.scope.includes(id);
+  return scoped && c.targets.includes(target);
 }
 
 /** The target of unit `id` (its node's, or the default target for a unit without a node). */
@@ -757,6 +786,8 @@ export function loadSpec(root: string): Spec {
     const normative = oq ? [...lines.slice(0, oq.start), ...lines.slice(oq.end)] : lines;
     const contractHash = sha256(contract?.text ?? '');
     const parts = nodePartHashes(lines, sections, contractHash);
+    // `code:` and `checks:` make an in-place unit; they are resolved once the graph is read.
+    const placement = readPlacement(fm, (message) => errors.push({ file, line: 1, message }));
     const node: BehaviourNode = {
       id: d.id,
       file,
@@ -773,6 +804,9 @@ export function loadSpec(root: string): Spec {
       world: worldV === 'open' ? 'open' : 'closed',
       target,
       keys,
+      code: placement.code,
+      checks: placement.checks,
+      inPlace: null,
     };
     if (!d.dup) nodes.set(d.id, node);
   }
@@ -841,6 +875,9 @@ export function loadSpec(root: string): Spec {
     }
     for (const t of tlist) t.validateNode?.(n, spec0, (message) => errors.push({ file: n.file, line: 1, message }));
   }
+  // In-place units: their paths, the capability of their target, no file in two units (tools/inplace.ts).
+  resolveInPlace(root, nodes, (n) => (tlist.length > 0 ? named(n.target) : null), errors);
+  strayLocks(root, nodes, warnings);
   for (const c of constraints.values()) {
     if (c.scope !== 'all') {
       for (const s of c.scope) if (!nodes.has(s)) errors.push({ file: c.file, line: 1, message: `scope names unknown node '${s}'` });
@@ -1557,8 +1594,9 @@ function isStringRecord(v: unknown): v is Record<string, string> {
   return typeof v === 'object' && v !== null && !Array.isArray(v) && Object.values(v).every((x) => typeof x === 'string');
 }
 
+/** gen/<id>/lock.json, or an in-place unit's spec/locks/<id>.json (tools/inplace.ts, lockFileOf). */
 export function readLock(root: string, id: string): Lock | null | 'invalid' {
-  const p = path.join(unitDirOf(root, id), 'lock.json');
+  const p = lockFileOf(root, id);
   if (!fs.existsSync(p)) return null;
   let v: unknown;
   try {
@@ -1568,7 +1606,7 @@ export function readLock(root: string, id: string): Lock | null | 'invalid' {
   }
   if (typeof v !== 'object' || v === null) return 'invalid';
   const o: Record<string, unknown> = { ...v };
-  const { id: lid, nodeHash, requirements, sections, deps, constraints, files, generation, regenerated } = o;
+  const { id: lid, nodeHash, requirements, sections, deps, constraints, files, generation, regenerated, inPlace } = o;
   if (typeof lid !== 'string' || typeof nodeHash !== 'string') return 'invalid';
   if (!isPlainObject(deps) || !isStringRecord(constraints) || !isStringRecord(files)) return 'invalid';
   const depRecs: Record<string, LockDep> = {};
@@ -1601,7 +1639,8 @@ export function readLock(root: string, id: string): Lock | null | 'invalid' {
     }
   }
   if (regenerated !== undefined && (typeof regenerated !== 'string' || regenerated.trim() === '')) return 'invalid';
-  return { id: lid, nodeHash, requirements: requirements ?? null, sections: sec, deps: depRecs, constraints, files, generation: { patches, changed }, regenerated: regenerated ?? null };
+  if (inPlace !== undefined && typeof inPlace !== 'boolean') return 'invalid';
+  return { id: lid, nodeHash, requirements: requirements ?? null, sections: sec, deps: depRecs, constraints, files, generation: { patches, changed }, regenerated: regenerated ?? null, inPlace: inPlace === true };
 }
 
 /** The changed, added and removed requirement IDs and the changed sections of a node since its lock. */
@@ -1648,7 +1687,8 @@ export function constraintChanges(spec: Spec, id: string, lock: Lock): UnitStatu
   const out: UnitStatus['constraintChanges'] = [];
   const now = new Map<string, string>();
   const target = unitTarget(spec, id);
-  for (const c of spec.constraints.values()) if (inScope(c, id, target)) now.set(c.id, c.hash);
+  const ip = isInPlace(spec, id);
+  for (const c of spec.constraints.values()) if (inScope(c, id, target, ip)) now.set(c.id, c.hash);
   for (const cid of [...new Set([...now.keys(), ...Object.keys(lock.constraints)])].sort(cmp)) {
     const rec = lock.constraints[cid];
     const cur = now.get(cid);
@@ -1663,7 +1703,8 @@ export function constraintChanges(spec: Spec, id: string, lock: Lock): UnitStatu
 function currentConstraintHashes(spec: Spec, id: string): Record<string, string> {
   const constraints: Record<string, string> = {};
   const target = unitTarget(spec, id);
-  for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) if (inScope(c, id, target)) constraints[c.id] = c.hash;
+  const ip = isInPlace(spec, id);
+  for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) if (inScope(c, id, target, ip)) constraints[c.id] = c.hash;
   return constraints;
 }
 
@@ -1683,9 +1724,11 @@ export function lockDeps(spec: Spec, node: BehaviourNode): Record<string, LockDe
   return deps;
 }
 
-/** Unit files whose content differs from what the lock recorded (unit-relative paths, sorted). */
-export function lockDrift(root: string, id: string, lock: Lock): { file: string; change: 'added' | 'modified' | 'removed' }[] {
-  const files = unitFiles(root, id);
+/**
+ * Unit files whose content differs from what the lock recorded (unit-relative paths, sorted).
+ * `files`: the files to compare (an in-place unit's, placedFiles; default gen/<id>/'s).
+ */
+export function lockDrift(root: string, id: string, lock: Lock, files: Map<string, string> = unitFiles(root, id)): { file: string; change: 'added' | 'modified' | 'removed' }[] {
   const drift: { file: string; change: 'added' | 'modified' | 'removed' }[] = [];
   for (const [rel, abs] of files) {
     const h = lock.files[rel];
@@ -1702,12 +1745,15 @@ export function unitStatus(spec: Spec, node: BehaviourNode): UnitStatus {
   const blocking = blockingHoles(spec, node.id);
   if (blocking.length > 0) res.notes.push(`cannot be locked while blocking hole(s) are open: ${blocking.map((h) => h.id).join(', ')}`);
   const dir = unitDirOf(root, node.id);
-  if (!fs.existsSync(dir)) return { ...res, status: 'missing', reasons: [`no gen/${node.id}/`] };
+  const ip = node.inPlace !== null;
+  if (!ip && !fs.existsSync(dir)) return { ...res, status: 'missing', reasons: [`no gen/${node.id}/`] };
   const lock = readLock(root, node.id);
-  if (lock === null) return { ...res, status: 'missing', reasons: ['no lock.json'] };
-  if (lock === 'invalid') return { ...res, status: 'missing', reasons: ['lock.json is unreadable'] };
+  if (lock === null) return { ...res, status: 'missing', reasons: [ip ? `no ${inPlaceLockRel(node.id)}: not reviewed and locked yet` : 'no lock.json'] };
+  if (lock === 'invalid') return { ...res, status: 'missing', reasons: [`${ip ? inPlaceLockRel(node.id) : 'lock.json'} is unreadable`] };
   const bodyChanged = lock.nodeHash !== node.hash;
   if (bodyChanged) res.reasons.push('node changed since lock');
+  // An in-place unit whose node changed is flagged for a review of its code, or a regeneration.
+  if (bodyChanged && ip) res.reasons.push('needs review or regeneration');
   for (const d of node.depends) {
     const dn = spec.nodes.get(d);
     if (!dn) continue;
@@ -1734,12 +1780,13 @@ export function unitStatus(spec: Spec, node: BehaviourNode): UnitStatus {
   if (res.status === 'recheck') res.reasons.push(...changes);
   else res.notes.push(...changes);
   // Files that differ from the lock: the status when nothing else changed (a hand edit, or code
-  // regenerated under the unchanged node and not locked yet), a note otherwise.
-  const drift = lockDrift(root, node.id, lock);
+  // regenerated under the unchanged node and not locked yet; for an in-place unit, an edit of its
+  // code or checks, which waits for a review), a note otherwise.
+  const drift = lockDrift(root, node.id, lock, placedFiles(spec, node.id));
   if (drift.length > 0) {
-    const what = `files differ from lock: ${drift.map((d) => `${d.file} (${d.change})`).join(', ')}`;
+    const what = `${ip ? 'code changed since review' : 'files differ from lock'}: ${drift.map((d) => `${d.file} (${d.change})`).join(', ')}`;
     if (res.status === 'fresh') {
-      res.status = 'drift';
+      res.status = ip ? 'changed' : 'drift';
       res.reasons.push(what);
     } else res.notes.push(what);
   }
@@ -2012,14 +2059,15 @@ export function unitView(spec: Spec, id: string): UnitView {
   return { id, root: spec.root, dir: unitDirOf(spec.root, id), node: spec.nodes.get(id) ?? null, spec };
 }
 
+/** The run record of an in-place unit without `checks:`: nothing runs, and that is not a failure. */
+const NO_CHECKS = "none: an in-place unit without 'checks' has no checks to run";
+
 /** A run record with no checks run: `message` says why. A target whose records name their runner gets it named. */
 function emptyRun(target: Target, ok: boolean, message: string): TestRun {
   const run: TestRun = { ok, files: [], tests: 0, pass: 0, fail: 0, output: '', message, ...(target.runnerInRecords === true ? { runner: target.runner } : {}) };
   runInfo.set(run, { results: [], failed: [], runner: target.runner });
   return run;
 }
-
-const TRACE_IDS = ['TRACE-1', 'TRACE-2', 'TRACE-3'];
 
 /**
  * TRACE-1..3 of a unit, from its target's citations: every node requirement is cited by a
@@ -2028,7 +2076,11 @@ const TRACE_IDS = ['TRACE-1', 'TRACE-2', 'TRACE-3'];
  */
 function traceFindings(spec: Spec, target: Target, id: string, node: BehaviourNode, analyses: FileAnalysis[], add: (req: string, file: string, line: number, message: string) => void): void {
   const forms = target.citationForms;
+  const ip = node.inPlace;
+  // An in-place unit: its code and checks are where its node says; a none-citation counts in any
+  // of its code files; only its check files cite checks, and with no checks TRACE-1 does not apply.
   const fill = (tpl: string, rid: string): string => tpl.replaceAll('{unit}', id).replaceAll('{id}', rid);
+  const checkFiles = new Set(ip?.checks ?? []);
   const implIds = new Set<string>();
   const checkIds = new Set<string>();
   for (const fa of analyses) {
@@ -2036,16 +2088,24 @@ function traceFindings(spec: Spec, target: Target, id: string, node: BehaviourNo
       for (const cid of c.ids) {
         if (!spec.requirements.has(cid)) add('TRACE-3', fa.rel, c.line, `${forms.cites[c.kind]} cites ${cid}, which does not exist in the spec`);
         if (c.kind === 'req' && !fa.inCheck) implIds.add(cid);
-        if (c.kind === 'req-none' && c.counts !== false) implIds.add(cid);
-        if (c.kind === 'test') checkIds.add(cid);
+        if (c.kind === 'req-none' && (c.counts !== false || ip !== null)) implIds.add(cid);
+        if (c.kind === 'test' && (ip === null || checkFiles.has(fa.rel))) checkIds.add(cid);
       }
     }
   }
   for (const r of node.requirements) {
-    if (!checkIds.has(r.id)) add('TRACE-1', r.file, r.line, fill(forms.missingCheck, r.id));
-    if (!implIds.has(r.id)) add('TRACE-2', r.file, r.line, fill(forms.missingImpl, r.id));
+    if (ip === null) {
+      if (!checkIds.has(r.id)) add('TRACE-1', r.file, r.line, fill(forms.missingCheck, r.id));
+      if (!implIds.has(r.id)) add('TRACE-2', r.file, r.line, fill(forms.missingImpl, r.id));
+      continue;
+    }
+    if (!checkIds.has(r.id) && ip.checks.length > 0) add('TRACE-1', r.file, r.line, `no ${forms.cites.test} in the in-place unit's checks (${pathList(node.checks)}) cites ${r.id}`);
+    if (!implIds.has(r.id)) add('TRACE-2', r.file, r.line, `no ${forms.cites.req} ${r.id} and no ${forms.cites['req-none']} ${r.id} in the in-place unit's code (${pathList(node.code)})`);
   }
 }
+
+/** The paths an in-place unit names under `code:` or `checks:`, for a message: three at most. */
+const pathList = (xs: string[]): string => (xs.length > 3 ? `${xs.slice(0, 3).join(', ')}, …` : xs.join(', '));
 
 /**
  * The constraint checks of the units and, unless runUnitTests is false, their checks. Per unit:
@@ -2089,9 +2149,17 @@ export function checkUnits(spec: Spec, ids: string[], runUnitTests = true, opts:
       };
       if (traced) traceFindings(spec, target, id, node, v.analyses ?? [], add);
       const results: ReqResult[] = [];
-      if (opts.handEdits === true) {
+      const ip = node.inPlace;
+      const notes: string[] = [];
+      if (opts.handEdits === true && ip === null) {
         const he = handEditResult(root, id);
         if (he !== null) results.push(he);
+      }
+      if (ip !== null) {
+        // An in-place unit's code may be edited: a change since its lock is reported, not failed.
+        const lock = readLock(root, id);
+        const drift = lock === null || lock === 'invalid' ? [] : lockDrift(root, id, lock, placedFiles(spec, id));
+        if (drift.length > 0) notes.push(`code changed since review (${inPlaceLockRel(id)}): ${drift.map((d) => `${d.file} (${d.change})`).join(', ')}; review it, then lock ${id}`);
       }
       // Another target's evidence directory in this unit would be files outside every check.
       const foreign = [...new Set(spec.targetList.flatMap((x) => x.evidenceDirs))].filter((d) => !target.evidenceDirs.includes(d) && fs.existsSync(path.join(v.dir, d)));
@@ -2100,8 +2168,10 @@ export function checkUnits(spec: Spec, ids: string[], runUnitTests = true, opts:
         results.push({ id: 'LAYOUT', constraint: '-', status: 'fail', how: 'evidence directories belong to other targets', findings: foreign.map((d) => ({ file: `gen/${id}/${d}/`, line: 0, message: `${d}/ is the evidence of a ${owners(d)} unit; a ${target.name} unit has none (its files would be outside every check)` })) });
       }
       for (const c of [...spec.constraints.values()].sort((a, b) => cmp(a.id, b.id))) {
-        if (!inScope(c, id, target.name)) continue;
+        if (!inScope(c, id, target.name, ip !== null)) continue;
         for (const r of c.requirements) {
+          // An in-place unit without checks has none to cite requirements: TRACE-1 does not apply.
+          if (ip !== null && ip.checks.length === 0 && r.id === 'TRACE-1') continue;
           const how = target.mechanised[r.id];
           const f = (findings.get(r.id) ?? []).sort((a, b) => cmp(a.file, b.file) || a.line - b.line);
           results.push(how === undefined
@@ -2109,8 +2179,8 @@ export function checkUnits(spec: Spec, ids: string[], runUnitTests = true, opts:
             : { id: r.id, constraint: c.id, status: f.length > 0 ? 'fail' : 'pass', how, findings: f });
         }
       }
-      const tests = runUnitTests ? runUnit(target, spec, id) : emptyRun(target, true, 'skipped');
-      done.set(id, { id, ok: results.every((r) => r.status !== 'fail') && tests.ok, results, tests, warnings: tf?.warnings ?? [] });
+      const tests = ip !== null && ip.checks.length === 0 ? emptyRun(target, true, NO_CHECKS) : runUnitTests ? runUnit(target, spec, id) : emptyRun(target, true, 'skipped');
+      done.set(id, { id, ok: results.every((r) => r.status !== 'fail') && tests.ok, results, tests, warnings: tf?.warnings ?? [], ...(ip !== null ? { placement: 'in-place' as const } : {}), ...(notes.length > 0 ? { notes } : {}) });
     }
   }
   return ids.flatMap((id) => {
@@ -2174,9 +2244,12 @@ interface TraceHit {
   inCheck: boolean;
 }
 
+/** The units whose files are read: those in gen/, and the in-place units. */
+export const placedUnits = (spec: Spec): string[] => [...new Set([...spec.units, ...inPlaceIds(spec)])].sort(cmp);
+
 function allCitations(spec: Spec): { fa: FileAnalysis; c: Citation }[] {
   const out: { fa: FileAnalysis; c: Citation }[] = [];
-  for (const id of spec.units) for (const fa of analyzeUnit(spec, id, false)) for (const c of fa.citations) out.push({ fa, c });
+  for (const id of placedUnits(spec)) for (const fa of analyzeUnit(spec, id, false)) for (const c of fa.citations) out.push({ fa, c });
   return out;
 }
 
@@ -2218,11 +2291,13 @@ function tracePath(spec: Spec, arg: string, cwd: string) {
     for (const r of reqs) cite(r.id, r.line);
   } else {
     const genDir = path.join(spec.root, 'gen');
-    const unit = isInside(abs, genDir) ? (path.relative(genDir, abs).split(path.sep)[0] ?? '') : '';
-    const inCheck = unit !== '' && isInside(abs, path.join(genDir, unit, 'check'));
-    // A file of a unit whose target reads no single file is found in the unit's analysis; any
-    // other file, by the first target that reads it on its own.
-    const own = unit !== '' && ownTarget(spec, unit).traceFile === undefined ? analyzeUnit(spec, unit, false).find((x) => x.abs === abs) : undefined;
+    // A file of an in-place unit is read as that unit reads it.
+    const placed = inPlaceIds(spec).find((u) => [...(spec.nodes.get(u)?.inPlace?.code ?? []), ...(spec.nodes.get(u)?.inPlace?.checks ?? [])].includes(rel));
+    const unit = placed ?? (isInside(abs, genDir) ? (path.relative(genDir, abs).split(path.sep)[0] ?? '') : '');
+    const inCheck = placed !== undefined ? (spec.nodes.get(placed)?.inPlace?.checks.includes(rel) ?? false) : unit !== '' && isInside(abs, path.join(genDir, unit, 'check'));
+    // A file of a unit whose target reads no single file (or of an in-place unit) is found in the
+    // unit's analysis; any other file, by the first target that reads it on its own.
+    const own = unit !== '' && (placed !== undefined || ownTarget(spec, unit).traceFile === undefined) ? analyzeUnit(spec, unit, false).find((x) => x.abs === abs) : undefined;
     const alone = (): FileAnalysis | undefined => {
       for (const t of spec.targetList) {
         const r = t.traceFile?.(abs, rel, inCheck);
@@ -2362,10 +2437,13 @@ export function impact(spec: Spec, args: string[]): Impact {
 // ---------------------------------------------------------------------------
 // Plan, red-first evidence
 
-export type PlanVerdict = 'selective' | 'full';
+/** `review`: an in-place unit's verdict: review the code citing the changed requirements, then lock. */
+export type PlanVerdict = 'selective' | 'full' | 'review';
 
 export interface Plan {
   unit: string;
+  /** An in-place unit's plan is a review, not a choice of tier. */
+  placement: 'in-place' | 'generated';
   status: StatusKind;
   reasons: string[];
   /** null unless the unit is stale-body. */
@@ -2381,6 +2459,8 @@ export interface Plan {
   fullReasons: string[];
   /** Units that depend on this one: rechecked after its lock when its contract changed. */
   dependants: string[];
+  /** An in-place unit's files changed since its lock (`file (change)`); [] otherwise. */
+  changedFiles: string[];
   warnings: string[];
 }
 
@@ -2433,7 +2513,7 @@ export function transitiveDependants(spec: Spec, id: string): string[] {
  * `failed` names the dependants whose check failed.
  */
 export function dependantChecks(spec: Spec, id: string): { lines: string[]; failed: string[] } {
-  const ids = transitiveDependants(spec, id).filter((d) => fs.existsSync(unitDirOf(spec.root, d)) && readLock(spec.root, d) !== null);
+  const ids = transitiveDependants(spec, id).filter((d) => (isInPlace(spec, d) || fs.existsSync(unitDirOf(spec.root, d))) && readLock(spec.root, d) !== null);
   if (ids.length === 0) return { lines: [], failed: [] };
   const results = checkUnits(spec, ids, true, { handEdits: false });
   const failed = results.filter((u) => !u.ok).map((u) => u.id);
@@ -2449,7 +2529,12 @@ export function dependantChecks(spec: Spec, id: string): { lines: string[]; fail
 /** What `plan` reports for a unit; also the gate of `redfirst` and `lock --selective`. */
 export function planUnit(spec: Spec, node: BehaviourNode): Plan {
   const st = unitStatus(spec, node);
-  const plan: Plan = { unit: node.id, status: st.status, reasons: st.reasons, changes: null, checks: [], code: [], vectorsChanged: false, verdict: null, fullReasons: [], dependants: [], warnings: [] };
+  const ip = node.inPlace !== null;
+  const plan: Plan = { unit: node.id, placement: ip ? 'in-place' : 'generated', status: st.status, reasons: st.reasons, changes: null, checks: [], code: [], vectorsChanged: false, verdict: null, fullReasons: [], dependants: [], changedFiles: [], warnings: [] };
+  if (ip) {
+    const lock = readLock(spec.root, node.id);
+    if (lock !== null && lock !== 'invalid') plan.changedFiles = lockDrift(spec.root, node.id, lock, placedFiles(spec, node.id)).map((d) => `${d.file} (${d.change})`);
+  }
   if (st.status !== 'stale-body' || st.changes === null) return plan;
   const c = st.changes;
   const t = spec.selective;
@@ -2464,6 +2549,13 @@ export function planUnit(spec: Spec, node: BehaviourNode): Plan {
         if (!fa.inCheck) plan.code.push({ file: fa.rel, line: cit.line, kind: cit.kind, ids: cited });
       } else if (fa.isTest) plan.checks.push({ file: fa.rel, line: cit.line, name: cit.name, kind: cit.kind, ids: cited });
     }
+  }
+  if (ip) {
+    // No tier to choose: the code and checks citing the change are reviewed, then locked.
+    if (c.sections.includes('contract')) plan.dependants = dependantsOf(spec, node.id);
+    if (plan.vectorsChanged && c.ids.length === 0) plan.warnings.push('the ## Vectors section changed but no requirement did: review the checks that use the vectors');
+    plan.verdict = 'review';
+    return plan;
   }
   if (c.sections.includes('contract')) {
     plan.dependants = dependantsOf(spec, node.id);
@@ -2775,7 +2867,8 @@ const CORE_USAGE = `usage: specgraph [--root <dir>] [--json] <command>
                               (after a captured redfirst, or a failing recheck, and a complete mutate
                               --changed) adds a patch; --clarification (no implementation file changed,
                               a not-captured redfirst) keeps it; then runs the checks of the locked
-                              units that depend on <id>, exit 1 if one fails
+                              units that depend on <id>, exit 1 if one fails; an in-place unit (code: in
+                              its node) takes the plain form only, after review: spec/locks/<id>.json
   plan <id>                   for a stale-body unit: changed requirements, the checks and code citing them,
                               and whether the selective path is available
   redfirst <id> [--accept-errored "<reason>"] [--uncaptured <REQ-ID>="<reason>" ...]
@@ -2928,23 +3021,29 @@ export function fmtIssue(kind: string, i: Issue): string {
 }
 
 function fmtUnitCheck(u: UnitCheck, out: string[]): void {
-  out.push(`check gen/${u.id}/  ${u.ok ? 'OK' : 'FAILED'}`);
+  out.push(`check ${u.placement === 'in-place' ? `${u.id} (in place)` : `gen/${u.id}/`}  ${u.ok ? 'OK' : 'FAILED'}`);
   for (const r of u.results) {
     const tag = r.status === 'fail' ? 'FAIL' : r.status === 'pass' ? 'pass' : 'manual';
     out.push(`  ${pad(tag, 7)}${pad(r.id, 10)}${pad(r.constraint, 15)}${r.how}`);
     for (const f of r.findings) out.push(`           ${f.file}${f.line > 0 ? `:${f.line}` : ''}  ${f.message}`);
   }
   const info = runInfo.get(u.tests);
-  out.push(`  ${pad(u.tests.ok ? 'pass' : 'FAIL', 7)}${pad('tests', 10)}${pad(u.tests.runner ?? info?.runner ?? '', 15)}${u.tests.message}`);
+  const tag = u.tests.message === NO_CHECKS ? 'none' : u.tests.ok ? 'pass' : 'FAIL';
+  out.push(`  ${pad(tag, 7)}${pad('tests', 10)}${pad(u.tests.runner ?? info?.runner ?? '', 15)}${u.tests.message}`);
   for (const l of u.tests.report ?? []) out.push(`         ${l}`);
   if (!u.tests.ok && u.tests.output !== '' && u.tests.report === undefined) {
     for (const l of info?.failed ?? []) out.push(`           ${l}`);
     for (const l of u.tests.output.trimEnd().split('\n').slice(-40)) out.push(`           | ${l}`);
   }
   for (const w of u.warnings) out.push(`  warning: ${w.file}${w.line > 0 ? `:${w.line}` : ''}: ${w.message}`);
+  for (const n of u.notes ?? []) out.push(`  note: ${n}`);
 }
 
 function fmtPlan(p: Plan, t: SelectiveThresholds, out: string[]): void {
+  if (p.placement === 'in-place') {
+    fmtInPlacePlan(p, out);
+    return;
+  }
   if (p.status !== 'stale-body' || p.changes === null) {
     const what: Record<StatusKind, string> = {
       missing: 'generate it fully, then lock it',
@@ -2952,6 +3051,7 @@ function fmtPlan(p: Plan, t: SelectiveThresholds, out: string[]): void {
       'stale-dep': 'run recheck once its dependencies are fresh; regenerate it if its check fails',
       recheck: 'run recheck',
       drift: 'the node is unchanged and files differ from the lock: code is never fixed by hand; restore the locked files, or, if they were regenerated, lock --regenerated "<reason>"',
+      changed: '',
       fresh: 'nothing to do',
     };
     out.push(`plan ${p.unit}: it is ${p.status}${p.reasons.length > 0 ? ` (${p.reasons.join('; ')})` : ''}, not stale-body: there is no requirement change to plan; ${what[p.status]}`);
@@ -2986,6 +3086,44 @@ function fmtPlan(p: Plan, t: SelectiveThresholds, out: string[]): void {
   } else {
     out.push(`next: regenerate the checks for ${c.ids.join(', ')} (briefs/selective-checks.md), then: redfirst ${p.unit}`);
   }
+}
+
+/** `plan` of an in-place unit: what to review (the code and checks citing the changed requirements), then lock. */
+function fmtInPlacePlan(p: Plan, out: string[]): void {
+  const filesNote = p.changedFiles.length > 0 ? `code changed since review: ${p.changedFiles.join(', ')}` : '';
+  if (p.status !== 'stale-body' || p.changes === null) {
+    const what: Record<StatusKind, string> = {
+      missing: `review the code and checks against the node, then lock it (lock ${p.unit})`,
+      'stale-body': '',
+      'stale-dep': `run recheck once its dependencies are fresh; if its check fails, review and edit the code, then lock ${p.unit}`,
+      recheck: 'run recheck',
+      drift: '',
+      changed: `review the changed files against the node (edit them where they no longer hold), then lock ${p.unit}`,
+      fresh: 'nothing to do',
+    };
+    out.push(`plan ${p.unit} (in place): it is ${p.status}${p.reasons.length > 0 ? ` (${p.reasons.join('; ')})` : ''}, not stale-body: there is no requirement change to plan; ${what[p.status]}`);
+    if (p.status !== 'changed' && filesNote !== '') out.push(`  ${filesNote}`);
+    return;
+  }
+  const c = p.changes;
+  const list = (xs: string[]): string => (xs.length > 0 ? xs.join(', ') : '-');
+  out.push(`plan ${p.unit} (in place): stale-body, needs review or regeneration`);
+  out.push(`  requirements changed: ${list(c.changed)}`);
+  out.push(`  requirements added:   ${list(c.added)}`);
+  out.push(`  requirements removed: ${list(c.removed)}`);
+  out.push(`  sections changed:     ${list(c.sections)}`);
+  out.push(`  checks citing them (${p.checks.length}):`);
+  for (const h of p.checks) out.push(`    ${h.file}:${h.line}  ${h.name}${h.kind !== 'test' ? `  (${h.kind})` : ''}`);
+  if (c.added.length > 0) out.push(`    and none yet for ${c.added.join(', ')}: a check for each, where the unit has checks`);
+  out.push(`  code citing them (${p.code.length}):`);
+  for (const h of p.code) out.push(`    ${h.file}:${h.line}  ${h.kind === 'req-none' ? 'req-none' : 'req'}: ${h.ids.join(', ')}`);
+  if (c.added.length > 0) out.push(`    and none yet for ${c.added.join(', ')}: the code that realises each gets a citation of it`);
+  if (p.vectorsChanged) out.push('  the ## Vectors section changed: review the checks that use the vectors');
+  if (filesNote !== '') out.push(`  ${filesNote}`);
+  if (p.dependants.length > 0) out.push(`  the ## Contract section changed: after the lock, recheck the dependants: ${p.dependants.join(', ')}`);
+  for (const w of p.warnings) out.push(`  warning: ${w}`);
+  out.push('verdict: review the code citing these requirements, then lock');
+  out.push(`next: review the code and checks above against the node as it now stands, and edit them where they no longer hold${c.removed.length > 0 ? ` (drop the citations of ${c.removed.join(', ')})` : ''}; then: lock ${p.unit}. To regenerate the unit instead, remove 'code' and 'checks' from its node and run a full generation into gen/${p.unit}/`);
 }
 
 /** What the commands in their own modules (mutate, compare) are given by the CLI. */
@@ -3037,6 +3175,7 @@ export async function runAsync(argv: string[], cwd: string = process.cwd(), opts
   if (unit !== undefined && !unit.startsWith('--')) {
     const spec = loadSpec(root);
     const node = spec.nodes.get(unit);
+    if (node !== undefined && node.inPlace !== null) return inPlaceRefusal(cmd, node, 2);
     const t = node ? targetNamed(spec, node.target) : null;
     if (t !== null && (t.tree === undefined || (cmd === 'mutate' && t.mutation === undefined))) return { code: 2, stdout: '', stderr: `${cmd} ${unit}: ${cmd} is not yet supported for target ${t.name}\n` };
   }
@@ -3050,6 +3189,55 @@ const NEEDS_TARGETS = ['check', 'lock', 'plan', 'redfirst', 'recheck', 'trace', 
 /** The refusal of a command that needs targets, in a project whose config names none: the graph errors, then why. */
 function refuseNoTargets(cmd: string, spec: Spec): RunResult {
   return { code: 1, stdout: '', stderr: [...spec.errors.map((e) => fmtIssue('error', e)), `${cmd}: ${NO_TARGETS}`].join('\n') + '\n' };
+}
+
+/**
+ * `lock <id>` of an in-place unit (graph valid and no blocking hole: the caller's gates): its
+ * check must pass (the citations, the constraints scoped to it, its checks when it has any);
+ * then spec/locks/<id>.json records its node, dependency and constraint hashes and the hashes of
+ * its code and check files, and `reviewed`: the requirement IDs changed since the previous lock
+ * (every ID at the first lock) and the files changed since it, which this review cleared.
+ */
+function lockInPlace(spec: Spec, node: BehaviourNode, out: string[], err: string[], done: (code: number) => RunResult): RunResult {
+  const { root } = spec;
+  const { id } = node;
+  const prev = readLock(root, id);
+  const lockRel = inPlaceLockRel(id);
+  const placed = placedFiles(spec, id);
+  const changes = prev !== null && prev !== 'invalid' ? nodeChanges(node, prev) : null;
+  const fileChanges = prev !== null && prev !== 'invalid' ? lockDrift(root, id, prev, placed).map((d) => `${d.file} (${d.change})`) : [];
+  const [res] = checkUnits(spec, [id]);
+  if (!res || !res.ok) {
+    if (res) fmtUnitCheck(res, out);
+    err.push(`refusing to lock ${id}: check failed`);
+    return done(1);
+  }
+  const files: Record<string, string> = {};
+  for (const [rel, abs] of [...placed].sort((a, b) => cmp(a[0], b[0]))) files[rel] = sha256(fs.readFileSync(abs));
+  const all = node.requirements.map((r) => r.id).sort(cmp);
+  const reviewed = { requirements: changes === null || !changes.available ? all : changes.ids, files: fileChanges };
+  const lock = { id, inPlace: true, nodeHash: node.hash, requirements: node.requirementHashes, sections: node.sectionHashes, deps: lockDeps(spec, node), constraints: currentConstraintHashes(spec, id), files, reviewed };
+  // What this lock records as reviewed: what changed since the previous one, as plan lists it.
+  if (changes === null || !changes.available) out.push(`reviewed: ${prev === 'invalid' ? `${lockRel} was unreadable, so ` : 'first lock: '}every requirement (${all.length}): ${all.join(', ')}`);
+  else {
+    const parts = [changes.changed.length > 0 ? `changed ${changes.changed.join(', ')}` : '', changes.added.length > 0 ? `added ${changes.added.join(', ')}` : '', changes.removed.length > 0 ? `removed ${changes.removed.join(', ')}` : ''].filter((x) => x !== '');
+    out.push(`reviewed: requirements ${parts.length > 0 ? parts.join('; ') : 'none changed since the previous lock'}${changes.sections.length > 0 ? `; sections changed: ${changes.sections.join(', ')}` : ''}`);
+    if (fileChanges.length > 0) out.push(`reviewed: code changed since the previous lock: ${fileChanges.join(', ')}`);
+  }
+  fs.mkdirSync(path.dirname(path.join(root, lockRel)), { recursive: true });
+  fs.writeFileSync(path.join(root, lockRel), JSON.stringify(lock, null, 2) + '\n');
+  const ran = res.tests.message === NO_CHECKS ? 'no checks' : `${res.tests.pass} tests passed`;
+  out.push(`locked ${id} in place: ${lockRel} (${plural(Object.keys(files).length, 'file')}, ${ran})`);
+  // Records linked to the unit whose targets changed since they were reviewed: warned, never refused.
+  for (const w of lockReviewWarnings(spec, id, node.requirements.map((r) => r.id))) err.push(`warning: ${w}`);
+  out.push(...dependantsToRecheck(spec, id));
+  const dep = dependantChecks(spec, id);
+  out.push(...dep.lines);
+  if (dep.failed.length > 0) {
+    err.push(`lock written, but the checks of ${plural(dep.failed.length, 'dependant')} of ${id} fail against it: ${dep.failed.join(', ')}. A dependant's code or node assumes behaviour ${id} no longer has, or ${id}'s code is wrong: run check ${dep.failed.join(' ')}, then regenerate or review what fails, or revise the node it rests on`);
+    return done(1);
+  }
+  return done(0);
 }
 
 export function run(argv: string[], cwd: string = process.cwd()): RunResult {
@@ -3097,7 +3285,11 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   const spec = loadSpec(root);
   if (spec.targetList.length === 0 && NEEDS_TARGETS.includes(cmd)) return refuseNoTargets(cmd, spec);
 
-  if (cmd === 'workspace' || cmd === 'collect') return workspaceCommand(cmd, spec, args, options, { json, cwd });
+  if (cmd === 'workspace' || cmd === 'collect') {
+    const node = spec.nodes.get(args[1] ?? '');
+    if (node !== undefined && node.inPlace !== null) return inPlaceRefusal(cmd, node, 1);
+    return workspaceCommand(cmd, spec, args, options, { json, cwd });
+  }
   if (cmd === 'suspect' || cmd === 'review') return reviewCommand(cmd, spec, args, flags, options, json); // tools/reviews.ts
 
   if (cmd === 'status') {
@@ -3117,7 +3309,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
           const n = spec.nodes.get(s.id);
           // Each target may add fields of its own, after `target`.
           const fields = n === undefined ? {} : Object.assign({}, ...spec.targetList.map((t) => t.statusFields?.(n, spec) ?? {}));
-          return { ...s, world: n?.world ?? 'closed', target: n?.target ?? spec.defaultTarget, ...fields, depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0, requirementIds: n?.requirements.map((r) => r.id) ?? [], blindSplit: fs.existsSync(unitDirOf(root, s.id)) ? blindSplit(root, s.id) : null };
+          const placement = n?.inPlace != null ? { placement: 'in-place', code: n.code, checks: n.checks } : { placement: 'generated' };
+          return { ...s, world: n?.world ?? 'closed', target: n?.target ?? spec.defaultTarget, ...fields, ...placement, depends: n?.depends ?? [], nodeHash: n?.hash ?? '', contractHash: n?.contractHash ?? '', requirements: n?.requirements.length ?? 0, requirementIds: n?.requirements.map((r) => r.id) ?? [], blindSplit: fs.existsSync(unitDirOf(root, s.id)) ? blindSplit(root, s.id) : null };
         }),
         constraints: [...spec.constraints.values()].map((c) => ({ id: c.id, scope: c.scope, targets: c.targets, hash: c.hash, requirements: c.requirements.map((r) => r.id) })),
         order: spec.order,
@@ -3149,9 +3342,13 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         const reasons = s.status === 'stale-body' && s.changes !== null ? s.reasons.map((r) => (r === 'node changed since lock' && s.changes ? describeChanges(s.changes) : r)) : s.reasons;
         const detail = [...reasons, ...(s.patches > 0 ? [`${plural(s.patches, 'selective patch', 'selective patches')} since full lock`] : [])];
         out.push(`  ${pad(s.id, w)}${pad(s.status, 12)}${detail.join('; ')}`);
-        for (const note of [...targetNotes(spec, s.id), ...s.notes]) out.push(`  ${pad('', w)}${pad('', 12)}note: ${note}`);
+        const n = spec.nodes.get(s.id);
+        const placed = n !== undefined && n.inPlace !== null ? [describePlacement(n)] : [];
+        for (const note of [...placed, ...targetNotes(spec, s.id), ...s.notes]) out.push(`  ${pad('', w)}${pad('', 12)}note: ${note}`);
       }
-      const counts = STATUS_KINDS.map((k) => `${statuses.filter((s) => s.status === k).length} ${k}`);
+      // `changed` is an in-place unit's status: counted in a project that has one.
+      const kinds = inPlaceIds(spec).length > 0 ? STATUS_KINDS : STATUS_KINDS.filter((k) => k !== 'changed');
+      const counts = kinds.map((k) => `${statuses.filter((s) => s.status === k).length} ${k}`);
       out.push('');
       out.push(`summary: ${counts.join(', ')}`);
     }
@@ -3167,9 +3364,12 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     if (!('error' in reviews)) out.push(reviews.line);
     for (const n of spec.notes) out.push(`note: ${n}`);
     out.push(`build order: ${spec.order.length > 0 ? spec.order.join(' -> ') : '(none)'}`);
-    const stale = new Set(statuses.filter((s) => s.status === 'missing' || s.status === 'stale-body').map((s) => s.id));
+    const stale = new Set(statuses.filter((s) => (s.status === 'missing' || s.status === 'stale-body') && !isInPlace(spec, s.id)).map((s) => s.id));
     const todo = spec.order.filter((id) => stale.has(id));
     if (todo.length > 0) out.push(`to (re)generate, in order: ${todo.join(', ')}`);
+    const review = new Set(statuses.filter((s) => (s.status === 'missing' || s.status === 'stale-body' || s.status === 'changed') && isInPlace(spec, s.id)).map((s) => s.id));
+    const reviewTodo = spec.order.filter((id) => review.has(id));
+    if (reviewTodo.length > 0) out.push(`to review, then lock (in-place units; plan <id> lists what changed): ${reviewTodo.join(', ')}`);
     const recheck = statuses.filter((s) => s.status === 'recheck').map((s) => s.id);
     if (recheck.length > 0) out.push(`to recheck (a constraint changed, or a dependency changed behind an unchanged contract; run recheck, regenerate what fails): ${recheck.join(', ')}`);
     const staleDep = new Set(statuses.filter((s) => s.status === 'stale-dep').map((s) => s.id));
@@ -3187,8 +3387,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   }
 
   if (cmd === 'check') {
-    const ids = args.length > 0 ? args : spec.units.filter((u) => spec.nodes.has(u));
-    const bad = ids.filter((id) => !spec.nodes.has(id) || !fs.existsSync(unitDirOf(root, id)));
+    const ids = args.length > 0 ? args : placedUnits(spec).filter((u) => spec.nodes.has(u));
+    const bad = ids.filter((id) => !spec.nodes.has(id) || (!isInPlace(spec, id) && !fs.existsSync(unitDirOf(root, id))));
     const okIds = ids.filter((id) => !bad.includes(id));
     // --no-tests: the constraint checks alone, nothing in check/ run (what a blind implementer runs).
     const results = checkUnits(spec, okIds, !flags.has('--no-tests'), { handEdits: !flags.has('--allow-unlocked-changes') });
@@ -3200,7 +3400,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     for (const e of spec.errors) out.push(fmtIssue('error', e));
     for (const id of bad) out.push(`error: ${spec.nodes.has(id) ? `gen/${id}/ does not exist` : `no behaviour node '${id}'`}`);
     if (ids.length === 0) {
-      const missing = [...spec.nodes.keys()].filter((id) => !spec.units.includes(id));
+      const missing = [...spec.nodes.keys()].filter((id) => !spec.units.includes(id) && !isInPlace(spec, id));
       out.push(`no units in gen/ to check${missing.length > 0 ? ` (not generated yet: ${missing.join(', ')})` : ''}.`);
     }
     for (const u of results) fmtUnitCheck(u, out);
@@ -3220,7 +3420,11 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const form = selective ? ' --selective' : clarification ? ' --clarification' : '';
     const node = spec.nodes.get(id);
     if (!node) return { code: 1, stdout: '', stderr: `refusing to lock: no behaviour node '${id}'\n` };
-    if (!fs.existsSync(unitDirOf(root, id))) return { code: 1, stdout: '', stderr: `refusing to lock: gen/${id}/ does not exist\n` };
+    if (node.inPlace !== null && (selective || clarification || regenReason !== undefined)) {
+      const flag = selective ? '--selective' : clarification ? '--clarification' : '--regenerated';
+      return { code: 1, stdout: '', stderr: `refusing to lock ${id} ${flag}: ${id} is an in-place unit. --selective, --clarification and --regenerated are lock forms of generated code in gen/${id}/ (a patch, a clarification, a regeneration under the unchanged node); an in-place unit is reviewed (plan ${id}), then locked with: lock ${id}\n` };
+    }
+    if (node.inPlace === null && !fs.existsSync(unitDirOf(root, id))) return { code: 1, stdout: '', stderr: `refusing to lock: gen/${id}/ does not exist\n` };
     if (spec.errors.length > 0) {
       for (const e of spec.errors) err.push(fmtIssue('error', e));
       err.push(`refusing to lock ${id}: the spec graph is invalid`);
@@ -3232,6 +3436,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       err.push(`refusing to lock ${id}: blocking hole(s) open: ${blocking.map((h) => h.id).join(', ')}`);
       return done(1);
     }
+    if (node.inPlace !== null) return lockInPlace(spec, node, out, err, done);
     const refuse = (why: string): RunResult => ({ code: 1, stdout: '', stderr: `refusing to lock ${id}${form}: ${why}\n` });
     const fmtDrift = (d: ReturnType<typeof lockDrift>): string => d.map((x) => `${x.file} (${x.change})`).join(', ');
     let generation: Lock['generation'] = { patches: 0, changed: [] };
@@ -3390,8 +3595,9 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     out.push(...preNotes, ...acceptedLines, ...mutationLines);
     for (const w of mutationWarnings) err.push(`warning: ${w}`);
     fs.writeFileSync(path.join(unitDirOf(root, id), 'lock.json'), JSON.stringify(lock, null, 2) + '\n');
-    // The red-first and recheck evidence belongs to the change this lock concludes.
-    const hadRecords = [redFirstPath(root, id), recheckPath(root, id)].filter((p) => fs.existsSync(p));
+    // The red-first and recheck evidence belongs to the change this lock concludes; the lock of the
+    // in-place code a generated unit replaces goes with its first lock.
+    const hadRecords = [redFirstPath(root, id), recheckPath(root, id), path.join(root, inPlaceLockRel(id))].filter((p) => fs.existsSync(p));
     for (const p of hadRecords) fs.rmSync(p, { force: true });
     const unchanged = `generation unchanged: ${plural(generation.patches, 'selective patch', 'selective patches')} since the last full lock`;
     const kept = keptGeneration !== null && (generation.patches > 0 || generation.changed.length > 0);
@@ -3402,7 +3608,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       : regenerated !== null ? 'full lock, regenerated under the unchanged node' : 'full lock';
     out.push(`locked gen/${id}/ (${Object.keys(files).length} files, ${res.tests.pass} tests passed; ${kind})`);
     if (selective && changes !== null && changes.ids.length > 0) out.push(`  requirements changed since the last full lock: ${generation.changed.join(', ')} (${generation.changed.length} of ${changes.total})`);
-    for (const p of hadRecords) out.push(`  removed gen/${id}/${path.basename(p)}`);
+    for (const p of hadRecords) out.push(`  removed ${relTo(root, p)}${p === path.join(root, inPlaceLockRel(id)) ? ` (the lock of ${id}'s in-place code, which gen/${id}/ replaces)` : ''}`);
     if (unrelated.length > 0) out.push(`warning: implementation files changed that cite none of the changed requirements (${changes?.ids.join(', ') ?? ''}): ${unrelated.join(', ')}`);
     if (selective && generation.patches >= spec.selective.warnPatches) {
       out.push(`warning: ${id} has taken ${plural(generation.patches, 'selective patch', 'selective patches')} since its last full lock (warn at ${spec.selective.warnPatches}, refused above ${spec.selective.maxPatches}); regenerate it fully`);
@@ -3487,7 +3693,11 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         continue;
       }
       if (st.status !== 'recheck' && st.status !== 'fresh' && st.status !== 'stale-dep') {
-        r.refused = `it is ${st.status} (${st.reasons.join('; ')}), not otherwise fresh: regenerate it`;
+        r.refused = node.inPlace === null
+          ? `it is ${st.status} (${st.reasons.join('; ')}), not otherwise fresh: regenerate it`
+          : st.status === 'changed'
+            ? `its ${st.reasons.join('; ')}; review it, then lock ${id}`
+            : `it is ${st.status} (${st.reasons.join('; ')}), not otherwise fresh: review it, then lock ${id} (or regenerate it)`;
         continue;
       }
       if (depCaused) {
@@ -3497,14 +3707,16 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
           continue;
         }
       }
+      const ip = node.inPlace !== null;
       const lock = readLock(root, id);
       if (lock === null || lock === 'invalid') {
-        r.refused = 'its lock.json cannot be read';
+        r.refused = `its ${ip ? inPlaceLockRel(id) : 'lock.json'} cannot be read`;
         continue;
       }
-      const drift = lockDrift(root, id, lock);
+      const drift = lockDrift(root, id, lock, placedFiles(spec, id));
       if (drift.length > 0) {
-        r.refused = `files differ from lock.json (code is never fixed by hand): ${drift.map((d) => `${d.file} (${d.change})`).join(', ')}`;
+        const files = drift.map((d) => `${d.file} (${d.change})`).join(', ');
+        r.refused = ip ? `its code changed since review: ${files}; review it, then lock ${id}` : `files differ from lock.json (code is never fixed by hand): ${files}`;
         continue;
       }
       r.changes = st.constraintChanges;
@@ -3515,8 +3727,9 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
       if (!res || !res.ok) {
         r.failures = res ? failureLines(res) : [];
         r.refused = 'check failed';
-        // The evidence a selective lock with the node unchanged needs: what failed, on the locked files.
-        if (res) {
+        // The evidence a selective lock with the node unchanged needs: what failed, on the locked
+        // files (an in-place unit has no selective lock: what fails is reviewed and locked).
+        if (res && !ip) {
           const rec: RecheckRecord = {
             nodeHash: node.hash,
             checkHash: filesHash(root, id, 'check'),
@@ -3533,9 +3746,9 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         continue;
       }
       // A recheck that passes leaves nothing to patch.
-      fs.rmSync(recheckPath(root, id), { force: true });
+      if (!ip) fs.rmSync(recheckPath(root, id), { force: true });
       // Rewrite only the dependency and constraint hashes; everything else in lock.json stays as written.
-      const lockPath = path.join(unitDirOf(root, id), 'lock.json');
+      const lockPath = lockFileOf(root, id);
       const raw: unknown = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
       const obj: Record<string, unknown> = isPlainObject(raw) ? { ...raw } : {};
       // A changed dependency is fresh by now, so its current hashes are the ones the check ran
@@ -3560,6 +3773,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     }
     if (graphInvalid) for (const e of spec.errors) err.push(fmtIssue('error', e));
     if (results.length === 0) out.push('nothing to recheck: no unit is in recheck status, and no stale-dep unit has only fresh dependencies.');
+    const where = (id: string): string => (isInPlace(spec, id) ? `${id} (in place)` : `gen/${id}/`);
     for (const r of results) {
       if (r.ok) {
         const what = [
@@ -3569,10 +3783,13 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         ];
         const dep = r.depChanges.length + r.depNodeChanges.length > 0;
         const hashes = dep ? (r.changes.length > 0 ? 'dependency and constraint hashes' : 'dependency hashes') : 'constraint hashes';
-        out.push(`rechecked gen/${r.id}/ (${what.length > 0 ? what.join(', ') : 'constraints unchanged'}; ${r.check?.tests.pass ?? 0} tests passed): ${hashes} in lock.json updated`);
+        out.push(`rechecked ${where(r.id)} (${what.length > 0 ? what.join(', ') : 'constraints unchanged'}; ${r.check?.tests.pass ?? 0} tests passed): ${hashes} in ${isInPlace(spec, r.id) ? inPlaceLockRel(r.id) : 'lock.json'} updated`);
         continue;
       }
-      if (r.failures.length > 0) {
+      if (r.failures.length > 0 && isInPlace(spec, r.id)) {
+        out.push(`recheck ${where(r.id)}  FAILED — review the code below against the node and its dependencies, edit it, then lock ${r.id} (or regenerate the unit):`);
+        out.push(...r.failures);
+      } else if (r.failures.length > 0) {
         const they = (xs: string[]): string => (xs.length === 1 ? 'its' : 'their');
         out.push(r.depChanges.length > 0
           ? `recheck gen/${r.id}/  FAILED against the new contract of ${r.depChanges.join(', ')} — regenerate the unit (code is never fixed by hand):`
@@ -3582,7 +3799,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         out.push(...r.failures);
       }
       if (r.recorded) out.push(`wrote gen/${r.id}/recheck.json (the failing checks: the evidence lock --selective ${r.id} needs once the code that fails is regenerated)`);
-      err.push(`refusing to recheck ${r.id}: ${r.refused}; lock.json unchanged`);
+      err.push(`refusing to recheck ${r.id}: ${r.refused}; ${isInPlace(spec, r.id) ? inPlaceLockRel(r.id) : 'lock.json'} unchanged`);
     }
     for (const s of skipped) out.push(`not rechecked: ${s.id} (waits for ${s.deps.map((d) => `${d.id}, ${d.status}`).join('; ')}: lock or recheck ${s.deps.length === 1 ? 'it' : 'them'} first)`);
     return done(ok ? 0 : 1);
@@ -3625,6 +3842,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     };
     const node = spec.nodes.get(id);
     if (!node) return refuse(`no behaviour node '${id}'`);
+    if (node.inPlace !== null) return inPlaceRefusal('redfirst', node, 1);
     if (spec.errors.length > 0) return refuse('the spec graph is invalid', spec.errors.map((e) => fmtIssue('error', e)));
     const p = planUnit(spec, node);
     if (p.status !== 'stale-body') return refuse(`it is ${p.status}${p.reasons.length > 0 ? ` (${p.reasons.join('; ')})` : ''}, not stale-body: a red-first run follows an edit of the node`);

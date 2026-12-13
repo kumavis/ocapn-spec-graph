@@ -51,6 +51,33 @@ plus the protocol's records (`lock.json`, `redfirst.json`, `recheck.json`,
 the `check/*.test.ts` files and their helpers. The target writes no evidence
 directory.
 
+## In-place units
+
+The target reads in-place units (`workflow/README.md`, "Behaviour node
+format"): a `ts` node with `code:` names existing TypeScript where it is, and
+`checks:` its tests. For such a unit:
+
+- its code is the `.ts` files among those `code:` names; its checks are the
+  `.ts` files among those `checks:` names, of which the `*.test.ts` files run,
+  with `node --test` from the spec root (the others are helpers); it has no
+  `index.ts`, and a `// req-none:` counts in any of its code files;
+- citations are the same as a generated unit's (below);
+- of the constraints below, only those whose `scope` names the unit apply to
+  it. Then its files are typechecked against the root `tsconfig.json` in a
+  program of their own (`TS-1`, `TS-2`), so a diagnostic of existing code
+  never reaches a generated unit; `BOUND-1` allows its own files, a
+  dependency's `gen/<dep>/index.ts` and an in-place dependency's code;
+  `BOUND-2` and `BOUND-3` (an `index.ts` against the contract, checks through
+  `index.ts`) do not apply and report nothing;
+- its `## Contract` is still a ```` ```ts ```` block, which dependants use;
+- `mutate` and `compare` refuse it (exit 2).
+
+A generated `ts` unit may depend on an in-place unit in the graph (staleness,
+`recheck` and the dependant checks after a lock work), but `BOUND-1` still
+allows a generated unit to import only `gen/<dep>/index.ts`, and the copy of
+the project that `mutate` and `compare` run in holds only `gen/`: code
+generated against an in-place dependency needs `boundaries` narrowed for now.
+
 ## Contract
 
 A `ts` node's `## Contract` holds a ```` ```ts ```` block of declarations:

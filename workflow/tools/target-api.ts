@@ -126,6 +126,15 @@ export interface Target {
   readonly comparison?: ComparisonCapability;
   /** Commands the target adds. */
   readonly commands?: Readonly<Record<string, TargetCommand>>;
+  /**
+   * In-place units: a node with `code:` (and optionally `checks:`) names existing files where they
+   * are, instead of a gen/<id>/. With this true, `analyze`, `findings` and `runChecks` accept a
+   * unit whose `node.inPlace` is set: its code is `inPlace.code`, its checks `inPlace.checks`
+   * (spec-root-relative paths, directories expanded; `dir` does not exist), a none-citation counts
+   * in any of its code files, and the checks run from the spec root. Absent: a node of this target
+   * with `code:` is a graph error.
+   */
+  readonly inPlace?: boolean;
 
   // Setting up a project (`init`, `doctor`)
 
@@ -191,9 +200,9 @@ export interface TargetFindings {
 export interface UnitView {
   id: string;
   root: string;
-  /** gen/<id>/, absolute. */
+  /** gen/<id>/, absolute (it does not exist for an in-place unit: see `node.inPlace`). */
   dir: string;
-  /** Its node; null for a unit directory without one. */
+  /** Its node; null for a unit directory without one. `node.inPlace` lists an in-place unit's files (the `inPlace` capability). */
   node: BehaviourNode | null;
   spec: Spec;
   /** The unit's analysis (`analyze` with scan), when the core has already made it. */

@@ -23,7 +23,15 @@ A unit of this target:
 | skipped check | `skip ID: ...` |
 | `stop` line | the checks after it never run (`not-run`) |
 
+An in-place unit (a node with `code:`, `../../README.md`, "Behaviour node format"):
+
+| Part | Form |
+|---|---|
+| implementation | the `*.txt` files among those its node's `code:` names |
+| none-citation | `req-none: ID — why`, in any of them |
+| checks | the `*.checks` files among those its node's `checks:` names, run from the spec root |
+
 A check line that is malformed or names another verb errors. Citation lines are not
 implementation text. Capabilities: a tree (nothing to copy besides `gen/`), mutation
-with one operator (`drop`, which deletes one implementation line); no comparison, no
-contract parsing (the contract is prose), no node keys, no commands.
+with one operator (`drop`, which deletes one implementation line), in-place units; no
+comparison, no contract parsing (the contract is prose), no node keys, no commands.

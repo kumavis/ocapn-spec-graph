@@ -116,6 +116,7 @@ its own (the `tla` target's `TLA-7`).
 | mutation | operator names; mechanical mutants of implementation files, never on citations, with stable positions; whether a mutated file is well formed and whether the unit loads | refuses `mutate`; prints no mutation warnings at lock; `lock --selective` rests on red-first and the full check, and says so |
 | comparison | the name of its cases file in `check/`; a job that runs the cases and writes `{ cases: [{ name, ids, out }] }` with canonical outcomes; optionally a bench job | runs cross-checks B and C when it has a tree, and skips A and the bench with a note |
 | commands | commands of its own (`fetch-tools`, `diagram`) | — |
+| in-place units (`inPlace: true`) | `analyze`, `findings` and `runChecks` accept a unit whose `node.inPlace` is set (a node with `code:`, `README.md`, "Behaviour node format"): its code is `inPlace.code`, its checks `inPlace.checks` (spec-root-relative file paths, directories expanded; `gen/<id>/` does not exist), a none-citation counts in any of its code files (never `counts: false`), and its checks run from the spec root; rules a target states about the layout of `gen/<id>/` (an entry file held to the contract, say) do not apply to it | a node of the target with `code:` is a graph error naming the target |
 
 Their evidence uses the protocol's records (`mutation.json`,
 `compare.json`), so the gates stay in the core.
@@ -229,6 +230,7 @@ export interface Target {
   readonly mutation?: MutationCapability;
   readonly comparison?: ComparisonCapability;
   readonly commands?: Readonly<Record<string, TargetCommand>>;
+  readonly inPlace?: boolean;                // reads in-place units (node.inPlace: their code and checks, where they are)
   // Setting up a project
   init?(ctx: SetupContext): InitPlan;        // what `init` sets up besides the constraint library
   doctor?(ctx: SetupContext): DoctorLine[];  // the target's own lines of `doctor`
@@ -249,7 +251,7 @@ export interface CitationForms {
 }
 export interface TargetFindings { byRequirement: Map<string, Finding[]>; warnings: Finding[] }
 export interface UnitView { id: string; root: string; dir: string; node: BehaviourNode | null; spec: Spec;
-  analyses?: FileAnalysis[] }    // dir: gen/<id>/, absolute; analyses: when the core already made them
+  analyses?: FileAnalysis[] }    // dir: gen/<id>/, absolute (absent for an in-place unit); analyses: when the core already made them
 export type Outcome = 'pass' | 'assertion' | 'errored' | 'not-run' | 'skipped';
 export interface CheckResult { name: string; file: string; ids: string[]; outcome: Outcome; error: string }
 export interface ChecksRun {     // results: one per check that reported, plus a `not-run` per declared check that did not
@@ -294,7 +296,8 @@ export interface Host {  // what the core lends a target
 //                 warnings: { line, message }[] }
 // Citation: { kind: 'req' | 'req-none' | 'test' | 'skipped-test' | 'suite', ids, line, name, note,
 //             template?, counts? }        // counts: false — shown by trace, not counted
-// BehaviourNode: { id, file, depends, requirements, contractLine, contractNames, keys, world, target, ... }
+// BehaviourNode: { id, file, depends, requirements, contractLine, contractNames, keys, world, target,
+//                 code, checks, inPlace: { code, checks } | null, ... }   // inPlace: an in-place unit's files
 // Spec: { root, nodes, constraints, requirements, targetList, defaultTarget, targetConfig, ... }
 ```
 
@@ -335,8 +338,10 @@ checker answers each line: `contains`, `lacks`, `has` (a line equal to the
 text) or `agrees` pass or fail as an assertion; a malformed line or an
 unknown verb is errored; a `stop` line ends the run, so the checks after it
 come back as `not-run`, which the target adds for every declared check that
-reported nothing. Capabilities: a `tree` whose `prepare` copies nothing, and
-`mutation` with one operator, `drop` (delete one implementation line); no
+reported nothing. Capabilities: a `tree` whose `prepare` copies nothing,
+`mutation` with one operator, `drop` (delete one implementation line), and
+in-place units (the `*.txt` files of a node's `code:`, which `run.ts` reads
+as `--impl` files, and the `*.checks` files of its `checks:`); no
 comparison, so `compare` runs only cross-checks B and C; no contract
 parsing, node keys, commands or setup hooks (`init` copies its constraint
 library and needs nothing else).

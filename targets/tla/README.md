@@ -283,6 +283,10 @@ adversarial review carries that weight.
 
 ## What the target does not do yet
 
+In-place units (`workflow/README.md`, "Behaviour node format"): the target
+has no in-place capability, so a `tla` node with `code:` is a graph error
+naming the target; a model is generated into `gen/<id>/`.
+
 `mutate` and `compare` refuse a `tla` unit (exit 2): the target offers
 neither mutation nor comparison, nor a tree to run checks in a copy. So
 `lock` does not warn about missing mutation or comparison evidence for it,
