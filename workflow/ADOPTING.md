@@ -574,7 +574,10 @@ review and a lock, and a spec edit flags the code that cites it. Run
 `npm run spec -- check` where the project's own tests run (its CI, for
 one): it fails on missing citations and failing checks, and notes in-place
 code changed since its lock without failing. `npm run spec -- status` lists
-the units waiting for a review or a regeneration; it does not fail on them.
+the units waiting for a review or a regeneration; it does not fail on them
+unless asked: `npm run spec -- status --strict` exits 5 while any unit is not
+`fresh`, and names each with its status, so a CI that runs it does not let
+code flagged for review or regeneration, or never locked, through.
 
 - **The next units.** Take the modules on the way to the riskiest behaviour
   first, then those that change most. Each is section 5 again. Nothing

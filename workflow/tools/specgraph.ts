@@ -5,7 +5,8 @@
 // checks, stamps units with lock.json, and traces requirements <-> code/tests.
 //
 // Usage: node tools/specgraph.ts [--root <dir>] [--json] <command> [args]
-//   status [--verbose]  staleness of every unit + graph validation + build order + authored records
+//   status [--verbose] [--strict]  staleness of every unit + graph validation + build order + authored records;
+//                       --strict: exit 5 while a unit is not fresh (for CI)
 //   check [id...] [--allow-unlocked-changes]
 //                       constraint checks and tests (default: every unit in gen/); HAND-EDIT
 //                       fails a locked unit whose files differ from its lock.json
@@ -1357,6 +1358,9 @@ export function blockingHoles(spec: Spec, nodeId: string): HoleRecord[] {
 
 // ---------------------------------------------------------------------------
 // Locks and status
+
+/** Exit status of `status --strict` while a unit is not fresh (1 stays a graph error, 2 a usage error). */
+export const STRICT_EXIT = 5;
 
 export function unitDirOf(root: string, id: string): string {
   return path.join(root, 'gen', id);
@@ -2854,7 +2858,10 @@ const CORE_USAGE = `usage: specgraph [--root <dir>] [--json] <command>
                               set up the spec root: layout, constraint libraries, spec/config.json, the
                               "spec" package script, .gitignore, what each target sets up; then status
   doctor                      check the setup (Node, git, config, targets, constraints); exit 1 if one fails
-  status [--verbose]          unit staleness, graph validation, build order, authored records
+  status [--verbose] [--strict]
+                              unit staleness, graph validation, build order, authored records;
+                              --strict: exit 5 while any unit is not fresh (flagged for review or
+                              regeneration, or never locked), for CI
   check [id...] [--allow-unlocked-changes] [--no-tests]
                               constraint checks + unit tests (default: all units in gen/);
                               a locked unit whose files differ from lock.json fails (HAND-EDIT);
@@ -2936,7 +2943,7 @@ const VALUE_OPTIONS = ['--accept-errored', '--out', '--uncaptured', '--regenerat
 
 /** Flags a command accepts (besides the global --root / --json). */
 const COMMAND_FLAGS: Record<string, string[]> = {
-  status: ['--verbose'],
+  status: ['--verbose', '--strict'],
   check: ['--allow-unlocked-changes', '--no-tests'],
   lock: ['--selective', '--clarification', '--regenerated'],
   redfirst: ['--accept-errored', '--uncaptured'],
@@ -3305,6 +3312,10 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     const reviews = reviewStatus(spec);
     const errors = 'error' in reviews ? [...spec.errors, reviews.error] : spec.errors;
     const warnings = [...spec.warnings, ...unitWarnings(spec, statuses), ...('error' in reviews ? [] : reviews.warnings), ...sizeWarnings(spec)];
+    // --strict, for CI: every unit must be fresh, so code flagged for review or regeneration fails the build.
+    const notFresh = flags.has('--strict') ? statuses.filter((st) => st.status !== 'fresh') : [];
+    const strictLine = notFresh.length > 0 ? `strict: ${plural(notFresh.length, 'unit')} not fresh: ${notFresh.map((st) => `${st.id} (${st.status})`).join(', ')}` : null;
+    const exitCode = errors.length > 0 ? 1 : strictLine !== null ? STRICT_EXIT : 0;
     if (json) {
       out.push(JSON.stringify({
         nodes: statuses.map((s) => {
@@ -3329,7 +3340,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
         warnings,
         notes: spec.notes,
       }, null, 2));
-      return done(errors.length > 0 ? 1 : 0);
+      if (strictLine !== null) err.push(strictLine);
+      return done(exitCode);
     }
     const cons = [...spec.constraints.values()];
     out.push(`constraints: ${cons.length} (${cons.map((c) => `${c.id}: ${c.requirements.map((r) => r.id).join(' ')}`).join('; ')})`);
@@ -3385,7 +3397,8 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
     }
     for (const e of errors) out.push(fmtIssue('error', e));
     if (errors.length > 0) out.push(`graph invalid: ${errors.length} error(s)`);
-    return done(errors.length > 0 ? 1 : 0);
+    if (strictLine !== null) out.push(strictLine);
+    return done(exitCode);
   }
 
   if (cmd === 'check') {

@@ -229,6 +229,28 @@ describe('in-place units (text target)', () => {
     assert.equal(of('legacy')?.status, 'fresh');
   });
 
+  test('status --strict fails while a unit is flagged (exit 5, the units named), and passes once every unit is fresh', () => {
+    const plain = f.run('status');
+    const strict = f.run('status', '--strict');
+    const notFresh = (JSON.parse(f.run('--json', 'status').stdout) as Status).nodes.filter((n) => n.status !== 'fresh');
+    if (notFresh.length === 0) {
+      assert.equal(strict.code, 0, strict.stdout);
+    } else {
+      assert.equal(plain.code, 0, 'without --strict a flag is not a failure');
+      assert.equal(strict.code, 5, strict.stdout);
+      assert.match(strict.stdout, new RegExp(`^strict: \\d+ units? not fresh: .*${notFresh[0]?.id} \\(${notFresh[0]?.status}\\)`, 'm'));
+      const js = f.run('--json', 'status', '--strict');
+      assert.equal(js.code, 5);
+      assert.match(js.stderr, /^strict: /m);
+    }
+    // A spec edit flags the in-place unit; --strict names it.
+    f.edit('spec/nodes/legacy.md', 'says `hello, visitor`', 'says `hello, visitor`,');
+    const after = f.run('status', '--strict');
+    assert.equal(after.code, 5);
+    assert.match(after.stdout, /^strict: .*legacy \(stale-body\)/m);
+    f.edit('spec/nodes/legacy.md', 'says `hello, visitor`,', 'says `hello, visitor`');
+  });
+
   test('trace and impact include in-place paths', () => {
     const t = f.run('trace', 'LEGACY-HELLO-1');
     assert.match(t.stdout, /implementation \(1\):\n {2}src\/legacy\/main\.txt:1\ntests \(1\):\n {2}tests\/legacy\.checks:1 {2}LEGACY-HELLO-1: has hello, visitor/);
