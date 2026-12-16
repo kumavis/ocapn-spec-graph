@@ -286,11 +286,12 @@ with a request to see how the client is used before they are final:
     typing of cells and top-level variables, distinct delivery stamps, and
     ORD-REF-4 (no cell is removed). **ORD-E2E-1 itself is not proved.**
   - The coordinator re-ran the proof and ten TLC runs; all agree.
-  Restrictions the proof will carry, each needing the owner's sign-off
-  through a decision record when the unit is written: the replacement rule
-  with flush on every session (failures without it: the `none` and `pr277`
-  runs); references travel only as resolution values (the node's own
-  ORD-OMIT-1; no failure known without it).
+  Restrictions the proof carries: the replacement rule with flush on every
+  session (failures without it: the `none` and `pr277` runs); references
+  travel only as resolution values (the node's own ORD-OMIT-1; no failure
+  known without it, and not modelled). Owner, asked to sign both: "Sign off
+  both". Recorded as decision `ordering-proof-restrictions` (decided); any
+  other restriction needs a new ruling.
   Found on the way: with 2 messages a promise cycle across two vats makes
   them flush each other without end (a concrete case of hole
   `ordering-0028`; no safety property fails).
