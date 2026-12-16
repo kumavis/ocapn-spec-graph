@@ -237,6 +237,23 @@ with a request to see how the client is used before they are final:
   documentation around the core loop (spec items, links from code, change,
   flagged, review or regenerate), with verification as an optional layer
   and adoption as two short paths, new code and existing code in place.
+- **Proofs (2026-12-16).** Asked whether Lean is a viable target for
+  proving message ordering, the owner first asked for the Lean target, then:
+  "i didnt realize TLA+ has a proof system we arent taking advantage of. so
+  lets take full advantage of TLA+ first", and "also kick off a subagent on
+  the Lean target". On how wide a proof must be: "we generally want the
+  proofs to cover as wide an area as possible, but if we need to contract
+  the scenarios to get a positive proof i want to clearly understand and
+  signoff what the restrictions are, and also commit the broader failures".
+  In progress: (1) the `tla` target checks proofs with the TLA+ proof
+  system (node keys `proved` and `restrictions`); (2) a new `lean` target.
+  In both, a restriction is a requirement of the node under a decision
+  record the owner signs, and the failure without it is committed beside
+  the proof. Found on the way: the proof system rejects `RECURSIVE`
+  operators, which the `ordering` model uses, and that model runs 12 fixed
+  workloads, so a proof of ORD-E2E-1 for any number of vats needs a new,
+  general model written for proof; the 12-workload model stays, since its
+  traces are what the replay harness runs against the TypeScript.
 
 **Waiting on the owner.**
 - Whether to take the two steps above as proposed; whether step two is
