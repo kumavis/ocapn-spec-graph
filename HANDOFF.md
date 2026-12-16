@@ -299,6 +299,22 @@ with a request to see how the client is used before they are final:
   general model; whether PR #277 fails with 4 messages is open; six of the
   12 workloads were not run on their own. The spike's estimate for the rest
   of the proof is months of work for a person who knows the proof system.
+- **The ordering proof, second step (2026-12-16).** In
+  `ocapn/research/ordering-proof/v2/`: the model reshaped for the prover
+  (cells numbered in a sequence, uniform records), agreeing with the first
+  model on 46 TLC rows with identical state counts. Proved (3,240
+  obligations): the full type invariant, that cells only grow and a
+  resolved cell never changes (ORD-PROM-4), distinct delivery stamps.
+  The core invariant is restated without a depth bound, and its
+  preservation is proved for 2 of 33 actions, under four hypotheses not yet
+  proved (934 obligations). The coordinator re-ran both proof modules and
+  ten TLC runs; all agree. Not proved: message conservation, the flush and
+  handoff disciplines, the core for 31 actions, the end theorem. Measured
+  estimate for the rest: 80 to 150 hours of proof work; the risk is that
+  the invariant must change at the flush steps. Two guards added to the
+  model (a receipt naming a cell that does not exist yet; the confirmation
+  reading only an import) hold in every TLC run and are owed a proof, or
+  they become restrictions.
 
 **Waiting on the owner.**
 - Whether to take the two steps above as proposed; whether step two is

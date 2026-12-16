@@ -30,6 +30,371 @@ signs, and its broader failures are the `none` and `pr277` rows. It is not
 a type fact like the rest of `ConstOK`. Res-3 below says the same thing from
 the other side.
 
+### Review of phase 2 (2026-12-16)
+
+The coordinator re-ran, before phase 2 was committed:
+
+- **Both proof modules**, tlapm `e82eb09`, empty caches, 2 threads,
+  `--stretch 2`: `OrderingGenV2Proofs` 3,240 obligations, all proved
+  (993 s); `OrderingGenV2Core` 934 obligations, all proved (349 s).
+- **Ten v2 TLC runs**, all with the verdict of the agreement table, and the
+  six complete ones with its state counts: `g2m2.replace`, `g2m2.none`,
+  `ho.replace`, `g3m2.replace`, `pp3.replace`, `inv.ho.replace` (hold);
+  `ho.none`, `pp3.pr277` (`E2E` violated); `pp.pr277` (`FLG3` violated);
+  `wit.ho.NotPathChange` (reached).
+
+Three things the phase-2 text below does not say:
+
+1. **v2 often cannot print a counterexample.** With `VIEW Canon`, TLC
+   reports the violated invariant and then fails with "Failed to recover
+   the initial state from its fingerprint" (`ho.none`, `pp.pr277`,
+   `pp3.pr277` here). The verdict stands; the trace does not print. Traces
+   come from the phase-1 model, whose runs are in `check/traces/`.
+2. **The guards D2 and D3 are owed a proof.** Each disables or changes a
+   step in a state TLC never reached at these sizes. Until "never needed"
+   is proved for all sizes (`NoStuck` for D2, `ConfImp` for D3), each is a
+   narrowing of the model and would have to be listed as a restriction.
+3. **The two step lemmas are conditional.** `DA_OrdCore` and `WRH_OrdCore`
+   assume `RunqFresh`, `FwdOK`, `FwdVat` and `WVat`, none of which is proved
+   yet. They are stated as hypotheses of the lemmas, not as assumptions of
+   the module, so nothing unproved is taken as a fact.
+
+The fourth point under "What the project owner has to decide" is settled:
+the owner signed the two restrictions, recorded as decision
+`ordering-proof-restrictions`. Points 1 to 3 there are technical and the
+coordinator takes them: v2 is the model the proof is written against, the
+four conjuncts go into `Inv`, and the flush steps are attempted first.
+
+## Phase 2 (2026-12-16): a model for the prover, the type invariant, and a measured core
+
+**Status in one paragraph.** A refactored model, `v2/OrderingGenV2.tla`,
+agrees with `OrderingGen.tla` on every TLC row run, with identical state
+counts wherever a run completed in one piece. On v2, tlapm proves the full
+type invariant (README item 1), that cells only grow and a resolved cell
+never changes (item 2, ORD-PROM-4), and the delivery stamps. The five
+phase-1 results are covered by these theorems. Item 3
+(`Conservation`) and item 4 (the disciplines) are **not** proved. For item
+5, `Past`/`Gate`/`DGate` are restated without a depth bound and without
+recursion, and the preservation of `OrdCore` is proved for two actions,
+`DeliverApp` and the routing hop `WRouteHop`. Both proofs rest on stated
+hypotheses (see "D" below). `DeliverConfirm` was analysed but not proved.
+No counterexample to ORD-E2E-1 under the replacement rule was found. The
+end theorem `Spec => [](Rule = "replace" => E2E)` is not proved.
+
+### Files (all new, under `v2/`; the phase-1 files are unchanged)
+
+| File | What it is |
+|---|---|
+| `v2/OrderingGenV2.tla` | The refactored model. Extends `Naturals` and `Sequences` only. No `RECURSIVE`. |
+| `v2/check/OrderingGenV2Props.tla` | Port of `OrderingGenProps`, plus the TLC view `Canon` and the agreement checks `NmUnique`, `TblSound`, `ConfImp` (and `FwdOK`, `FwdVat`, `WVat` for D). |
+| `v2/check/OrderingGenV2Inv.tla`, `v2/check/MCInv.tla` | Port of `Inv` (unchanged in content). |
+| `v2/check/MC.tla`, `v2/check/*.cfg`, `v2/check/run.sh` etc. | The same runs as `check/`, with the objects and presences as sequences (`OS2`, `PS2`, ...) and `VIEW Canon`. |
+| `v2/proofs/OrderingGenV2Proofs.tla` | Items 1 and 2, and the stamps. |
+| `v2/proofs/OrderingGenV2Core.tla` | Item 5, measured: the depth-free `Past`, and `OrdCore` for two actions. |
+
+Commands: as in phase 1, from `v2/check` (`TLC_META=<scratch> ./run.sh g2m2.none.cfg`,
+`TLC_MODULE=MCInv ...` for `inv.*`/`ind.*`), and from `v2/proofs`
+(`tlapm -I .. --threads 2 --cache-dir <scratch> OrderingGenV2Proofs.tla`, then `OrderingGenV2Core.tla`).
+
+### What the refactor changed, and why
+
+1. **Cells are numbered.** `cells` is a sequence and a cell id is an index;
+   a new cell is appended. So a new id is fresh by construction, and no
+   step can overwrite a cell by creating one (the old `AddCell` could).
+2. **Uniform records.** Every cell record has the same 14 fields (`Rec`),
+   and so do wire messages, run-queue items and tasks. Typing is set
+   membership in sets parametrised by the number of cells `N` and of
+   messages `n`. Message-id facts are folded into the sets (a `deliver`, a
+   route task and an `app` item carry an id in `1..nmsg`).
+3. **Names and tables.** Each cell keeps its old structured id as an
+   immutable field `nm`, with nested ids replaced by numbers. Only two lookups by
+   name are left in the rules, and they go through one function `tbl`: the
+   import table (`<<"imp", v, u, pos>>`) and the answer table
+   (`<<"ans", v, u, pos>>`). A cell's resolver is the field `rs`.
+4. **Constants.** The objects and the initial presences are given as
+   sequences, `ObjSeq` and `PresSeq`, so that the initial cells have
+   numbers. `Objs` and `Holds` are derived from them.
+
+These are the only places where v2 can behave differently from the old
+model. Each is a case that TLC shows never occurs:
+
+- **D1. Fresh cell where the old model overwrote.** When an old `AddCell`
+  would hit an existing id, v2 makes a new cell and points the table at it.
+  This is excluded whenever no two cells share a name; `NmUnique` holds in
+  every agreement run. Under `NmUnique` the two models are the same up to
+  renaming cells.
+- **D2. Receipt guards.** A receipt whose value names a cell that does not
+  exist (an answer not yet made, an export position out of range) is not
+  enabled in v2 (`TExists`, `DecOK`). The old model took the message and
+  then could not route it, leaving a stuck work stack. `NoStuck` holds in
+  every run that checks it, so neither happens there.
+- **D3. `DeliverConfirm` reads the Holder's resolver as `ImpPos(it.val)`.**
+  That is the position of the decoded import, or 0 if the value is not an
+  import. The old model read `it.val[4]` whatever `it.val` was. It is
+  always an import (`ConfImp`, checked in every non-witness run). The
+  change was needed for typing: proving it from the rules needs the item-4
+  disciplines (a flush's confirmation resolver is only ever answered with
+  `import-object`).
+
+**For TLC only.** Because v2 numbers cells in creation order, two
+interleavings that create the same cells in another order give different
+v2 states. On `g2m2.none` that is 939,587 distinct states against 32,463.
+`VIEW Canon` replaces every cell number by its recursively expanded name.
+With `NmUnique` this is a symmetry reduction, and it gives exactly the old
+counts. With a `VIEW`, TLC 2.19 does not evaluate the state's lazily built
+functions, and it fails when it spills the queue to disk ("StatePoolWriter
+... fcnRcd is null"). The constraint conjunct `Norm == vars = vars` forces
+the evaluation. Neither is in the model or the proofs.
+
+### Agreement (A)
+
+Old verdicts and counts are the phase-1 tables above. v2 runs: TLC 2.19,
+`Serial` as before, 2 workers unless noted. Each v2 run also checks
+`NmUnique TblSound ConfImp`, except the `wit.*` and `ind.*` rows, which
+check only what the old cfg checks. For a violation the table gives no
+count: TLC stops at the first violation found, and the counts differ with
+scheduling.
+
+| Run | Old verdict | v2 verdict | Old found / distinct | v2 found / distinct | v2 time (workers) |
+|---|---|---|---|---|---|
+| `g2m2.none` | holds | holds | 65064 / 32463 | 65064 / 32463 | 07s (2) |
+| `g2m2.pr277` | holds | holds | 56436 / 27527 | 56436 / 27527 | 07s (2) |
+| `g2m2.replace` | holds | holds | 56436 / 27527 | 56436 / 27527 | 06s (2) |
+| `g2m2b.none` | holds | holds | 65298 / 32631 | 65298 / 32631 | 07s (2) |
+| `g2m2b.pr277` | holds | holds | 244440 / 122223 | 244440 / 122223 | 35s (2) |
+| `g2m2b.replace` | holds | holds | 282086 / 138907 | 282086 / 138907 | 43s (2) |
+| `g3m2.none` | holds | holds | 1181228 / 414388 | 1181228 / 414388 | 02min 09s (2) |
+| `g3m2.replace` | holds | holds | 369842 / 159718 | 369842 / 159718 | 38s (2) |
+| `g2m3.none` | **E2E violated** | **E2E violated** | - | - / - | - |
+| `g2m3.pr277` | **FLG3 violated** | **FLG3 violated** | - | - / - | - |
+| `g2m3.replace` | holds | holds | 25331584 / 9987373 | 13060186 / 10120596 (resumed; not exact) | 29 min + 6 min 36 s (3) |
+| `ho.none` | **E2E violated** | **E2E violated** | - | - / - | - |
+| `ho.replace` | holds | holds | 9429 / 2336 | 9429 / 2336 | 03s (2) |
+| `ch.none` | **E2E violated** | **E2E violated** | - | - / - | - |
+| `ch.replace` | holds | holds | 399922 / 61432 | 399922 / 61432 | 36s (2) |
+| `bq.none` | **E2E violated** | **E2E violated** | - | - / - | - |
+| `bq.replace` | holds | holds | 355604 / 71705 | 355604 / 71705 | 30s (2) |
+| `pp.none` | **E2E violated** | **E2E violated** | - | - / - | - |
+| `pp.pr277` | **FLG3 violated** | **FLG3 violated** | - | - / - | - |
+| `pp.pr277e` | holds | holds | 50526 / 12638 | 50526 / 12638 | 06s (2) |
+| `pp.replace` | holds | holds | 53043 / 13376 | 53043 / 13376 | 06s (2) |
+| `pp3.none` | **E2E violated** | **E2E violated** | - | - / - | - |
+| `pp3.pr277` | **E2E violated** | **E2E violated** | - | - / - | - |
+| `pp3.replace` | holds | holds | 1979513 / 655529 | 1979513 / 655529 | 04min 57s (2) |
+| `wit.ho.NotHandoffDone` | **NotHandoffDone violated** | **NotHandoffDone violated** | - | - / - | 02s (2) |
+| `wit.ho.NotFlushAnswered` | **NotFlushAnswered violated** | **NotFlushAnswered violated** | - | - / - | - |
+| `wit.ho.NotPipelinedAfterShortening` | **NotPipelinedAfterShortening violated** | **NotPipelinedAfterShortening violated** | - | - / - | 02s (2) |
+| `wit.ho.NotPathChange` | **NotPathChange violated** | **NotPathChange violated** | - | - / - | 03s (2) |
+| `wit.ho.NotShortenedToGift` | **NotShortenedToGift violated** | **NotShortenedToGift violated** | - | - / - | - |
+| `wit.ho.NotDeliveredViaGift` | **NotDeliveredViaGift violated** | **NotDeliveredViaGift violated** | - | - / - | 03s (2) |
+| `wit.pp.NotConcurrentFlush` | **NotConcurrentFlush violated** | **NotConcurrentFlush violated** | - | - / - | - |
+| `wit.pp.NotFlushAnswered` | **NotFlushAnswered violated** | **NotFlushAnswered violated** | - | - / - | - |
+| `inv.g2m2.replace` | holds | holds | 56436 / 27527 | 56436 / 27527 | 11s (1) |
+| `inv.g3m2.replace` | holds | holds | 369842 / 159718 | 369842 / 159718 | 01min 17s (1) |
+| `inv.ho.replace` | holds | holds | 9429 / 2336 | 9429 / 2336 | 05s (1) |
+| `inv.pp.replace` | holds | holds | 53043 / 13376 | 53043 / 13376 | 18s (1) |
+| `inv.g2m3.none` | **OrdCore violated** | **OrdCore violated** | - | - / - | - |
+| `inv.ho.none` | **OrdCore violated** | **OrdCore violated** | - | - / - | - |
+| `inv.pp3.pr277` | **OrdCore violated** | **OrdCore violated** | - | - / - | - |
+| `ind.g2m2.none` | holds | holds | 39492 / 18777 | 39492 / 18777 | 11s (1) |
+| `ind.g2m2.pr277` | holds | holds | 56436 / 27527 | 56436 / 27527 | 14s (1) |
+| `ind.g3m2.none` | holds | holds | 328736 / 141616 | 328736 / 141616 | 01min 27s (1) |
+| `ind.ho.none` | holds | holds | 1042 / 175 | 1042 / 175 | 01s (1) |
+| `ind.pp.none` | holds | holds | 9272 / 1325 | 9272 / 1325 | 05s (1) |
+| `ind.pp.pr277` | holds | holds | 50034 / 12399 | 50034 / 12399 | 25s (1) |
+| `ind.pp3.none` | holds | holds | 89375 / 15461 | 89375 / 15461 | 47s (1) |
+
+- **All 46 rows: same verdict, same violated property.**
+- **Identical counts (states found and distinct) in every completed run**
+  except `g2m3.replace`. That run hit the 30-minute cap at 9.73M distinct
+  states and was resumed from a TLC checkpoint (3 workers). TLC's count
+  after a recovery is not exact, so the 10.12M is not comparable. The
+  verdict (holds, with `Shapes E2E P2P NoDup NoStuck FLG3` and the three
+  v2 checks) is.
+- Every row above ran on the final model (after D3), except that
+  `g2m3.replace` was resumed as described.
+- Not run in phase 2, though their cfgs are translated in `v2/check`: the
+  long rows (`g2m3.pr277e`, `g2bm3.replace`, `g3m3.*`, `inv.g2m3.replace`,
+  `inv.pp3.replace`, `ind.pp3.pr277`, `ind.g2m3.none`, `p4.*`), the
+  `nos.*` and `sup.*` rows, and the random simulations. `nos.g2m2.*`,
+  `nos.ho.*`, `nos.pp.replace` and `sup.g2m2b.replace`, `sup.ho.replace`
+  ran on an earlier v2 (before D3) with the old verdicts and identical
+  counts.
+
+### What is proved (B, C), exactly
+
+All proofs: tlapm `e82eb09`. No `OMITTED`, no `AXIOM`, no lemma or theorem
+without a proof (`--summary` reports none missing or omitted). The only
+module-level assumption is the model's `ConstOK` (below).
+
+`v2/proofs/OrderingGenV2Proofs.tla`:
+
+| Theorem | Statement | Covers |
+|---|---|---|
+| `TypeInvariant` | `Spec => []TI`, `TI == TypeOK /\ ObjOK /\ AnsInv` | Item 1. `TypeOK` types every variable for `N = Len(cells)` and `n = nmsg`: sessions, run queues, work stacks, pending queues, listeners, tables, `byp`, history. Every cell reference is in `0..N`, and message ids in a `deliver`, a route task, an `app` item or a queue entry are in `1..nmsg`. `ObjOK`: cells `1..NO` are the objects, never change, and no other cell is an object. `AnsInv`: the answer cell of a message being routed, queued or delivered is an answer or a question with an `<<"m", m, h>>` position. The phase-1 `TopOK` and `CellsOK` are conjuncts of `TypeOK`; `ObjOK` is ported. |
+| `CellsGrow` | `Spec => [][Grow]_vars` | Item 2. Cells only grow. A cell keeps its name and vat, and its kind changes only to `fwd`. A `fwd`, `obj` or `res` cell never changes. No new cell is an object. With `TypeOK` (no reference above `Len(cells)`), a new cell number is fresh. This contains the phase-1 "no cell is removed". |
+| `FwdStable` | `Spec => [][\A c \in 1..Len(cells) : cells[c].k = "fwd" => cells'[c] = cells[c]]_vars` | ORD-PROM-4. |
+| `StampsInvariant` | `Spec => []StampsOK` | Ported. |
+
+Numbers, from an empty cache (tlapm `e82eb09`, 2 threads, `--stretch 2`):
+**3,240 obligations, all proved, 16 min 12 s wall time.** (`--summary`
+counts 3,245 obligations and lists none missing or omitted.) A few
+obligations need more than tlapm's default timeouts on this shared machine,
+hence `--stretch 2`.
+
+`v2/proofs/OrderingGenV2Core.tla` (D, below), same settings: **934
+obligations, all proved, 5 min 34 s** (`--summary`: 949, none missing or
+omitted). The module extends the one above,
+whose theorems it uses as facts; both were run.
+
+All theorems above hold under every value of `Rule`. Nothing assumes
+`Rule = "replace"`.
+
+### What is not proved
+
+- **Item 3, `Conservation`.** Not started for the prover. As a set
+  statement (`Cardinality(Places(m)) = 1`) it needs counting lemmas. A
+  restatement ("some place, and any two places are equal") is the way to go.
+- **Item 4, `Gift3`, `FlushStruct`, `FLG3s`, `ResolveSound`.** Not started.
+  Finding: `ConfImp` (D3) belongs here; `FlushStruct` should be extended
+  with it.
+- **Item 5.** `SendAhead`: not started. `OrdCore`: 2 of 33 actions, under
+  the hypotheses below.
+- **Item 6, `Inv => E2E` and the end theorem.** Not proved.
+
+### D: the core, measured
+
+**`Past` without a depth bound.** TLC's `Rf[n, x]` computes the first `Kd`
+iterates of a one-step justification. The proof module defines that step
+explicitly, as `Just(P, x)` (clauses `JPWork` ... `JDChan`, word for word
+the clauses of `Rf`, with each recursive call `Past(n - 1, m, c)` replaced
+by `<<"past", m, c>> \in P`). `Holds(x)` is then the least fixed point:
+`x` lies in every set of arguments closed under `Just`. Chains are
+restated the same way (`InChain`: the least `fwd`-closed set containing
+`c`). There is no recursion, no depth bound and no induction. This also
+gives a convenient proof method. To show that a step keeps `Past`, it
+suffices to show that every clause true before is true after, with the
+same premises (lemma `Transfer`). `LfpUnfold`/`LfpFold` give
+"what holds is justified" and "what is justified holds".
+
+**Proved (step lemmas, not invariance theorems):**
+
+| Lemma | Hypotheses before the step | Result |
+|---|---|---|
+| `DA_OrdCore` | `TI`, `RunqFresh`, `StampsOK`, `OrdCore`, `DeliverApp(v)` | `OrdCore'` |
+| `WRH_OrdCore` | `TI`, `FwdOK`, `FwdVat`, `WVat`, `OrdCore`, `WRouteHop(v)` | `OrdCore'` |
+
+- `TI` and `StampsOK` are proved invariants.
+- `RunqFresh` (a message in a run queue is undelivered) follows from
+  `Conservation` (item 3, unproved).
+- `FwdOK` (a `fwd` cell points to a cell) is a conjunct of `Shapes`, not
+  yet in `TI`.
+- **`FwdVat` (a resolved cell points to a cell of the same vat) and `WVat`
+  (a route or mix task of `v` sits on a cell of `v`) are not in `Inv`.**
+  `Past`'s work clause reads the work stack of the cell's vat, so a hop
+  needs both. TLC: both hold on `g2m2.none`, `g2m2.replace`, `g3m2.replace`,
+  `ho.replace`, `pp.replace` and `pp3.replace` (rows not in the table; all
+  "holds", same counts as the rows above). **`Inv` must gain these two
+  conjuncts.** They are typing-like and should be cheap (each step either
+  keeps a cell's vat or creates cells of the acting vat).
+
+**Measured cost (wall clock, one person, this machine):**
+
+| Piece | Time | Obligations | Lemmas it needed |
+|---|---|---|---|
+| Framework (depth-free `Past`, `Transfer`, `JustMono`, `LfpFold`/`LfpUnfold`, chains) and `DeliverApp` (easy) | about 40 min together | 504 (module total after this piece) | `DA_Same` (the clauses that read neither run queues nor history are unchanged), `DA_Just` (clause by clause, with index shifts on the run queue), `DA_Holds` |
+| `WRouteHop` (a routing hop) | about 20 min | 430 more (934 in all) | `WRH_Facts`, `WRH_Just`, `MeetStep`, `MeetSym`, `LfpUnfold`/`LfpFold` (the moved message: `Past(m1, c)` with `c` resolved gives `Past(m1, nxt)`), and the hypotheses `FwdVat`, `WVat` |
+| `DeliverConfirm` (hard) | analysed, about 10 min; not proved | - | see below |
+
+For comparison, the type invariant (items 1 and 2) over all 33 actions
+took about 2 hours, with 3,240 obligations. Most of that time went into the
+compositional lemmas (`GrowFrom`, `OKFrom`, typed constructors, `Frame`).
+Once they existed, a typing case took 5 to 15 minutes. One tlapm hazard cost the most time, and it will recur in
+every core lemma. A prime over an expression that contains a state-dependent
+local definition, or a lemma instance under a prime, primes the argument
+too: `Past(m1, n)'` with `n == cells[T.c].nxt` is `Past'(m1, n')`, and
+`n' # n` when the step changed the task. tlapm either rejects it (an
+internal "Assertion failed" in `e_levels.ml` for a prime over an
+already primed term) or the obligation fails. The cure is to `PICK` such
+values as constants first. With that discipline, a routine core action takes
+20 to 40 minutes.
+
+**`DeliverConfirm`, analysed.** After the step, the flush record `fl` is
+`fwd`. So `Gate(m, fp)` for the Holder's new promise `fp` can no longer use
+`JGFl`, and must be justified by the new `conf` task (`JGLis`, listener
+`<<H, r2>>`). This needs:
+
+- (a) `ImpPos(it.val)` is the Holder's resolver `r2` of `fp`, i.e. `ConfImp`
+  plus the naming part of `FlushStruct` (item 4);
+- (b) `JGFl`'s second disjunct, `Past(m, tgt)`, carries over to the `conf`
+  task at `tgt`;
+- (c) `JGFl`'s first disjunct (`m` on `H -> S`, its target's chain meeting
+  `tgt`) has no counterpart after the step. In reachable states such an
+  `m` is ahead of the confirmation, so it has already been received when
+  the confirmation is run. But `JGFl` does not say "ahead of the
+  confirmation", and `FLG3s` only covers delivers addressed exactly as the
+  flushed reference.
+
+I expect `JGFl`'s first disjunct must be strengthened to require the
+confirmation to be behind `m` on `H -> S` (or still in `H`'s work), and
+`RecvDeliver` at `S` must then turn it into `Past(m, tgt)`. This is
+believed, not shown: no CTI was produced, because the `ind.*` test runs
+only under rules "none" and "pr277".
+
+**Revised estimate for the rest.** Measured: a routine core action (the run
+queue or work stack moves, no new cells or messages) takes 20 to 40
+minutes once the framework exists.
+
+- About 15 more routine actions: 8 to 12 hours.
+- About 13 actions that create cells or messages (`Recv*`, `WRouteRemote`,
+  `WNotify*`, `WResolve*`, `DeliverResolve*`): 1.5 to 3 hours each, so
+  20 to 40 hours.
+- The three flush and handoff actions (`DeliverConfirm`, `DeliverFlush`,
+  `WNotifyRemote`), with the `Inv` changes they force: 15 to 30 hours.
+- `SendAhead` over the same 33 actions: about half the `OrdCore` cost
+  again, 20 to 35 hours.
+- Items 3 and 4 and the new conjuncts (`FwdOK`, `FwdVat`, `WVat`,
+  `ConfImp`): 15 to 25 hours.
+- Final assembly: 2 hours.
+
+In all, **about 80 to 150 hours: three to five weeks of focused work.**
+This replaces "four to eight weeks" for item 5 plus "two to four weeks"
+for items 1 to 4. The main risk is not volume but `Inv` changes in the
+flush steps (c), which would need new TLC rounds.
+
+### Assumptions and restrictions (phase 2)
+
+- `ConstOK` (one `ASSUME` in the model; type facts about the constants):
+  `MaxMsgs \in Nat`; `Rule \in {"none", "pr277", "replace"}`;
+  **`NoVat \notin Vats`** (new; the phase-1 README recommended it);
+  **`ObjSeq \in Seq(STRING)`, without repetition** (new: an enumeration of
+  the objects, `Objs` is its range); `Home \in [Objs -> Vats]`;
+  **`PresSeq \in Seq(Vats \X Objs)`, without repetition, and no presence
+  of a vat's own object** (new: an enumeration of the initial presences;
+  `Holds` is derived). These are type facts with no broader case to run;
+  every phase-1 configuration has such an enumeration (`v2/check/MC.tla`).
+  No finiteness assumption was needed.
+- Model differences D1 to D3 above, each shown by TLC never to occur in the
+  agreement runs. They are not narrowings: D1 and D3 change only what a
+  step produces in a state that is not reached, and D2 disables only a
+  receipt that the old model would have taken into a stuck state.
+- `Rule = "replace"` is not assumed anywhere in phase 2.
+- The hypotheses of the two core lemmas (`RunqFresh`, `FwdOK`, `FwdVat`,
+  `WVat`), as listed under D.
+
+### What the project owner has to decide
+
+1. Whether v2 (with D1 to D3) replaces `OrderingGen.tla` as the model of
+   record. TLC agreement is complete on the listed rows. The TLC-only `VIEW`
+   and `Norm` are needed to run v2 at the old sizes.
+2. Adding `FwdOK`, `FwdVat`, `WVat` and `ConfImp` to `Inv` (and re-running
+   `inv.*`/`ind.*`). They are needed by the measured proofs.
+3. The expected strengthening of `JGFl` (`DeliverConfirm`, point (c)), and
+   an induction test under the replacement rule to settle it before the
+   flush steps are attempted.
+4. Unchanged from the review: `Rule = "replace"` as a restriction with a
+   signed decision record.
+
 
 The `ordering` unit checks end-to-end reference FIFO (ORD-E2E-1) on 12 fixed
 workloads. TLC can only say "no failure in these 12 programs". The goal is a
