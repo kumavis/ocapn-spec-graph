@@ -16,7 +16,7 @@ import test from 'node:test';
 import { REPO } from './fixture.ts';
 
 /** The targets an illustration may be labelled with. */
-const ILLUSTRATION_TARGETS = ['ts', 'tla'];
+const ILLUSTRATION_TARGETS = ['ts', 'tla', 'lean'];
 
 /**
  * Target vocabulary, as [label, regex source]. Written with one character in a class (or
@@ -38,6 +38,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ['TLC', /\bTL[C]\b/],
   ['SANY', /\bSAN[Y]\b/],
   ['Java', /\bJav[a]\b/],
+  ['Lean', /\bLea[n]\b/],
   ['.tla', /\.tl[a]\b/],
   ['.cfg', /\.cf[g]\b/],
 ];

@@ -5,7 +5,8 @@
     "workflow",
     "ocapn",
     "targets/ts",
-    "targets/tla"
+    "targets/tla",
+    "targets/lean"
   ],
   "scripts": {
     "test": "npm test --workspaces",

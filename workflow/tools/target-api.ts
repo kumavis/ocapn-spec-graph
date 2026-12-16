@@ -86,6 +86,8 @@ export interface Target {
   statusFields?(node: BehaviourNode, spec: Spec): Record<string, unknown>;
   /** Lines `trace <ID>` prints under a requirement of a node of this target (each indented by the core). */
   traceNotes?(node: BehaviourNode, requirementId: string, spec: Spec): string[];
+  /** Warnings `lock` prints, without refusing, once the unit's check has passed (each one line; the core prefixes `warning: `). */
+  lockWarnings?(unit: UnitView): string[];
   /**
    * Check files that may be added after a red-first run, and still let the selective lock
    * through: the killing tests of mutation gaps found since. Absent: none may be added.

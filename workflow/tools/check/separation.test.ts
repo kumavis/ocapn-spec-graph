@@ -27,9 +27,9 @@ const coreFiles = (): string[] => fs.readdirSync(TOOLS).filter((f) => f.endsWith
 const words = (id: string): string[] => id.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').split(/[\s_$]+/).filter((w) => w !== '').map((w) => w.toLowerCase());
 
 /** Identifier words that name a target or its tools. */
-const NAMED_WORDS = new Set(['ts', 'tla', 'tlc', 'sany', 'tsc', 'tsconfig', 'java', 'typescript']);
+const NAMED_WORDS = new Set(['ts', 'tla', 'lean', 'tlc', 'sany', 'tsc', 'tsconfig', 'java', 'typescript']);
 /** Text in a string literal that names a target or its tools. */
-const NAMED_TEXT: RegExp[] = [/^ts$/, /^tla$/, /\btla\b/i, /\bTLC\b/, /\bSANY\b/, /\btsc\b/, /tsconfig/, /\.test\.ts\b/, /\bindex\.ts\b/, /--test\b/, /AssertionError/, /ERR_ASSERTION/, /\bjava\b/i, / \.ts\b/, /\bcheck\/\w+\.ts\b/];
+const NAMED_TEXT: RegExp[] = [/^ts$/, /^tla$/, /\btla\b/i, /^lean$/, /\blean\b/i, /\bTLC\b/, /\bSANY\b/, /\btsc\b/, /tsconfig/, /\.test\.ts\b/, /\bindex\.ts\b/, /--test\b/, /AssertionError/, /ERR_ASSERTION/, /\bjava\b/i, / \.ts\b/, /\bcheck\/\w+\.ts\b/];
 
 /** Where `node_modules` may appear: where the core refuses it (the loader), skips it (the site's walk, an in-place unit's directories) or ignores it (init's .gitignore line). */
 const NODE_MODULES_OK = new Set(['targets.ts', 'site.ts', 'init.ts', 'inplace.ts']);
