@@ -1,0 +1,7 @@
+# Summary of g2m3.none.txt
+violated: E2E
+steps (19 states): 1:Initial 2:Next 3:WRouteRemote 4:Next 5:WRouteRemote 6:RecvDeliver 7:WRouteObj 8:DeliverApp 9:Next 10:WResolveFwd 11:WMixNotify 12:WNotifyRemote 13:WMixEnd 14:RecvFulfill 15:DeliverResolveRemote 16:Next 17:WRouteHop 18:WRouteObj 19:DeliverApp
+("Next" is an application step: AppSend, AppResolve or Listen)
+sent = << [from |-> "A", ref |-> <<"imp", "A", "B", <<"obj", "b">>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 1, 0>>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 1, 0>>>>, fw |-> TRUE] >>
+dlv = <<1, 0, 2>>
+dobj = <<"b", "-", "a">>

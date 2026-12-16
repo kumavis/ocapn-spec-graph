@@ -1,0 +1,7 @@
+# Summary of pp3.pr277.txt
+violated: E2E
+steps (63 states): 1:Initial 2:Next 3:WRouteRemote 4:RecvDeliver 5:WRouteObj 6:DeliverApp 7:Next 8:WRouteRemote 9:Next 10:WResolveFwd 11:RecvDeliver 12:WRouteObj 13:DeliverApp 14:Next 15:WRouteRemote 16:Next 17:WResolveFwd 18:WMixNotify 19:WNotifyRemote 20:WMixEnd 21:Next 22:WRouteRemote 23:Next 24:WRouteRemote 25:RecvDeliver 26:WRouteObj 27:DeliverApp 28:Next 29:WResolveFwd 30:WMixNotify 31:WNotifyRemote 32:WMixEnd 33:RecvFlush 34:RecvDeliver 35:WRouteHop 36:WRouteRemote 37:DeliverFlush 38:WSend 39:RecvDeliver 40:WRouteHop 41:WRouteRemote 42:RecvFlush 43:DeliverFlush 44:WSend 45:RecvDeliver 46:WRouteHop 47:WRouteRemote 48:RecvFulfill 49:RecvFulfill 50:DeliverConfirm 51:RecvDeliver 52:WRouteHop 53:WRouteHop 54:WRoutePend 55:DeliverConfirm 56:WNotifyRemote 57:RecvFulfill 58:DeliverResolvePending 59:WResolveFwd 60:WMixRoute 61:WRouteObj 62:WMixEnd 63:DeliverApp
+("Next" is an application step: AppSend, AppResolve or Listen)
+sent = << [from |-> "A", ref |-> <<"imp", "A", "B", <<"obj", "bob">>>>, fw |-> FALSE], [from |-> "B", ref |-> <<"imp", "B", "A", <<"obj", "a">>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"imp", "A", "B", <<"obj", "bob">>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 1, 0>>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 1, 0>>>>, fw |-> FALSE] >>
+dlv = <<1, 2, 3, 0, 4>>
+dobj = <<"bob", "a", "bob", "-", "a2">>

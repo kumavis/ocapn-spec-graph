@@ -1,0 +1,7 @@
+# Summary of pp3.none.txt
+violated: E2E
+steps (45 states): 1:Initial 2:Next 3:WRouteRemote 4:RecvDeliver 5:WRouteObj 6:DeliverApp 7:Next 8:WRouteRemote 9:Next 10:WResolveFwd 11:WMixNotify 12:WNotifyRemote 13:WMixEnd 14:RecvDeliver 15:WRouteObj 16:DeliverApp 17:Next 18:WRouteRemote 19:Next 20:WResolveFwd 21:Next 22:WRouteRemote 23:RecvFulfill 24:RecvDeliver 25:WRouteObj 26:RecvDeliver 27:WRouteHop 28:WRouteRemote 29:DeliverResolveRemote 30:Next 31:WRouteHop 32:WRouteHop 33:WRouteRemote 34:DeliverApp 35:Next 36:WResolveFwd 37:RecvDeliver 38:WRouteHop 39:WRouteRemote 40:RecvDeliver 41:WRouteHop 42:WRouteRemote 43:RecvDeliver 44:WRouteObj 45:DeliverApp
+("Next" is an application step: AppSend, AppResolve or Listen)
+sent = << [from |-> "A", ref |-> <<"imp", "A", "B", <<"obj", "bob">>>>, fw |-> FALSE], [from |-> "B", ref |-> <<"imp", "B", "A", <<"obj", "a">>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"imp", "A", "B", <<"obj", "bob">>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 1, 0>>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 1, 0>>>>, fw |-> TRUE] >>
+dlv = <<1, 2, 3, 0, 4>>
+dobj = <<"bob", "a", "bob", "-", "a2">>

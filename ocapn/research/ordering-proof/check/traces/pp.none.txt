@@ -1,0 +1,7 @@
+# Summary of pp.none.txt
+violated: E2E
+steps (33 states): 1:Initial 2:Next 3:WRouteRemote 4:RecvDeliver 5:WRouteObj 6:DeliverApp 7:Next 8:WRouteRemote 9:Next 10:WResolveFwd 11:Next 12:WRouteRemote 13:Next 14:RecvDeliver 15:WRouteHop 16:WRouteRemote 17:RecvDeliver 18:WRouteObj 19:DeliverApp 20:Next 21:WResolveFwd 22:RecvListen 23:WNotifyHop 24:WNotifyRemote 25:Next 26:WRouteRemote 27:RecvFulfill 28:DeliverResolveRemote 29:RecvDeliver 30:WRouteHop 31:WRouteHop 32:WRouteObj 33:DeliverApp
+("Next" is an application step: AppSend, AppResolve or Listen)
+sent = << [from |-> "A", ref |-> <<"imp", "A", "B", <<"obj", "bob">>>>, fw |-> FALSE], [from |-> "B", ref |-> <<"imp", "B", "A", <<"obj", "a">>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 1, 0>>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 1, 0>>>>, fw |-> FALSE] >>
+dlv = <<1, 2, 0, 3>>
+dobj = <<"bob", "a", "-", "bob">>

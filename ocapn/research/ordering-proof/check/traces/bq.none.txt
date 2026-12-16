@@ -1,0 +1,7 @@
+# Summary of bq.none.txt
+violated: E2E
+steps (31 states): 1:Initial 2:Next 3:WRouteRemote 4:Next 5:WRouteRemote 6:RecvDeliver 7:WRouteObj 8:DeliverApp 9:Next 10:WResolveFwd 11:Next 12:WRouteRemote 13:RecvDeliver 14:WRouteHop 15:WRouteRemote 16:WResolveFwd 17:WMixNotify 18:WNotifyRemote 19:WMixEnd 20:RecvDeliver 21:WRouteObj 22:RecvFulfill 23:DeliverApp 24:Next 25:WResolveFwd 26:DeliverResolveRemote 27:Next 28:WRouteHop 29:WRouteHop 30:WRouteObj 31:DeliverApp
+("Next" is an application step: AppSend, AppResolve or Listen)
+sent = << [from |-> "A", ref |-> <<"imp", "A", "B", <<"obj", "bob">>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 1, 0>>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 2, 0>>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 2, 0>>>>, fw |-> TRUE] >>
+dlv = <<1, 2, 0, 3>>
+dobj = <<"bob", "a", "-", "a">>

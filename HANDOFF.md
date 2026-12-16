@@ -266,6 +266,38 @@ with a request to see how the client is used before they are final:
   workloads, so a proof of ORD-E2E-1 for any number of vats needs a new,
   general model written for proof; the 12-workload model stays, since its
   traces are what the replay harness runs against the TypeScript.
+- **The ordering proof, first step (2026-12-16).** Owner: "Start ordering
+  proof". A research spike is in `ocapn/research/ordering-proof/` (not a
+  unit). What is established:
+  - A general model, `OrderingGen.tla`: any set of vats and objects, a free
+    application (send on any held reference, resolve any delivered answer to
+    any held reference at any later time, listen), no `RECURSIVE`, one hop
+    per step, the shortening rule as a constant (`none`, `pr277`,
+    `replace`). Under the replacement rule ORD-E2E-1 holds in every run:
+    exhaustively for 2 vats with 3 messages and 3 vats with 2, on five of
+    the node's shapes with nothing bounded, and in random runs with 4 and 5
+    messages. Without flush it fails from 3 messages; under PR #277's rule
+    it fails on `pingpong3`.
+  - A candidate inductive invariant (nine conjuncts) that holds on every
+    reachable state checked and fails before ORD-E2E-1 does under the two
+    broken rules. A partial induction test found and removed four
+    counterexamples to induction.
+  - Proved by the proof system, 426 obligations, nothing omitted: the
+    typing of cells and top-level variables, distinct delivery stamps, and
+    ORD-REF-4 (no cell is removed). **ORD-E2E-1 itself is not proved.**
+  - The coordinator re-ran the proof and ten TLC runs; all agree.
+  Restrictions the proof will carry, each needing the owner's sign-off
+  through a decision record when the unit is written: the replacement rule
+  with flush on every session (failures without it: the `none` and `pr277`
+  runs); references travel only as resolution values (the node's own
+  ORD-OMIT-1; no failure known without it).
+  Found on the way: with 2 messages a promise cycle across two vats makes
+  them flush each other without end (a concrete case of hole
+  `ordering-0028`; no safety property fails).
+  Not done: the four-vat PR #277 construction was not reproduced in the
+  general model; whether PR #277 fails with 4 messages is open; six of the
+  12 workloads were not run on their own. The spike's estimate for the rest
+  of the proof is months of work for a person who knows the proof system.
 
 **Waiting on the owner.**
 - Whether to take the two steps above as proposed; whether step two is

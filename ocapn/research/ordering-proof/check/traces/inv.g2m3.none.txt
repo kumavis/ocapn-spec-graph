@@ -1,0 +1,7 @@
+# Summary of inv.g2m3.none.txt
+violated: OrdCore
+steps (16 states): 1:Initial 2:Next 3:WRouteRemote 4:Next 5:WRouteRemote 6:RecvDeliver 7:WRouteObj 8:DeliverApp 9:Next 10:WResolveFwd 11:WMixNotify 12:WNotifyRemote 13:WMixEnd 14:RecvFulfill 15:DeliverResolveRemote 16:Next
+("Next" is an application step: AppSend, AppResolve or Listen)
+sent = << [ref |-> <<"imp", "A", "B", <<"obj", "b">>>>, from |-> "A", fw |-> FALSE], [ref |-> <<"q", "A", <<"m", 1, 0>>>>, from |-> "A", fw |-> FALSE], [ref |-> <<"q", "A", <<"m", 1, 0>>>>, from |-> "A", fw |-> TRUE] >>
+dlv = <<1, 0, 0>>
+dobj = <<"b", "-", "-">>

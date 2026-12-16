@@ -1,0 +1,7 @@
+# Summary of g2m3.pr277.txt
+violated: FLG3
+steps (29 states): 1:Initial 2:Next 3:WRouteRemote 4:Next 5:WRouteRemote 6:RecvDeliver 7:WRouteObj 8:RecvDeliver 9:WRouteObj 10:DeliverApp 11:Next 12:WResolveFwd 13:WMixNotify 14:WNotifyRemote 15:WMixEnd 16:Next 17:WRouteRemote 18:RecvFlush 19:DeliverApp 20:Next 21:WResolveFwd 22:WMixNotify 23:WNotifyRemote 24:WMixEnd 25:DeliverFlush 26:WSend 27:RecvDeliver 28:WRouteHop 29:WRouteRemote
+("Next" is an application step: AppSend, AppResolve or Listen)
+sent = << [from |-> "A", ref |-> <<"imp", "A", "B", <<"obj", "b">>>>, fw |-> FALSE], [from |-> "B", ref |-> <<"imp", "B", "A", <<"obj", "a">>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 1, 0>>>>, fw |-> FALSE] >>
+dlv = <<2, 1, 0>>
+dobj = <<"b", "a", "-">>

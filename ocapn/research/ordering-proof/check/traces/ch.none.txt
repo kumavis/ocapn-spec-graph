@@ -1,0 +1,7 @@
+# Summary of ch.none.txt
+violated: E2E
+steps (35 states): 1:Initial 2:Next 3:WRouteRemote 4:RecvDeliver 5:WRouteObj 6:DeliverApp 7:Next 8:WRouteRemote 9:Next 10:WResolveFwd 11:WMixNotify 12:WNotifyRemote 13:WMixEnd 14:Next 15:WRouteRemote 16:RecvFulfill 17:RecvWithdraw 18:RecvDeliver 19:WRouteObj 20:RecvDeposit 21:DeliverResolveRemote 22:DeliverWithdraw 23:DeliverApp 24:DeliverDeposit 25:WResolveFwd 26:Next 27:WResolveFwd 28:Next 29:WRouteHop 30:WRouteRemote 31:RecvDeliver 32:WRouteHop 33:WRouteHop 34:WRouteObj 35:DeliverApp
+("Next" is an application step: AppSend, AppResolve or Listen)
+sent = << [from |-> "A", ref |-> <<"imp", "A", "B", <<"obj", "bob">>>>, fw |-> FALSE], [ from |-> "B", ref |-> <<"imp", "B", "C", <<"obj", "carol">>>>, fw |-> FALSE ], [from |-> "A", ref |-> <<"q", "A", <<"m", 1, 0>>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 1, 0>>>>, fw |-> TRUE] >>
+dlv = <<1, 2, 0, 3>>
+dobj = <<"bob", "carol", "-", "carol">>

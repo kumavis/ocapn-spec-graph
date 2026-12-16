@@ -1,0 +1,7 @@
+# Summary of inv.pp3.pr277.txt
+violated: OrdCore
+steps (41 states): 1:Initial 2:Next 3:WRouteRemote 4:RecvDeliver 5:WRouteObj 6:DeliverApp 7:Next 8:WRouteRemote 9:Next 10:WResolveFwd 11:WMixNotify 12:WNotifyRemote 13:WMixEnd 14:RecvDeliver 15:WRouteObj 16:RecvFlush 17:DeliverApp 18:Next 19:WRouteRemote 20:Next 21:WResolveFwd 22:WMixNotify 23:WNotifyRemote 24:WMixEnd 25:Next 26:WRouteRemote 27:Next 28:WRouteRemote 29:RecvDeliver 30:WRouteObj 31:RecvFlush 32:DeliverFlush 33:WSend 34:DeliverApp 35:DeliverFlush 36:WSend 37:RecvDeliver 38:WRouteHop 39:WRouteRemote 40:RecvFulfill 41:DeliverConfirm
+("Next" is an application step: AppSend, AppResolve or Listen)
+sent = << [ref |-> <<"imp", "A", "B", <<"obj", "bob">>>>, from |-> "A", fw |-> FALSE], [ref |-> <<"imp", "B", "A", <<"obj", "a">>>>, from |-> "B", fw |-> FALSE], [ref |-> <<"imp", "A", "B", <<"obj", "bob">>>>, from |-> "A", fw |-> FALSE], [ref |-> <<"q", "A", <<"m", 1, 0>>>>, from |-> "A", fw |-> FALSE], [ref |-> <<"q", "A", <<"m", 1, 0>>>>, from |-> "A", fw |-> FALSE] >>
+dlv = <<1, 2, 3, 0, 0>>
+dobj = <<"bob", "a", "bob", "-", "-">>

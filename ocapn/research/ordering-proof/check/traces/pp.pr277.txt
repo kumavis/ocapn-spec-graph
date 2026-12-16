@@ -1,0 +1,7 @@
+# Summary of pp.pr277.txt
+violated: FLG3
+steps (35 states): 1:Initial 2:Next 3:WRouteRemote 4:RecvDeliver 5:WRouteObj 6:DeliverApp 7:Next 8:WRouteRemote 9:Next 10:WResolveFwd 11:Next 12:WRouteRemote 13:Next 14:RecvDeliver 15:WRouteObj 16:RecvDeliver 17:WRouteHop 18:WRouteRemote 19:RecvListen 20:WNotifyHop 21:WNotifyRemote 22:DeliverApp 23:Next 24:WResolveFwd 25:WMixNotify 26:WNotifyRemote 27:WMixEnd 28:Next 29:WRouteRemote 30:RecvFlush 31:DeliverFlush 32:WSend 33:RecvDeliver 34:WRouteHop 35:WRouteRemote
+("Next" is an application step: AppSend, AppResolve or Listen)
+sent = << [from |-> "A", ref |-> <<"imp", "A", "B", <<"obj", "bob">>>>, fw |-> FALSE], [from |-> "B", ref |-> <<"imp", "B", "A", <<"obj", "a">>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 1, 0>>>>, fw |-> FALSE], [from |-> "A", ref |-> <<"q", "A", <<"m", 1, 0>>>>, fw |-> FALSE] >>
+dlv = <<1, 2, 0, 0>>
+dobj = <<"bob", "a", "-", "-">>
