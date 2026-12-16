@@ -43,4 +43,17 @@ CHa == <<S("A", O("bob"), TRUE, 0), S("B", O("carol"), TRUE, 1), R("B", 1, Q(2))
          S("A", Q(1), FALSE, 0), R("C", 2, O("carol")), S("A", Q(1), FALSE, 0)>>
 BQa == <<S("A", O("bob"), TRUE, 0), S("A", Q(1), TRUE, 0), R("B", 1, O("a")),
          S("A", Q(2), FALSE, 0), R("A", 2, O("a")), S("A", Q(2), FALSE, 0)>>
+\* Phase 3: a flush behind a two-step promise chain (vats A = Holder, B =
+\* Shortener).  A asks b (1); B asks its own b (2), A sends on its question
+\* (3), B resolves answer 1 to its question 2, then question 2 to its
+\* presence of a (a flush to A, if A listens), and A sends again (4).
+FLa == <<S("A", O("b"), TRUE, 0), S("B", O("b"), TRUE, 1), S("A", Q(1), FALSE, 0),
+         R("B", 1, Q(2)), R("B", 2, O("a")), S("A", Q(1), FALSE, 0)>>
+\* Phase 3: a flush whose committed target is a gift question back to the
+\* Holder (vats A = Holder, B = Shortener, C gives B a reference to A's a).
+H3g  == [a |-> "A", b |-> "B", c |-> "C"]
+OS3g == <<"a", "b", "c">>
+PS3g == <<<<"A", "b">>, <<"B", "c">>, <<"C", "a">>>>
+FLb == <<S("A", O("b"), TRUE, 0), S("B", O("c"), TRUE, 1), R("B", 1, Q(2)),
+         S("A", Q(1), FALSE, 0), R("C", 2, O("a")), S("A", Q(1), FALSE, 0)>>
 =============================================================================

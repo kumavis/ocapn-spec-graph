@@ -19,10 +19,12 @@ NmOf(c) == cells[c].nm
 
 InRunq(m, v, i) == runq[v][i].k = "app" /\ runq[v][i].msg = m
 InChan(m, pr, i) == chan[pr][i].op = "deliver" /\ chan[pr][i].msg = m
+\* (written without a tuple binder <<i, j>> \in S: tlapm e82eb09 fails on a
+\* module that EXTENDS one with such a set filter)
 WKeys(m, v) ==
-  {<<i, j>> \in (1..Len(work[v])) \X (0..MaxMsgs) :
-      \/ j = 0 /\ work[v][i].t = "route" /\ work[v][i].m = m
-      \/ j > 0 /\ work[v][i].t = "mix" /\ j <= Len(work[v][i].q) /\ work[v][i].q[j].msg = m}
+  {k \in (1..Len(work[v])) \X (0..MaxMsgs) :
+      \/ k[2] = 0 /\ work[v][k[1]].t = "route" /\ work[v][k[1]].m = m
+      \/ k[2] > 0 /\ work[v][k[1]].t = "mix" /\ k[2] <= Len(work[v][k[1]].q) /\ work[v][k[1]].q[k[2]].msg = m}
 LexLt(a, b) == a[1] < b[1] \/ (a[1] = b[1] /\ a[2] < b[2])
 WCell(v, key) == work[v][key[1]].c
 
@@ -79,6 +81,9 @@ FulfillPast(P, m, v, u, j) ==
   \/ /\ F.val.t \in {"import-object", "import-promise"}
      /\ F.val.pos \in CIds /\ PP(P, m, F.val.pos)
   \/ F.val.t = "give" /\ PD(P, m, F.val.exporter, F.val.gift)
+  \* Phase 3: a gift answer whose withdraw has not arrived (as in JPRem)
+  \/ /\ F.val.t = "answer" /\ ~TEx(v, u, X) /\ X.pos[1] = "g"
+     /\ PD(P, m, v, X.pos)
 JGTask(P, m, p) == LET v == cells[p].vat IN
   \E i \in 1..Len(work[v]) : work[v][i].t = "resolve" /\ work[v][i].p = p /\ PP(P, m, work[v][i].c)
 JGItem(P, m, p) == LET v == cells[p].vat IN
@@ -93,6 +98,15 @@ JGLis(P, m, p) == LET v == cells[p].vat IN
      \/ \E u \in Vats \ {v} : \E j \in 1..Len(chan[<<u, v>>]) :
            chan[<<u, v>>][j].op = "fulfill" /\ chan[<<u, v>>][j].res = r /\ FulfillPast(P, m, v, u, j)
 JGWd(P, m, p) == NmOf(p)[1] = "ans" /\ NmOf(p)[4][1] = "g" /\ PD(P, m, cells[p].vat, NmOf(p)[4])
+\* Phase 3: the flush clause requires the Holder's confirmation of fl (a
+\* fulfill of fl's resolver) to be behind m on H -> S, or still in H's work
+\* (ConfBehind).  Without it the clause is not inductive: README, Phase 3,
+\* CTI-5 (check/indm.fl0.replace.cfg).
+ConfBehind(fl, H, S, i) ==
+  \/ \E j \in (i + 1)..Len(chan[<<H, S>>]) :
+        chan[<<H, S>>][j].op = "fulfill" /\ chan[<<H, S>>][j].res = cells[fl].rs
+  \/ \E k \in 1..Len(work[H]) : work[H][k].t = "send" /\ work[H][k].to = S
+        /\ work[H][k].M.op = "fulfill" /\ work[H][k].M.res = cells[fl].rs
 JGFl(P, m, p) == LET H == cells[p].vat IN
   NmOf(p)[1] = "fp" /\ \E fl \in FlOf(p) :
      LET S == NmOf(fl)[2] IN
@@ -100,6 +114,7 @@ JGFl(P, m, p) == LET H == cells[p].vat IN
      /\ \/ \E i \in 1..Len(chan[<<H, S>>]) : InChan(m, <<H, S>>, i)
               /\ TEx(S, H, chan[<<H, S>>][i].to)
               /\ Meet(Tg(S, H, chan[<<H, S>>][i].to), cells[fl].tgt)
+              /\ ConfBehind(fl, H, S, i)
         \/ PP(P, m, cells[fl].tgt)
 JGate(P, m, p) == JGTask(P, m, p) \/ JGItem(P, m, p) \/ JGLis(P, m, p) \/ JGWd(P, m, p) \/ JGFl(P, m, p)
 
@@ -112,6 +127,9 @@ JDChan(P, m, w, g) == \E s \in Vats \ {w} : \E i \in 1..Len(chan[<<s, w>>]) :
   /\ Dp.op = "deposit" /\ Dp.gift = g
   /\ \/ \E j \in 1..(i - 1) : InChan(m, <<s, w>>, j) /\ SameWay(w, s, chan[<<s, w>>][j].to, DescOf(Dp.val))
      \/ TEx(w, s, DescOf(Dp.val)) /\ PP(P, m, Tg(w, s, DescOf(Dp.val)))
+     \* Phase 3: a gift answer whose withdraw has not arrived (as in JPRem)
+     \/ /\ ~TEx(w, s, DescOf(Dp.val)) /\ Dp.val.t = "answer" /\ Dp.val.pos[1] = "g"
+        /\ PD(P, m, w, Dp.val.pos)
 JDGate(P, m, w, g) == JDDep(P, m, w, g) \/ JDItem(P, m, w, g) \/ JDChan(P, m, w, g)
 
 Just(P, x) == CASE x[1] = "past"  -> JPast(P, x[2], x[3])
@@ -303,7 +321,7 @@ LEMMA DA_Same ==
          /\ CIds' = CIds /\ Args' = Args /\ GiftIds' = GiftIds
   <1>1. cells' = cells /\ work' = work /\ chan' = chan /\ tbl' = tbl /\ deposits' = deposits
         BY DEF DeliverApp
-  <1> QED BY <1>1 DEF JPWork, JPFwd, JPPend, JPRem, JGTask, JGLis, JGWd, JGFl, JDDep, JDChan,
+  <1> QED BY <1>1 DEF JPWork, JPFwd, JPPend, JPRem, JGTask, JGLis, JGWd, JGFl, ConfBehind, JDDep, JDChan,
                      WKeys, WCell, Meet, InChain, FwdClosed, CIds, PP, PG, PD, SameWay, TEx, Tg,
                      InChan, FlOf, NmOf, RS, FulfillPast, DescOf, GiftIds, Args
 
@@ -744,11 +762,46 @@ LEMMA WRH_Just ==
         BY <1>0, <1>m DEF WRHF, JPRem, PP, PD, InChan, SameWay, TEx, Tg, TExists, Target, GiftIds, CIds
   <1>2c. \A m, p : JGItem(Q, m, p)' = JGItem(Q, m, p) /\ JGWd(Q, m, p)' = JGWd(Q, m, p)
         BY <1>0 DEF WRHF, JGItem, JGWd, PP, PD, RS, CIds, NmOf, GiftIds
-  <1>2d. \A m, p : JGFl(Q, m, p)' = JGFl(Q, m, p)
-        BY <1>0, <1>m DEF WRHF, JGFl, PP, InChan, TEx, Tg, TExists, Target, FlOf, NmOf, CIds
+  <1>2s. \A fl, S, i : \A H \in Vats : ConfBehind(fl, H, S, i)' = ConfBehind(fl, H, S, i)
+        <2> SUFFICES ASSUME NEW fl, NEW S, NEW i, NEW H \in Vats
+                     PROVE  ConfBehind(fl, H, S, i)' = ConfBehind(fl, H, S, i)
+            OBVIOUS
+        <2>0. Len(work'[H]) = Len(work[H])
+              BY <1>0 DEF WRHF
+        <2>1. \A k \in 1..Len(work[H]) : work[H][k].t = "send" <=> work'[H][k].t = "send"
+              <3>1. CASE H = v
+                    BY <3>1, <1>0 DEF WRHF
+              <3>2. CASE H # v
+                    BY <3>2, <1>0 DEF WRHF
+              <3> QED BY <3>1, <3>2
+        <2>2. \A k \in 1..Len(work[H]) : work[H][k].t = "send" => work'[H][k] = work[H][k]
+              <3>1. CASE H = v
+                    BY <3>1, <1>0 DEF WRHF
+              <3>2. CASE H # v
+                    BY <3>2, <1>0 DEF WRHF
+              <3> QED BY <3>1, <3>2
+        <2>3. \A k \in 1..Len(work[H]) : work[H][k].t # "send" => work'[H][k].t # "send"
+              BY <2>1
+        <2> QED BY <2>0, <2>1, <2>2, <2>3, <1>0 DEF ConfBehind, WRHF
+  <1>2d. \A m : \A p \in CIds : JGFl(Q, m, p)' = JGFl(Q, m, p)
+        <2> SUFFICES ASSUME NEW m, NEW p \in CIds PROVE JGFl(Q, m, p)' = JGFl(Q, m, p)
+            OBVIOUS
+        <2>1. cells[p].vat \in Vats
+              BY Basics DEF CIds, CellT
+        <2> QED BY <2>1, <1>0, <1>m, <1>2s DEF WRHF, JGFl, PP, InChan, TEx, Tg, TExists, Target, FlOf,
+                                         NmOf, CIds
   <1>2e. \A m, w, g : JDGate(Q, m, w, g)' = JDGate(Q, m, w, g)
-        BY <1>0, <1>m DEF WRHF, JDGate, JDDep, JDItem, JDChan, PP, InChan, SameWay, TEx, Tg,
-                       TExists, Target, DescOf, CIds
+        <2> SUFFICES ASSUME NEW m, NEW w, NEW g PROVE JDGate(Q, m, w, g)' = JDGate(Q, m, w, g)
+            OBVIOUS
+        <2>1. JDDep(Q, m, w, g)' = JDDep(Q, m, w, g) /\ JDItem(Q, m, w, g)' = JDItem(Q, m, w, g)
+              BY <1>0 DEF WRHF, JDDep, JDItem, PP
+        <2>2. \A w2, s2, D : TEx(w2, s2, D)' = TEx(w2, s2, D) /\ Tg(w2, s2, D)' = Tg(w2, s2, D)
+              BY <1>0 DEF WRHF, TEx, Tg, TExists, Target
+        <2>3. \A w2, s2, D1, D2 : SameWay(w2, s2, D1, D2)' = SameWay(w2, s2, D1, D2)
+              BY <1>0, <1>m, <2>2 DEF WRHF, SameWay
+        <2>4. JDChan(Q, m, w, g)' = JDChan(Q, m, w, g)
+              BY <1>0, <2>2, <2>3 DEF WRHF, JDChan, PP, PD, InChan, DescOf, GiftIds, CIds
+        <2> QED BY <2>1, <2>4 DEF JDGate
   \* tasks other than route tasks are unchanged
   <1>3. \A u \in Vats : \A i \in Nat :
            (i \in 1..Len(work[u]) /\ work[u][i].t # "route") => (i \in 1..Len(work'[u]) /\ work'[u][i] = work[u][i])

@@ -43,6 +43,23 @@ SameWay(w, v, D1, D2) ==
 
 FlOf(fp) == {fl \in CIds : NmOf(fl)[1] = "fl" /\ NmOf(fl)[3] = NmOf(fp)[2] /\ NmOf(fl)[4] = NmOf(fp)[3]}
 
+\* Phase 3: the Holder's confirmation of flush fl (a fulfill of fl's
+\* resolver) is behind position i on H -> S, or still in H's work.
+ConfBehind(fl, H, S, i) ==
+  \/ \E j \in (i + 1)..Len(chan[<<H, S>>]) :
+        chan[<<H, S>>][j].op = "fulfill" /\ chan[<<H, S>>][j].res = cells[fl].rs
+  \/ \E k \in 1..Len(work[H]) : work[H][k].t = "send" /\ work[H][k].to = S
+        /\ work[H][k].M.op = "fulfill" /\ work[H][k].M.res = cells[fl].rs
+\* Phase 3: TRUE is the strengthened flush clause of Gate; a cfg may replace
+\* it by FALSE (StrongFl <- FalseOp) to test the phase-2 clause.
+StrongFl == TRUE
+\* Phase 3: a fulfill or a deposit that carries a gift answer not yet made
+\* at the receiver (its withdraw still on the way) is past m if m is past
+\* the gift's deposit, as JPRem already allows for a reference that names it
+\* (needed by the hand-off of WNotifyRemote; README, Phase 3).
+GiftWait == TRUE
+FalseOp == FALSE
+
 GiftIds == {"g"} \X CIds
 Args == ({"past"} \X MsgIds \X CIds) \cup ({"gate"} \X MsgIds \X CIds)
         \cup ({"dgate"} \X MsgIds \X Vats \X GiftIds)
@@ -81,6 +98,8 @@ Rf[n \in 0..Kd, x \in Args] ==
           \/ /\ F.val.t \in {"import-object", "import-promise"}
              /\ F.val.pos \in CIds /\ Past(n - 1, m, F.val.pos)
           \/ F.val.t = "give" /\ DGate(n - 1, m, F.val.exporter, F.val.gift)
+          \/ /\ GiftWait /\ F.val.t = "answer" /\ ~TEx(v, u, X) /\ X.pos[1] = "g"
+             /\ DGate(n - 1, m, v, X.pos)
     IN
     \/ \E i \in 1..Len(work[v]) : work[v][i].t = "resolve" /\ work[v][i].p = p
           /\ Past(n - 1, m, work[v][i].c)
@@ -102,6 +121,7 @@ Rf[n \in 0..Kd, x \in Args] ==
          /\ \/ \E i \in 1..Len(chan[<<H, S>>]) : InChan(m, <<H, S>>, i)
                   /\ TEx(S, H, chan[<<H, S>>][i].to)
                   /\ Meet(Tg(S, H, chan[<<H, S>>][i].to), cells[fl].tgt)
+                  /\ (StrongFl => ConfBehind(fl, H, S, i))
             \/ Past(n - 1, m, cells[fl].tgt)
   [] x[1] = "dgate" ->
     LET m == x[2] w == x[3] g == x[4] IN
@@ -115,6 +135,8 @@ Rf[n \in 0..Kd, x \in Args] ==
                   /\ SameWay(w, s, chan[<<s, w>>][j].to, DescOf(Dp.val))
              \/ /\ TEx(w, s, DescOf(Dp.val))
                 /\ Past(n - 1, m, Tg(w, s, DescOf(Dp.val)))
+             \/ /\ GiftWait /\ ~TEx(w, s, DescOf(Dp.val)) /\ Dp.val.t = "answer"
+                /\ Dp.val.pos[1] = "g" /\ DGate(n - 1, m, w, Dp.val.pos)
 
 Past(m, c)     == Rf[Kd, <<"past", m, c>>]
 Gate(m, p)     == Rf[Kd, <<"gate", m, p>>]
@@ -150,6 +172,88 @@ FlushStruct ==
        /\ cells[fl].k = "flush" => (cells[fl].lis = <<NmOf(fl)[3], NmOf(fl)[4]>> /\ cells[fl].tgt \in CIds
                                      /\ cells[cells[fl].tgt].vat = NmOf(fl)[2])
 
+\* Phase 3 additions to FlushStruct.  For a flush record fl of S with
+\* listener <<H, r>>: r is H's resolver for its remote cell f on S; while f
+\* is remote, f's target at S exists and its chain holds fl's committed
+\* target (FlushChain).  The confirmation names H's resolver of fp
+\* (ConfName, which contains ConfImp), and once it is in S's run queue it is
+\* nowhere else (ConfOnce).
+FlRes(fl) == cells[fl].lis[2]
+FlushChain == \A fl \in CIds : cells[fl].k = "flush" =>
+  LET S == cells[fl].vat H == cells[fl].lis[1] r == FlRes(fl) IN
+  /\ H \in Vats \ {S} /\ r \in CIds /\ cells[r].k = "res" /\ cells[r].vat = H
+  /\ cells[r].for \in CIds
+  /\ LET f == cells[r].for IN
+     /\ cells[f].vat = H /\ cells[f].k \in {"remote", "fwd"}
+     /\ cells[f].k = "remote" => (cells[f].peer = S /\ TEx(S, H, cells[f].to) /\ cells[fl].tgt \in Chain(Tg(S, H, cells[f].to)))
+     /\ cells[f].k = "fwd" => (cells[f].nxt \in CIds /\ NmOf(cells[f].nxt) = <<"fp", H, r>>)
+FpOf(H, r) == {fp \in CIds : NmOf(fp) = <<"fp", H, r>>}
+ConfName == \A v \in Vats : \A i \in 1..Len(runq[v]) :
+  LET it == runq[v][i] IN
+  (it.k = "resolve" /\ it.res \in CIds /\ cells[it.res].for \in CIds
+   /\ cells[cells[it.res].for].k = "flush") =>
+    LET fl == cells[it.res].for H == cells[fl].lis[1] IN
+    /\ it.res = cells[fl].rs /\ cells[fl].vat = v
+    /\ it.val \in CIds /\ NmOf(it.val)[1] = "imp" /\ NmOf(it.val)[2] = v /\ NmOf(it.val)[3] = H
+    /\ \A fp \in FpOf(H, FlRes(fl)) :
+         /\ NmOf(it.val)[4] = cells[fp].rs /\ cells[fp].rs \in CIds
+         /\ cells[cells[fp].rs].k = "res" /\ cells[cells[fp].rs].for = fp
+ConfOnce == \A fl \in CIds : cells[fl].k = "flush" =>
+  LET S == cells[fl].vat H == cells[fl].lis[1] IN
+  (\E i \in 1..Len(runq[S]) : runq[S][i].k = "resolve" /\ runq[S][i].res = cells[fl].rs) =>
+    /\ ~\E j \in 1..Len(chan[<<H, S>>]) :
+          chan[<<H, S>>][j].op = "fulfill" /\ chan[<<H, S>>][j].res = cells[fl].rs
+    /\ ~\E k \in 1..Len(work[H]) : work[H][k].t = "send" /\ work[H][k].to = S
+          /\ work[H][k].M.op = "fulfill" /\ work[H][k].M.res = cells[fl].rs
+\* Phase 3: typing-like facts the core proofs need (README, Phase 2, D)
+\* Phase 3 (what FlushChain needs at WNotifyRemote): a remote listener
+\* <<u, r>> waiting at cell c of v, for u's still-remote reference f to v,
+\* waits on the chain of f's target at v.
+LisAt(v, l, c) ==
+  \/ cells[c].vat = v /\ cells[c].k \in {"pending", "remote"} /\ l \in cells[c].ls
+  \/ \E i \in 1..Len(work[v]) :
+        \/ work[v][i].t = "mix" /\ work[v][i].c = c /\ l \in work[v][i].ls
+        \/ work[v][i].t \in {"notify", "conf"} /\ work[v][i].c = c /\ work[v][i].l = l
+LisSound == \A v \in Vats : \A c \in CIds : \A u \in Vats \ {v} : \A r \in CIds :
+  (LisAt(v, <<u, r>>, c) /\ cells[r].k = "res" /\ cells[r].for \in CIds
+   /\ cells[cells[r].for].k = "remote") =>
+     LET f == cells[r].for IN
+     /\ cells[f].vat = u /\ cells[f].peer = v /\ TEx(v, u, cells[f].to)
+     /\ c \in Chain(Tg(v, u, cells[f].to))
+\* Phase 3 (what DeliverFlush needs): a flush item in H's run queue names
+\* the outstanding flush record at S; while H's reference f is remote, f's
+\* target at S exists and its chain holds the record's committed target.
+FlushItem == \A v \in Vats : \A i \in 1..Len(runq[v]) : runq[v][i].k = "flush" =>
+  LET it == runq[v][i] S == it.from r == it.res IN
+  /\ S \in Vats \ {v} /\ r \in CIds /\ cells[r].for \in CIds
+  /\ \E fl \in CIds :
+       /\ cells[fl].k = "flush" /\ cells[fl].vat = S /\ NmOf(fl) = <<"fl", S, v, r>>
+       /\ cells[fl].rs = it.confirm /\ cells[fl].lis = <<v, r>>
+       /\ LET f == cells[r].for IN
+          cells[f].k = "remote" =>
+            /\ cells[f].vat = v /\ cells[f].peer = S /\ TEx(S, v, cells[f].to)
+            /\ cells[fl].tgt \in Chain(Tg(S, v, cells[f].to))
+\* Phase 3 (what WNotifyRemote needs): a confirmation task is alone in its
+\* work stack; a notify or conf task sits on a cell of its own vat; a remote
+\* reference points to another vat; a notify task for a remote listener
+\* serves a reference that is not a pending promise.
+ConfAlone == \A v \in Vats : \A i \in 1..Len(work[v]) : work[v][i].t = "conf" => Len(work[v]) = 1
+NVat == \A v \in Vats : \A i \in 1..Len(work[v]) :
+          work[v][i].t \in {"notify", "conf"} =>
+            (work[v][i].c \in CIds /\ cells[work[v][i].c].vat = v /\ work[v][i].l[1] \in Vats)
+PeerOK == \A c \in CIds : cells[c].k = "remote" =>
+            (cells[c].peer \in Vats /\ cells[c].peer # cells[c].vat /\ cells[c].to.t \in {"export", "answer"})
+LisKind == \A v \in Vats : \A i \in 1..Len(work[v]) :
+  (work[v][i].t = "notify" /\ work[v][i].l[1] # v /\ work[v][i].l[2] \in CIds) =>
+     (cells[work[v][i].l[2]].k = "res" /\ cells[work[v][i].l[2]].for \in CIds
+      /\ cells[cells[work[v][i].l[2]].for].k \in {"remote", "fwd"})
+\* a flush record is never for a listener of its own vat (WNotifyRemote's proof)
+FlDiff == \A fl \in CIds : NmOf(fl)[1] = "fl" => NmOf(fl)[2] # NmOf(fl)[3]
+\* a cell's vat is the vat in its name (every name but an object's has one)
+NmVat == \A c \in CIds : NmOf(c)[1] # "obj" => cells[c].vat = NmOf(c)[2]
+InvExtra == FwdVat /\ WVat /\ FlushChain /\ ConfName /\ ConfOnce /\ NmVat /\ LisSound /\ FlushItem
+            /\ ConfAlone /\ NVat /\ PeerOK /\ LisKind /\ FlDiff
+
 SendAhead == \A m \in Sent : sent[m].ref \in CIds /\ Past(m, sent[m].ref)
 
 RemRes(v, r) == r \in CIds /\ cells[r].k = "res" /\ cells[r].vat = v
@@ -182,7 +286,24 @@ FLG3s == \A fp \in CIds : NmOf(fp)[1] = "fp" =>
             /\ IsConfirm(work[h][i].M, h, fp)
 
 Inv == /\ Shapes /\ Conservation /\ Gift3 /\ FlushStruct /\ FLG3s /\ ResolveSound
-       /\ SendAhead /\ OrdCore /\ E2E
+       /\ SendAhead /\ OrdCore /\ E2E /\ InvExtra
+
+\* Phase 3 witness (TLC must violate it): a flush is outstanding and a deliver
+\* addressed to an answer (not the flushed import) is on H -> S ahead of the
+\* confirmation, with a message of the same stream already in fp's queue.
+NotFlBehind == ~\E fl \in CIds, fp \in CIds :
+  LET S == cells[fl].vat H == cells[fl].lis[1] IN
+  /\ cells[fl].k = "flush" /\ H \in Vats /\ NmOf(fp) = <<"fp", H, FlRes(fl)>>
+  /\ cells[fp].k = "pending" /\ cells[fp].q # <<>>
+  /\ \E i \in 1..Len(chan[<<H, S>>]) : chan[<<H, S>>][i].op = "deliver"
+        /\ chan[<<H, S>>][i].to.t = "answer" /\ ConfBehind(fl, H, S, i)
+        /\ SameStream(chan[<<H, S>>][i].msg, cells[fp].q[1].msg)
+
+\* Phase 3 witness: a confirmation task hands off a gift question to the Holder itself
+NotConfBack == ~\E v \in Vats : work[v] # <<>> /\ Head(work[v]).t = "conf"
+  /\ Head(work[v]).c \in CIds /\ cells[Head(work[v]).c].k = "remote"
+  /\ cells[Head(work[v]).c].peer = Head(work[v]).l[1]
+  /\ cells[Head(work[v]).c].to.t = "answer" /\ cells[Head(work[v]).c].to.pos[1] = "g"
 
 InvBounds == Bounds /\ Inv
 RuleSpecific ==
@@ -196,7 +317,9 @@ RuleSpecific ==
        /\ HI(v).res \in CIds /\ cells[HI(v).res].k = "res"
        /\ cells[cells[HI(v).res].for].k = "flush"
        /\ BypFor(v, cells[cells[HI(v).res].for].tgt) # {}
-InvParts == <<Shapes, Conservation, Gift3, FlushStruct, FLG3s, ResolveSound, SendAhead, OrdCore, E2E>>
+InvParts == <<Shapes, Conservation, Gift3, FlushStruct, FLG3s, ResolveSound, SendAhead, OrdCore, E2E,
+              FwdVat, WVat, FlushChain, ConfName, ConfOnce, NmVat, LisSound, FlushItem,
+              ConfAlone, NVat, PeerOK, LisKind, FlDiff>>
 InvStepCommon == [][(Inv /\ ~RuleSpecific) =>
                       (Inv' \/ (PrintT(<<"CTI: parts after", InvParts'>>) /\ FALSE))]_vars
 =============================================================================
