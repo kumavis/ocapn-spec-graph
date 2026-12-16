@@ -23,7 +23,11 @@ rely on:
 - **Frontmatter**: `target: tla`; `depends` naming tla units only;
   `models: [<unit>...]`, the units of another target whose behaviour the
   model abstracts;
-  `checked-only: [<ID>...]`, the guarantees (below); and, if the history
+  `checked-only: [<ID>...]`, the guarantees (below);
+  `proved: [<ID>...]`, the guarantees among them that must also be proved
+  for every value of the constants (each also in `checked-only`, so TLC
+  keeps a bounded check of it), and `restrictions: [<ID>...]` if any are
+  already known (below); and, if the history
   variable is not called `history`, the lifelines should come in a given
   order, or diagrams should colour messages by the application-level stream
   they belong to, `diagram: { history: <var>, processes: [<p>, ...], flowFromLabel: "<regex>" }`
@@ -60,3 +64,16 @@ rely on:
   vacuously.
 - **Vectors**: short behaviours (a sequence of actions and the states they
   lead to) that the model must allow, or must not.
+- **With `proved`**: state every assumption about the constants (a natural
+  number, a non-empty set) as a requirement, which the model will state as a
+  cited `ASSUME`; each such requirement is a **restriction** of the proofs,
+  listed in `restrictions`, with a decision record (`status: needs-owner`
+  until the owner rules) that affects it. State a restriction that has a
+  broader case (a constant at most some size) as a requirement too, and make
+  it a hypothesis of the proved guarantee (the property writer writes it
+  into the property's definition), not an assumption of the model:
+  the model stays broad, so TLC can show the broader failure. Prefer no
+  restriction: write the guarantee as wide as the system makes it. Such a
+  node's model must not need recursion: say in the Contract that recursive
+  operators are written as recursive functions (the proof system does not
+  support `RECURSIVE`).

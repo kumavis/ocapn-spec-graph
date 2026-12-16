@@ -72,7 +72,20 @@ D. **Properties that miss the guarantee.** A property weaker than the
    with a faulty model, allowed by nothing in the node, that the property
    accepts: drop a conjunct, weaken a guard, swap an update, and run the
    unit's cfgs against it.
-E. **The node contradicts itself**, or a requirement is impossible to model
+E. **Theorem statements and restrictions** (a node with `proved`). A
+   proved theorem states exactly `S => []P` for a property P of `check/`
+   (the tool checks that form), so it is only as good as the definitions of
+   S and P, which `check` prints under it: attack vacuous hypotheses in P (an
+   antecedent no behaviour satisfies, constants no cfg could take), a P
+   weaker than the requirement it cites (a special case, a different
+   variable), and model assumptions stronger than the node's rules. Hunt for
+   **unlisted restrictions**: a hypothesis in P or S, a guard stronger than
+   the rules, a small constant domain, an
+   `ASSUME`, that is not a requirement in `restrictions`. An unlisted
+   restriction is a finding; show it with a cfg where the guarantee fails
+   once it is lifted. For a listed restriction, check that its
+   `\* without:` cfg really lifts it and really violates the guarantee.
+F. **The node contradicts itself**, or a requirement is impossible to model
    under the interface its Contract fixes: give the IDs, both readings, and a
    trace or cfg that tells them apart.
 
@@ -83,14 +96,16 @@ Evidence rules — a finding counts ONLY with:
   lines quoting the requirement text that makes the expectation unambiguous;
   for a missing witness, the witness cfg you propose, ready to be ported
   into `check/`;
-- for E: the IDs, the readings, and the distinguishing behaviour.
+- for E: the theorem, the requirement text, and the cfg or the weakened
+  statement that shows the gap;
+- for F: the IDs, the readings, and the distinguishing behaviour.
 Do not pad; rank by severity.
 
 Process hygiene: every TLC run has a timeout and its own process group;
 before you finish, list the processes you started that are still alive
 (java included) and kill them.
 
-Final report: (1) findings A–D with their evidence; (2) E findings;
+Final report: (1) findings A–E with their evidence; (2) F findings;
 (3) the attack areas you covered and how (which guarantees you looked for
 witnesses for, the bounds you tried, the model variants you ran, with state
 counts), so a clean area is distinguishable from an unexamined one; (4) areas

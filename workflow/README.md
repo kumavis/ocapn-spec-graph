@@ -94,9 +94,9 @@ formalism. Each unit of a project is built for a **target**, a component the
 project chooses that says how a unit of one language is laid out, how its
 files cite requirements, how its checks run and which constraints apply to it
 ("Targets"). One spec graph can drive units of several targets, for example
-code and a model of the same behaviour, linked only through the spec. Two
-reference targets exist, `ts` (`targets/ts/README.md`) and `tla`
-(`targets/tla/README.md`).
+code and a model of the same behaviour, linked only through the spec. Three
+reference targets exist: `ts` (`targets/ts/README.md`), `tla`
+(`targets/tla/README.md`) and `lean` (`targets/lean/README.md`).
 
 This directory holds the method (this file), the procedure for adding it to
 a repository (`ADOPTING.md`), the guide to writing spec text
@@ -836,9 +836,11 @@ core names a reference target or that target's tools, that `status` and
 `check` run on a project of the example target with the reference targets'
 compiler package made unloadable, and that every module of a target, the
 example included, imports the core only as types from `tools/target-api.ts`.
-The two reference targets are `targets/ts/README.md` (code, checked by
-tests) and `targets/tla/README.md` (a model, checked exhaustively within
-stated bounds); each ships its code in its own directory.
+The reference targets are `targets/ts/README.md` (code, checked by tests),
+`targets/tla/README.md` (a model, checked exhaustively within stated
+bounds, and proved where its node asks for a proof) and
+`targets/lean/README.md` (a model whose statements are proved for every
+size); each ships its code in its own directory.
 
 ## The evidence layer
 

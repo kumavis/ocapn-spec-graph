@@ -38,7 +38,7 @@ test('tla graph: the fixture is a valid graph; the tla unit passes every TLA-n c
   await withTla((f) => {
     assert.deepEqual(errorsOf(f), []);
     const r = rows(f, 'chan');
-    assert.deepEqual([...r.keys()], ['TLA-1', 'TLA-2', 'TLA-3', 'TLA-4', 'TLA-5', 'TLA-6', 'TLA-7']);
+    assert.deepEqual([...r.keys()], ['TLA-1', 'TLA-2', 'TLA-3', 'TLA-4', 'TLA-5', 'TLA-6', 'TLA-7', 'TLA-8', 'TLA-9', 'TLA-10']);
     assert.ok([...r.values()].every((x) => x.status === 'pass'), JSON.stringify(failing(f, 'chan')));
     // and the tla constraint does not apply to a ts unit
     const a = rows(f, 'alpha');
@@ -121,7 +121,7 @@ test('tla graph: spec/config.json "tla" keys are validated', async () => {
     assert.ok(e.includes('spec/config.json: tla.javaOptions: must be a list of JVM options, each starting with \'-\' (got ["Xmx1g"])'));
     assert.ok(e.includes('spec/config.json: tla.workers: must be an integer >= 1 (got 0)'));
     assert.ok(e.includes('spec/config.json: tla.timeoutSeconds: must be an integer >= 1 (got 1.5)'));
-    assert.ok(e.includes('spec/config.json: tla.colour: unknown key (expected jar, java, javaOptions, workers, jobs, timeoutSeconds)'));
+    assert.ok(e.includes('spec/config.json: tla.colour: unknown key (expected jar, java, javaOptions, workers, jobs, timeoutSeconds, tlapm, proverThreads, proofTimeoutSeconds, proofStretch)'));
     f.write('spec/config.json', projectConfig({ tla: { jar: 'tools/x.jar', javaOptions: ['-Xmx1g'], jobs: 2 }, selective: { maxPatches: 4 } }));
     const spec = loadSpec(f.root);
     assert.deepEqual(spec.errors, []);
@@ -141,7 +141,7 @@ test('tla graph: TLA-1 layout and module names', async () => {
     assert.deepEqual(r['TLA-1'], [
       'gen/chan/Chan.cfg:0 a cfg belongs in check/ (the model carries no configuration)',
       "gen/chan/check/ChanProps.tla:1 MODULE Props is in ChanProps.tla: the module name must equal the file name (ChanProps)",
-      "gen/chan/helper.ts:0 a tla unit holds only *.tla at its top level, check/*.tla and check/*.cfg (and the tool's traces/)",
+      "gen/chan/helper.ts:0 a tla unit holds only *.tla at its top level, check/*.tla, check/*.cfg and proofs/*.tla (and the tool's traces/)",
     ]);
   });
   await withTla((f) => {

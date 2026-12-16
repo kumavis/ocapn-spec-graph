@@ -115,7 +115,7 @@ this version, each with its setup document:
 
 {{TARGETS}}
 
-The two reference targets in short:
+The reference targets in short:
 
 - **`ts`** (`{{SITE_URL}}targets/ts/README.md`): a unit is statically typed
   modules that Node runs directly, behind a contract of type declarations,
@@ -134,7 +134,25 @@ The two reference targets in short:
   several parties. It produces no executable code, every unit is generated
   (no in-place units), a model depends only on other models, and `mutate`
   and `compare` refuse its units. It needs a runtime for the model checker
-  (its `ADOPTING.md` says which).
+  (its `ADOPTING.md` says which). A node may also list guarantees that must
+  be **proved**, for every value of the model's constants and not only
+  within the bounds: the target then checks proofs of them with a proof
+  system it fetches, and what is proved is exactly what the model checker
+  checks, with the bound removed.
+- **`lean`** (`{{SITE_URL}}targets/lean/README.md`): a unit is a formal
+  model, statements of what must hold of it, and proofs of those statements
+  that a proof checker's kernel accepts. A statement is written blind to
+  the model and is proved only by a theorem of exactly that statement, so a
+  proof holds for every size the statement quantifies over. It finds no
+  counterexamples: a project that wants them pairs it with `tla` through
+  the spec. Every unit is generated, `mutate` and `compare` refuse its
+  units, and it needs a large toolchain that its own command fetches.
+
+Both formal targets treat a **restriction** the same way: when a guarantee
+is proved only for a narrower case, the narrowing is a requirement the node
+lists, a decision record the owner signs must cover it, the failure without
+it is committed beside the proof, and `check`, `lock` and `status` say so
+while it is unsigned.
 
 A project may use several targets, each unit naming its own (`target:` in
 its node): code in one target and a model of its protocol in another, say.
@@ -812,7 +830,8 @@ designed, with files handed over between them.
 
 ## 12. Limits today
 
-- Two reference targets, `ts` and `tla`, ship as bundles beside the tool;
+- Three reference targets, `ts`, `tla` and `lean`, ship as bundles beside
+  the tool;
   any other target is one the project writes (section 3). Each target's
   `ADOPTING.md` lists its own limits: what a unit can be, whether it can be
   in place, what its evidence sees, which commands refuse its units.

@@ -20,6 +20,9 @@ For the maintainer (person or agent) of a project that adopted the version publi
 | 7. An existing project | 5 (the node, in place), 7. An existing project, unit by unit, and 8. Regenerating existing code; pinning the old code as an upstream source is no longer needed |
 | 8, 9, 10, 11 | 10, 11, 12, 13 |
 
+- **Proofs.** A `tla` node may list, under `proved:`, guarantees that must be proved for every value of the model's constants, and under `restrictions:` the requirements that narrow where those proofs hold. The target then checks proof modules in `gen/<id>/proofs/` with a proof system that `fetch-tools` installs; a proved statement must be exactly what a configuration of the unit checks, with the bound removed. Each restriction needs a decision record, and `check`, `lock` and `status` say so while the owner has not signed it or no failure without it is recorded (`targets/tla/README.md`, "Proofs", "Restrictions and sign-off"). A unit with no `proved:` is checked as before and needs nothing new. The target's constraint library gains `TLA-8` to `TLA-10`; your project's copy in `spec/constraints/` is yours and is not replaced by the upgrade (section 2, step 5).
+- **A third reference target, `lean`**: units are formal models with statements proved for every size (`targets/lean/README.md`; setting it up: `targets/lean/ADOPTING.md`). Nothing changes in a project that does not name it.
+- **For a target's author:** the target interface has one more optional member, `lockWarnings`, lines that `lock` prints as warnings and never refuses on (`WRITING-TARGETS.md`). A target without it behaves as before.
 - **Smaller changes.** Every agent-directed document begins with a one-line note saying what it is. The `ts` target's README calls its scaling test a backstop. The tool's own tests pass on a published copy, and the `ts` target's tests run without the `tla` target beside it.
 
 ## 2. What you must do
@@ -39,6 +42,7 @@ Run from the repository root. `ROOT` is your spec root (`.` or a subdirectory su
    ```
    Done when `diff` prints nothing and `check` fails no unit. Commit `workflow/` and `targets/`, naming `{{VERSION}}` in the message.
 4. **Give agents the new briefs.** The coordinator brief has a section "In-place units", and its "Full generation of a unit" says which steps are the evidence layer; the spec author's brief covers a node for existing code.
+5. **Only if you want proofs in a `tla` unit.** Copy the target's constraint file over your project's copy (`targets/tla/constraints/tla.md` to `spec/constraints/tla.md`), keeping any change of your own. Every locked `tla` unit then reads `recheck` ("constraint tla changed since lock"): run `npm run spec -- recheck`, which passes for a unit that was fresh, and commit. Then follow `targets/tla/ADOPTING.md`. Without this step a unit with proofs fails its check with a finding that names the missing constraint IDs.
 
 ## 3. What to reread
 

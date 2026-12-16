@@ -5,7 +5,9 @@
 This is a reference target for the spec-graph protocol in
 `workflow/README.md`: a unit of target `tla` is a TLA+ model of behaviour,
 generated from its node like any unit and checked exhaustively by the TLC
-model checker within the bounds its configurations set. It names no
+model checker within the bounds its configurations set; a guarantee the node
+lists in `proved` is also proved, for all values of the model's constants,
+with the TLA+ proof system (TLAPS, executable `tlapm`). It names no
 particular project. With it, one spec graph drives code (units of another
 target) and a model of the same behaviour, linked only through the spec.
 Everything the protocol leaves to "the unit's target" is stated here: the
@@ -26,13 +28,15 @@ message ordering, protocols with several parties. A `tla` unit is checked
 exhaustively by TLC — **within the bounds its configurations set, and only
 there**. A passing check means that TLC found no counterexample among the
 states those bounds allow; it says nothing about larger instances. Every
-report states the bounds.
+report states the bounds. A **proof** ("Proofs", below) covers what the
+bounds leave out, for the guarantees the node lists in `proved`.
 
 ## Project files and tools
 
 A project with `tla` units also needs a Java runtime (11 or later) and runs
 `fetch-tools` once, which downloads the pinned TLA+ tools into `.tools/`
-(not committed). Without them, `check` and `lock` of a `tla` unit fail with a
+(not committed); when a node lists guarantees in `proved`, it also installs
+the proof system there ("Proofs"). Without them, `check` and `lock` of a `tla` unit fail with a
 message naming `fetch-tools`, and units of other targets are unaffected. It
 needs no npm package at run time.
 
@@ -47,8 +51,14 @@ spec/config.json        "targets": { "tla": "<path of targets/tla/target.ts, rel
 under `"tla"`: `jar` (a path, relative to the project root), `java` (the
 executable), `javaOptions` (default `["-XX:+UseParallelGC"]`), `workers`
 (TLC `-workers`, default 1), `jobs` (how many TLC or SANY processes run at
-once) and `timeoutSeconds` (per TLC run, default 600). An unknown key or a
-bad value is a graph error.
+once, TLC and tlapm alike) and `timeoutSeconds` (per TLC run, default 600);
+for proofs, `tlapm` (the path, relative to the project root, of a `tlapm`
+executable the project installed itself; default: the pinned build
+`fetch-tools` installs), `proverThreads` (tlapm `--threads` per proof
+module, default 1), `proofTimeoutSeconds` (per proof module, default 3600)
+and `proofStretch` (tlapm `--stretch`, a number > 0 that multiplies every
+backend's time limit, default 1). An unknown key or a bad value is a graph
+error.
 
 ## Layout of a unit
 
@@ -59,12 +69,22 @@ gen/<id>/check/<Props>[.<variant>].cfg
                                 TLC configurations: constants, SPECIFICATION (or INIT and NEXT),
                                 the INVARIANTs and PROPERTYs to check; each runs module <Props>,
                                 the cfg's name up to its first dot
+gen/<id>/proofs/<Module>.tla
+                                proof modules (only with proofs): theorems about the properties,
+                                checked by tlapm
 gen/<id>/traces/<cfg>.<Property>.json and .svg
                                 written by the tool: every counterexample TLC found, and its diagram
 ```
 
-The implementation is the model, `*.tla` outside `check/`; the checks are
-`check/*.tla` and `check/*.cfg`. The unit has the protocol's `lock.json`,
+The implementation is the model, `*.tla` at the top level, and the proof
+modules, `proofs/*.tla`; the checks are `check/*.tla` and `check/*.cfg`.
+Proof modules are on the implementation side for the tool's core (which
+reads everything outside `check/` as implementation): when a proved
+guarantee changes, the property writer changes its property, red-first
+captures the failing checks (TLC's and the proof's), and the model author
+and the proof writer patch the model and the proofs, so a selective lock
+works as for code. The model never depends on the proofs, and its `\* req:`
+citations are the only ones that count for its rules. The unit has the protocol's `lock.json`,
 `redfirst.json` and `recheck.json`, and `traces/` (this target's evidence
 directory) instead of `mutation.json` and `compare.json`.
 
@@ -77,6 +97,13 @@ A `tla` node may also say:
   `trace`;
 - `checked-only: [<REQ-ID>...]`: the guarantees its checks verify and the
   model does not cite;
+- `proved: [<REQ-ID>...]`: the guarantees that must also be proved, not
+  only model-checked; each is in `checked-only` (so each keeps a bounded TLC
+  check), shown by `status` ("proves …"), `status --json` and `trace`
+  ("Proofs");
+- `restrictions: [<REQ-ID>...]`: the requirements of the node that narrow
+  where its `proved` guarantees hold, each signed off in a decision record;
+  only with `proved` ("Restrictions and sign-off");
 - `diagram: { history: <variable>, processes: [<p>...], flowFromLabel: "<regex>" }`:
   the history variable diagrams are drawn from (default `history`), the order
   of the lifelines, and a quoted regular expression with exactly one capture
@@ -116,7 +143,14 @@ Traceability uses TLA+ comments:
   right above it is `\* check: <ID>, <ID>`, the IDs it verifies;
 - every requirement of the node is cited by the model or listed in
   `checked-only`; a checked-only requirement is cited by at least one check,
-  and never by the model.
+  and never by the model;
+- `\* proves: <ID>, <ID>` on the comment line directly above
+  `THEOREM <Name> ==` (or `LEMMA`, `PROPOSITION`, `COROLLARY`) in a proof
+  module: the guarantees the theorem proves; a theorem without it is a
+  lemma;
+- `\* without: <ID>, <ID>` in a cfg that expects a violation: the
+  restrictions its run does not keep (its counterexample is their broader
+  failure).
 
 ## Checks
 
@@ -160,6 +194,160 @@ run one at a time. Each check comes out as:
 `check` lists each cfg with its bound and each property with its outcome,
 states found, distinct states, depth and wall time, and the trace it saved;
 it writes `traces/`.
+
+## Proofs
+
+TLC says "no counterexample within these bounds". A proof says more: the
+theorem holds **for all values of the constants that satisfy the model's
+assumptions** (its module-level `ASSUME`s). The target checks proofs with the
+TLA+ proof system, TLAPS: its proof manager `tlapm` splits a proof into
+obligations and hands each to its backends (SMT, Zenon, LS4 for temporal
+steps, Isabelle). A node lists the guarantees to prove in `proved`; TLC keeps
+checking the same property at small sizes, where it finds counterexamples
+fast, and the theorem names that very property.
+
+**What it trusts.** tlapm and its backends are trusted, and so are the
+theorems of the standard library it ships (`TLAPS`, `NaturalsInduction`,
+`SequenceTheorems`, `FiniteSetTheorems`, ...); the tool does not re-check
+proofs in Isabelle (`tlapm -C`). In practice the scope is **safety**: an
+invariant `Spec => []P`, by the inductive-invariant pattern (`Init => Inv`,
+`Inv /\ [Next]_vars => Inv'`, `Inv => P`, then `PTL`). Liveness proofs are
+possible but much harder, and stay with TLC's bounded checks unless the node
+says otherwise. Proof search runs under time limits: a slow or loaded
+machine can fail a proof that a fast one finds; `proofStretch` multiplies
+the limits. tlapm does not support `RECURSIVE` operators: a model whose
+guarantees are to be proved uses recursive functions (`f[n \in Nat] == ...`)
+or other definitions instead (`TLA-8`).
+
+**Layout and citations.** Proof modules are `proofs/<Module>.tla`
+(`MODULE` name = file name). They EXTEND the unit's model, its property
+modules, its other proof modules, its dependencies' models, and the standard
+and proof-library modules tlapm ships; they use no `INSTANCE` (an instance
+`WITH` substitutions could change what the names in a statement mean). A
+theorem that proves a guarantee carries `\* proves: <ID>` on the line right
+above `THEOREM <Name> ==`. Auxiliary invariants and lemmas are defined in the
+proof module, never in the model or `check/`.
+
+**What is proved is exactly what TLC checks** (`TLA-9`). The statement of a
+`\* proves:` theorem is exactly `S => []P` or `S => P` (blanks, and one pair
+of parentheses around the whole or around either side, aside), with `S` and
+`P` names: some cfg that is not a reachability witness for `P` has
+`SPECIFICATION S` and lists `P` as an `INVARIANT` (stated `S => []P`) or as a
+`PROPERTY` (stated `S => P`), and `P`'s `\* check:` line cites every ID the
+theorem proves. No `ASSUME ... PROVE`, no extra hypothesis or conjunct, no
+other operator. A cfg with `INIT` and `NEXT` cannot back a proved guarantee.
+`S` and `P` are the unit's own: no proof module defines or declares either
+name, and the proof module reaches their modules through EXTENDS. So the
+proof writer cannot change what is proved: a hypothesis or restriction of a
+guarantee is written by the property writer into the definition of `P` in
+`check/` (`SmallWhenLimited == Max <= 5 => Small`, say), or into `S`, and
+`check` prints both definitions in full under the statement. Lemmas
+(theorems without `\* proves:`) are free-form, and are proved like the rest.
+
+**Only the proof modules are proved; everything else is trusted, so it holds
+no theorem** (`TLA-8`). tlapm takes a theorem of a module that a proof
+module extends as a fact, without proving it. So in a unit with proofs, no
+`THEOREM`, `LEMMA`, `PROPOSITION` or `COROLLARY` appears in a module a proof
+module reaches outside `proofs/`: the model, the property modules, the
+dependencies' models. The standard and proof-library modules tlapm ships
+stay trusted. A unit's module (or a dependency's) may not take the name of
+one of them (`Naturals`, `TLAPS`, `NaturalsInduction`, ...): tlapm reads a
+module file in the working directory in place of its own library module of
+the same name, even with `--prefer-stdlib` for the proof library.
+
+**Checks.** Each `\* proves:` theorem is one check, `proof <Module>: <Theorem>`,
+citing its IDs; for the core it sits at the definition of `P` in `check/`
+(and the proof module's `\* proves:` line is an implementation citation of
+the IDs, which `trace` and `plan` show). Every proof module is proved on its own, from scratch (no
+fingerprint cache), in the same temporary directory as the TLC runs, each
+tlapm run in a process group of its own, killed whole on exit or timeout, at
+most `jobs` at once; tlapm does not prove the theorems of a module that
+another EXTENDS, so the tool runs each module. Outcomes:
+
+| Outcome | When | Counts as |
+|---|---|---|
+| pass | tlapm proved every obligation of the theorem, the theorem has no missing or omitted step, every other theorem of the unit's proof modules is proved too, and the unit has no `TLA-8` or `TLA-9` finding (a proof those rules do not let count fails, "proved by tlapm, but not counted") | — |
+| violated | an obligation failed, a step is missing or `OMITTED`, or another theorem (a lemma) of the unit's proof modules is not proved: which lemmas a theorem uses is not tracked, so this is deliberately conservative, and the message names the lemma | an assertion failure |
+| errored | a module does not parse, tlapm crashed or timed out, or the prover is not installed (the message names `fetch-tools`) | errored |
+
+An obligation is tried by several backends in turn; it counts as proved when
+one of them proves it. `check` prints, under `proofs`, the tlapm version,
+the model's module-level assumptions (or "none"), and for each proof check
+its outcome, its obligations proved, trivial and failed, the wall time of
+its module's run, the restrictions it holds under, its statement with the
+definitions of `S` and `P` in full (file, line, source), and every
+failed obligation in full (location, backends and why, the obligation text).
+The run's message names the tlapm version beside TLC's
+(`...; TLC 2.19; tlapm 186ed3c`), which is where the unit's records keep the
+runners' versions. A unit with no `proofs/` and no `proved` is checked
+exactly as before and needs no prover.
+
+**Proving while writing.** `prove <id> [<Module>]` runs tlapm on the unit's
+proof modules (or one) and prints each theorem's outcome and every failed
+obligation in full, for the proof writer's loop. It keeps tlapm's
+fingerprint cache under `.tools/tlapm-cache/<id>/` so a rerun is fast
+(`--fresh` ignores it); `check` and `lock` never use that cache. It writes
+nothing in `gen/` or `spec/`.
+
+**The prover.** `fetch-tools` installs tlapm when some node has a non-empty
+`proved`, or with `--prover`: the pinned build
+`tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz` (from the tlapm releases on GitHub,
+tag `1.6.0-pre`, tlapm `186ed3c`), checked by the sha256 of the archive
+before anything is written, then unpacked with the system's `tar` into
+`.tools/tlapm-1.6.0-pre/` (about 160 MB). `1.6.0-pre` is a **rolling
+pre-release**: upstream can replace the file at that address, and then the
+hash no longer matches; `fetch-tools` then writes nothing and says so. Only
+Linux x86_64 has a pinned build. In either case the way out is the config
+key `tlapm`: install tlapm yourself and give the path of its `tlapm`
+executable under `"tla"` in `spec/config.json`. `doctor` reports the prover
+when a node has `proved`.
+
+## Restrictions and sign-off
+
+A proof should cover as wide an area as possible. When a guarantee can only
+be proved for a narrower set of scenarios (a constant below some size, a
+parameter of a given kind), that narrowing is a **restriction**: it is
+stated as a requirement of the node, listed in `restrictions`, and signed
+off by the owner in a decision record; and its **broader failure** is
+committed, where one is known.
+
+- **Sign-off.** Every restriction is in the `affects` of a decision record
+  that stands (not superseded or withdrawn); none is a `TLA-10` finding. The
+  restriction is signed off when such a record is `decided` (the owner
+  ruled); `needs-owner`, `open` or `convention` is awaiting the owner. An
+  unsigned restriction never blocks `lock` (the sign-off is the owner's, and
+  the work does not stop on it), but it is never silent: `check` and `lock`
+  warn, and `status` notes it under the node.
+- **Assumptions are restrictions.** In a unit with proofs, every
+  module-level `ASSUME` of the model cites, with `\* req:`, a requirement
+  listed in `restrictions` (`TLA-10`): an assumption about the constants
+  narrows every proof.
+- **Broader failure.** A cfg with `\* expect: violation <Property>` and
+  `\* without: <ID>` is a run where the restriction does not hold and a
+  guarantee is violated; its trace is saved in `traces/` like any other. A
+  restriction with no such cfg is not a failure (some have no known broader
+  failure), but `check` and `lock` say "no broader failure recorded for
+  <ID>: the restriction is not shown to be needed".
+- **How to model one.** TLC stops with an error when a module-level `ASSUME`
+  is false, so a restriction that has a broader failure to show cannot be an
+  `ASSUME`. Keep the model broad, and make the restriction a hypothesis in
+  the definition of the property (`SmallWhenLimited == Max <= 5 => Small`,
+  written by the property writer in `check/`; the theorem is then
+  `Spec => []SmallWhenLimited`), or in `S`, and cite it in the model with
+  `\* req-none: <ID> — a restriction of the proofs; the model stays broad`.
+  TLC then shows the broad model violating the unrestricted property (the
+  `\* without:` cfg), and the proof shows the restricted statement.
+  `ASSUME`s are for facts with no broader case to run (a constant is a
+  natural number, say).
+
+`check` prints, for a unit with `proved`, a `restrictions` block: each
+restriction with the first sentence of its requirement, the decision records
+affecting it with their status ("signed off" when `decided`, "awaiting the
+owner's sign-off" otherwise), and its broader-failure cfg and trace, or the
+"no broader failure recorded" line. Each proof check's line names the
+restrictions it holds under: all of the unit's, since which theorem uses
+which is not tracked. A guarantee is never reported as proved without its
+restrictions and their sign-off state.
 
 ## Evidence: traces
 
@@ -227,7 +415,8 @@ of order". With no flow anywhere the diagram is drawn as above.
 ## Constraint
 
 The library is `targets/tla/constraints/tla.md` (`targets: [tla]`), with
-`TLA-1` to `TLA-7`. `TLA-7` is this target's traceability; the protocol's
+`TLA-1` to `TLA-10` (`TLA-8` to `TLA-10` concern proofs, and pass trivially
+for a unit without them). `TLA-7` is this target's traceability; the protocol's
 `traceability` constraint names no `targets` and so applies to the default
 target only. A project's own constraint applies to `tla` units when its
 `targets:` says `[tla]`, or `[ts, tla]` for both reference targets. What the
@@ -235,13 +424,25 @@ tool mechanises, by ID:
 
 | ID | Requires | Mechanised by |
 |---|---|---|
-| `TLA-1` | only the model, `check/*.tla`, `check/*.cfg` and `traces/`; `MODULE` names equal file names, unique | unit layout and `MODULE` names |
-| `TLA-2` | the model does not depend on its checks | model modules versus `check/`: imports, `\* check:` comments, properties named in cfgs |
+| `TLA-1` | only the model, `check/*.tla`, `check/*.cfg`, `proofs/*.tla` and `traces/`; `MODULE` names equal file names, unique | unit layout and `MODULE` names |
+| `TLA-2` | the model does not depend on its checks or proofs | model modules versus `check/` and `proofs/`: imports, `\* check:` and `\* proves:` comments, properties named in cfgs |
 | `TLA-3` | every cfg runs a property module, a `SPECIFICATION` or `INIT`+`NEXT`, at least one property; consistent expectations | cfg `SPECIFICATION` / `INIT`+`NEXT`, properties, expectations |
 | `TLA-4` | every cfg states its bounds | cfg `\* bound:` lines |
 | `TLA-5` | no side effects or run-time assertions in the model | a scan of the model for `Print`, `PrintT`, `Assert`, `TLCSet` |
-| `TLA-6` | EXTENDS and INSTANCE only standard modules, the unit's and its dependencies' models, and, from `check/`, the unit's property modules | EXTENDS and INSTANCE targets |
+| `TLA-6` | EXTENDS and INSTANCE only standard modules, the unit's and its dependencies' models, and, from `check/`, the unit's property modules; from `proofs/` also its proof modules and the proof library | EXTENDS and INSTANCE targets |
 | `TLA-7` | traceability in both directions, with `checked-only` | `\* req:`, `\* req-none:`, `\* check:` and `checked-only` |
+| `TLA-8` | proof hygiene, in a unit with proof modules: no module-level `ASSUME`, `ASSUMPTION` or `AXIOM` outside the model; no `OMITTED`; no `RECURSIVE`, and no theorem, in a module a proof module reaches outside `proofs/`; no module named like a standard or proof-library module | a scan of `check/` and `proofs/`, of every module a proof module reaches through EXTENDS and INSTANCE, and of the unit's and its dependencies' module names |
+| `TLA-9` | proved traceability: every `proved` ID cited by a `\* proves:` theorem, every cited ID in `proved`, each statement exactly `S => []P` or `S => P` of a cfg, with `S` and `P` the unit's own; no `INSTANCE` in proof modules | `\* proves:` against `proved`; each cited theorem's statement against the cfgs' `SPECIFICATION`, `INVARIANT` and `PROPERTY` lines and `P`'s `\* check:` line; the names proof modules bind; EXTENDS paths |
+| `TLA-10` | restrictions: every model `ASSUME` cites a listed restriction; every restriction in a standing decision record; `\* without:` names restrictions, on a cfg that expects a violation | `\* req:` above or beside each module-level `ASSUME`, the decision records' `affects`, cfg `\* without:` lines |
+
+**How `TLA-8` tells a module-level `ASSUME` from `ASSUME ... PROVE`.**
+Top-level units start in column 0. A theorem extends from its keyword
+(`THEOREM`, `LEMMA`, `PROPOSITION`, `COROLLARY`) to the line before the next
+line that starts, in column 0, a definition, a declaration, another theorem,
+`ASSUMPTION`, `AXIOM`, `USE`, `HIDE` or the module's end. Inside a theorem,
+`ASSUME` and `PROVE` are paired like brackets; an `ASSUME` left without its
+`PROVE`, and every `ASSUME` outside a theorem, is module-level, and so is
+every `ASSUMPTION` and `AXIOM`. Comments and strings are ignored.
 
 ## Roles and briefs
 
@@ -258,9 +459,11 @@ This target **replaces** three general roles with its own briefs in
 | spec author (`spec-author.md`) | addendum `spec-author.md` | what a node for a model states |
 | spec reviser (`spec-reviser.md`) | addendum `spec-reviser.md` | the Contract form of a model node, and `checked-only` kept true |
 | port adversary tests (`port-tests.md`) | addendum `port-tests.md` | ports a finding, a missing witness say, as a cfg in `check/`, not a test file |
+| (none: a role of this target) | **proof writer** (`prover.md`) | for a node with `proved`: writes the proof modules `proofs/`, reading the model and the property modules (the prover is the judge, so it is not blind); never narrows a statement on its own authority |
 
 The other general briefs apply as written; `adjudication-review.md` has no
-addendum. The coordinator fills in
+addendum. The model author's and property writer's briefs have a paragraph
+for a node with `proved`. The coordinator fills in
 `<target-dir>`, the absolute path of this directory, in every brief of this
 target.
 
@@ -268,8 +471,14 @@ target.
 parallel and blind to each other, the property writer reading the model only
 as far as the node's Contract fixes it; a disagreement (a property violated,
 a witness not found, a name the property modules use that the model lacks) is
-adjudicated from the spec in the same way; there is no `compare`. Step 3 is
-the model adversary. Its findings are holes like any other, with the cfg that
+adjudicated from the spec in the same way; there is no `compare`. For a node
+with `proved`, the **proof writer** runs next, once the model and properties
+are adjudicated and before the model adversary: it writes `proofs/`;
+a step it cannot prove is either a finding (TLC shows the invariant false at
+a small size: a hole, with the cfg) or reported as unproved, and a proof
+that needs a restriction stops there and becomes a hole for the spec
+reviser ("Restrictions and sign-off"). Step 3 is the model adversary, which
+also attacks the theorem statements and hunts for unlisted restrictions. Its findings are holes like any other, with the cfg that
 shows them as evidence. The model author narrowed to the changed IDs writes
 the model of a blind reimplementation or of a selective patch; the property
 writer narrowed to the changed IDs is step 2 of "Changing a requirement".
@@ -303,22 +512,24 @@ Until then the model adversary's review carries that judgment, and
 
 ## Commands
 
-`fetch-tools` and `diagram` are commands this target adds to the tool: they
+`fetch-tools`, `diagram` and `prove` are commands this target adds to the tool: they
 exist only in a project whose `spec/config.json` names the target (elsewhere
 the tool answers `unknown command`), and `npm run spec -- -h` lists them
 there.
 
 | Command | Does |
 |---|---|
-| `fetch-tools` | download the pinned TLA+ tools (`tla2tools.jar` v1.7.4, verified by sha256) into `.tools/`; nothing to do when they are there; nothing written when the hash does not match |
+| `fetch-tools [--prover]` | download the pinned TLA+ tools (`tla2tools.jar` v1.7.4, verified by sha256) into `.tools/`; nothing to do when they are there; nothing written when the hash does not match. When a node has `proved`, or with `--prover`, also the proof system (tlapm, its archive verified by sha256, unpacked with `tar`) into `.tools/tlapm-1.6.0-pre/` |
+| `prove <id> [<Module>] [--fresh]` | run tlapm on a unit's proof modules (or one); each theorem's outcome and every failed obligation in full; a fingerprint cache in `.tools/tlapm-cache/<id>/` (`--fresh`: ignore it) that `check` and `lock` never use; writes nothing in `gen/` or `spec/` |
 | `diagram <id> [<trace.json>...] [--out <dir>]` | render a `tla` unit's counterexample traces (default: all of `gen/<id>/traces/`) as SVG space-time diagrams, next to each trace or into `<dir>` |
-| `check` (for a `tla` unit) | SANY and TLC; each cfg with its bound and each property with its outcome, states, distinct states, depth and wall time; writes `traces/` |
+| `check` (for a `tla` unit) | SANY and TLC; each cfg with its bound and each property with its outcome, states, distinct states, depth and wall time; writes `traces/`; then tlapm on every proof module, from scratch: each proof check with its outcome, obligations, time, restrictions and statement, and the `restrictions` block |
 
 Package scripts for them, beside the protocol's:
 
 ```json
 "spec:fetch-tools": "node workflow/tools/specgraph.ts --root . fetch-tools",
-"spec:diagram":  "node workflow/tools/specgraph.ts --root . diagram"
+"spec:diagram":  "node workflow/tools/specgraph.ts --root . diagram",
+"spec:prove":    "node workflow/tools/specgraph.ts --root . prove"
 ```
 
 ## Status
@@ -326,17 +537,23 @@ Package scripts for them, beside the protocol's:
 What the tool enforces for `tla` units, besides the protocol's list
 (`workflow/README.md`, "Status"):
 
-- graph validity of `target`, `models`, `checked-only` and `diagram` values,
+- graph validity of `target`, `models`, `checked-only`, `proved`,
+  `restrictions` and `diagram` values,
   the dependency rule above, and the `tla` settings of `spec/config.json`;
-- `TLA-1` to `TLA-7` (layout and module names, a model independent of its
-  checks, what each cfg runs, the stated bound, no side effects in the model,
-  imports, traceability in both directions with `checked-only`), plus SANY
-  and TLC, each property's outcome, expected violations and deadlocks, and the
-  traces and diagrams;
-- process hygiene: every TLC or SANY run runs in a process group of its own,
-  killed when the run ends or times out, and TLC runs in temporary
-  directories outside the project;
-- **fetch-tools**: the pinned TLA+ tools, by URL and sha256.
+- `TLA-1` to `TLA-10` (layout and module names, a model independent of its
+  checks and proofs, what each cfg runs, the stated bound, no side effects in
+  the model, imports, traceability in both directions with `checked-only`,
+  proof hygiene, proved traceability, restrictions and their sign-off
+  records), plus SANY and TLC, each property's outcome, expected violations
+  and deadlocks, the traces and diagrams, and tlapm's verdict on every proof
+  module;
+- warnings (never refusals) at `check` and `lock`, and `status` notes, for a
+  restriction not signed off or with no broader failure recorded;
+- process hygiene: every TLC, SANY or tlapm run runs in a process group of
+  its own, killed when the run ends or times out, in temporary directories
+  outside the project;
+- **fetch-tools**: the pinned TLA+ tools, by URL and sha256, and the pinned
+  prover, by URL and the archive's sha256.
 
 What is convention, not enforced:
 
@@ -348,7 +565,13 @@ What is convention, not enforced:
   checks that every bound is stated and every expected witness is found);
 - that the model's guards are no stronger than the rules;
 - that a model is right about the code it `models` (nothing compares the two:
-  they agree through the spec).
+  they agree through the spec);
+- that the property a theorem proves is as strong as its requirement (the
+  tool checks that the theorem states exactly what TLC checks; whether the
+  property's definition says what the requirement says is the model
+  adversary's to judge),
+  and that no restriction is left unlisted in the hypotheses a property's or
+  a specification's definition carries.
 
 ## This directory
 
@@ -357,8 +580,10 @@ from the path `spec/config.json` gives and imports nothing else of it.
 
 ```
 target.ts       the module spec/config.json names: its default export is the factory
-                of workflow/tools/target-api.ts, and it adds fetch-tools and diagram
+                of workflow/tools/target-api.ts, and it adds fetch-tools, diagram and prove
 tla.ts          the target: layout, citations, TLA-n checks, SANY and TLC runs, traces
+proofs.ts       proofs: theorems and their citations, TLA-8 to TLA-10, restrictions,
+                tlapm runs and their output, the prove command, the prover's fetch
 spacetime.ts    the space-time diagrams
 host.ts         the services the core lends the target
 check/          the target's own tests
@@ -368,11 +593,22 @@ Its tests: `npm test` in `targets/tla/` (`node --test "check/**/*.test.ts"`),
 with `workflow/` and `targets/ts/` beside it (`../../workflow/`, `../ts/`:
 its fixtures are graphs of both targets, so they also need `typescript` and
 `@types/node` at the repository root), and Java for the TLC tests, which
-are skipped with a message without it.
+are skipped with a message without it. The tests that run the prover use the
+`tlapm` executable that the environment variable `SPECGRAPH_TLAPM` names, or
+else fetch the pinned build once into a shared cache with
+`fetch-tools --prover`; without either they are skipped with a message.
 
 ## Limits
 
-- Results hold within the stated bounds only.
+- Results of TLC hold within the stated bounds only; a proved theorem holds
+  for all values of the constants that satisfy the model's assumptions,
+  under the unit's restrictions, trusting tlapm, its backends and its
+  library.
+- Proofs: safety in practice; no `RECURSIVE` operators; time limits make a
+  proof depend on the machine (`proofStretch`); which lemmas a theorem uses
+  is not tracked, so one unproved theorem fails every proof check of the
+  unit; the pinned prover is a rolling pre-release, for Linux x86_64 only
+  (`tla.tlapm` otherwise).
 - No mutation testing of models and no comparison of generations (above).
 - The tools need Java and the pinned jar; a project without them can still
   check and lock its units of other targets.

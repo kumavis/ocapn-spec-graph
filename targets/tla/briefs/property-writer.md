@@ -37,7 +37,7 @@ modelling fault instead of a shared assumption. Read
 `<target-dir>/README.md` (the target's README) in full, `<workflow>/README.md` ("Closed world",
 "Traceability"), `<node-file>` (ignore
 `## Open questions`) and the constraints whose `targets` include `tla`
-(`TLA-1` to `TLA-7`).
+(`TLA-1` to `TLA-10`).
 
 Write into `gen/<unit>/check/`:
 
@@ -76,6 +76,18 @@ Coverage, from the node:
 - Rules the model cites may also be checked (a type invariant from the
   Contract's types, a rule's effect as an action property); every property
   cites the IDs it verifies.
+- **A guarantee in `proved`**: the proof writer's theorem states exactly
+  `S => []P` (or `S => P`) for a cfg of yours with `SPECIFICATION S` and P as
+  an INVARIANT (or a PROPERTY), so P must say everything the guarantee says,
+  hypotheses included: a restriction in `restrictions` that is a hypothesis
+  goes into P's definition (`SmallWhenLimited == Max <= 5 => Small`), never
+  into the theorem, which the proof writer may not change. Back each such P
+  with a cfg that uses `SPECIFICATION` (not `INIT` and `NEXT`) and does not
+  expect P to be violated. Put no theorem in `check/`. For every requirement in the node's
+  `restrictions` that has a broader case, write its **broader failure**: a
+  cfg with constants beyond the restriction, `\* without: <ID>` and
+  `\* expect: violation <Property>` for the guarantee's property, showing
+  that the guarantee fails where the restriction does not hold.
 
 HARD RULES:
 - Do NOT open the model or modify anything outside `gen/<unit>/check/`; do

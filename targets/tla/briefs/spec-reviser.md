@@ -21,11 +21,25 @@ Keys to keep true with the requirements: `checked-only: [<ID>...]` lists
 every guarantee (what must hold of every behaviour, verified by
 properties); a rule (what an action may do, cited by the model with
 `\* req:`) is never listed there. A requirement that moves from one kind to
-the other moves in or out of `checked-only`. `models:` and `diagram:` are
-changed only if the revision is about them.
+the other moves in or out of `checked-only`. `proved: [<ID>...]` lists the
+guarantees that must also be proved, each also in `checked-only`.
+`models:` and `diagram:` are changed only if the revision is about them.
+
+Restrictions: when a proof needs a restriction (the proof writer's hole, with
+the TLC cfg that shows the guarantee failing without it), add the
+restriction as a requirement of its own, list it in `restrictions`, and
+write a decision record that affects it with `status: needs-owner`: the
+owner signs it off, not you. State it as a hypothesis of the guarantee (the
+property writer writes it into the property's definition in `check/`; the
+model stays broad), not as an assumption about the constants, unless it has
+no broader case to run; an assumption about the constants (the model's
+`ASSUME`) is a restriction too. A node with `proved` states the assumptions
+on its constants as rules, and its model must not need recursion (the proof
+system does not support `RECURSIVE`).
 
 Bounds and witnesses: a revised guarantee states the bounds in which a
 violation could show, and a scenario that must be reachable keeps an ID of
 its own, so the property writer can give it a witness.
 
-Report: the new `## Contract` verbatim, and any change to `checked-only`.
+Report: the new `## Contract` verbatim, and any change to `checked-only`,
+`proved` and `restrictions` (with the decision records written).

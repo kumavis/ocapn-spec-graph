@@ -23,7 +23,13 @@ configuration exhaustively, **within its bounds, and only there**. Every
 counterexample TLC finds is saved under `gen/<id>/traces/`, with a diagram,
 and committed with the unit as evidence. The model cites requirements with
 `\* req: <ID>` and properties name what they verify with `\* check: <ID>`
-(`targets/tla/README.md`). A model produces no executable code.
+(`targets/tla/README.md`). A model produces no executable code. A node may
+also list guarantees in `proved`: they are then proved, for all values of
+the constants, with the TLA+ proof system (TLAPS), by theorems in
+`proofs/` that name the very properties TLC checks; any restriction a
+proof needs is a requirement listed in `restrictions` and signed off by the
+owner in a decision record (the README's "Proofs" and "Restrictions and
+sign-off").
 
 ## 2. Setup
 
@@ -59,7 +65,14 @@ npm run spec -- fetch-tools
 its sha256) into `$ROOT/.tools/`, which is git-ignored; run it once per
 checkout, before the first check of a `tla` unit. Without them, `check` and
 `lock` of a `tla` unit fail with a message naming `fetch-tools`, and units
-of other targets are unaffected. Done when it prints
+of other targets are unaffected. **Proofs**: when a node lists guarantees in
+`proved` (or with `fetch-tools --prover`), it also installs the proof system,
+`tlapm`: a pinned Linux x86_64 build, checked by the sha256 of its archive
+and unpacked with the system's `tar` into `$ROOT/.tools/` (about 160 MB).
+That build is a rolling pre-release upstream; when its hash no longer
+matches, or on another platform, install tlapm yourself and give the path of
+its `tlapm` executable as `"tlapm"` under `"tla"` in `$ROOT/spec/config.json`.
+`doctor` reports the prover when a node has `proved`. Done when it prints
 `fetched tla2tools.jar …` (or `… already present`) and no warning that Java
 was not found. A project may override, in `$ROOT/spec/config.json`
 under `"tla"`, the jar, the Java executable and its options, TLC's workers,
@@ -87,7 +100,8 @@ cp targets/tla/constraints/tla.md $ROOT/spec/constraints/
 printf '.tools/\n' >> .gitignore
 ```
 
-**Constraint**: `tla` (`TLA-1` to `TLA-7`), read it in
+**Constraint**: `tla` (`TLA-1` to `TLA-10`; `TLA-8` to `TLA-10` concern
+proofs), read it in
 `targets/tla/constraints/tla.md`. It applies to `tla` units only and is what
 the target rests on, with its own traceability (`TLA-7`); keep its
 requirement IDs. Return to the adopting guide, section 4: the `status` that
@@ -111,7 +125,11 @@ node with `code:` is a graph error. The adopting guide's sections 5.4, 6 and
   spec reviser's and the porter's with this target's addenda
   (`targets/tla/briefs/coordinator.md`, `spec-author.md`, `spec-reviser.md`,
   `port-tests.md`); `port-tests.md` ports a missing witness as a
-  configuration in `check/` instead of a test file.
+  configuration in `check/` instead of a test file. For a node with
+  `proved`, `targets/tla/briefs/prover.md`, the proof writer, runs after the
+  model and properties are adjudicated and before the model adversary; it
+  iterates with `npm run spec -- prove <id>` and never narrows a statement on
+  its own authority.
 - **Code and checks** (the guide's section 5.4, and step 1 of its section
   9). The model author and the property writer work in parallel,
   blind to each other; the property writer reads the model only as far as
@@ -140,7 +158,10 @@ node with `code:` is a graph error. The adopting guide's sections 5.4, 6 and
   process group of its own. After each agent, look for leftover `java`
   processes the agent started and stop them.
 - **Commit `traces/`** with the unit: it is the evidence a reviewer and the
-  owner read.
+  owner read, the broader failures of restrictions included.
+- **Restrictions.** Never report a guarantee as proved without its
+  restrictions and their sign-off state; an unsigned restriction is warned
+  at `check` and `lock` and noted by `status`, never refused.
 
 ## 4. An existing project
 
@@ -159,7 +180,10 @@ reading of the `needs-owner` decisions carry the weight.
 
 - **Bounds.** A passing check means TLC found no counterexample among the
   states the configuration's bounds allow; it says nothing about larger
-  instances. Every report states the bounds; read them.
+  instances. Every report states the bounds; read them. A proof covers the
+  guarantees in `proved` beyond the bounds, trusting tlapm and its library,
+  under the restrictions it lists; safety properties are its practical
+  scope, and its time limits make it depend on the machine.
 - **No code.** A model is not an implementation: the behaviour it checks
   holds in code only as far as that code's own node states the same rules
   and its own checks test them.

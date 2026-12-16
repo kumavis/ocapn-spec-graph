@@ -6,8 +6,8 @@ The protocol (`README.md`) names no implementation language. A **target**
 says how units of one language or formalism are built and checked; a node
 names it with `target:`. This is for whoever writes a target: what it must
 provide and why, what is optional, and how a project declares it. The
-reference targets, `targets/ts/README.md` and `targets/tla/README.md`, are
-worked examples of every point below; the example target
+reference targets, `targets/ts/README.md`, `targets/tla/README.md` and
+`targets/lean/README.md`, are worked examples of every point below; the example target
 `examples/text-target/` is a small one, walked through at the end.
 
 The tool loads the targets a project names in its `spec/config.json` and no
@@ -87,6 +87,9 @@ its own (the `tla` target's `TLA-7`).
   `status --json` adds to each node, and **trace notes** that `trace <ID>`
   prints under a requirement; **settings** from its key in
   `spec/config.json`; a **file outside any unit** for `trace <path>`.
+- **Lock warnings**: lines `lock` prints as warnings once the unit's check
+  has passed, never refusing (something the owner must still decide about
+  what is locked, say); absent, `lock` prints none of the target's.
 - **Added checks**: check files that may be added after a red-first run
   and still let the selective lock through (the killing checks of mutation
   gaps, `adv-` files for the `ts` target); absent, no check file may be
@@ -216,6 +219,7 @@ export interface Target {
   statusNotes?(node: BehaviourNode, spec: Spec): { target?: string; notes: string[] };
   statusFields?(node: BehaviourNode, spec: Spec): Record<string, unknown>;       // status --json, after `target`
   traceNotes?(node: BehaviourNode, requirementId: string, spec: Spec): string[]; // under a requirement in trace
+  lockWarnings?(unit: UnitView): string[];   // printed by lock as warnings once the check passed; never refuses
   readonly addedChecks?: { allows(rel: string): boolean; files: string; added: string };
   // Traceability (both directions)
   analyze(unit: UnitView, opts: { scan: boolean }): FileAnalysis[];   // citations + findings per file

@@ -5,6 +5,7 @@
 //   check/*.tla           property modules: EXTEND or INSTANCE the model, define the checked properties
 //   check/<Module>[.<variant>].cfg
 //                         TLC configurations; <Module> names the property module the cfg runs
+//   proofs/*.tla    proof modules (optional): theorems checked by tlapm (proofs.ts)
 //   traces/<cfg>.<Property>.json, .svg
 //                         evidence written by the tool: counterexamples and their space-time diagrams
 //
@@ -16,11 +17,14 @@
 //   \* expect: violation P  in a cfg: TLC is expected to find a counterexample to P (a reachability witness)
 //   \* expect: deadlock     in a cfg: TLC is expected to reach a deadlock
 //   \* check: ID, ID        in a cfg: the IDs its deadlock check verifies
+//   \* proves: ID, ID       in proofs/: right above `THEOREM <Name> ==`, the guarantees it proves
 //
 // The checks of a unit are its (cfg, property) pairs, named `<cfg>: <Property>`, plus
 // `<cfg>: deadlock` where the cfg checks for deadlock (`\* expect: deadlock` or CHECK_DEADLOCK
-// TRUE; otherwise deadlock is not checked, unlike TLC's default). A model is checked within the
-// bounds its cfgs set, and only there.
+// TRUE; otherwise deadlock is not checked, unlike TLC's default), plus `proof <Module>: <Theorem>`
+// for each theorem cited with `\* proves:`. A model is checked within the bounds its cfgs set, and
+// only there; a proved theorem holds for all values of the constants that satisfy the model's
+// assumptions.
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -30,6 +34,7 @@ import * as path from 'node:path';
 import { renderSpaceTime } from './spacetime.ts';
 import type { BatchJob, BatchResult, BehaviourNode, CheckResult, ChecksRun, Citation, ClassifiedFailure, CommandContext, FileAnalysis, Finding, RunResult, Spec, TestRun } from '../../workflow/tools/target-api.ts';
 import { cmp, firstLine, isPlainObject, listFiles, ownName, parseFlowMapping, relTo, runSupervisedBatch, unitDirOf, unitFiles } from './host.ts';
+import { fetchProver, proofCheckSite, proofChecksOf, proofFindings, proofImportAllowed, projectHasProved, provedOf, restrictionNotes, restrictionsInfo, restrictionsOf, restrictionWarnings, runProofChecks, structureOf, validateProved, validateRestrictions, type ProofRun, type RestrictionInfo } from './proofs.ts';
 
 /** A node's `models:` (read by tlaReadNodeKeys on every node). */
 export const modelsOf = (n: BehaviourNode): string[] => (n.keys.get('models') as string[] | undefined) ?? []; // narrow: tlaReadNodeKeys sets a string[]
@@ -66,9 +71,11 @@ export const TLA_NODE_KEYS = {
   models: { kind: 'nodes', help: 'the code units whose behaviour this model abstracts (informational)' },
   'checked-only': { kind: 'requirements', help: 'requirement IDs the model does not cite: guarantees its checks verify' },
   diagram: { kind: 'mapping', help: '{ history, processes, flowFromLabel }: how space-time diagrams are drawn' },
+  proved: { kind: 'requirements', help: 'checked-only IDs that a theorem of proofs/ must also prove (TLAPS), for all values of the constants' },
+  restrictions: { kind: 'requirements', help: 'requirement IDs that narrow where the proved guarantees hold, each signed off in a decision record' },
 } as const;
 
-/** Read `models:`, `checked-only:` and `diagram:` from a node's frontmatter (any node's; on another target's they are then refused). */
+/** Read `models:`, `checked-only:`, `proved:` and `diagram:` from a node's frontmatter (any node's; on another target's they are then refused). */
 export function tlaReadNodeKeys(fm: ReadonlyMap<string, string | string[]>, report: (message: string) => void): Map<string, unknown> {
   const listKey = (key: string): string[] => {
     const v = fm.get(key);
@@ -82,6 +89,8 @@ export function tlaReadNodeKeys(fm: ReadonlyMap<string, string | string[]>, repo
   };
   const models = listKey('models');
   const checkedOnly = listKey('checked-only');
+  const proved = listKey('proved');
+  const restrictions = listKey('restrictions');
   const diagram = { history: 'history', processes: [] as string[], flowFromLabel: null as string | null };
   const diagramV = fm.get('diagram');
   if (diagramV !== undefined) {
@@ -103,10 +112,10 @@ export function tlaReadNodeKeys(fm: ReadonlyMap<string, string | string[]>, repo
       }
     }
   }
-  return new Map<string, unknown>([['models', models], ['checked-only', checkedOnly], ['diagram', diagram]]);
+  return new Map<string, unknown>([['models', models], ['checked-only', checkedOnly], ['proved', proved], ['restrictions', restrictions], ['diagram', diagram]]);
 }
 
-/** `models` names code units, `checked-only` the node's own requirements (checked on every node, as `models` is read on every node). */
+/** `models` names code units, `checked-only` the node's own requirements, `proved` IDs of `checked-only` (checked on every node, as `models` is read on every node). */
 export function tlaValidateNode(n: BehaviourNode, spec: Spec, report: (message: string) => void): void {
   for (const m of modelsOf(n)) {
     const mn = spec.nodes.get(m);
@@ -117,6 +126,8 @@ export function tlaValidateNode(n: BehaviourNode, spec: Spec, report: (message: 
   for (const x of checkedOnlyOf(n)) {
     if (!own.has(x)) report(`'checked-only' names '${x}', which is not a requirement of this node`);
   }
+  validateProved(n, report);
+  validateRestrictions(n, report);
 }
 
 /** A model and code are linked through the spec, never by a dependency: in either direction. */
@@ -128,13 +139,23 @@ export function tlaDependencyError(dependant: BehaviourNode, dependency: Behavio
 
 /** The tla units whose `models` name `id`. */
 export function modelledBy(spec: Spec, id: string): string[] {
-  return [...spec.nodes.values()].filter((n) => modelsOf(n).includes(id)).map((n) => n.id).sort(cmp);
+  return [...spec.nodes.values()].filter((n) => isModel(n) && modelsOf(n).includes(id)).map((n) => n.id).sort(cmp);
 }
 
-/** Status notes: what a model abstracts (on the target note of a tla node), and which models abstract a unit. */
+/** Status notes: what a model abstracts and what it proves (on the target note of a tla node), and which models abstract a unit. */
 export function tlaStatusNotes(n: BehaviourNode, spec: Spec): { target?: string; notes: string[] } {
   const by = modelledBy(spec, n.id);
-  return { ...(isModel(n) && modelsOf(n).length > 0 ? { target: `models ${modelsOf(n).join(', ')}` } : {}), notes: by.length > 0 ? [`modelled by ${by.join(', ')} (target tla)`] : [] };
+  const target = [...(modelsOf(n).length > 0 ? [`models ${modelsOf(n).join(', ')}`] : []), ...(provedOf(n).length > 0 ? [`proves ${provedOf(n).join(', ')}`] : [])].join('; ');
+  return { ...(isModel(n) && target !== '' ? { target } : {}), notes: [...(by.length > 0 ? [`modelled by ${by.join(', ')} (target tla)`] : []), ...(isModel(n) ? restrictionNotes(spec, n) : [])] };
+}
+
+/** `trace` notes under a requirement of a tla node: checked-only, and proved. */
+export function tlaTraceNotes(n: BehaviourNode, id: string): string[] {
+  const out: string[] = [];
+  if (checkedOnlyOf(n).includes(id)) out.push("checked-only: a guarantee the model's checks verify; the model does not cite it");
+  if (restrictionsOf(n).includes(id)) out.push('restriction: narrows where the proved guarantees hold; signed off (or not) in the decision records that affect it');
+  if (provedOf(n).includes(id)) out.push('proved: a theorem of proofs/ proves it for all values of the constants that satisfy the model\'s assumptions; TLC also checks it within bounds');
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -165,6 +186,14 @@ export interface TlaConfig {
   jobs: number;
   /** How long one TLC run may take before its process group is killed (its checks are then errored). */
   timeoutSeconds: number;
+  /** The tlapm executable the project installed itself; null: <root>/.tools/tlapm-<release>/bin/tlapm, written by fetch-tools. */
+  tlapm: string | null;
+  /** tlapm --threads, per proof module. */
+  proverThreads: number;
+  /** How long tlapm may take on one proof module before its process group is killed (its proof checks are then errored). */
+  proofTimeoutSeconds: number;
+  /** tlapm --stretch: multiplies every backend's time limit (a slow machine can fail a proof that a fast one finds). */
+  proofStretch: number;
 }
 
 export const DEFAULT_TLA_CONFIG: TlaConfig = {
@@ -174,9 +203,13 @@ export const DEFAULT_TLA_CONFIG: TlaConfig = {
   workers: 1,
   jobs: Math.max(1, Math.min(4, os.availableParallelism() - 1)),
   timeoutSeconds: 600,
+  tlapm: null,
+  proverThreads: 1,
+  proofTimeoutSeconds: 3600,
+  proofStretch: 1,
 };
 
-const TLA_KEYS = ['jar', 'java', 'javaOptions', 'workers', 'jobs', 'timeoutSeconds'];
+const TLA_KEYS = ['jar', 'java', 'javaOptions', 'workers', 'jobs', 'timeoutSeconds', 'tlapm', 'proverThreads', 'proofTimeoutSeconds', 'proofStretch'];
 
 /** spec/config.json "tla" (`raw`; undefined when absent) over the defaults; JSON syntax errors are the core's to report. */
 export function tlaLoadConfig(raw: unknown, root: string): { config: TlaConfig; errors: string[] } {
@@ -188,16 +221,20 @@ export function tlaLoadConfig(raw: unknown, root: string): { config: TlaConfig; 
     const err = (message: string): void => {
       errors.push(`tla.${k}: ${message}`);
     };
-    if (k === 'jar' || k === 'java') {
+    if (k === 'jar' || k === 'java' || k === 'tlapm') {
       if (typeof x !== 'string' || x.trim() === '') err(`must be a non-empty string (got ${JSON.stringify(x)})`);
       else if (k === 'jar') out.jar = path.resolve(root, x);
+      else if (k === 'tlapm') out.tlapm = path.resolve(root, x);
       else out.java = x;
     } else if (k === 'javaOptions') {
       if (!Array.isArray(x) || !x.every((o) => typeof o === 'string' && o.startsWith('-'))) err(`must be a list of JVM options, each starting with '-' (got ${JSON.stringify(x)})`);
       else out.javaOptions = x.map(String);
-    } else if (k === 'workers' || k === 'jobs' || k === 'timeoutSeconds') {
+    } else if (k === 'workers' || k === 'jobs' || k === 'timeoutSeconds' || k === 'proverThreads' || k === 'proofTimeoutSeconds') {
       if (typeof x !== 'number' || !Number.isInteger(x) || x < 1) err(`must be an integer >= 1 (got ${JSON.stringify(x)})`);
       else out[k] = x;
+    } else if (k === 'proofStretch') {
+      if (typeof x !== 'number' || !Number.isFinite(x) || x <= 0) err(`must be a number > 0 (got ${JSON.stringify(x)})`);
+      else out.proofStretch = x;
     } else err(`unknown key (expected ${TLA_KEYS.join(', ')})`);
   }
   return { config: out, errors };
@@ -267,10 +304,31 @@ async function download(url: string): Promise<Buffer | { error: string }> {
 /**
  * `fetch-tools`: download the pinned tla2tools.jar into <root>/.tools/, verified by its sha256;
  * nothing is written unless the hash matches. Already present and matching: nothing to do.
- * `extra.tlaToolsUrl` / `extra.tlaToolsSha256` replace the pin (tests use a local copy).
+ * `extra.tlaToolsUrl` / `extra.tlaToolsSha256` replace the pin (tests use a local copy). Then, when
+ * a node of the project has a non-empty `proved:` or with `--prover`, the proof system (proofs.ts).
  */
-export async function fetchToolsCommand(ctx: CommandContext, extra: Record<string, unknown> = {}): Promise<RunResult> {
-  if (ctx.args.length > 0) return { code: 2, stdout: '', stderr: 'usage: specgraph fetch-tools\n' };
+export async function fetchToolsCommand(ctx: CommandContext, extra: Record<string, unknown> = {}, spec: (() => Spec) | null = null): Promise<RunResult> {
+  const prover = ctx.args.includes('--prover');
+  if (ctx.args.some((a) => a !== '--prover')) return { code: 2, stdout: '', stderr: 'usage: specgraph fetch-tools [--prover]\n' };
+  const jar = await fetchJar(ctx, extra);
+  let wantProver = prover;
+  let configured: string | null = null;
+  if (spec !== null) {
+    const sp = spec();
+    wantProver ||= projectHasProved(sp);
+    configured = tlaConfigOf(sp).tlapm;
+  }
+  if (!wantProver || jar.code !== 0) return jar;
+  const p = await fetchProver(ctx, extra, download, configured);
+  if (ctx.json) {
+    const j = JSON.parse(jar.stdout) as Record<string, unknown>; // narrow: fetchJar wrote this object
+    return { code: p.code, stdout: JSON.stringify({ ...j, prover: p.json }, null, 2) + '\n', stderr: p.err.length > 0 ? p.err.join('\n') + '\n' : '' };
+  }
+  return { code: p.code, stdout: jar.stdout + (p.out.length > 0 ? p.out.join('\n') + '\n' : ''), stderr: p.err.length > 0 ? p.err.join('\n') + '\n' : '' };
+}
+
+/** The jar part of fetch-tools. */
+async function fetchJar(ctx: CommandContext, extra: Record<string, unknown>): Promise<RunResult> {
   const url = typeof extra['tlaToolsUrl'] === 'string' ? extra['tlaToolsUrl'] : TLA_TOOLS.url;
   const want = typeof extra['tlaToolsSha256'] === 'string' ? extra['tlaToolsSha256'] : TLA_TOOLS.sha256;
   const dest = defaultJarPath(ctx.root);
@@ -566,6 +624,8 @@ export interface TlaCfg {
   expects: ({ kind: 'violation'; name: string; line: number } | { kind: 'deadlock'; line: number })[];
   /** `\* check:` IDs of the cfg itself: what its deadlock check verifies. */
   ids: string[];
+  /** `\* without: <ID>, ...`: the restrictions (node `restrictions`) this cfg's run does not keep: its expected violation is their broader failure. */
+  without: { ids: string[]; line: number }[];
   idsLine: number;
   problems: { req: string; line: number; message: string }[];
   /** The cfg text without comments, INVARIANT, PROPERTY and CHECK_DEADLOCK: what each TLC run's cfg starts from. */
@@ -577,13 +637,13 @@ export function readTlaCfg(abs: string, rel: string): TlaCfg {
   const stem = path.basename(abs, '.cfg');
   const cfg: TlaCfg = {
     rel, abs, stem, module: stem.split('.')[0] ?? stem, specification: null, init: null, next: null, invariants: [], properties: [],
-    checkDeadlock: null, bound: null, expects: [], ids: [], idsLine: 0, problems: [], base: '',
+    checkDeadlock: null, bound: null, expects: [], ids: [], idsLine: 0, without: [], problems: [], base: '',
   };
   // Header lines: whole-line `\*` comments (not ones inside a block comment or a string).
   const raw = text.split(/\r?\n/);
   for (const { line, text: comment, whole } of lineComments(text).values()) {
     const l = raw[line - 1] ?? '';
-    const h = whole ? /^\s*(bound|expect|check):\s*(.*?)\s*$/.exec(comment) : null;
+    const h = whole ? /^\s*(bound|expect|check|without):\s*(.*?)\s*$/.exec(comment) : null;
     if (!h) continue;
     const v = h[2] ?? '';
     if (h[1] === 'bound') {
@@ -594,6 +654,10 @@ export function readTlaCfg(abs: string, rel: string): TlaCfg {
       if (m) cfg.expects.push({ kind: 'violation', name: m[1] ?? '', line });
       else if (v === 'deadlock') cfg.expects.push({ kind: 'deadlock', line });
       else cfg.problems.push({ req: 'TLA-3', line, message: `unknown expectation '${v}' (expected '\\* expect: violation <Property>' or '\\* expect: deadlock')` });
+    } else if (h[1] === 'without') {
+      const { ids, rest } = parseIds(v);
+      if (ids.length === 0 || rest !== '') cfg.problems.push({ req: 'TLA-10', line, message: `malformed \\* without: comment (expected '\\* without: <ID>, <ID>', the restrictions this run does not keep): ${l.trim()}` });
+      else cfg.without.push({ ids, line });
     } else {
       const { ids } = parseIds(v);
       if (ids.length === 0) cfg.problems.push({ req: 'TLA-7', line, message: `malformed \\* check: comment: ${l.trim()}` });
@@ -688,6 +752,8 @@ export interface TlaUnitInfo {
   model: TlaModule[];
   /** check/*.tla: the property modules. */
   checks: TlaModule[];
+  /** proofs/*.tla: the proof modules. */
+  proofs: TlaModule[];
   cfgs: TlaCfg[];
   /** Unit files that are neither (unit-relative). */
   other: string[];
@@ -700,11 +766,12 @@ export interface TlaUnitInfo {
 /** Read a tla unit's modules and cfgs, and the model modules of the units it depends on. */
 export function readTlaUnit(spec: Spec, id: string): TlaUnitInfo {
   const dir = unitDirOf(spec.root, id);
-  const info: TlaUnitInfo = { id, dir, model: [], checks: [], cfgs: [], other: [], depModel: [], list: [] };
+  const info: TlaUnitInfo = { id, dir, model: [], checks: [], proofs: [], cfgs: [], other: [], depModel: [], list: [] };
   for (const [rel, abs] of [...unitFiles(spec.root, id)].sort((a, b) => cmp(a[0], b[0]))) {
     if (/^[^/]+\.tla$/.test(rel)) info.model.push(readTlaModule(abs, rel, false));
     else if (/^check\/[^/]+\.tla$/.test(rel)) info.checks.push(readTlaModule(abs, rel, true));
     else if (/^check\/[^/]+\.cfg$/.test(rel)) info.cfgs.push(readTlaCfg(abs, rel));
+    else if (/^proofs\/[^/]+\.tla$/.test(rel)) info.proofs.push(readTlaModule(abs, rel, false));
     else info.other.push(rel);
   }
   const seen = new Set<string>([id]);
@@ -756,12 +823,15 @@ export function readTlaUnit(spec: Spec, id: string): TlaUnitInfo {
 /** The requirement IDs of the tla constraint this target mechanises, and how. */
 export const MECHANISED_TLA: Record<string, string> = {
   'TLA-1': 'unit layout and MODULE names',
-  'TLA-2': 'model modules vs check/: imports, \\* check: comments, properties named in cfgs',
+  'TLA-2': 'model modules vs check/ and proofs/: imports, \\* check: and \\* proves: comments, properties named in cfgs',
   'TLA-3': 'cfg SPECIFICATION / INIT+NEXT, properties, expectations',
   'TLA-4': 'cfg \\* bound: lines',
   'TLA-5': 'scan of the model for Print, PrintT, Assert, TLCSet',
   'TLA-6': 'EXTENDS and INSTANCE targets',
   'TLA-7': '\\* req:, \\* req-none:, \\* check: and checked-only',
+  'TLA-8': 'module-level ASSUME, ASSUMPTION and AXIOM outside the model, OMITTED in proofs/, RECURSIVE in a module a proof module reaches',
+  'TLA-9': '\\* proves: against proved, and the names in each cited theorem\'s statement against the \\* check: lines of the properties the cfgs check',
+  'TLA-10': 'the model\'s module-level ASSUMEs against restrictions, restrictions against the affects of standing decision records, \\* without: lines in cfgs',
 };
 
 /** FileAnalysis records for a tla unit: the model's req comments, and one test citation per check at its property (or cfg) line. */
@@ -777,12 +847,19 @@ export function analyzeTlaUnit(spec: Spec, id: string): FileAnalysis[] {
     }
     return fa;
   };
-  for (const m of [...info.model, ...info.checks]) {
+  for (const m of [...info.model, ...info.checks, ...info.proofs]) {
     const fa = fileOf(m.rel, m.inCheck);
     for (const c of m.citations) fa.citations.push(c);
   }
   for (const cfg of info.cfgs) fileOf(cfg.rel, true);
   for (const c of info.list) fileOf(c.file, true).citations.push({ kind: 'test', ids: c.ids, line: c.line, name: c.name, note: '' });
+  // A proof check: the proof module (implementation) cites the IDs it proves; the check itself is
+  // placed at the definition of the property it proves, in check/ (at the theorem when it has none).
+  for (const p of proofChecksOf(info)) {
+    fileOf(p.module.rel, false).citations.push({ kind: 'req', ids: p.ids, line: p.theorem.proves?.line ?? p.theorem.line, name: '', note: `proves (theorem ${p.theorem.name ?? ''})` });
+    const at = proofCheckSite(info, p);
+    fileOf(at.rel, at.inCheck).citations.push({ kind: 'test', ids: p.ids, line: at.line, name: p.name, note: '' });
+  }
   const out = [...files.values()].sort((a, b) => cmp(a.rel, b.rel));
   for (const fa of out) fa.citations.sort((a, b) => a.line - b.line || cmp(a.name, b.name));
   return out;
@@ -799,6 +876,7 @@ export function tlaFindings(spec: Spec, id: string, info: TlaUnitInfo = readTlaU
   };
   const modelNames = new Set(info.model.map((m) => m.name ?? ''));
   const checkNames = new Set(info.checks.map((m) => m.name ?? ''));
+  const proofNames = new Set(info.proofs.map((m) => m.name ?? ''));
   const depNames = new Map<string, string>();
   for (const d of info.depModel) if (d.mod.name !== null) depNames.set(d.mod.name, d.unit);
   const directDeps = new Set(node?.depends ?? []);
@@ -806,11 +884,11 @@ export function tlaFindings(spec: Spec, id: string, info: TlaUnitInfo = readTlaU
   // TLA-1: layout, and MODULE names.
   if (info.model.length === 0) add('TLA-1', g(''), 0, 'no model: a tla unit has its model as *.tla at the top level of gen/<id>/');
   for (const rel of info.other) {
-    const why = rel.endsWith('.cfg') ? 'a cfg belongs in check/ (the model carries no configuration)' : 'a tla unit holds only *.tla at its top level, check/*.tla and check/*.cfg (and the tool\'s traces/)';
+    const why = rel.endsWith('.cfg') ? `a cfg belongs in check/ (${rel.startsWith('check/') ? 'not in a subdirectory of it' : rel.startsWith('proofs/') ? 'not in proofs/' : 'the model carries no configuration'})` : 'a tla unit holds only *.tla at its top level, check/*.tla, check/*.cfg and proofs/*.tla (and the tool\'s traces/)';
     add('TLA-1', g(rel), 0, why);
   }
   const allNames = new Map<string, string>();
-  for (const m of [...info.model, ...info.checks]) {
+  for (const m of [...info.model, ...info.checks, ...info.proofs]) {
     const stem = path.basename(m.rel, '.tla');
     if (m.name === null) add('TLA-1', g(m.rel), 1, 'no ---- MODULE <name> ---- line');
     else if (m.name !== stem) add('TLA-1', g(m.rel), m.nameLine, `MODULE ${m.name} is in ${path.basename(m.rel)}: the module name must equal the file name (${stem})`);
@@ -825,6 +903,8 @@ export function tlaFindings(spec: Spec, id: string, info: TlaUnitInfo = readTlaU
   for (const m of info.model) {
     for (const l of m.checkLines) add('TLA-2', g(m.rel), l, '\\* check: in the model: properties are declared in check/, not by the model');
     for (const imp of m.imports) if (checkNames.has(imp.name)) add('TLA-2', g(m.rel), imp.line, `${imp.how} ${imp.name}, a module of check/: the model imports nothing from its checks`);
+    for (const imp of m.imports) if (proofNames.has(imp.name)) add('TLA-2', g(m.rel), imp.line, `${imp.how} ${imp.name}, a proof module of proofs/: the model imports nothing from its checks or proofs`);
+    for (const p of structureOf(m).provesLines) add('TLA-2', g(m.rel), p.line, '\\* proves: in the model: theorems that prove a guarantee are in proofs/, not in the model');
   }
   const checkDefs = new Set(info.checks.flatMap((m) => m.defs.map((d) => d.name)));
   const modelDefs = new Map<string, string>();
@@ -862,27 +942,36 @@ export function tlaFindings(spec: Spec, id: string, info: TlaUnitInfo = readTlaU
   for (const m of info.model) for (const s of m.sideEffects) add('TLA-5', g(m.rel), s.line, `uses ${s.op}: the model has no side effects or run-time assertions (properties go in check/)`);
 
   // TLA-6: what modules may import.
-  for (const m of [...info.model, ...info.checks]) {
+  for (const m of [...info.model, ...info.checks, ...info.proofs]) {
+    const isProof = info.proofs.includes(m);
     for (const imp of m.imports) {
       const n = imp.name;
       if (STANDARD_MODULES.includes(n) || modelNames.has(n)) continue;
       if (m.inCheck && checkNames.has(n)) continue;
+      if (isProof && (checkNames.has(n) || proofNames.has(n) || proofImportAllowed(n))) continue;
       const du = depNames.get(n);
       if (du !== undefined && directDeps.has(du)) continue;
-      if (!m.inCheck && checkNames.has(n)) continue; // reported under TLA-2
+      if (!m.inCheck && !isProof && (checkNames.has(n) || proofNames.has(n))) continue; // reported under TLA-2
+      if (m.inCheck && proofNames.has(n)) {
+        add('TLA-6', g(m.rel), imp.line, `${imp.how} ${n}, a proof module: a property module does not depend on the proofs (they depend on it)`);
+        continue;
+      }
       add('TLA-6', g(m.rel), imp.line, du !== undefined
         ? `${imp.how} ${n}, a model module of ${du}, which is not in depends`
-        : `${imp.how} ${n}: not a standard module, a model module of this unit, ${m.inCheck ? 'a module of check/, ' : ''}or one of a unit in depends`);
+        : isProof
+          ? `${imp.how} ${n}: not a standard or proof-library module (TLAPS, NaturalsInduction, SequenceTheorems, ...), a model module of this unit, a module of check/ or proofs/, or one of a unit in depends`
+          : `${imp.how} ${n}: not a standard module, a model module of this unit, ${m.inCheck ? 'a module of check/, ' : ''}or one of a unit in depends`);
     }
   }
 
   // TLA-7: traceability.
   const cited = new Set<string>();
-  for (const m of [...info.model, ...info.checks]) {
+  for (const m of [...info.model, ...info.checks, ...info.proofs]) {
     for (const p of m.problems) add(p.req, g(m.rel), p.line, p.message);
     for (const c of m.citations) {
       for (const x of c.ids) if (!spec.requirements.has(x)) add('TLA-7', g(m.rel), c.line, `\\* ${c.kind}: cites ${x}, which does not exist in the spec`);
       if (m.inCheck) add('TLA-7', g(m.rel), c.line, `\\* ${c.kind}: in check/: checks cite what they verify with \\* check: above the property`);
+      else if (info.proofs.includes(m)) add('TLA-7', g(m.rel), c.line, `\\* ${c.kind}: in proofs/: the model cites the rules; a proof module cites the guarantees it proves with \\* proves:`);
       else for (const x of c.ids) cited.add(x);
     }
   }
@@ -907,6 +996,11 @@ export function tlaFindings(spec: Spec, id: string, info: TlaUnitInfo = readTlaU
       if (!verified.has(r.id)) add('TLA-7', r.file, r.line, `${r.id} is checked-only, and no check cites it (\\* check: ${r.id} above a property named in a cfg)`);
     } else if (!cited.has(r.id)) add('TLA-7', r.file, r.line, `no \\* req: ${r.id} in the model (gen/${id}/*.tla) and no \\* req-none:, and it is not declared checked-only in the node`);
   }
+  for (const m of info.proofs) for (const l of m.checkLines) add('TLA-7', g(m.rel), l, '\\* check: in proofs/: properties are defined, with \\* check:, in the property modules of check/; a proof module cites with \\* proves:');
+
+  // TLA-8, TLA-9 and TLA-10: proofs and their restrictions.
+  proofFindings(spec, id, info, add);
+  for (const w of restrictionWarnings(spec, id, info)) warnings.push(w);
   return { findings, warnings };
 }
 
@@ -1221,9 +1315,10 @@ export function sanyError(output: string, status: number | null, timedOut: boole
 /** The result of one check of a tla unit. */
 export interface TlaCheckResult {
   name: string;
+  /** The cfg's name; '' for a proof check. */
   cfg: string;
   property: string | null;
-  kind: TlaCheck['kind'];
+  kind: TlaCheck['kind'] | 'proof';
   expectViolation: boolean;
   ids: string[];
   file: string;
@@ -1240,6 +1335,10 @@ export interface TlaCheckResult {
   depth: number | null;
   ms: number;
   bound: string | null;
+  /** The file the check runs, unit-relative: its cfg, or its proof module. */
+  source: string;
+  /** A proof check's theorem, statement and obligations; null for a TLC check. */
+  proof: { module: string; theorem: string; statement: string; proved: number | null; trivial: number | null; failed: number | null; lines: string[]; definitions: { name: string; file: string; line: number; text: string }[] } | null;
 }
 
 interface RunState {
@@ -1264,7 +1363,7 @@ export function runTlaChecks(spec: Spec, id: string): TlaRun {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'specgraph-tla-'));
   try {
     // One flat directory: the dependencies' models, the model, the property modules.
-    for (const m of [...info.depModel.map((d) => d.mod), ...info.model, ...info.checks]) fs.copyFileSync(m.abs, path.join(work, path.basename(m.rel)));
+    for (const m of [...info.depModel.map((d) => d.mod), ...info.model, ...info.checks, ...info.proofs]) fs.copyFileSync(m.abs, path.join(work, path.basename(m.rel)));
     // Each JVM gets a temporary directory of its own: TLC unpacks the standard modules into it, and
     // JVMs sharing one race on those files.
     let jvm = 0;
@@ -1303,6 +1402,8 @@ export function runTlaChecks(spec: Spec, id: string): TlaRun {
         depth: o.t?.depth ?? (o.trace !== undefined && o.trace.length > 0 ? o.trace.filter((s) => s.backTo === undefined).length : null),
         ms: o.r?.ms ?? 0,
         bound: st.check.cfg.bound,
+        source: st.check.cfg.rel,
+        proof: null,
       };
       if (o.trace !== undefined && o.trace.length > 0) st.traceData = o.trace;
     };
@@ -1405,7 +1506,31 @@ export function runTlaChecks(spec: Spec, id: string): TlaRun {
       for (const f of fs.readdirSync(tracesDir)) if (/\.(json|svg)$/.test(f) && !keep.has(f)) fs.rmSync(path.join(tracesDir, f), { force: true });
       if (fs.readdirSync(tracesDir).length === 0) fs.rmSync(tracesDir, { recursive: true, force: true });
     }
-    return assemble(id, files, states.flatMap((s) => (s.result ? [s.result] : [])), version);
+    // Proofs: every proof module, from scratch, in the same directory.
+    const proofs = runProofChecks(spec, id, info, work);
+    const proofResults: TlaCheckResult[] = (proofs?.results ?? []).map((p) => ({
+      name: p.check.name,
+      cfg: '',
+      property: p.check.theorem.name,
+      kind: 'proof',
+      expectViolation: false,
+      ids: p.check.ids,
+      file: `gen/${id}/${proofCheckSite(info, p.check).rel}`,
+      line: proofCheckSite(info, p.check).line,
+      outcome: p.outcome,
+      detail: p.detail,
+      trace: null,
+      diagram: null,
+      generated: null,
+      distinct: null,
+      depth: null,
+      ms: p.ms,
+      bound: null,
+      source: proofCheckSite(info, p.check).rel,
+      proof: { module: p.check.module.name ?? path.basename(p.check.module.rel, '.tla'), theorem: p.check.theorem.name ?? '', statement: p.check.theorem.statement, proved: p.proved, trivial: p.trivial, failed: p.failed, lines: p.lines, definitions: p.definitions },
+    }));
+    const restrictions = node !== undefined && provedOf(node).length > 0 ? restrictionsInfo(spec, id, info) : null;
+    return assemble(id, files, [...states.flatMap((s) => (s.result ? [s.result] : [])), ...proofResults], version, proofs, restrictions);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
@@ -1418,11 +1543,11 @@ export function tlaChecksRun(spec: Spec, id: string): ChecksRun {
   const results: CheckResult[] = [];
   for (const d of details ?? []) {
     const name = typeof d['name'] === 'string' ? d['name'] : '';
-    const cfg = typeof d['cfg'] === 'string' ? d['cfg'] : '';
+    const source = typeof d['source'] === 'string' ? d['source'] : '';
     const ids = Array.isArray(d['ids']) ? d['ids'].map(String).sort(cmp) : [];
     const detail = typeof d['detail'] === 'string' ? d['detail'] : '';
     const outcome = d['outcome'] === 'pass' ? 'pass' : d['outcome'] === 'violated' ? 'assertion' : 'errored';
-    results.push({ name, file: `gen/${id}/check/${cfg}.cfg`, ids, outcome, error: outcome === 'errored' ? firstLine(detail, 200) : '' });
+    results.push({ name, file: `gen/${id}/${source}`, ids, outcome, error: outcome === 'errored' ? firstLine(detail, 200) : '' });
   }
   return {
     results,
@@ -1442,33 +1567,68 @@ export function tlaChecksRun(spec: Spec, id: string): ChecksRun {
 const secs = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 
 /** The TestRun and classified failures of a tla unit's check results. */
-function assemble(id: string, files: string[], results: TlaCheckResult[], version: string): TlaRun {
+function assemble(id: string, files: string[], results: TlaCheckResult[], version: string, proofs: ProofRun | null = null, restrictions: RestrictionInfo[] | null = null): TlaRun {
   const pass = results.filter((r) => r.outcome === 'pass').length;
   const errored = results.filter((r) => r.outcome === 'errored').length;
   const fail = results.length - pass;
   const tap: string[] = ['TAP version 13'];
   const report: string[] = [];
   let lastCfg = '';
+  let proofHeader = false;
   results.forEach((r, k) => {
+    tap.push(`${r.outcome === 'pass' ? 'ok' : 'not ok'} ${k + 1} - ${r.name}`);
+    if (r.outcome !== 'pass') tap.push(`# ${r.outcome}: ${r.detail}`);
+    const tag = r.outcome === 'pass' ? 'pass' : r.outcome === 'violated' ? 'FAIL' : 'ERROR';
+    if (r.proof !== null) {
+      // Proofs hold for all values of the constants that satisfy the model's assumptions, not within a bound.
+      if (!proofHeader) {
+        proofHeader = true;
+        report.push(`proofs  (tlapm ${proofs?.version !== undefined && proofs.version !== '' ? proofs.version : 'not run'}): each holds for all values of the constants that satisfy the model's assumptions, not only within the cfgs' bounds`);
+        const as = proofs?.assumptions ?? [];
+        if (as.length === 0) report.push("  the model's assumptions: none (no module-level ASSUME): every value of the constants");
+        else for (const a of as) report.push(`  the model's assumption: ${a.file}:${a.line}  ${firstLine(a.text, 160)}`);
+      }
+      const p = r.proof;
+      const counts = p.proved !== null ? `; obligations ${p.proved} proved, ${p.trivial ?? 0} trivial, ${p.failed ?? 0} failed` : '';
+      const under = restrictions === null || restrictions.length === 0 ? '; under no restriction' : `; under the unit's restrictions ${restrictions.map((x) => x.id).join(', ')}`;
+      report.push(`  ${tag.padEnd(6)}${`${p.module}: ${p.theorem}`.padEnd(32)}${r.detail}${counts}${r.ms > 0 ? `; ${secs(r.ms)} (the module's run)` : ''}${under}`);
+      report.push(`          statement: ${firstLine(p.statement, 300)}`);
+      // S and P in full: a hypothesis of the guarantee lives in their definitions.
+      for (const d of p.definitions) {
+        report.push(`          ${d.name}, defined at ${d.file}:${d.line}:`);
+        for (const l of d.text.split('\n')) report.push(`            ${l}`);
+      }
+      for (const l of p.lines) report.push(`          ${l}`);
+      return;
+    }
     if (r.cfg !== lastCfg) {
       report.push(`cfg ${r.cfg}  (bound: ${r.bound ?? 'not stated'})`);
       lastCfg = r.cfg;
     }
-    const tag = r.outcome === 'pass' ? 'pass' : r.outcome === 'violated' ? 'FAIL' : 'ERROR';
     const what = r.property ?? 'deadlock';
     const stats = r.generated !== null || r.distinct !== null ? `${r.generated ?? '?'} states, ${r.distinct ?? '?'} distinct, depth ${r.depth ?? '?'}, ${secs(r.ms)}` : r.ms > 0 ? secs(r.ms) : '';
     const exp = r.expectViolation ? (r.kind === 'deadlock' ? ' (expected)' : ' (expected violation)') : '';
     const ev = r.trace !== null ? `; ${r.trace}${r.diagram !== null ? ' (+ .svg)' : ''}` : '';
     report.push(`  ${tag.padEnd(6)}${`${what}${exp}`.padEnd(32)}${r.detail}${stats !== '' ? `; ${stats}` : ''}${ev}`);
-    tap.push(`${r.outcome === 'pass' ? 'ok' : 'not ok'} ${k + 1} - ${r.name}`);
-    if (r.outcome !== 'pass') tap.push(`# ${r.outcome}: ${r.detail}`);
   });
+  if (restrictions !== null) {
+    // Where the proved guarantees hold, signed off or not, with each restriction's broader failure.
+    if (restrictions.length === 0) report.push('restrictions: none (the proved guarantees hold under the model\'s assumptions alone)');
+    else report.push(`restrictions  (the proved guarantees hold only under these; which theorem uses which is not tracked)`);
+    for (const x of restrictions) {
+      report.push(`  ${x.id}  ${firstLine(x.sentence, 160)}`);
+      if (x.decisions.length === 0) report.push('      no decision record affects it: not signed off');
+      for (const d of x.decisions) report.push(`      ${d.status === 'decided' ? 'signed off' : `awaiting the owner's sign-off (${d.status})`}: decision ${d.id} (${d.file})`);
+      if (x.witnesses.length === 0) report.push(`      no broader failure recorded for ${x.id}: the restriction is not shown to be needed`);
+      for (const w of x.witnesses) report.push(`      broader failure: cfg ${w.cfg} (${w.bound ?? 'bound not stated'})${w.traces.length > 0 ? `; ${w.traces.join(', ')}` : '; no trace saved yet'}`);
+    }
+  }
   tap.push(`1..${results.length}`, `# tests ${results.length}`, `# pass ${pass}`, `# fail ${fail}`);
-  const message = `${pass}/${results.length} checks passed, ${fail} failed${errored > 0 ? ` (${errored} errored)` : ''}${version !== '' ? `; TLC ${version}` : ''}`;
+  const message = `${pass}/${results.length} checks passed, ${fail} failed${errored > 0 ? ` (${errored} errored)` : ''}${version !== '' ? `; TLC ${version}` : ''}${proofs !== null && proofs.version !== '' ? `; tlapm ${proofs.version}` : ''}`;
   const tests: TestRun = { ok: fail === 0, files, tests: results.length, pass, fail, output: tap.join('\n') + '\n', message, runner: 'tlc', report, details: results.map((r) => ({ ...r })) };
   const failures: ClassifiedFailure[] = results
     .filter((r) => r.outcome !== 'pass')
-    .map((r) => ({ name: r.name, file: `gen/${id}/check/${r.cfg}.cfg`, ids: [...r.ids].sort(cmp), assertion: r.outcome === 'violated', error: r.outcome === 'errored' ? firstLine(r.detail, 200) : '' }))
+    .map((r) => ({ name: r.name, file: `gen/${id}/${r.source}`, ids: [...r.ids].sort(cmp), assertion: r.outcome === 'violated', error: r.outcome === 'errored' ? firstLine(r.detail, 200) : '' }))
     .sort((a, b) => cmp(a.file, b.file) || cmp(a.name, b.name));
   return { tests, failures };
 }

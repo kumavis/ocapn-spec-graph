@@ -31,7 +31,8 @@ the same node without seeing your model. Read `<target-dir>/README.md`
 (the target's README) in full, `<workflow>/README.md` ("Closed world",
 "Traceability"), `<node-file>` (ignore
 `## Open questions`) and `<project-root>/spec/constraints/` (those whose
-`targets` include `tla`, at least `TLA-1` to `TLA-7`).
+`targets` include `tla`, at least `TLA-1` to `TLA-7`, and `TLA-8` to
+`TLA-10` for a node with `proved`).
 
 Write `gen/<unit>/<Module>.tla` (and more top-level modules only if the node
 says so):
@@ -65,6 +66,20 @@ says so):
   the model modules of `<dependencies>`; no `Print`, `PrintT`, `Assert` or
   `TLCSet` (TLA-5); no properties, no `\* check:` comments and no `.cfg` file
   (they belong to the checks: TLA-2).
+
+**Proofs** (`gen/<unit>/proofs/`) are the proof writer's: do not read or
+write them, although your workspace contains them. Put no theorem in the
+model (the proof system would use it unproved).
+
+**A node with `proved`**: its guarantees will be proved with the TLA+
+proof system, which does not support `RECURSIVE` operators: write recursion
+as a recursive function (`f[n \in Nat] == ...`) or another definition. State
+each assumption the node makes about the constants as a module-level
+`ASSUME` cited with `\* req: <ID>` (the requirement the node lists in
+`restrictions`), and no other `ASSUME`: an assumption narrows every proof. A
+restriction that is a hypothesis of a guarantee is not built into the model:
+keep the model broad, and cite it with
+`\* req-none: <ID> — a restriction of the proofs; the model stays broad`.
 
 HARD RULES:
 - Do NOT read, create or modify anything under `gen/<unit>/check/` or

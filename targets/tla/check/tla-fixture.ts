@@ -7,7 +7,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { runAsync } from '../../../workflow/tools/specgraph.ts';
 import { TLA_TOOLS, javaVersion } from '../tla.ts';
-import { type Fixture, makeFixture, projectConfig } from '../../ts/check/fixture.ts';
+import { defaultTlapmDir, defaultTlapmPath, tlapmVersion } from '../proofs.ts';
+import { type Fixture, decisionMd, makeFixture, projectConfig } from '../../ts/check/fixture.ts';
 
 export const CHAN_MD = `---
 id: chan
@@ -270,5 +271,167 @@ export async function makeTlaFixture(files: Record<string, string> = {}, opts: {
       fs.copyFileSync(jar, path.join(f.root, '.tools', TLA_TOOLS.file));
     }
   }
+  return f;
+}
+
+// ---------------------------------------------------------------------------
+// A unit with proofs: `count`, a counter up to Max that may reset. CNT-BND-1 is checked by TLC
+// within the cfg's bound and proved by a theorem of proofs/ for every natural Max.
+
+export const COUNT_MD = `---
+id: count
+kind: behaviour
+target: tla
+depends: []
+upstream: []
+checked-only: [CNT-BND-1, CNT-REACH-1]
+proved: [CNT-BND-1]
+restrictions: [CNT-MAX-1]
+---
+# Counter
+
+A counter that counts up to Max and may be reset.
+
+## Contract
+The model is module \`Count\` (file \`Count.tla\`): CONSTANT \`Max\` (a natural),
+VARIABLE \`n\` (a natural); \`Init\`, the actions \`Inc\` and \`Reset\`, \`Next\` and
+\`Spec\`.
+
+## Requirements
+- **CNT-MAX-1** Max is a natural number. It is a restriction of the proofs: a
+  fact about the constant, with no broader case to run.
+- **CNT-INC-1** n starts at 0; an Inc step adds 1 to n while n < Max.
+- **CNT-RST-1** A Reset step sets n to 0.
+- **CNT-BND-1** n is always between 0 and Max.
+- **CNT-REACH-1** n can reach Max.
+
+## Vectors
+- Max = 2: n goes 0, 1, 2, 0.
+
+## Decisions
+None.
+
+## Open questions
+None.
+`;
+
+export const COUNT_MODEL = `---- MODULE Count ----
+EXTENDS Naturals
+CONSTANT Max
+\\* req: CNT-MAX-1
+ASSUME MaxNat == Max \\in Nat
+VARIABLE n
+
+\\* req: CNT-INC-1
+Init == n = 0
+
+\\* req: CNT-INC-1
+Inc == n < Max /\\ n' = n + 1
+
+\\* req: CNT-RST-1
+Reset == n' = 0
+
+Next == Inc \\/ Reset
+
+Spec == Init /\\ [][Next]_n
+====
+`;
+
+export const COUNT_PROPS = `---- MODULE CountProps ----
+EXTENDS Count
+
+\\* check: CNT-BND-1
+Bounded == n \\in 0..Max
+
+\\* A witness: its counterexample reaches Max.
+\\* check: CNT-REACH-1
+NeverMax == n # Max
+====
+`;
+
+export const COUNT_PROOFS = `---- MODULE CountProofs ----
+EXTENDS CountProps, TLAPS
+
+Inv == n \\in Nat /\\ n <= Max
+
+LEMMA InvInductive == Inv /\\ [Next]_n => Inv'
+  BY MaxNat DEF Inv, Next, Inc, Reset
+
+\\* proves: CNT-BND-1
+THEOREM BoundedHolds == Spec => []Bounded
+<1>1. Init => Inv
+  BY MaxNat DEF Init, Inv
+<1>2. Inv => Bounded
+  BY DEF Inv, Bounded
+<1>. QED BY <1>1, <1>2, InvInductive, PTL DEF Spec
+====
+`;
+
+export const COUNT_FILES: Record<string, string> = {
+  'spec/nodes/count.md': COUNT_MD,
+  'spec/decisions/count-max-nat.md': decisionMd('count-max-nat', { affects: ['CNT-MAX-1'], title: 'Max is a natural number' }),
+  'gen/count/Count.tla': COUNT_MODEL,
+  'gen/count/check/CountProps.tla': COUNT_PROPS,
+  'gen/count/check/CountProps.cfg': `\\* bound: Max = 3
+CONSTANT Max = 3
+SPECIFICATION Spec
+INVARIANT Bounded
+`,
+  'gen/count/check/CountProps.reach.cfg': `\\* bound: Max = 2
+\\* expect: violation NeverMax
+CONSTANT Max = 2
+SPECIFICATION Spec
+INVARIANT NeverMax
+`,
+  'gen/count/proofs/CountProofs.tla': COUNT_PROOFS,
+};
+
+let prover: string | null | undefined;
+
+/**
+ * The proof system for the tests: the tlapm executable SPECGRAPH_TLAPM names, or else the pinned
+ * build fetched once into the shared cache with `fetch-tools --prover` (null, with a visible
+ * message, when neither is available: tests that need the prover then skip).
+ */
+export async function tlapmPath(): Promise<string | null> {
+  if (prover !== undefined) return prover;
+  const env = process.env['SPECGRAPH_TLAPM'];
+  if (env !== undefined && env !== '') {
+    prover = tlapmVersion(env) === null ? null : env;
+    if (prover === null) process.stderr.write(`# tla tests: SPECGRAPH_TLAPM=${env} does not run; the tests that need the prover are skipped\n`);
+    return prover;
+  }
+  if ((await tlaJar()) === null) {
+    prover = null;
+    return prover;
+  }
+  const exe = defaultTlapmPath(CACHE);
+  if (!fs.existsSync(exe)) {
+    const r = await runAsync(['--root', CACHE, 'fetch-tools', '--prover'], CACHE);
+    if (r.code !== 0) process.stderr.write(`# tla tests: fetch-tools --prover failed (${r.stderr.trim()}); the tests that need the prover are skipped (or set SPECGRAPH_TLAPM to a tlapm executable)\n`);
+  }
+  prover = fs.existsSync(exe) && tlapmVersion(exe) !== null ? exe : null;
+  return prover;
+}
+
+/** The reason to skip a test that needs TLC and the prover, or false. */
+export async function needsProver(): Promise<string | false> {
+  if ((await tlaJar()) === null) return 'Java or the TLA+ tools are not available';
+  return (await tlapmPath()) === null ? 'the proof system (tlapm) is not available: set SPECGRAPH_TLAPM or let fetch-tools --prover download it' : false;
+}
+
+/**
+ * A fixture project with the count unit (and chan), the cached jar, and the prover: the pinned
+ * build's directory linked into .tools/, or tla.tlapm naming SPECGRAPH_TLAPM.
+ */
+export async function makeProofFixture(files: Record<string, string> = {}, opts: { noProver?: boolean; tla?: Record<string, unknown> } = {}): Promise<Fixture> {
+  const f = await makeTlaFixture({ ...COUNT_FILES, ...files });
+  const exe = opts.noProver === true ? null : await tlapmPath();
+  const tla: Record<string, unknown> = { ...(opts.tla ?? {}) };
+  if (exe !== null) {
+    if (exe === defaultTlapmPath(CACHE)) fs.symlinkSync(defaultTlapmDir(CACHE), defaultTlapmDir(f.root), 'dir');
+    else tla['tlapm'] = exe;
+  }
+  if (Object.keys(tla).length > 0) fs.writeFileSync(path.join(f.root, 'spec', 'config.json'), projectConfig({ tla }));
   return f;
 }

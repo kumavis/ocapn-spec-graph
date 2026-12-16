@@ -1,11 +1,13 @@
 // What the tla target sets up in a project (`init`) and checks of it (`doctor`): the ignore line
-// of its tools directory, a Java runtime, and the pinned TLA+ tools fetch-tools downloads.
+// of its tools directory, a Java runtime, the pinned TLA+ tools fetch-tools downloads, and, when a
+// node says `proved:`, the proof system.
 
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { DoctorLine, InitPlan, SetupContext } from '../../workflow/tools/target-api.ts';
 import { TLA_TOOLS, defaultJarPath, javaVersion, tlaLoadConfig } from './tla.ts';
+import { TLAPM_BUILD, nodesHaveProved, resolveProver } from './proofs.ts';
 
 /** The oldest Java TLC runs on. */
 export const MIN_JAVA = 11;
@@ -47,5 +49,14 @@ export function tlaDoctor(ctx: SetupContext): DoctorLine[] {
   if (!fs.existsSync(jar)) out.push({ status: 'fail', message: `the TLA+ tools are not fetched: no ${shown}; run: npm run spec -- fetch-tools` });
   else if (pinned && createHash('sha256').update(fs.readFileSync(jar)).digest('hex') !== TLA_TOOLS.sha256) out.push({ status: 'fail', message: `${shown} is not the pinned tla2tools.jar ${TLA_TOOLS.release} (its sha256 differs); run fetch-tools again` });
   else out.push({ status: 'ok', message: `the TLA+ tools are fetched: ${shown}${pinned ? ` (${TLA_TOOLS.release}, sha256 checked)` : ' (tla.jar in spec/config.json)'}` });
+  // The proof system, when some node lists guarantees to prove.
+  if (nodesHaveProved(ctx.root)) {
+    const p = resolveProver(ctx.root, { tlapm: c.tlapm });
+    if ('error' in p) out.push({ status: 'fail', message: `a node says proved: and ${p.error}` });
+    else {
+      const where = path.relative(ctx.root, p.tlapm).startsWith('..') ? p.tlapm : path.relative(ctx.root, p.tlapm);
+      out.push({ status: 'ok', message: `the proof system is installed: ${where}, tlapm ${p.version}${p.pinned ? ` (${TLAPM_BUILD.release}, archive sha256 checked)` : ' (tla.tlapm in spec/config.json)'}` });
+    }
+  }
   return out;
 }
