@@ -52,9 +52,14 @@ under `"tla"`: `jar` (a path, relative to the project root), `java` (the
 executable), `javaOptions` (default `["-XX:+UseParallelGC"]`), `workers`
 (TLC `-workers`, default 1), `jobs` (how many TLC or SANY processes run at
 once, TLC and tlapm alike) and `timeoutSeconds` (per TLC run, default 600);
-for proofs, `tlapm` (the path, relative to the project root, of a `tlapm`
-executable the project installed itself; default: the pinned build
-`fetch-tools` installs), `proverThreads` (tlapm `--threads` per proof
+for proofs, `tlapmSha256` (the sha256 of the tlapm archive the project
+accepts; default: the tool's default for the pre-release address, which goes
+stale whenever upstream republishes), `tlapmUrl` (the `https://` address
+`fetch-tools` downloads that archive from, a `.tar.gz` whose top directory
+is `tlapm/`; it needs `tlapmSha256`, a graph error without it), `tlapm` (the
+path, relative to the project root, of a `tlapm` executable the project
+installed itself; it wins over both: nothing is fetched; see **The prover**
+below), `proverThreads` (tlapm `--threads` per proof
 module, default 1), `proofTimeoutSeconds` (per proof module, default 3600)
 and `proofStretch` (tlapm `--stretch`, a number > 0 that multiplies every
 backend's time limit, default 1). An unknown key or a bad value is a graph
@@ -278,8 +283,9 @@ its module's run, the restrictions it holds under, its statement with the
 definitions of `S` and `P` in full (file, line, source), and every
 failed obligation in full (location, backends and why, the obligation text).
 The run's message names the tlapm version beside TLC's
-(`...; TLC 2.19; tlapm 186ed3c`), which is where the unit's records keep the
-runners' versions. A unit with no `proofs/` and no `proved` is checked
+(`...; TLC 2.19; tlapm e82eb09`: what the installed `tlapm --version`
+prints, never a constant of the tool), which is where the unit's records
+keep the runners' versions. A unit with no `proofs/` and no `proved` is checked
 exactly as before and needs no prover.
 
 **Proving while writing.** `prove <id> [<Module>]` runs tlapm on the unit's
@@ -290,17 +296,38 @@ fingerprint cache under `.tools/tlapm-cache/<id>/` so a rerun is fast
 nothing in `gen/` or `spec/`.
 
 **The prover.** `fetch-tools` installs tlapm when some node has a non-empty
-`proved`, or with `--prover`: the pinned build
-`tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz` (from the tlapm releases on GitHub,
-tag `1.6.0-pre`, tlapm `186ed3c`), checked by the sha256 of the archive
-before anything is written, then unpacked with the system's `tar` into
-`.tools/tlapm-1.6.0-pre/` (about 160 MB). `1.6.0-pre` is a **rolling
-pre-release**: upstream can replace the file at that address, and then the
-hash no longer matches; `fetch-tools` then writes nothing and says so. Only
-Linux x86_64 has a pinned build. In either case the way out is the config
-key `tlapm`: install tlapm yourself and give the path of its `tlapm`
-executable under `"tla"` in `spec/config.json`. `doctor` reports the prover
-when a node has `proved`.
+`proved`, or with `--prover`. It downloads an archive, checks its sha256
+before anything is written, unpacks it with the system's `tar` into
+`.tools/tlapm-<the first 12 hex digits of that sha256>/` (about 160 MB) and
+removes the builds of other archives there. Which archive is the project's
+to say, in `spec/config.json` under `"tla"`; there are three ways:
+
+- **its own copy** (`tlapmUrl` and `tlapmSha256`): an archive the project
+  trusts, kept somewhere it controls, and its sha256. This is the durable
+  way, and the one to use for checks that must be reproducible later;
+- **a hash for the default address** (`tlapmSha256` alone): the archive at
+  `https://github.com/tlaplus/tlapm/releases/download/1.6.0-pre/tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz`,
+  accepted only while it has that hash;
+- **a tlapm installed by hand** (`tlapm`, the path of its executable): it
+  wins over both; nothing is fetched. This is also the way on a platform
+  other than Linux x86_64, unless the project's own copy is a build for it.
+
+With none of them, the tool's **default** applies: the default address and
+a hash the tool carries (measured on 2026-12-16; its tlapm printed
+`e82eb09`). `1.6.0-pre` is a **rolling pre-release**: upstream replaces the
+file at that address without notice, so the default, like any hash given
+alone for that address, **goes stale whenever upstream republishes**. Then
+the download's sha256 differs, `fetch-tools` writes nothing, and it prints
+the measured hash and the ways out, in this order: (a) keep a copy of an
+archive you trust somewhere you control and set `tlapmUrl` and
+`tlapmSha256` (a hash alone will go stale again); (b) to accept the build
+now at the default address, once you have decided to trust it, set
+`tlapmSha256` to the measured hash; (c) install tlapm yourself and set
+`tlapm`. Changing `tlapmSha256` changes the directory the build lives in:
+the old build is not used, and `fetch-tools` installs the new one (and
+removes the old). `doctor` reports the prover when a node has `proved`: its
+path, what its `tlapm --version` prints, and which of the ways (or the
+default) names it.
 
 ## Restrictions and sign-off
 
@@ -519,7 +546,7 @@ there.
 
 | Command | Does |
 |---|---|
-| `fetch-tools [--prover]` | download the pinned TLA+ tools (`tla2tools.jar` v1.7.4, verified by sha256) into `.tools/`; nothing to do when they are there; nothing written when the hash does not match. When a node has `proved`, or with `--prover`, also the proof system (tlapm, its archive verified by sha256, unpacked with `tar`) into `.tools/tlapm-1.6.0-pre/` |
+| `fetch-tools [--prover]` | download the pinned TLA+ tools (`tla2tools.jar` v1.7.4, verified by sha256) into `.tools/`; nothing to do when they are there; nothing written when the hash does not match. When a node has `proved`, or with `--prover`, also the proof system: the tlapm archive `tla.tlapmUrl` names (else the default pre-release address), verified against `tla.tlapmSha256` (else the tool's default, which goes stale whenever upstream republishes), unpacked with `tar` into `.tools/tlapm-<sha256 prefix>/`; nothing written when the hash does not match, and the message gives the measured hash and the ways out; nothing fetched when `tla.tlapm` names a tlapm |
 | `prove <id> [<Module>] [--fresh]` | run tlapm on a unit's proof modules (or one); each theorem's outcome and every failed obligation in full; a fingerprint cache in `.tools/tlapm-cache/<id>/` (`--fresh`: ignore it) that `check` and `lock` never use; writes nothing in `gen/` or `spec/` |
 | `diagram <id> [<trace.json>...] [--out <dir>]` | render a `tla` unit's counterexample traces (default: all of `gen/<id>/traces/`) as SVG space-time diagrams, next to each trace or into `<dir>` |
 | `check` (for a `tla` unit) | SANY and TLC; each cfg with its bound and each property with its outcome, states, distinct states, depth and wall time; writes `traces/`; then tlapm on every proof module, from scratch: each proof check with its outcome, obligations, time, restrictions and statement, and the `restrictions` block |
@@ -552,8 +579,9 @@ What the tool enforces for `tla` units, besides the protocol's list
 - process hygiene: every TLC, SANY or tlapm run runs in a process group of
   its own, killed when the run ends or times out, in temporary directories
   outside the project;
-- **fetch-tools**: the pinned TLA+ tools, by URL and sha256, and the pinned
-  prover, by URL and the archive's sha256.
+- **fetch-tools**: the pinned TLA+ tools, by URL and sha256, and the
+  prover, by the archive's sha256 (the project's `tla.tlapmSha256`, else the
+  tool's default), never an unverified archive.
 
 What is convention, not enforced:
 
@@ -595,8 +623,12 @@ its fixtures are graphs of both targets, so they also need `typescript` and
 `@types/node` at the repository root), and Java for the TLC tests, which
 are skipped with a message without it. The tests that run the prover use the
 `tlapm` executable that the environment variable `SPECGRAPH_TLAPM` names, or
-else fetch the pinned build once into a shared cache with
-`fetch-tools --prover`; without either they are skipped with a message.
+else fetch the build of the tool's default archive once into a shared cache
+with `fetch-tools --prover` (keyed by that archive's hash, so a new default
+is fetched afresh); they print the tlapm version they run against, and
+without either they are skipped with a message. When the default has gone
+stale they are skipped too, until `SPECGRAPH_TLAPM` is set or the default is
+updated.
 
 ## Limits
 
@@ -607,8 +639,12 @@ else fetch the pinned build once into a shared cache with
 - Proofs: safety in practice; no `RECURSIVE` operators; time limits make a
   proof depend on the machine (`proofStretch`); which lemmas a theorem uses
   is not tracked, so one unproved theorem fails every proof check of the
-  unit; the pinned prover is a rolling pre-release, for Linux x86_64 only
-  (`tla.tlapm` otherwise).
+  unit.
+- The prover's default address is a rolling pre-release (Linux x86_64
+  only): the tool's default hash, and any `tla.tlapmSha256` given alone, go
+  stale whenever upstream republishes, and `fetch-tools` then refuses the
+  download. Only `tla.tlapmUrl` with `tla.tlapmSha256` (the project's own
+  copy) or `tla.tlapm` keeps a project's proofs reproducible later.
 - No mutation testing of models and no comparison of generations (above).
 - The tools need Java and the pinned jar; a project without them can still
   check and lock its units of other targets.

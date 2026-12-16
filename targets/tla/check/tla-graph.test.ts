@@ -121,7 +121,7 @@ test('tla graph: spec/config.json "tla" keys are validated', async () => {
     assert.ok(e.includes('spec/config.json: tla.javaOptions: must be a list of JVM options, each starting with \'-\' (got ["Xmx1g"])'));
     assert.ok(e.includes('spec/config.json: tla.workers: must be an integer >= 1 (got 0)'));
     assert.ok(e.includes('spec/config.json: tla.timeoutSeconds: must be an integer >= 1 (got 1.5)'));
-    assert.ok(e.includes('spec/config.json: tla.colour: unknown key (expected jar, java, javaOptions, workers, jobs, timeoutSeconds, tlapm, proverThreads, proofTimeoutSeconds, proofStretch)'));
+    assert.ok(e.includes('spec/config.json: tla.colour: unknown key (expected jar, java, javaOptions, workers, jobs, timeoutSeconds, tlapm, tlapmUrl, tlapmSha256, proverThreads, proofTimeoutSeconds, proofStretch)'));
     f.write('spec/config.json', projectConfig({ tla: { jar: 'tools/x.jar', javaOptions: ['-Xmx1g'], jobs: 2 }, selective: { maxPatches: 4 } }));
     const spec = loadSpec(f.root);
     assert.deepEqual(spec.errors, []);

@@ -67,12 +67,21 @@ checkout, before the first check of a `tla` unit. Without them, `check` and
 `lock` of a `tla` unit fail with a message naming `fetch-tools`, and units
 of other targets are unaffected. **Proofs**: when a node lists guarantees in
 `proved` (or with `fetch-tools --prover`), it also installs the proof system,
-`tlapm`: a pinned Linux x86_64 build, checked by the sha256 of its archive
-and unpacked with the system's `tar` into `$ROOT/.tools/` (about 160 MB).
-That build is a rolling pre-release upstream; when its hash no longer
-matches, or on another platform, install tlapm yourself and give the path of
-its `tlapm` executable as `"tlapm"` under `"tla"` in `$ROOT/spec/config.json`.
-`doctor` reports the prover when a node has `proved`. Done when it prints
+`tlapm`: an archive checked by its sha256 before anything is written and
+unpacked with the system's `tar` into `$ROOT/.tools/` (about 160 MB). By
+default that is the Linux x86_64 build at tlapm's `1.6.0-pre` address,
+against a hash the tool carries; that address is a rolling pre-release, so
+the default goes stale whenever upstream republishes, and `fetch-tools` then
+writes nothing and prints the measured hash and the ways out. For proofs
+that must be checkable again later, take the durable way from the start:
+keep a copy of an archive you trust somewhere you control and set
+`"tlapmUrl"` (its https address) and `"tlapmSha256"` (its sha256) under
+`"tla"` in `$ROOT/spec/config.json`. `"tlapmSha256"` alone accepts the
+build now at the default address (decide that you trust it first; it goes
+stale again on the next upstream release). On another platform, or to
+manage it yourself, install tlapm and give the path of its `tlapm`
+executable as `"tlapm"` (it wins over both). `doctor` reports the prover,
+its version and which of these names it, when a node has `proved`. Done when it prints
 `fetched tla2tools.jar …` (or `… already present`) and no warning that Java
 was not found. A project may override, in `$ROOT/spec/config.json`
 under `"tla"`, the jar, the Java executable and its options, TLC's workers,

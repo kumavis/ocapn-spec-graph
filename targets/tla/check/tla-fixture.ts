@@ -7,7 +7,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { runAsync } from '../../../workflow/tools/specgraph.ts';
 import { TLA_TOOLS, javaVersion } from '../tla.ts';
-import { defaultTlapmDir, defaultTlapmPath, tlapmVersion } from '../proofs.ts';
+import { TLAPM_DEFAULT, tlapmDir, tlapmExe, tlapmVersion } from '../proofs.ts';
 import { type Fixture, decisionMd, makeFixture, projectConfig } from '../../ts/check/fixture.ts';
 
 export const CHAN_MD = `---
@@ -389,28 +389,31 @@ INVARIANT NeverMax
 let prover: string | null | undefined;
 
 /**
- * The proof system for the tests: the tlapm executable SPECGRAPH_TLAPM names, or else the pinned
- * build fetched once into the shared cache with `fetch-tools --prover` (null, with a visible
- * message, when neither is available: tests that need the prover then skip).
+ * The proof system for the tests: the tlapm executable SPECGRAPH_TLAPM names, or else the build of
+ * the tool's default archive, fetched once into the shared cache with `fetch-tools --prover` (its
+ * directory is keyed by that archive's hash, so a changed default is fetched afresh, not an older
+ * build reused). Null, with a visible message, when neither is available: tests that need the
+ * prover then skip. The version the tests run against is printed.
  */
 export async function tlapmPath(): Promise<string | null> {
   if (prover !== undefined) return prover;
   const env = process.env['SPECGRAPH_TLAPM'];
   if (env !== undefined && env !== '') {
     prover = tlapmVersion(env) === null ? null : env;
-    if (prover === null) process.stderr.write(`# tla tests: SPECGRAPH_TLAPM=${env} does not run; the tests that need the prover are skipped\n`);
+    process.stderr.write(prover === null ? `# tla tests: SPECGRAPH_TLAPM=${env} does not run; the tests that need the prover are skipped\n` : `# tla tests: tlapm ${tlapmVersion(env) ?? '?'} (SPECGRAPH_TLAPM=${env})\n`);
     return prover;
   }
   if ((await tlaJar()) === null) {
     prover = null;
     return prover;
   }
-  const exe = defaultTlapmPath(CACHE);
+  const exe = tlapmExe(CACHE, TLAPM_DEFAULT.sha256);
   if (!fs.existsSync(exe)) {
     const r = await runAsync(['--root', CACHE, 'fetch-tools', '--prover'], CACHE);
     if (r.code !== 0) process.stderr.write(`# tla tests: fetch-tools --prover failed (${r.stderr.trim()}); the tests that need the prover are skipped (or set SPECGRAPH_TLAPM to a tlapm executable)\n`);
   }
   prover = fs.existsSync(exe) && tlapmVersion(exe) !== null ? exe : null;
+  if (prover !== null) process.stderr.write(`# tla tests: tlapm ${tlapmVersion(prover) ?? '?'} (${prover})\n`);
   return prover;
 }
 
@@ -421,15 +424,15 @@ export async function needsProver(): Promise<string | false> {
 }
 
 /**
- * A fixture project with the count unit (and chan), the cached jar, and the prover: the pinned
- * build's directory linked into .tools/, or tla.tlapm naming SPECGRAPH_TLAPM.
+ * A fixture project with the count unit (and chan), the cached jar, and the prover: the default
+ * archive's build directory linked into .tools/, or tla.tlapm naming SPECGRAPH_TLAPM.
  */
 export async function makeProofFixture(files: Record<string, string> = {}, opts: { noProver?: boolean; tla?: Record<string, unknown> } = {}): Promise<Fixture> {
   const f = await makeTlaFixture({ ...COUNT_FILES, ...files });
   const exe = opts.noProver === true ? null : await tlapmPath();
   const tla: Record<string, unknown> = { ...(opts.tla ?? {}) };
   if (exe !== null) {
-    if (exe === defaultTlapmPath(CACHE)) fs.symlinkSync(defaultTlapmDir(CACHE), defaultTlapmDir(f.root), 'dir');
+    if (exe === tlapmExe(CACHE, TLAPM_DEFAULT.sha256)) fs.symlinkSync(tlapmDir(CACHE, TLAPM_DEFAULT.sha256), tlapmDir(f.root, TLAPM_DEFAULT.sha256), 'dir');
     else tla['tlapm'] = exe;
   }
   if (Object.keys(tla).length > 0) fs.writeFileSync(path.join(f.root, 'spec', 'config.json'), projectConfig({ tla }));

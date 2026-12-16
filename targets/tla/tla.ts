@@ -34,7 +34,7 @@ import * as path from 'node:path';
 import { renderSpaceTime } from './spacetime.ts';
 import type { BatchJob, BatchResult, BehaviourNode, CheckResult, ChecksRun, Citation, ClassifiedFailure, CommandContext, FileAnalysis, Finding, RunResult, Spec, TestRun } from '../../workflow/tools/target-api.ts';
 import { cmp, firstLine, isPlainObject, listFiles, ownName, parseFlowMapping, relTo, runSupervisedBatch, unitDirOf, unitFiles } from './host.ts';
-import { fetchProver, proofCheckSite, proofChecksOf, proofFindings, proofImportAllowed, projectHasProved, provedOf, restrictionNotes, restrictionsInfo, restrictionsOf, restrictionWarnings, runProofChecks, structureOf, validateProved, validateRestrictions, type ProofRun, type RestrictionInfo } from './proofs.ts';
+import { fetchProver, proverSettings, type ProverSettings, proofCheckSite, proofChecksOf, proofFindings, proofImportAllowed, projectHasProved, provedOf, restrictionNotes, restrictionsInfo, restrictionsOf, restrictionWarnings, runProofChecks, structureOf, validateProved, validateRestrictions, type ProofRun, type RestrictionInfo } from './proofs.ts';
 
 /** A node's `models:` (read by tlaReadNodeKeys on every node). */
 export const modelsOf = (n: BehaviourNode): string[] => (n.keys.get('models') as string[] | undefined) ?? []; // narrow: tlaReadNodeKeys sets a string[]
@@ -186,8 +186,12 @@ export interface TlaConfig {
   jobs: number;
   /** How long one TLC run may take before its process group is killed (its checks are then errored). */
   timeoutSeconds: number;
-  /** The tlapm executable the project installed itself; null: <root>/.tools/tlapm-<release>/bin/tlapm, written by fetch-tools. */
+  /** The tlapm executable the project installed itself (it wins over tlapmUrl and tlapmSha256); null: the build fetch-tools installs under <root>/.tools/. */
   tlapm: string | null;
+  /** Where fetch-tools downloads the tlapm archive from (https; top directory tlapm/); needs tlapmSha256. null: the tool's default address. */
+  tlapmUrl: string | null;
+  /** The sha256 of the tlapm archive the project accepts; null: the tool's default, which goes stale whenever upstream republishes. */
+  tlapmSha256: string | null;
   /** tlapm --threads, per proof module. */
   proverThreads: number;
   /** How long tlapm may take on one proof module before its process group is killed (its proof checks are then errored). */
@@ -204,12 +208,14 @@ export const DEFAULT_TLA_CONFIG: TlaConfig = {
   jobs: Math.max(1, Math.min(4, os.availableParallelism() - 1)),
   timeoutSeconds: 600,
   tlapm: null,
+  tlapmUrl: null,
+  tlapmSha256: null,
   proverThreads: 1,
   proofTimeoutSeconds: 3600,
   proofStretch: 1,
 };
 
-const TLA_KEYS = ['jar', 'java', 'javaOptions', 'workers', 'jobs', 'timeoutSeconds', 'tlapm', 'proverThreads', 'proofTimeoutSeconds', 'proofStretch'];
+const TLA_KEYS = ['jar', 'java', 'javaOptions', 'workers', 'jobs', 'timeoutSeconds', 'tlapm', 'tlapmUrl', 'tlapmSha256', 'proverThreads', 'proofTimeoutSeconds', 'proofStretch'];
 
 /** spec/config.json "tla" (`raw`; undefined when absent) over the defaults; JSON syntax errors are the core's to report. */
 export function tlaLoadConfig(raw: unknown, root: string): { config: TlaConfig; errors: string[] } {
@@ -226,6 +232,18 @@ export function tlaLoadConfig(raw: unknown, root: string): { config: TlaConfig; 
       else if (k === 'jar') out.jar = path.resolve(root, x);
       else if (k === 'tlapm') out.tlapm = path.resolve(root, x);
       else out.java = x;
+    } else if (k === 'tlapmUrl') {
+      let ok = false;
+      try {
+        ok = typeof x === 'string' && new URL(x).protocol === 'https:';
+      } catch {
+        // not a URL
+      }
+      if (!ok) err(`must be the https:// address of a tlapm archive (.tar.gz, top directory tlapm/) (got ${JSON.stringify(x)})`);
+      else out.tlapmUrl = String(x);
+    } else if (k === 'tlapmSha256') {
+      if (typeof x !== 'string' || !/^[0-9a-fA-F]{64}$/.test(x)) err(`must be the sha256 of a tlapm archive: 64 hexadecimal digits (got ${JSON.stringify(x)})`);
+      else out.tlapmSha256 = x.toLowerCase();
     } else if (k === 'javaOptions') {
       if (!Array.isArray(x) || !x.every((o) => typeof o === 'string' && o.startsWith('-'))) err(`must be a list of JVM options, each starting with '-' (got ${JSON.stringify(x)})`);
       else out.javaOptions = x.map(String);
@@ -237,6 +255,8 @@ export function tlaLoadConfig(raw: unknown, root: string): { config: TlaConfig; 
       else out.proofStretch = x;
     } else err(`unknown key (expected ${TLA_KEYS.join(', ')})`);
   }
+  // A project that downloads the archive from its own address names the archive's hash too.
+  if (out.tlapmUrl !== null && out.tlapmSha256 === null && !('tlapmSha256' in raw)) errors.push('tla.tlapmUrl: needs tla.tlapmSha256, the sha256 of the archive at that address (a project that keeps its own copy of the archive names both)');
   return { config: out, errors };
 }
 
@@ -305,21 +325,25 @@ async function download(url: string): Promise<Buffer | { error: string }> {
  * `fetch-tools`: download the pinned tla2tools.jar into <root>/.tools/, verified by its sha256;
  * nothing is written unless the hash matches. Already present and matching: nothing to do.
  * `extra.tlaToolsUrl` / `extra.tlaToolsSha256` replace the pin (tests use a local copy). Then, when
- * a node of the project has a non-empty `proved:` or with `--prover`, the proof system (proofs.ts).
+ * a node of the project has a non-empty `proved:` or with `--prover`, the proof system (proofs.ts:
+ * fetchProver, the archive tla.tlapmUrl / tla.tlapmSha256 name, else the tool's default).
  */
 export async function fetchToolsCommand(ctx: CommandContext, extra: Record<string, unknown> = {}, spec: (() => Spec) | null = null): Promise<RunResult> {
   const prover = ctx.args.includes('--prover');
   if (ctx.args.some((a) => a !== '--prover')) return { code: 2, stdout: '', stderr: 'usage: specgraph fetch-tools [--prover]\n' };
   const jar = await fetchJar(ctx, extra);
   let wantProver = prover;
-  let configured: string | null = null;
+  let settings: ProverSettings = proverSettings(DEFAULT_TLA_CONFIG);
+  let configErrors: string[] = [];
   if (spec !== null) {
     const sp = spec();
     wantProver ||= projectHasProved(sp);
-    configured = tlaConfigOf(sp).tlapm;
+    settings = proverSettings(tlaConfigOf(sp));
+    // An invalid prover setting is not ignored for the default: fetch-tools refuses to guess.
+    configErrors = sp.errors.map((e) => e.message).filter((m) => /^tla\.tlapm(?:Url|Sha256)?:/.test(m));
   }
   if (!wantProver || jar.code !== 0) return jar;
-  const p = await fetchProver(ctx, extra, download, configured);
+  const p = await fetchProver(ctx, extra, download, settings, configErrors);
   if (ctx.json) {
     const j = JSON.parse(jar.stdout) as Record<string, unknown>; // narrow: fetchJar wrote this object
     return { code: p.code, stdout: JSON.stringify({ ...j, prover: p.json }, null, 2) + '\n', stderr: p.err.length > 0 ? p.err.join('\n') + '\n' : '' };

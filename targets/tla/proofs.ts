@@ -40,31 +40,73 @@ export const PROOF_LIBRARY_MODULES = [
 const THEOREM_KEYWORDS = ['THEOREM', 'LEMMA', 'PROPOSITION', 'COROLLARY'];
 
 // ---------------------------------------------------------------------------
-// The pinned prover and its resolution
+// The prover: which archive a project accepts, where it is installed, how it is resolved
 
 /**
- * The tlapm build fetch-tools installs: a pre-release, pinned by URL and the sha256 of the archive.
- * `1.6.0-pre` is a rolling tag upstream: the file at this address can be replaced, and then the
- * pinned hash no longer matches (fetch-tools says so and names tla.tlapm).
+ * The tool's DEFAULT tlapm archive, used when spec/config.json names none (tla.tlapmSha256,
+ * tla.tlapmUrl or tla.tlapm). `1.6.0-pre` is a rolling pre-release upstream: the file at this
+ * address is replaced without notice, so this hash goes stale whenever upstream republishes, and
+ * fetch-tools then refuses the download and names the ways out. It was measured on 2026-12-16
+ * (the archive's tlapm --version printed e82eb09); nothing reports that as the installed version:
+ * reports and records show what the installed tlapm prints. A project that wants its checks
+ * reproducible later keeps its own copy of an archive and names it (tla.tlapmUrl, tla.tlapmSha256).
  */
-export const TLAPM_BUILD = {
+export const TLAPM_DEFAULT = {
   release: '1.6.0-pre',
-  /** What `tlapm --version` prints for this build. */
-  version: '186ed3c',
   platform: 'linux-x64',
   url: 'https://github.com/tlaplus/tlapm/releases/download/1.6.0-pre/tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz',
-  sha256: '97ecac65185ced54b5b7c32793bb98e5f1bfd53fa8b34847a63705fa9028567b',
-  /** The archive's top directory. */
+  sha256: 'c7ca191197ca50a27e7302e5cf0c4afa4dc087388ef9548cc6d8abb4e5447477',
+  /** The top directory of the archive (of any archive tla.tlapmUrl names, too). */
   top: 'tlapm',
-  /** Under <root>/.tools/. */
-  dir: 'tlapm-1.6.0-pre',
 };
 
 /** The file in the installed directory recording the sha256 of the archive it was unpacked from. */
 export const TLAPM_MARKER = '.archive-sha256';
 
-export const defaultTlapmDir = (root: string): string => path.join(root, '.tools', TLAPM_BUILD.dir);
-export const defaultTlapmPath = (root: string): string => path.join(defaultTlapmDir(root), 'bin', 'tlapm');
+/** How the project names its prover in spec/config.json "tla" (tlapm absolute; null when not set). */
+export interface ProverSettings {
+  tlapm: string | null;
+  tlapmUrl: string | null;
+  tlapmSha256: string | null;
+}
+
+/** Which of the ways to name the prover is in use: tla.tlapm; tla.tlapmUrl with tla.tlapmSha256; tla.tlapmSha256 alone; the tool's default. */
+export type ProverSource = 'tlapm' | 'url' | 'sha256' | 'default';
+
+/** The archive fetch-tools downloads and accepts: its address, its sha256, and who named them. */
+export function proverArchive(s: ProverSettings): { url: string; sha256: string; source: 'url' | 'sha256' | 'default' } {
+  if (s.tlapmUrl !== null && s.tlapmSha256 !== null) return { url: s.tlapmUrl, sha256: s.tlapmSha256, source: 'url' };
+  if (s.tlapmSha256 !== null) return { url: TLAPM_DEFAULT.url, sha256: s.tlapmSha256, source: 'sha256' };
+  return { url: TLAPM_DEFAULT.url, sha256: TLAPM_DEFAULT.sha256, source: 'default' };
+}
+
+/** In words, for doctor, fetch-tools and the error messages. */
+export function proverSourceText(source: ProverSource): string {
+  switch (source) {
+    case 'tlapm':
+      return 'tla.tlapm in spec/config.json';
+    case 'url':
+      return 'tla.tlapmUrl and tla.tlapmSha256 in spec/config.json';
+    case 'sha256':
+      return `tla.tlapmSha256 in spec/config.json, at the default ${TLAPM_DEFAULT.release} address`;
+    default:
+      return `the tool's default for the ${TLAPM_DEFAULT.release} address, which goes stale whenever upstream republishes`;
+  }
+}
+
+/** The installed build of the archive with this sha256: <root>/.tools/tlapm-<its first 12 hex digits>/ (one directory per accepted archive). */
+export const tlapmDir = (root: string, sha: string): string => path.join(root, '.tools', `tlapm-${sha.slice(0, 12)}`);
+export const tlapmExe = (root: string, sha: string): string => path.join(tlapmDir(root, sha), 'bin', 'tlapm');
+/** Directory names under .tools/ that hold an installed build (and the name builds had before they were keyed by hash). */
+const BUILD_DIR = /^tlapm-(?:[0-9a-f]{12}|1\.6\.0-pre)$/;
+
+/** The builds under <root>/.tools/ other than the one of `sha` (fetch-tools removes them when it installs that one). */
+export function otherBuilds(root: string, sha: string): string[] {
+  const tools = path.join(root, '.tools');
+  if (!fs.existsSync(tools)) return [];
+  const own = path.basename(tlapmDir(root, sha));
+  return fs.readdirSync(tools).filter((n) => BUILD_DIR.test(n) && n !== own).sort().map((n) => path.join(tools, n));
+}
 
 const versions = new Map<string, string | null>();
 
@@ -84,29 +126,32 @@ export function tlapmVersion(exe: string): string | null {
   return v;
 }
 
-/** How the project names its prover: spec/config.json tla.tlapm (absolute; null when not set). */
-export interface ProverSettings {
-  tlapm: string | null;
-}
+/** The prover settings of a loaded config. */
+export const proverSettings = (c: { tlapm: string | null; tlapmUrl: string | null; tlapmSha256: string | null }): ProverSettings => ({ tlapm: c.tlapm, tlapmUrl: c.tlapmUrl, tlapmSha256: c.tlapmSha256 });
 
-/** The tlapm a project's proofs run with, or why there is none (naming fetch-tools and tla.tlapm). */
-export function resolveProver(root: string, settings: ProverSettings): { tlapm: string; version: string; pinned: boolean } | { error: string } {
+/** The tlapm a project's proofs run with, or why there is none (naming fetch-tools and the settings). */
+export function resolveProver(root: string, settings: ProverSettings): { tlapm: string; version: string; source: ProverSource } | { error: string } {
   const shown = (p: string): string => (relTo(root, p).startsWith('..') ? p : relTo(root, p));
   if (settings.tlapm !== null) {
     const v = fs.existsSync(settings.tlapm) ? tlapmVersion(settings.tlapm) : null;
     if (v === null) return { error: `the proof system is not installed: tla.tlapm in spec/config.json names ${shown(settings.tlapm)}, which ${fs.existsSync(settings.tlapm) ? 'does not run (tlapm --version failed)' : 'does not exist'}` };
-    return { tlapm: settings.tlapm, version: v, pinned: false };
+    return { tlapm: settings.tlapm, version: v, source: 'tlapm' };
   }
-  const exe = defaultTlapmPath(root);
+  if (settings.tlapmUrl !== null && settings.tlapmSha256 === null) return { error: 'the proof system is not installed: tla.tlapmUrl in spec/config.json needs tla.tlapmSha256, the sha256 of the archive at that address' };
+  const { sha256: want, source } = proverArchive(settings);
+  const dir = tlapmDir(root, want);
+  const exe = tlapmExe(root, want);
   if (!fs.existsSync(exe)) {
-    return { error: `the proof system is not installed: no ${shown(exe)}; run: specgraph --root <project> fetch-tools (it installs tlapm when a node has proved:, or with --prover), or set "tlapm" under "tla" in spec/config.json to a tlapm you installed` };
+    const others = otherBuilds(root, want).map((d) => `${shown(d)}/`);
+    const stale = others.length > 0 ? ` (${others.join(', ')} ${others.length === 1 ? 'holds the build' : 'hold builds'} of another archive: the archive accepted has changed; it is now that of ${proverSourceText(source)})` : '';
+    return { error: `the proof system is not installed: no ${shown(exe)}${stale}; run: specgraph --root <project> fetch-tools (it installs tlapm when a node has proved:, or with --prover), or set "tlapm" under "tla" in spec/config.json to a tlapm you installed` };
   }
-  const marker = path.join(defaultTlapmDir(root), TLAPM_MARKER);
+  const marker = path.join(dir, TLAPM_MARKER);
   const recorded = fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8').trim() : '';
-  if (recorded !== TLAPM_BUILD.sha256) return { error: `${shown(defaultTlapmDir(root))} is not the pinned tlapm ${TLAPM_BUILD.release} build (its archive sha256 is not recorded as ${TLAPM_BUILD.sha256.slice(0, 12)}…); run fetch-tools --prover again` };
+  if (recorded !== want) return { error: `${shown(dir)} is not the build of the archive with sha256 ${want.slice(0, 12)}… (${proverSourceText(source)}): its ${TLAPM_MARKER} does not record that hash; run fetch-tools --prover again` };
   const v = tlapmVersion(exe);
   if (v === null) return { error: `${shown(exe)} does not run (tlapm --version failed); run fetch-tools --prover again` };
-  return { tlapm: exe, version: v, pinned: true };
+  return { tlapm: exe, version: v, source };
 }
 
 // ---------------------------------------------------------------------------
@@ -763,7 +808,7 @@ export function runProofChecks(spec: Spec, id: string, info: TlaUnitInfo, work: 
   const assumptions = modelAssumptions(id, info);
   const defsOf = (check: ProofCheck): ProvedForm['definitions'] => provedForm(info, check.theorem)?.definitions ?? [];
   const errored = (why: string, version = ''): ProofRun => ({ results: checks.map((check) => ({ check, outcome: 'errored', detail: why, proved: null, trivial: null, failed: null, lines: [], ms: 0, definitions: defsOf(check) })), version, assumptions });
-  const prover = resolveProver(spec.root, { tlapm: c.tlapm });
+  const prover = resolveProver(spec.root, proverSettings(c));
   if ('error' in prover) return errored(prover.error);
   const timeoutMs = c.proofTimeoutSeconds * 1000;
   const mods = info.proofs;
@@ -843,7 +888,7 @@ export function proveCommand(spec: Spec, args: string[], flags: { fresh: boolean
   const mods = only === undefined ? info.proofs : info.proofs.filter((m) => m.name === only || path.basename(m.rel, '.tla') === only);
   if (mods.length === 0) return { code: 2, out: [], err: [`prove: ${only ?? ''} is not a proof module of ${id} (${info.proofs.map((m) => path.basename(m.rel, '.tla')).join(', ')})`], json: { error: 'no such proof module' } };
   const c = tlaConfigOf(spec);
-  const prover = resolveProver(spec.root, { tlapm: c.tlapm });
+  const prover = resolveProver(spec.root, proverSettings(c));
   if ('error' in prover) return { code: 1, out: [], err: [`prove ${id}: ${prover.error}`], json: { error: prover.error } };
   // Static problems the prover would trip on or that make a proof not count (TLA-8, TLA-9), for the modules proved.
   const problems: string[] = [];
@@ -921,49 +966,70 @@ export function nodesHaveProved(root: string): boolean {
 }
 
 /**
- * Install the pinned tlapm build into <root>/.tools/tlapm-<release>/: download the archive, check
- * its sha256 before anything is written, unpack it with the system's `tar`. `extra.tlapmUrl`,
- * `extra.tlapmSha256` and `extra.tlapmPlatform` replace the pin (tests use a small local archive).
+ * Install the tlapm build the project accepts (proverArchive: tla.tlapmUrl and tla.tlapmSha256, or
+ * the tool's default) into <root>/.tools/tlapm-<sha256 prefix>/: download the archive, check its
+ * sha256 before anything is written, unpack it with the system's `tar`, and remove the builds of
+ * other archives. tla.tlapm (a tlapm the project installed) wins: nothing is fetched. Test hooks:
+ * `extra.tlapmDownload` replaces the download (a small local archive stands in for the 58 MB one);
+ * `extra.tlapmPlatform` replaces this machine's platform.
  */
-export async function fetchProver(ctx: CommandContext, extra: Record<string, unknown>, download: (url: string) => Promise<Buffer | { error: string }>, configured: string | null): Promise<{ code: number; out: string[]; err: string[]; json: Record<string, unknown> }> {
-  const url = typeof extra['tlapmUrl'] === 'string' ? extra['tlapmUrl'] : TLAPM_BUILD.url;
-  const want = typeof extra['tlapmSha256'] === 'string' ? extra['tlapmSha256'] : TLAPM_BUILD.sha256;
+export async function fetchProver(ctx: CommandContext, extra: Record<string, unknown>, download: (url: string) => Promise<Buffer | { error: string }>, settings: ProverSettings, configErrors: string[] = []): Promise<{ code: number; out: string[]; err: string[]; json: Record<string, unknown> }> {
+  const hook = extra['tlapmDownload'];
+  const get = typeof hook === 'function' ? (hook as (url: string) => Promise<Buffer | { error: string }>) : download; // narrow: the test hook has download's type
   const platform = typeof extra['tlapmPlatform'] === 'string' ? extra['tlapmPlatform'] : `${process.platform}-${process.arch}`;
-  const dest = defaultTlapmDir(ctx.root);
-  const rel = relTo(ctx.root, dest);
-  const json: Record<string, unknown> = { release: TLAPM_BUILD.release, version: TLAPM_BUILD.version, url, sha256: want, dir: rel };
-  const way = 'install tlapm yourself and give the path of its tlapm executable as "tlapm" under "tla" in spec/config.json';
-  if (configured !== null) {
+  const tlaKeys = 'under "tla" in spec/config.json';
+  if (settings.tlapm !== null) {
+    const configured = settings.tlapm;
     const v = fs.existsSync(configured) ? tlapmVersion(configured) : null;
-    json['action'] = v === null ? 'failed' : 'configured';
-    json['tlapm'] = configured;
+    const json: Record<string, unknown> = { source: 'tlapm', action: v === null ? 'failed' : 'configured', tlapm: v, path: configured };
     if (v === null) return { code: 1, out: [], err: [`fetch-tools: tla.tlapm in spec/config.json names ${configured}, which ${fs.existsSync(configured) ? 'does not run (tlapm --version failed)' : 'does not exist'}`], json };
     return { code: 0, out: [`tlapm ${v}: tla.tlapm in spec/config.json (${configured}); nothing to fetch`], err: [], json };
   }
-  if (platform !== TLAPM_BUILD.platform) {
+  if (configErrors.length > 0 || (settings.tlapmUrl !== null && settings.tlapmSha256 === null)) {
+    const why = configErrors.length > 0 ? configErrors.join('; ') : 'tla.tlapmUrl: needs tla.tlapmSha256, the sha256 of the archive at that address';
+    return { code: 1, out: [], err: [`fetch-tools: spec/config.json: ${why}; the proof system was not fetched`], json: { action: 'failed', error: why } };
+  }
+  const { url, sha256: want, source } = proverArchive(settings);
+  const dest = tlapmDir(ctx.root, want);
+  const rel = relTo(ctx.root, dest);
+  const json: Record<string, unknown> = { source, release: source === 'url' ? null : TLAPM_DEFAULT.release, url, sha256: want, dir: rel };
+  const yourself = `install tlapm yourself and set "tlapm" ${tlaKeys} to the path of its tlapm executable`;
+  if (source !== 'url' && platform !== TLAPM_DEFAULT.platform) {
     json['action'] = 'failed';
-    return { code: 1, out: [], err: [`fetch-tools: there is no pinned build of the proof system (tlapm) for ${platform}: only ${TLAPM_BUILD.platform} has one; ${way}`], json };
+    return { code: 1, out: [], err: [`fetch-tools: the ${TLAPM_DEFAULT.release} archive of the proof system (tlapm) is for ${TLAPM_DEFAULT.platform}, not ${platform}: set "tlapmUrl" and "tlapmSha256" ${tlaKeys} to an archive for ${platform} (top directory ${TLAPM_DEFAULT.top}/), or ${yourself}`], json };
   }
+  const exe = path.join(dest, 'bin', 'tlapm');
   const marker = path.join(dest, TLAPM_MARKER);
-  if (fs.existsSync(path.join(dest, 'bin', 'tlapm')) && fs.existsSync(marker) && fs.readFileSync(marker, 'utf8').trim() === want) {
+  if (fs.existsSync(exe) && fs.existsSync(marker) && fs.readFileSync(marker, 'utf8').trim() === want) {
+    const v = tlapmVersion(exe);
     json['action'] = 'current';
-    return { code: 0, out: [`tlapm ${TLAPM_BUILD.release} (${TLAPM_BUILD.version}) already present: ${rel}/`], err: [], json };
+    json['tlapm'] = v;
+    return { code: 0, out: [`tlapm ${v ?? '(its tlapm --version failed)'} already present: ${rel}/ (archive sha256 ${want.slice(0, 12)}…, ${proverSourceText(source)})`], err: [], json };
   }
-  const had = fs.existsSync(dest);
   ctx.progress(`downloading ${url}`);
-  const data = await download(url);
+  const data = await get(url);
   if (!Buffer.isBuffer(data)) {
     json['action'] = 'failed';
-    return { code: 1, out: [], err: [`fetch-tools: download of ${url} failed: ${data.error}; ${rel}/ is unchanged`], json };
+    return { code: 1, out: [], err: [`fetch-tools: download of ${url} failed: ${data.error}; nothing written`], json };
   }
   const got = sha256(data);
   if (got !== want) {
     json['action'] = 'failed';
     json['got'] = got;
+    const expected = source === 'default' ? "the tool's default for that address" : 'tla.tlapmSha256 in spec/config.json';
+    const what = source === 'url'
+      ? `That address is tla.tlapmUrl in spec/config.json: the archive there is not the one the project accepted.`
+      : `That address is a rolling pre-release of tlapm (${TLAPM_DEFAULT.release}): upstream replaces the file there without notice, so any hash expected of it goes stale.`;
     return {
       code: 1,
       out: [],
-      err: [`fetch-tools: ${url} has sha256 ${got}, not the pinned ${want}; nothing written. That address is a rolling pre-release of tlapm (${TLAPM_BUILD.release}), and upstream has replaced the build since the tool pinned it: ${way}`],
+      err: [
+        `fetch-tools: ${url} has sha256 ${got}, not ${want} (${expected}); nothing written.`,
+        `  ${what} The ways out, ${tlaKeys}:`,
+        `  (a) keep a copy of an archive you trust somewhere you control and set "tlapmUrl" (its https address) and "tlapmSha256" (its sha256): the durable way; a hash alone will go stale again`,
+        `  (b) to accept the build now at ${source === 'url' ? 'that' : 'the default'} address, once you have decided to trust it: set "tlapmSha256" to ${got}`,
+        `  (c) ${yourself}`,
+      ],
       json,
     };
   }
@@ -976,11 +1042,11 @@ export async function fetchProver(ctx: CommandContext, extra: Record<string, unk
     const archive = path.join(tmp, 'archive.tar.gz');
     fs.writeFileSync(archive, data);
     const x = spawnSync('tar', ['-xzf', archive, '-C', tmp], { encoding: 'utf8', timeout: 10 * 60 * 1000 });
-    const unpacked = path.join(tmp, TLAPM_BUILD.top);
+    const unpacked = path.join(tmp, TLAPM_DEFAULT.top);
     if (x.error || x.status !== 0 || !fs.existsSync(path.join(unpacked, 'bin', 'tlapm'))) {
       json['action'] = 'failed';
-      const why = x.error ? `tar could not run (${x.error.message})` : x.status !== 0 ? `tar failed: ${firstLine((x.stderr ?? '').trim(), 200)}` : `the archive has no ${TLAPM_BUILD.top}/bin/tlapm`;
-      return { code: 1, out: [], err: [`fetch-tools: unpacking ${url} failed: ${why}; ${rel}/ is unchanged`], json };
+      const why = x.error ? `tar could not run (${x.error.message})` : x.status !== 0 ? `tar failed: ${firstLine((x.stderr ?? '').trim(), 200)}` : `the archive has no ${TLAPM_DEFAULT.top}/bin/tlapm`;
+      return { code: 1, out: [], err: [`fetch-tools: unpacking ${url} failed: ${why}; .tools/ is unchanged`], json };
     }
     fs.writeFileSync(path.join(unpacked, TLAPM_MARKER), `${want}\n`);
     fs.rmSync(dest, { recursive: true, force: true });
@@ -988,10 +1054,18 @@ export async function fetchProver(ctx: CommandContext, extra: Record<string, unk
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
-  const v = tlapmVersion(path.join(dest, 'bin', 'tlapm'));
-  json['action'] = had ? 'replaced' : 'fetched';
+  // One build at a time: the builds of other archives go (a link, as tests make, is unlinked only).
+  const removed = otherBuilds(ctx.root, want);
+  for (const d of removed) {
+    if (fs.lstatSync(d).isSymbolicLink()) fs.unlinkSync(d);
+    else fs.rmSync(d, { recursive: true, force: true });
+  }
+  const v = tlapmVersion(exe);
+  json['action'] = removed.length > 0 ? 'replaced' : 'fetched';
   json['tlapm'] = v;
-  return { code: 0, out: [`${had ? 'replaced' : 'fetched'} tlapm ${TLAPM_BUILD.release} (${v ?? 'its tlapm --version failed'}, archive sha256 ${want.slice(0, 12)}…) into ${rel}/`], err: [], json };
+  json['removed'] = removed.map((d) => relTo(ctx.root, d));
+  const gone = removed.length > 0 ? `; removed the build${removed.length === 1 ? '' : 's'} it replaces: ${removed.map((d) => `${relTo(ctx.root, d)}/`).join(', ')}` : '';
+  return { code: 0, out: [`fetched tlapm ${v ?? '(its tlapm --version failed)'} into ${rel}/ (archive sha256 ${want.slice(0, 12)}…, ${proverSourceText(source)})${gone}`], err: [], json };
 }
 
 /** The `proved:` guarantees a node of another target may not name, and the checked-only rule (validateNode). */

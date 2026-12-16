@@ -72,7 +72,9 @@ const factory: TargetFactory = (host, name): Target => {
     'fetch-tools': {
       usage: `  fetch-tools [--prover]      download the pinned TLA+ tools (tla2tools.jar, checked by sha256) into .tools/,
                               for units with target: tla; also the proof system (tlapm, its archive checked by
-                              sha256, unpacked with tar) when a node says proved:, or with --prover`,
+                              sha256, unpacked with tar) when a node says proved:, or with --prover; which archive:
+                              tla.tlapmUrl and tla.tlapmSha256 in spec/config.json, else the tool's default
+                              (a rolling pre-release: its hash goes stale); tla.tlapm: nothing fetched`,
       async: true,
       flags: ['--prover'],
       run: (ctx, extra, spec) => fetchToolsCommand(ctx, extra, spec),
