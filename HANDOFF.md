@@ -315,6 +315,19 @@ with a request to see how the client is used before they are final:
   model (a receipt naming a cell that does not exist yet; the confirmation
   reading only an import) hold in every TLC run and are owed a proof, or
   they become restrictions.
+- **Paused (2026-12-16).** Owner: "pause development". The third step of
+  the ordering proof was stopped mid-run. Its partial work is on branch
+  `claude/tender-noether-okosm9` only, one commit ahead of `main`, marked
+  unreviewed: four new proof modules (`OrderingGenV2Confirm`, `Lfp`,
+  `Flush`, `Notify`), changes to `Inv` (new conjuncts), new `indm.*` cfgs,
+  and `v2/proofs/STATUS.md`, whose banner says what is unverified. The
+  draft claims the three risky steps (`DeliverConfirm`, `DeliverFlush`,
+  `WNotifyRemote`) keep `OrdCore` under listed hypotheses; nobody has
+  re-run that. To resume: re-run every module of `v2/proofs` from an empty
+  cache and the `inv.*`/`indm.*` rows, correct `STATUS.md`, write the
+  README's "Phase 3" section, fast-forward `main`, then continue with the
+  brief's items 3 to 5 (the hypotheses as invariants, the two guards, the
+  routine actions). Nothing else is running.
 
 **Waiting on the owner.**
 - Whether to take the two steps above as proposed; whether step two is
