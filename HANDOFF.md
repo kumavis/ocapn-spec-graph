@@ -245,11 +245,23 @@ with a request to see how the client is used before they are final:
   proofs to cover as wide an area as possible, but if we need to contract
   the scenarios to get a positive proof i want to clearly understand and
   signoff what the restrictions are, and also commit the broader failures".
-  In progress: (1) the `tla` target checks proofs with the TLA+ proof
-  system (node keys `proved` and `restrictions`); (2) a new `lean` target.
-  In both, a restriction is a requirement of the node under a decision
-  record the owner signs, and the failure without it is committed beside
-  the proof. Found on the way: the proof system rejects `RECURSIVE`
+  Done and published (commits `9ccfd2d`, `1ef8631`): (1) the `tla` target
+  checks proofs with the TLA+ proof system (node keys `proved` and
+  `restrictions`, proof modules in `gen/<id>/proofs/`, command `prove`,
+  `fetch-tools --prover`); (2) a new `lean` target (`targets/lean/`,
+  commands `fetch-lean` and `prove-lean`, Lean 4.37.0, about 3.6 GB
+  unpacked). In both, a restriction is a requirement of the node under a
+  decision record the owner signs, the failure without it is committed
+  beside the proof, and what is proved is exactly the statement the blind
+  role wrote (in `tla`: exactly what a cfg checks, with the bound removed).
+  The coordinator tried to cheat each proof check; the first `tla` version
+  accepted an unproved theorem outside the proof modules and a false
+  hypothesis in a statement, and both are now refused (TLA-8, TLA-9).
+  Not done: no unit of `ocapn/` uses either yet. `ocapn/spec/constraints/
+  tla.md` is the project's own copy, without TLA-8 to TLA-10; copying the
+  new library file puts `ordering` in `recheck` (622 TLC checks).
+  The `tla` prover's only Linux build is a rolling pre-release, so its
+  pinned hash can go stale; the way out is the config key `tlapm`. Found on the way: the proof system rejects `RECURSIVE`
   operators, which the `ordering` model uses, and that model runs 12 fixed
   workloads, so a proof of ORD-E2E-1 for any number of vats needs a new,
   general model written for proof; the 12-workload model stays, since its
